@@ -2,6 +2,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { BadRequestError, NotFoundError } from '../../../core/http/index.js';
 import { cess, cvd, tariffvalue } from '../../../utils/customs/dutyListTables.js';
+import { createIndexIfMissing, tableExists } from '../../../utils/db/sqlServer.js';
 
 /*
  * Customs duty lists, mounted at /api/tariff/dutylists:
@@ -9,7 +10,7 @@ import { cess, cvd, tariffvalue } from '../../../utils/customs/dutyListTables.js
  *   cvd          countervailing duty rows    table CvdDutyRates
  *   cess         export cess rows            table ExportCessRates
  *   tariffvalue  tariff values (36/2001)     table TariffValueRates
- * The three editable tables are made on first use (CREATE TABLE IF NOT EXISTS), so the screen works before any loader
+ * The three editable tables are made on first use (only when missing), so the screen works before any loader
  * ran. A row is switched off from the screen, never deleted.
  */
 const TEXT = 's';
@@ -20,7 +21,7 @@ const KINDS = {
   add: {
     table: 'AddDutyRates',
     readOnly: true,
-    order: 'notifDate DESC, notifNo DESC, CAST(serialNo AS INTEGER), CAST(cthSlNo AS INTEGER)',
+    order: 'notifDate DESC, notifNo DESC, TRY_CAST(serialNo AS INT), TRY_CAST(cthSlNo AS INT)',
     cols: [
       column('notifNo', TEXT),
       column('notifDate', TEXT),
@@ -42,7 +43,7 @@ const KINDS = {
   },
   cvd: {
     table: 'CvdDutyRates',
-    order: 'notifNo DESC, CAST(serialNo AS INTEGER), CAST(itemSlNo AS INTEGER), CAST(suppSlNo AS INTEGER)',
+    order: 'notifNo DESC, TRY_CAST(serialNo AS INT), TRY_CAST(itemSlNo AS INT), TRY_CAST(suppSlNo AS INT)',
     cols: [
       column('notifNo', TEXT, { req: true, max: 20 }),
       column('serialNo', TEXT, { max: 10 }),
@@ -63,7 +64,7 @@ const KINDS = {
   },
   cess: {
     table: 'ExportCessRates',
-    order: 'ritc, CAST(serialNo AS INTEGER)',
+    order: 'ritc, TRY_CAST(serialNo AS INT)',
     cols: [
       column('ritc', TEXT, { max: 8 }),
       column('serialNo', TEXT, { max: 10 }),
@@ -80,7 +81,7 @@ const KINDS = {
   },
   tariffvalue: {
     table: 'TariffValueRates',
-    order: 'cth, CAST(serialNo AS INTEGER)',
+    order: 'cth, TRY_CAST(serialNo AS INT)',
     cols: [
       column('notifNo', TEXT, { req: true, max: 20 }),
       column('serialNo', TEXT, { max: 10 }),
@@ -114,9 +115,7 @@ async function createTables() {
     if (!kind.ddl) continue;
     await sequelize.query(kind.ddl);
     for (const indexColumn of kind.idx || []) {
-      await sequelize.query(
-        `CREATE INDEX IF NOT EXISTS ${kind.table.toLowerCase()}_${indexColumn.toLowerCase()} ON ${kind.table} (${indexColumn})`,
-      );
+      await createIndexIfMissing(`${kind.table.toLowerCase()}_${indexColumn.toLowerCase()}`, kind.table, indexColumn);
     }
   }
 }
@@ -136,15 +135,9 @@ function ensureTables() {
   return tablesReady;
 }
 
-const hasTable = async (table) =>
-  (
-    await sequelize.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", {
-      replacements: [table],
-      type: QueryTypes.SELECT,
-    })
-  ).length > 0;
+const hasTable = (table) => tableExists(table);
 
-// the SQLite text stamp Sequelize writes
+// the text stamp Sequelize writes (the tables keep dates as text)
 const nowSql = () => new Date().toISOString().replace('T', ' ').replace('Z', ' +00:00');
 
 /** The list of a kind; 404 { error: 'Unknown list' } when there is none. */
@@ -250,8 +243,8 @@ export async function listRows(kindName, query) {
     type: QueryTypes.SELECT,
   });
   const rows = await sequelize.query(
-    `SELECT id, ${columnNamesOf(kind).join(', ')}, isActive FROM ${kind.table}${where} ORDER BY ${kind.order} LIMIT ? OFFSET ?`,
-    { replacements: [...replacements, limit, (page - 1) * limit], type: QueryTypes.SELECT },
+    `SELECT id, ${columnNamesOf(kind).join(', ')}, isActive FROM ${kind.table}${where} ORDER BY ${kind.order} OFFSET ? ROWS FETCH NEXT ? ROWS ONLY`,
+    { replacements: [...replacements, (page - 1) * limit, limit], type: QueryTypes.SELECT },
   );
   return { rows, total, page, limit };
 }
@@ -263,9 +256,11 @@ export async function addRow(kindName, body) {
   const values = cleanRow(kind, body);
   const names = columnNamesOf(kind);
   const stamp = nowSql();
-  const [id] = await sequelize.query(
-    `INSERT INTO ${kind.table} (${names.join(', ')}, source, isActive, createdAt, updatedAt) VALUES (${names.map(() => '?').join(', ')}, 'MANUAL', 1, ?, ?)`,
-    { replacements: [...names.map((name) => values[name]), stamp, stamp], type: QueryTypes.INSERT },
+  // the new id comes back from OUTPUT (SQLite gave it as the insert's result)
+  const [{ id }] = await sequelize.query(
+    `INSERT INTO ${kind.table} (${names.join(', ')}, source, isActive, createdAt, updatedAt) OUTPUT INSERTED.id
+      VALUES (${names.map(() => '?').join(', ')}, 'MANUAL', 1, ?, ?)`,
+    { replacements: [...names.map((name) => values[name]), stamp, stamp], type: QueryTypes.SELECT },
   );
   return { id, ...values, isActive: 1 };
 }
@@ -278,10 +273,11 @@ export async function setRowActive(kindName, idText, isActiveFlag) {
   await ensureTables();
   const id = rowId(idText);
   const isActive = isActiveFlag === true || isActiveFlag === 1 || isActiveFlag === '1' ? 1 : 0;
-  const [, meta] = await sequelize.query(`UPDATE ${kind.table} SET isActive = ?, updatedAt = ? WHERE id = ?`, {
+  // MS SQL gives the number of rows changed as the second value (SQLite gave { changes })
+  const [, changedRows] = await sequelize.query(`UPDATE ${kind.table} SET isActive = ?, updatedAt = ? WHERE id = ?`, {
     replacements: [isActive, nowSql(), id],
   });
-  if (meta && meta.changes === 0) throw rowNotFound();
+  if (changedRows === 0) throw rowNotFound();
   return { id, isActive };
 }
 
@@ -292,10 +288,10 @@ export async function updateRow(kindName, idText, body) {
   const id = rowId(idText);
   const values = cleanRow(kind, body);
   const names = columnNamesOf(kind);
-  const [, meta] = await sequelize.query(
+  const [, changedRows] = await sequelize.query(
     `UPDATE ${kind.table} SET ${names.map((name) => `${name} = ?`).join(', ')}, updatedAt = ? WHERE id = ?`,
     { replacements: [...names.map((name) => values[name]), nowSql(), id] },
   );
-  if (meta && meta.changes === 0) throw rowNotFound();
+  if (changedRows === 0) throw rowNotFound();
   return { id, ...values };
 }

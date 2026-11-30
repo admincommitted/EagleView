@@ -39,8 +39,8 @@ const isClosedInIcaffe = (ledger) => /^\s*XX/i.test(ledger.name || '') || /XX\s*
 async function billedDebtorLedgers(since, groupIds) {
   return q(
     `SELECT d.ledgerId id, count(DISTINCT v.id) bills, max(v.date) last, sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE -d.amount END) amt,
-      (SELECT v2.branchCode FROM Vouchers v2 JOIN VoucherDetails d2 ON d2.voucherId = v2.id WHERE d2.ledgerId = d.ledgerId AND v2.date >= ?
-        GROUP BY v2.branchCode ORDER BY count(*) DESC LIMIT 1) branch
+      (SELECT TOP 1 v2.branchCode FROM Vouchers v2 JOIN VoucherDetails d2 ON d2.voucherId = v2.id WHERE d2.ledgerId = d.ledgerId AND v2.date >= ?
+        GROUP BY v2.branchCode ORDER BY count(*) DESC) branch
     FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
     WHERE t.baseType = 'Sales' AND v.date >= ? AND coalesce(v.status, '') <> 'Rejected'
       AND d.ledgerId IN (SELECT id FROM AccountLedgers WHERE groupId IN (${groupIds.join(',')}))
@@ -182,10 +182,10 @@ async function topDocketMarketingPerson(mainLedger, since, transaction) {
     .toUpperCase();
   const partyCondition = mainLedger.partyId ? 'mainPartyId = ? OR ' : '';
   const rows = await queryOrEmpty(
-    `SELECT marketingPerson n, count(*) c FROM Shipments
+    `SELECT TOP 1 max(marketingPerson) n, count(*) c FROM Shipments
       WHERE trim(coalesce(marketingPerson, '')) <> '' AND docketDate >= ?
         AND (${partyCondition}upper(trim(billingParty)) = ? OR upper(trim(mainParty)) = ?)
-      GROUP BY upper(trim(marketingPerson)) ORDER BY c DESC LIMIT 1`,
+      GROUP BY upper(trim(marketingPerson)) ORDER BY c DESC`,
     [since, ...(mainLedger.partyId ? [mainLedger.partyId] : []), upperName, upperName],
     transaction,
   );

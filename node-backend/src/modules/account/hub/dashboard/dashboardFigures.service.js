@@ -118,7 +118,7 @@ const idList = (ids) => [...ids].map(Number).filter(Number.isFinite).join(',') |
 export async function partyBillLines({ ledgers, balanceOf, debtorGroups, creditorGroups, asOn }) {
   const billSql = (
     extra,
-  ) => `SELECT d.ledgerId, d.dc, d.amount, v.date FROM AccountLedgers l CROSS JOIN VoucherDetails d ON d.ledgerId = l.id JOIN Vouchers v ON v.id = d.voucherId
+  ) => `SELECT d.ledgerId, d.dc, d.amount, v.date FROM AccountLedgers l JOIN VoucherDetails d ON d.ledgerId = l.id JOIN Vouchers v ON v.id = d.voucherId
         WHERE ${VALID_VOUCHER} AND v.date <= ? ${extra} AND ((l.groupId IN (${idList(debtorGroups)}) AND d.dc = 'Dr') OR (l.groupId IN (${idList(creditorGroups)}) AND d.dc = 'Cr')) ORDER BY v.date DESC, v.id DESC`;
   const recentFrom = addDaysIso(asOn, -RECENT_BILLS_DAYS);
   const linesByLedger = new Map();

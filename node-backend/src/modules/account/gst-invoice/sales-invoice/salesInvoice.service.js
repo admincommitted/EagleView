@@ -138,10 +138,10 @@ export async function searchInvoices(query) {
   const filters = Object.fromEntries(Object.entries(query).map(([key, value]) => [key, lastValue(value)]));
   const { conditions, values } = searchConditions(filters);
   const rows = await selectRows(
-    `SELECT i.id, i.kind, i.invoiceNo, i.date, i.prevInvoiceNo, i.status, i.partyName, i.gstin, i.jobNo, i.hawbNo, i.total, i.currency,
+    `SELECT TOP (${SEARCH_LIMIT + 1}) i.id, i.kind, i.invoiceNo, i.date, i.prevInvoiceNo, i.status, i.partyName, i.gstin, i.jobNo, i.hawbNo, i.total, i.currency,
       i.totalFcy, i.createdBy, i.createdAt, i.modifiedBy, i.updatedAt, i.costCentre, i.remarks, i.voucherId, i.sez, i.pos,
-      i.paymentOption, i.bulk, i.dockets, i.irn, i.irnStatus, i.ackNo, (SELECT k.kind FROM AccSalesInvoices k WHERE k.id = i.prevInvoiceId) prevKind
-      FROM AccSalesInvoices i WHERE ${conditions.join(' AND ')} ORDER BY i.date DESC, i.id DESC LIMIT ${SEARCH_LIMIT + 1}`,
+      i.paymentOption, i.[bulk], i.dockets, i.irn, i.irnStatus, i.ackNo, (SELECT k.kind FROM AccSalesInvoices k WHERE k.id = i.prevInvoiceId) prevKind
+      FROM AccSalesInvoices i WHERE ${conditions.join(' AND ')} ORDER BY i.date DESC, i.id DESC`,
     values,
   );
   return { more: rows.length > SEARCH_LIMIT, rows: rows.slice(0, SEARCH_LIMIT).map(searchRowView) };
@@ -150,7 +150,7 @@ export async function searchInvoices(query) {
 /** One invoice with its lines, what has been received against it and its credit / debit notes. */
 async function loadInvoice(where, replacements) {
   await ensureInvoiceTables();
-  const row = (await selectRows(`SELECT * FROM AccSalesInvoices WHERE ${where} LIMIT 1`, replacements))[0];
+  const row = (await selectRows(`SELECT TOP 1 * FROM AccSalesInvoices WHERE ${where}`, replacements))[0];
   if (!row) return null;
   const received = row.voucherId
     ? (
@@ -241,7 +241,7 @@ async function previousInvoice(invoice, transaction) {
   if (!invoice.prevInvoiceNo || invoice.withOut) return null;
   const previous = (
     await selectRows(
-      "SELECT * FROM AccSalesInvoices WHERE upper(invoiceNo) = upper(?) AND coalesce(status, '') <> 'Void' LIMIT 1",
+      "SELECT TOP 1 * FROM AccSalesInvoices WHERE upper(invoiceNo) = upper(?) AND coalesce(status, '') <> 'Void'",
       [String(invoice.prevInvoiceNo).trim()],
       transaction,
     )
@@ -329,7 +329,7 @@ const totalsOf = (computed) => ({
 async function voucherTypeFor(kind, transaction) {
   const type = (
     await selectRows(
-      'SELECT id FROM VoucherTypes WHERE baseType = ? ORDER BY id LIMIT 1',
+      'SELECT TOP 1 id FROM VoucherTypes WHERE baseType = ? ORDER BY id',
       [KINDS[kind].base],
       transaction,
     )
@@ -362,7 +362,7 @@ async function insertInvoiceVoucher({ invoice, invoiceNo, previous, posting, use
   );
   const voucherId = (
     await selectRows(
-      'SELECT id FROM Vouchers WHERE voucherTypeId = ? AND voucherNumber = ? ORDER BY id DESC LIMIT 1',
+      'SELECT TOP 1 id FROM Vouchers WHERE voucherTypeId = ? AND voucherNumber = ? ORDER BY id DESC',
       [type.id, invoiceNo],
       transaction,
     )
@@ -374,7 +374,7 @@ async function insertInvoiceVoucher({ invoice, invoiceNo, previous, posting, use
 async function insertInvoiceRow(row, transaction) {
   const keys = Object.keys(row);
   await runSql(
-    `INSERT INTO AccSalesInvoices (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(',')})`,
+    `INSERT INTO AccSalesInvoices (${keys.map((key) => '[' + key + ']').join(', ')}) VALUES (${keys.map(() => '?').join(',')})`,
     keys.map((key) => row[key]),
     transaction,
   );
@@ -568,7 +568,7 @@ export async function updateInvoice(id, body, userName) {
     delete row.kind;
     const keys = Object.keys(row);
     await runSql(
-      `UPDATE AccSalesInvoices SET ${keys.map((key) => key + ' = ?').join(', ')} WHERE id = ?`,
+      `UPDATE AccSalesInvoices SET ${keys.map((key) => '[' + key + '] = ?').join(', ')} WHERE id = ?`,
       [...keys.map((key) => row[key]), existing.id],
       transaction,
     );
@@ -687,7 +687,7 @@ export async function voidInvoice(id, body, userName) {
     const now = nowIso();
     if (existing.voucherId) {
       await runSql(
-        "UPDATE Vouchers SET status = 'Rejected', narration = coalesce(narration, '') || ?, updatedAt = ? WHERE id = ?",
+        "UPDATE Vouchers SET status = 'Rejected', narration = CONCAT(coalesce(narration, ''), ?), updatedAt = ? WHERE id = ?",
         [' [VOID: ' + reason + ']', now, existing.voucherId],
         transaction,
       );

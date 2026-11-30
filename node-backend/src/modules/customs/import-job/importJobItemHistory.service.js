@@ -1,5 +1,6 @@
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
+import { columnNames } from '../../../utils/db/sqlServer.js';
 
 const MIN_MODEL_LENGTH = 3;
 const MIN_DESCRIPTION_LENGTH = 4;
@@ -51,15 +52,14 @@ const searchText = (value) =>
 const isBlank = (value) => value === null || value === undefined || String(value).trim() === '';
 const headingDigits = (row) => String(row.ritc || row.hsCode || '').replace(/\D/g, '');
 
-async function columnsOf(table) {
-  const columns = await sequelize.query(`PRAGMA table_info(${table})`, { type: QueryTypes.SELECT });
-  return new Set(columns.map((column) => column.name));
-}
+const columnsOf = (table) => columnNames(table);
 
 /** SQL for a field: the column (when not blank), else the value kept in extendedData. */
 function fieldSql(alias, columns, name) {
-  const fromJson = `CASE WHEN json_valid(${alias}.extendedData) THEN json_extract(${alias}.extendedData, '$.${name}') END`;
-  return columns.has(name) ? `COALESCE(NULLIF(TRIM(${alias}.${name}), ''), ${fromJson})` : fromJson;
+  // JSON_VALUE gives a text / number value, JSON_QUERY an array / object (SQLite's json_extract gave either);
+  // names in [ ] as some are SQL words (desc)
+  const fromJson = `CASE WHEN ISJSON(${alias}.extendedData) = 1 THEN COALESCE(JSON_VALUE(${alias}.extendedData, '$."${name}"'), JSON_QUERY(${alias}.extendedData, '$."${name}"')) END`;
+  return columns.has(name) ? `COALESCE(NULLIF(TRIM(${alias}.[${name}]), ''), ${fromJson})` : fromJson;
 }
 
 async function itemSearch(excludeJobId) {
@@ -73,14 +73,14 @@ async function itemSearch(excludeJobId) {
     iec: `UPPER(TRIM(COALESCE(${jobField('iecCode')}, ${jobField('autoField_5')}, '')))`,
   };
   const selectSql =
-    `SELECT it.id, j.id AS jobId, j.jobNo, ${jobField('jobDate')} AS jobDate, ${jobField('beNo')} AS jobBeNo,` +
+    `SELECT TOP (${ROWS_PER_SEARCH}) it.id, j.id AS jobId, j.jobNo, ${jobField('jobDate')} AS jobDate, ${jobField('beNo')} AS jobBeNo,` +
     ` COALESCE(${jobField('nameOfImporter')}, ${jobField('autoField_4')}) AS importer,` +
-    ` ${ITEM_FIELDS.map((name) => `${itemField(name)} AS ${name}`).join(', ')}` +
+    ` ${ITEM_FIELDS.map((name) => `${itemField(name)} AS [${name}]`).join(', ')}` +
     ' FROM ImportItems it JOIN ImportInvoices inv ON inv.id = it.importInvoiceId JOIN ImportJobs j ON j.id = inv.importJobId';
   // excludeJobId is a parsed integer, safe to put in the SQL
   const run = (where, replacements) =>
     sequelize.query(
-      `${selectSql} WHERE ${where}${excludeJobId ? ` AND j.id <> ${excludeJobId}` : ''} ORDER BY it.id DESC LIMIT ${ROWS_PER_SEARCH}`,
+      `${selectSql} WHERE ${where}${excludeJobId ? ` AND j.id <> ${excludeJobId}` : ''} ORDER BY it.id DESC`,
       { replacements, type: QueryTypes.SELECT },
     );
   return { sql, run };

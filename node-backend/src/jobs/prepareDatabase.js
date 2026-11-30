@@ -11,6 +11,7 @@ import { migrateBeFields } from '../utils/db/beFieldsMigrate.js';
 import { ensureJobIndexes, optimizeDb } from '../utils/db/dbIndexes.js';
 import { ensureFieldColumns, registerDbColumns } from '../utils/db/dynamicColumns.js';
 import { ensureColumns } from '../utils/db/ensureColumns.js';
+import { allowManyNullsInUniques } from '../utils/db/sqlServer.js';
 import * as knownFormFieldColumns from '../utils/db/formFieldColumns.js';
 
 // the Import / Export form models whose extra (screen-added) columns are loaded into the model at startup
@@ -50,7 +51,7 @@ async function prepareSettingsTables() {
   }
 }
 
-// add-only column sync (sync({ alter: true }) would rebuild SQLite tables on every start)
+// add-only column sync (sync({ alter: true }) would rebuild tables on every start)
 async function addMissingColumns() {
   for (const model of Object.values(sequelize.models)) {
     try {
@@ -86,10 +87,12 @@ async function moveBeFieldsToColumns() {
   }
 }
 
-// job table indexes + SQLite statistics: idempotent, runs after the columns exist
+// job table indexes, and UNIQUE columns that may stay empty (see allowManyNullsInUniques): idempotent, runs after
+// the columns exist
 async function prepareIndexes() {
   try {
     await ensureJobIndexes();
+    await allowManyNullsInUniques();
     await optimizeDb();
   } catch (error) {
     console.warn('[DB] indexes warning:', error.message);

@@ -16,8 +16,8 @@ export async function buildAccountsSummary(requestedYearId) {
     [year.startDate, year.endDate],
   );
   const months = await selectRowsOrEmpty(
-    `SELECT substr(v.date, 1, 7) m, t.baseType, sum(v.totalAmount) amt FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId
-        WHERE ${VALID_VOUCHER} AND v.date >= ? AND v.date <= ? AND t.baseType IN ('Sales', 'Purchase', 'Receipt', 'Payment') GROUP BY 1, 2 ORDER BY 1`,
+    `SELECT LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7) m, t.baseType, sum(v.totalAmount) amt FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId
+        WHERE ${VALID_VOUCHER} AND v.date >= ? AND v.date <= ? AND t.baseType IN ('Sales', 'Purchase', 'Receipt', 'Payment') GROUP BY LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7), t.baseType ORDER BY m`,
     [year.startDate, year.endDate],
   );
   return {

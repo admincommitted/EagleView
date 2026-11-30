@@ -134,9 +134,9 @@ export async function heldBills(ids) {
 export async function listVendorBills(ledgerId) {
   await ensurePurchaseInfoTable();
   const bills = await selectRows(
-    `SELECT v.id, v.voucherNumber, v.date, v.refNo, v.jobNo, d.amount, p.billNo, p.billDate, p.hblNo, p.mblNo, p.holdPayment
+    `SELECT TOP (${MAX_VENDOR_BILLS}) v.id, v.voucherNumber, v.date, v.refNo, v.jobNo, d.amount, p.billNo, p.billDate, p.hblNo, p.mblNo, p.holdPayment
       FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId JOIN VoucherDetails d ON d.voucherId = v.id AND d.ledgerId = ? AND d.dc = 'Cr'
-      LEFT JOIN AccPurchaseInfo p ON p.voucherId = v.id WHERE t.baseType = 'Purchase' ORDER BY v.date DESC, v.id DESC LIMIT ${MAX_VENDOR_BILLS}`,
+      LEFT JOIN AccPurchaseInfo p ON p.voucherId = v.id WHERE t.baseType = 'Purchase' ORDER BY v.date DESC, v.id DESC`,
     [ledgerId],
   );
   const credits = await selectRows(

@@ -2,11 +2,7 @@ import { RefreshCw, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, ComboInput, DateInput, Field, Input, Section, SelectBox } from '@/components/ui';
 import { CustomsPortSelect, PartySelect, TextField, WarningText } from '../helpers';
-import { FIELD_ROW, includesText } from '../headerLists';
-
-const LEFT_LABEL = '150px';
-const RIGHT_LABEL = '100px';
-const HALF = 'tw:flex tw:flex-1 tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center tw:md:gap-4';
+import { includesText, PARTY_COLUMNS } from '../headerLists';
 
 const YES_NO = ['Y', 'N'];
 const NO_YES = ['No', 'Yes'];
@@ -65,45 +61,42 @@ function gstinCheck(exportData) {
 
 function GstinField({ exportData, setField }) {
   const { number, iec, isGst, invalid, panMismatch } = gstinCheck(exportData);
+  let warning = null;
+  if (invalid) warning = <WarningText>Not a valid {isGst ? 'GSTIN (15 characters)' : 'PAN (10 characters)'}</WarningText>;
+  else if (panMismatch) warning = <WarningText>PAN in GSTIN ({number.slice(2, 12)}) is not the IEC ({iec}) - ICEGATE rejects this</WarningText>;
   return (
-    <Field label="GSTIN No" required labelWidth={RIGHT_LABEL} className="tw:flex-1">
-      <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-0.5">
-        <Input required maxLength={15} aria-invalid={invalid || panMismatch} value={exportData.shipperGstin || ''}
-          onChange={(event) => setField('shipperGstin')(event.target.value.toUpperCase().replace(/\s/g, ''))} />
-        {invalid && <WarningText>Not a valid {isGst ? 'GSTIN (15 characters)' : 'PAN (10 characters)'}</WarningText>}
-        {panMismatch && <WarningText>PAN in GSTIN ({number.slice(2, 12)}) is not the IEC ({iec}) - ICEGATE rejects this</WarningText>}
-      </div>
+    <Field label="GSTIN No" required note={warning}>
+      <Input required maxLength={15} aria-invalid={invalid || panMismatch} value={exportData.shipperGstin || ''}
+        onChange={(event) => setField('shipperGstin')(event.target.value.toUpperCase().replace(/\s/g, ''))} />
     </Field>
   );
 }
 
 function IecField({ exportData, setField }) {
   const iec = exportData.shipperIec || '';
+  const warning = iec.length > 0 && iec.length !== 10 ? <WarningText>IEC must be exactly 10 characters ({iec.length}/10)</WarningText> : null;
   return (
-    <Field label="IEC Code" labelWidth={RIGHT_LABEL} className="tw:flex-[1.5]">
-      <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-0.5">
-        <Input maxLength={10} placeholder="e.g. AABCP1234Q" className={cn('tw:uppercase', iec.length === 10 && 'tw:border-success')} value={iec}
-          onChange={(event) => setField('shipperIec')(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
-        {iec.length > 0 && iec.length !== 10 && <WarningText>IEC must be exactly 10 characters ({iec.length}/10)</WarningText>}
-      </div>
+    <Field label="IEC Code" note={warning}>
+      <Input maxLength={10} placeholder="e.g. AABCP1234Q" className={cn('tw:uppercase', iec.length === 10 && 'tw:border-success')} value={iec}
+        onChange={(event) => setField('shipperIec')(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
     </Field>
   );
 }
 
-function NfeiRow({ exportData, setField, setIsCategoryModalOpen }) {
+function NfeiFields({ exportData, setField, setIsCategoryModalOpen }) {
   return (
-    <div className={FIELD_ROW}>
-      <Field label="Category" required labelWidth={LEFT_LABEL} className="tw:flex-1">
+    <>
+      <Field label="Category" required>
         <Input name="category" required readOnly placeholder="CATEGORY" className="tw:cursor-pointer" value={exportData.nfeiCategory || ''} onClick={() => setIsCategoryModalOpen(true)} />
         <Button variant="ghost" size="icon-sm" title="Select NFEI Category" aria-label="Select NFEI Category" onClick={() => setIsCategoryModalOpen(true)}><Search /></Button>
       </Field>
-      <Field label="RBI No" labelWidth="60px" className="tw:flex-1">
+      <Field label="RBI No">
         <Input value={exportData.rbiNo || ''} onChange={(event) => setField('rbiNo')(event.target.value)} />
       </Field>
-      <Field label="RBI Date" labelWidth="70px">
-        <DateInput wrapperClassName="tw:w-full tw:md:w-[140px]" value={exportData.rbiWaiverDate || ''} onValueChange={setField('rbiWaiverDate')} />
+      <Field label="RBI Date">
+        <DateInput value={exportData.rbiWaiverDate || ''} onValueChange={setField('rbiWaiverDate')} />
       </Field>
-    </div>
+    </>
   );
 }
 
@@ -117,91 +110,72 @@ export default function ExporterDetailsSection({ ctx }) {
   const branchPlaceholder = !selectedShipper ? '-- select exporter --' : shipperBranches.length ? '-- SELECT --' : '-- no branch in Party Master --';
 
   return (
-    <Section title="Exporter Details">
-      <div className={FIELD_ROW}>
-        <Field label="Location (Port)" required labelWidth={LEFT_LABEL} className="tw:flex-1">
-          <CustomsPortSelect ports={indianPorts} exportData={exportData} setExportData={setExportData} />
-        </Field>
-        <div className={HALF}>
-          <Field label="Govt. IEC [Y/N]" labelWidth={RIGHT_LABEL}>
-            <SelectBox className="tw:w-full tw:md:w-[56px]" options={YES_NO} value={exportData.govtIec || 'N'} onValueChange={setField('govtIec')} />
-          </Field>
-          <Field label="CHA No." required labelWidth="60px" className="tw:flex-1">
-            <SelectBox required clearable clearLabel="-- SELECT CHA --" placeholder="-- SELECT CHA --" className="tw:w-full"
-              options={chaOptions(chas, exportData)} value={exportData.chaNo || ''} onValueChange={selectCha} />
-          </Field>
-          <Field label="MOOWR [Y/N]" labelWidth="85px">
-            <SelectBox className="tw:w-full tw:md:w-[70px]" options={NO_YES} value={exportData.autoField_31 || 'No'} onValueChange={changeMoowr} />
-          </Field>
-        </div>
-      </div>
+    <Section title="Exporter Details" bodyClassName={PARTY_COLUMNS}>
+      <Field label="Location (Port)" required>
+        <CustomsPortSelect ports={indianPorts} exportData={exportData} setExportData={setExportData} />
+      </Field>
+      <Field label="Port Name">
+        <Input readOnly value={exportData.customsPortName || ''} />
+      </Field>
+      <Field label="CHA No." required>
+        <SelectBox required clearable clearLabel="-- SELECT CHA --" placeholder="-- SELECT CHA --" className="tw:w-full"
+          options={chaOptions(chas, exportData)} value={exportData.chaNo || ''} onValueChange={selectCha} />
+      </Field>
 
-      <div className={FIELD_ROW}>
-        <Field label="Exporter (Master)" required labelWidth={LEFT_LABEL} className="tw:flex-1">
-          <PartySelect parties={parties} type="SHIPPER" exportData={exportData} setExportData={setExportData} />
-          <Button size="sm" disabled={!selectedShipper} onClick={() => fromParty(true)}
-            title={selectedShipper ? 'Take branch, address, GSTIN, Merchant / Manufacturer, Class, AD Code again from the Party Master' : 'Exporter not found in the Party Master'}>
-            <RefreshCw /> Party Master
-          </Button>
-        </Field>
-        <div className={HALF}>
-          <IecField exportData={exportData} setField={setField} />
-          <Field label="Branch Sr. No" labelWidth={RIGHT_LABEL} className="tw:flex-1">
-            <SelectBox clearable clearLabel={branchPlaceholder} placeholder={branchPlaceholder} className="tw:w-full"
-              options={branchOptions(shipperBranches, exportData.shipperBranchSrNo)} value={exportData.shipperBranchSrNo || ''} onValueChange={selectShipperBranch} />
-          </Field>
-        </div>
-      </div>
+      <Field label="Exporter (Master)" required>
+        <PartySelect parties={parties} type="SHIPPER" exportData={exportData} setExportData={setExportData} />
+        <Button variant="ghost" size="icon-sm" disabled={!selectedShipper} onClick={() => fromParty(true)} aria-label="Fill again from the Party Master"
+          title={selectedShipper ? 'Take branch, address, GSTIN, Merchant / Manufacturer, Class, AD Code again from the Party Master' : 'Exporter not found in the Party Master'}>
+          <RefreshCw />
+        </Button>
+      </Field>
+      <IecField exportData={exportData} setField={setField} />
+      <Field label="Branch Sr. No">
+        <SelectBox clearable clearLabel={branchPlaceholder} placeholder={branchPlaceholder} className="tw:w-full"
+          options={branchOptions(shipperBranches, exportData.shipperBranchSrNo)} value={exportData.shipperBranchSrNo || ''} onValueChange={selectShipperBranch} />
+      </Field>
 
-      <div className={FIELD_ROW}>
-        <TextField label="Address 1" name="shipperAddress1" required maxLength={50} labelWidth={LEFT_LABEL} className="tw:flex-1" exportData={exportData} onChange={handleChange} />
-        <TextField label="Address 2" name="shipperAddress2" maxLength={35} labelWidth={RIGHT_LABEL} className="tw:flex-1" exportData={exportData} onChange={handleChange} />
-      </div>
+      <TextField label="Address 1" name="shipperAddress1" required maxLength={50} exportData={exportData} onChange={handleChange} />
+      <TextField label="Address 2" name="shipperAddress2" maxLength={35} exportData={exportData} onChange={handleChange} />
+      <Field label="City">
+        <ComboInput placeholder="CITY" options={cities} getValue={(city) => city.cityName} getLabel={() => ''} filter={(city, query) => includesText(city.cityName, query)}
+          value={exportData.shipperCity || ''} onValueChange={(text) => { setField('shipperCity')(text); searchCities(text); }} onSelect={(city) => setField('shipperCity')(city.cityName)} />
+      </Field>
 
-      <div className={FIELD_ROW}>
-        <div className={HALF}>
-          <Field label="City" labelWidth={LEFT_LABEL} className="tw:flex-1">
-            <ComboInput placeholder="CITY" options={cities} getValue={(city) => city.cityName} getLabel={() => ''} filter={(city, query) => includesText(city.cityName, query)}
-              value={exportData.shipperCity || ''} onValueChange={(text) => { setField('shipperCity')(text); searchCities(text); }} onSelect={(city) => setField('shipperCity')(city.cityName)} />
-          </Field>
-          <Field label="State" labelWidth="50px" className="tw:flex-1">
-            <ComboInput placeholder="STATE" options={states} getValue={(state) => state.stateCode} getLabel={(state) => state.stateName}
-              filter={(state, query) => includesText(state.stateName, query) || includesText(state.stateCode, query)}
-              value={exportData.shipperState || ''} onValueChange={setField('shipperState')} onSelect={(state) => setField('shipperState')(state.stateCode)} />
-          </Field>
-        </div>
-        <div className={HALF}>
-          <TextField label="PinCode" name="shipperPin" required labelWidth={RIGHT_LABEL} className="tw:flex-1" exportData={exportData} onChange={handleChange} />
-          <Field label="NFEI" labelWidth="50px" className="tw:flex-1">
-            <SelectBox className="tw:w-full" options={NO_YES} value={exportData.nfeiFlag || 'No'} onValueChange={setField('nfeiFlag')} />
-          </Field>
-        </div>
-      </div>
+      <Field label="State">
+        <ComboInput placeholder="STATE" options={states} getValue={(state) => state.stateCode} getLabel={(state) => state.stateName}
+          filter={(state, query) => includesText(state.stateName, query) || includesText(state.stateCode, query)}
+          value={exportData.shipperState || ''} onValueChange={setField('shipperState')} onSelect={(state) => setField('shipperState')(state.stateCode)} />
+      </Field>
+      <TextField label="PinCode" name="shipperPin" required exportData={exportData} onChange={handleChange} />
+      <Field label="GSTN Type">
+        <SelectBox className="tw:w-full" options={GSTN_TYPES} value={exportData.shipperGstinType || 'GSTIN'} onValueChange={setField('shipperGstinType')} />
+      </Field>
 
-      <div className={FIELD_ROW}>
-        <Field label="GSTN Type" labelWidth={LEFT_LABEL} className="tw:flex-1">
-          <SelectBox className="tw:w-full" options={GSTN_TYPES} value={exportData.shipperGstinType || 'GSTIN'} onValueChange={setField('shipperGstinType')} />
-        </Field>
-        <GstinField exportData={exportData} setField={setField} />
-      </div>
+      <GstinField exportData={exportData} setField={setField} />
+      <Field label="Merchant / Manufacturer">
+        <SelectBox className="tw:w-full" options={MERC_MANUF} value={exportData.mercManuf || 'M'} onValueChange={setField('mercManuf')} />
+      </Field>
+      <Field label="Class">
+        <SelectBox className="tw:w-full" options={EXPORTER_CLASSES} value={exportData.shipperClass || 'P'} onValueChange={setField('shipperClass')} />
+      </Field>
 
-      <div className={FIELD_ROW}>
-        <Field label="Merchant / Manufacturer" labelWidth={LEFT_LABEL} className="tw:flex-1">
-          <SelectBox className="tw:w-full" options={MERC_MANUF} value={exportData.mercManuf || 'M'} onValueChange={setField('mercManuf')} />
-        </Field>
-        <div className={HALF}>
-          <Field label="Class" labelWidth={RIGHT_LABEL} className="tw:flex-1">
-            <SelectBox className="tw:w-full" options={EXPORTER_CLASSES} value={exportData.shipperClass || 'P'} onValueChange={setField('shipperClass')} />
-          </Field>
-          <Field label="AD Code" labelWidth="60px" className="tw:flex-1">
-            <ComboInput placeholder="AD CODE" options={shipperAdCodes} getValue={(adCode) => adCode.adCode} getLabel={(adCode) => adCode.bankName}
-              filter={(adCode, query) => includesText(adCode.adCode, query) || includesText(adCode.bankName, query)}
-              value={exportData.adCode || ''} onValueChange={setField('adCode')} onSelect={(adCode) => setField('adCode')(adCode.adCode)} />
-          </Field>
-        </div>
-      </div>
+      <Field label="AD Code">
+        <ComboInput placeholder="AD CODE" options={shipperAdCodes} getValue={(adCode) => adCode.adCode} getLabel={(adCode) => adCode.bankName}
+          filter={(adCode, query) => includesText(adCode.adCode, query) || includesText(adCode.bankName, query)}
+          value={exportData.adCode || ''} onValueChange={setField('adCode')} onSelect={(adCode) => setField('adCode')(adCode.adCode)} />
+      </Field>
+      <Field label="Govt. IEC [Y/N]">
+        <SelectBox className="tw:w-full" options={YES_NO} value={exportData.govtIec || 'N'} onValueChange={setField('govtIec')} />
+      </Field>
+      <Field label="MOOWR [Y/N]">
+        <SelectBox className="tw:w-full" options={NO_YES} value={exportData.autoField_31 || 'No'} onValueChange={changeMoowr} />
+      </Field>
 
-      {exportData.nfeiFlag === 'Yes' && <NfeiRow exportData={exportData} setField={setField} setIsCategoryModalOpen={setIsCategoryModalOpen} />}
+      <Field label="NFEI">
+        <SelectBox className="tw:w-full" options={NO_YES} value={exportData.nfeiFlag || 'No'} onValueChange={setField('nfeiFlag')} />
+      </Field>
+      {exportData.nfeiFlag === 'Yes' && <NfeiFields exportData={exportData} setField={setField} setIsCategoryModalOpen={setIsCategoryModalOpen} />}
     </Section>
   );
 }

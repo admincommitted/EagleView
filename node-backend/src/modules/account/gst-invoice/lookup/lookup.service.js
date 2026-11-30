@@ -46,8 +46,8 @@ export async function invoiceMeta() {
 
 const findMasterParties = (filter, text) =>
   selectRows(
-    `SELECT p.id, p.name, p.partyType, p.email FROM Parties p WHERE ${filter} AND coalesce(p.blackList, 0) = 0 AND p.name LIKE ?
-    ORDER BY (p.name LIKE ?) DESC, p.name LIMIT 25`,
+    `SELECT TOP 25 p.id, p.name, p.partyType, p.email FROM Parties p WHERE ${filter} AND coalesce(p.blackList, 0) = 0 AND p.name LIKE ?
+    ORDER BY CASE WHEN p.name LIKE ? THEN 1 ELSE 0 END DESC, p.name`,
     ['%' + text + '%', text + '%'],
   ).catch(() => []);
 
@@ -62,10 +62,10 @@ const findPartyBranches = (partyIds) =>
 // debtor / creditor style ledgers by name: not duties, bank or cash
 const findDebtorLedgers = (text) =>
   selectRows(
-    `SELECT l.id, l.name, l.gstin, l.state, l.address, l.email FROM AccountLedgers l LEFT JOIN AccountGroups g ON g.id = l.groupId
+    `SELECT TOP 10 l.id, l.name, l.gstin, l.state, l.address, l.email FROM AccountLedgers l LEFT JOIN AccountGroups g ON g.id = l.groupId
     WHERE l.name LIKE ? AND coalesce(l.isActive, 1) = 1 AND coalesce(g.nature, 'Assets') IN ('Assets', 'Liabilities')
     AND lower(coalesce(g.name, '')) NOT LIKE '%duties%' AND lower(coalesce(g.name, '')) NOT LIKE '%bank%'
-    AND lower(coalesce(g.name, '')) NOT LIKE '%cash%' ORDER BY l.name LIMIT 10`,
+    AND lower(coalesce(g.name, '')) NOT LIKE '%cash%' ORDER BY l.name`,
     ['%' + text + '%'],
   ).catch(() => []);
 
@@ -172,8 +172,8 @@ export async function jobDetails({ no: jobNoText, by }) {
   const byHawb = by === 'hawb';
   const shipment = (
     await selectRows(
-      `SELECT docketNo jobNo, docketDate jobDate, mawbNo, hawbNo, ediJobNo sbBe, branchCode, division, mainParty party, billingParty,
-      billingAddress FROM Shipments WHERE upper(trim(${byHawb ? 'hawbNo' : 'docketNo'})) = ? AND coalesce(stage, '') <> 'Cancelled' LIMIT 1`,
+      `SELECT TOP 1 docketNo jobNo, docketDate jobDate, mawbNo, hawbNo, ediJobNo sbBe, branchCode, division, mainParty party, billingParty,
+      billingAddress FROM Shipments WHERE upper(trim(${byHawb ? 'hawbNo' : 'docketNo'})) = ? AND coalesce(stage, '') <> 'Cancelled'`,
       [jobNo],
     ).catch(() => [])
   )[0];
@@ -187,16 +187,16 @@ export async function jobDetails({ no: jobNoText, by }) {
     };
   }
   const exportJobs = await selectRows(
-    `SELECT jobNo, jobDate, mawbNo, hawbNo, coalesce(sbNo, sbNumber) sbBe, branchCode, shipmentMode mode, shipperName party, 'Export' dir
-      FROM ExportJobs WHERE upper(trim(${byHawb ? 'hawbNo' : 'jobNo'})) = ? LIMIT 1`,
+    `SELECT TOP 1 jobNo, jobDate, mawbNo, hawbNo, coalesce(sbNo, sbNumber) sbBe, branchCode, shipmentMode mode, shipperName party, 'Export' dir
+      FROM ExportJobs WHERE upper(trim(${byHawb ? 'hawbNo' : 'jobNo'})) = ?`,
     [jobNo],
   ).catch(() => []);
   const importJobs = exportJobs.length
     ? []
     : await selectRows(
-        `SELECT jobNo, jobDate, coalesce(mawbNo, mawbblNo) mawbNo, coalesce(hawbNo, hawbhblNo) hawbNo, coalesce(beNo, beNumber) sbBe, branchCode,
+        `SELECT TOP 1 jobNo, jobDate, coalesce(mawbNo, mawbblNo) mawbNo, coalesce(hawbNo, hawbhblNo) hawbNo, coalesce(beNo, beNumber) sbBe, branchCode,
       shipmentMode mode, nameOfImporter party, 'Import' dir FROM ImportJobs
-      WHERE upper(trim(${byHawb ? 'coalesce(hawbNo, hawbhblNo)' : 'jobNo'})) = ? LIMIT 1`,
+      WHERE upper(trim(${byHawb ? 'coalesce(hawbNo, hawbhblNo)' : 'jobNo'})) = ?`,
         [jobNo],
       ).catch(() => []);
   const job = exportJobs[0] || importJobs[0];
@@ -208,12 +208,12 @@ export async function jobDetails({ no: jobNoText, by }) {
 export async function searchCharges(searchText) {
   const pattern = '%' + String(searchText || '').trim() + '%';
   const gstCharges = await selectRows(
-    'SELECT chargeName name, sacCode sac, gstRate, ledgerId, expenseLedgerId, coalesce(exempt, 0) exempt FROM AccGstCharges WHERE chargeName LIKE ? ORDER BY chargeName LIMIT 30',
+    'SELECT TOP 30 chargeName name, sacCode sac, gstRate, ledgerId, expenseLedgerId, coalesce(exempt, 0) exempt FROM AccGstCharges WHERE chargeName LIKE ? ORDER BY chargeName',
     [pattern],
   ).catch(() => []);
   const operationCharges = await selectRows(
-    `SELECT DISTINCT coalesce(chargeName, awbChargeName) name, sacCode sac, gstRate FROM Charges
-      WHERE coalesce(chargeName, awbChargeName) LIKE ? AND coalesce(isActive, 1) = 1 LIMIT 30`,
+    `SELECT DISTINCT TOP 30 coalesce(chargeName, awbChargeName) name, sacCode sac, gstRate FROM Charges
+      WHERE coalesce(chargeName, awbChargeName) LIKE ? AND coalesce(isActive, 1) = 1`,
     [pattern],
   ).catch(() => []);
   const seen = new Set(gstCharges.map((charge) => String(charge.name).toUpperCase()));

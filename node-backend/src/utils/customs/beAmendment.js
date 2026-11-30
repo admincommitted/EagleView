@@ -24,6 +24,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../config/database.js';
 import { ImportJob, ImportInvoice, ImportItem, ImportContainer } from '../../models/index.js';
 import { unpackExtra } from '../db/extraFields.js';
+import { createIndexIfMissing, createTableIfMissing } from '../db/sqlServer.js';
 import * as numberSeries from '../common/numberSeries.js';
 import { buildBE_CACHI01 } from './IcegateJsonBuilder.js';
 import { BE_FLAT_TABLES, writeBeAmendFlat } from './beFlatFile.js';
@@ -74,32 +75,34 @@ const ICAFFE_NEXT_AMEND_NO = 3283;
 const AMEND_JOB_NO_DIGITS = 7;
 
 // ── table ───────────────────────────────────────────────────────────────────────────────────────────────────────
-const CREATE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS BeAmendments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    importJobId INTEGER NOT NULL, parentJobNo TEXT,
-    amendNo TEXT NOT NULL, amendDate TEXT NOT NULL, branchCode TEXT NOT NULL DEFAULT '', division TEXT NOT NULL DEFAULT '', fyCode TEXT NOT NULL DEFAULT '',
-    beNo TEXT, beDate TEXT, reqLetterNo TEXT, reqLetterDate TEXT, codes TEXT, reason TEXT,
-    status TEXT NOT NULL DEFAULT 'Draft', amendedJobId INTEGER,
-    icegateProfileId INTEGER, fileName TEXT, fileText TEXT, fileMadeAt TEXT, fileMadeBy TEXT, fileCodes TEXT,
-    signedFileB64 TEXT, signedAt TEXT, signer TEXT,
-    transferMode TEXT, submittedAt TEXT, submittedBy TEXT, mailTo TEXT, mailMessageId TEXT,
-    ackStatus TEXT, ackText TEXT, ackAt TEXT,
-    source TEXT DEFAULT 'EagleView', remarks TEXT,
-    createdBy TEXT, updatedBy TEXT, createdAt DATETIME, updatedAt DATETIME,
-    UNIQUE (branchCode, division, fyCode, amendNo))`;
+// the columns that are UNIQUE or indexed are sized (MS SQL cannot index NVARCHAR(MAX))
+const TABLE_COLUMNS_SQL = `
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    importJobId INT NOT NULL, parentJobNo NVARCHAR(MAX),
+    amendNo NVARCHAR(100) NOT NULL, amendDate NVARCHAR(40) NOT NULL, branchCode NVARCHAR(50) NOT NULL DEFAULT '', division NVARCHAR(50) NOT NULL DEFAULT '', fyCode NVARCHAR(20) NOT NULL DEFAULT '',
+    beNo NVARCHAR(100), beDate NVARCHAR(MAX), reqLetterNo NVARCHAR(MAX), reqLetterDate NVARCHAR(MAX), codes NVARCHAR(MAX), reason NVARCHAR(MAX),
+    status NVARCHAR(40) NOT NULL DEFAULT 'Draft', amendedJobId INT,
+    icegateProfileId INT, fileName NVARCHAR(MAX), fileText NVARCHAR(MAX), fileMadeAt NVARCHAR(MAX), fileMadeBy NVARCHAR(MAX), fileCodes NVARCHAR(MAX),
+    signedFileB64 NVARCHAR(MAX), signedAt NVARCHAR(MAX), signer NVARCHAR(MAX),
+    transferMode NVARCHAR(MAX), submittedAt NVARCHAR(MAX), submittedBy NVARCHAR(MAX), mailTo NVARCHAR(MAX), mailMessageId NVARCHAR(MAX),
+    ackStatus NVARCHAR(MAX), ackText NVARCHAR(MAX), ackAt NVARCHAR(MAX),
+    source NVARCHAR(MAX) DEFAULT 'EagleView', remarks NVARCHAR(MAX),
+    createdBy NVARCHAR(MAX), updatedBy NVARCHAR(MAX), createdAt NVARCHAR(40), updatedAt NVARCHAR(40),
+    UNIQUE (branchCode, division, fyCode, amendNo)`;
 
 // the timestamp form Sequelize reads back from SQLite
 const sequelizeTimestamp = () => new Date().toISOString().replace('T', ' ').replace('Z', ' +00:00');
 
 async function seedAmendmentNumberSeries() {
   await numberSeries.ensure();
-  const hasSeries = (await selectRows("SELECT 1 FROM NumberSeries WHERE docType = 'BE_AMEND' LIMIT 1")).length;
+  const hasSeries = (await selectRows("SELECT TOP (1) 1 AS found FROM NumberSeries WHERE docType = 'BE_AMEND'")).length;
   if (hasSeries) return;
   const stamp = sequelizeTimestamp();
   await execute(
-    `INSERT OR IGNORE INTO NumberSeries (docType, branchCode, division, fyCode, format, pad, nextNo, source, isActive, modifiedBy, createdAt, updatedAt)
+    `IF NOT EXISTS (SELECT 1 FROM NumberSeries WHERE docType = 'BE_AMEND' AND branchCode = 'DEL' AND division = 'AI' AND fyCode = ?)
+      INSERT INTO NumberSeries (docType, branchCode, division, fyCode, format, pad, nextNo, source, isActive, modifiedBy, createdAt, updatedAt)
       VALUES ('BE_AMEND', 'DEL', 'AI', ?, '{N}', 0, ${ICAFFE_NEXT_AMEND_NO}, 'iCAFFE Submit BE Amend: last no 3282 on 09-11-2026', 1, 'system', ?, ?)`,
-    [numberSeries.fyCodeOf(new Date().toISOString()), stamp, stamp],
+    [numberSeries.fyCodeOf(new Date().toISOString()), numberSeries.fyCodeOf(new Date().toISOString()), stamp, stamp],
   );
 }
 
@@ -108,10 +111,10 @@ const ensure = () =>
   (ready =
     ready ||
     (async () => {
-      await execute(CREATE_TABLE_SQL);
-      await execute('CREATE INDEX IF NOT EXISTS idx_beamend_job ON BeAmendments (importJobId)');
-      await execute('CREATE INDEX IF NOT EXISTS idx_beamend_status ON BeAmendments (status)');
-      await execute('CREATE INDEX IF NOT EXISTS idx_beamend_be ON BeAmendments (beNo)');
+      await createTableIfMissing('BeAmendments', TABLE_COLUMNS_SQL);
+      await createIndexIfMissing('idx_beamend_job', 'BeAmendments', 'importJobId');
+      await createIndexIfMissing('idx_beamend_status', 'BeAmendments', 'status');
+      await createIndexIfMissing('idx_beamend_be', 'BeAmendments', 'beNo');
       await seedAmendmentNumberSeries();
     })().catch((error) => {
       ready = null;
@@ -493,7 +496,7 @@ function suggestCodes(changes, base) {
 }
 
 const PREVIOUS_SENT_AMENDMENT_SQL = `SELECT amendedJobId FROM BeAmendments WHERE importJobId = ? AND id <> ? AND status IN ('Submitted', 'Accepted') AND amendedJobId IS NOT NULL
-      AND (amendDate < ? OR (amendDate = ? AND id < ?)) ORDER BY amendDate DESC, id DESC LIMIT 1`;
+      AND (amendDate < ? OR (amendDate = ? AND id < ?)) ORDER BY amendDate DESC, id DESC OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY`;
 
 // the BE as it stood before this amendment: the last amendment of the same BE that was sent, else what went to ICEGATE,
 // else the BE job itself

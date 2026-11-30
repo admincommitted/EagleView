@@ -68,13 +68,13 @@ let BOOKS = { key: '', at: 0, data: null };
 // billing (sales less credit notes, incl. GST) by ledger and month, since the start of last FY
 async function monthlyBilling(inDebtors, lastYearToday, lastFyStart) {
   const rows = await q(
-    `SELECT d.ledgerId lid, substr(v.date, 1, 7) m,
+    `SELECT d.ledgerId lid, LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7) m,
       sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE -d.amount END) amt,
       sum(CASE WHEN v.date <= ? THEN (CASE WHEN d.dc = 'Dr' THEN d.amount ELSE -d.amount END) ELSE 0 END) amtTo,
       count(DISTINCT CASE WHEN t.baseType = 'Sales' THEN v.id END) bills, max(CASE WHEN t.baseType = 'Sales' THEN v.date END) last
     FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
     WHERE t.baseType IN ('Sales', 'Credit Note') AND coalesce(v.status, '') <> 'Rejected' AND v.date >= ? AND ${inDebtors}
-    GROUP BY d.ledgerId, m`,
+    GROUP BY d.ledgerId, LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7)`,
     [lastYearToday, lastFyStart],
   );
   const byLedger = new Map();
@@ -128,8 +128,9 @@ async function debtorBalances(groups, inDebtors, todayDate) {
 function docketCounts(lastYearToday, lastFyStart) {
   const docketQuery = (withDeletedFilter) =>
     q(
-      `SELECT upper(trim(coalesce(marketingPerson, ''))) n, substr(docketDate, 1, 7) m, count(*) c, sum(CASE WHEN docketDate <= ? THEN 1 ELSE 0 END) cTo FROM Shipments
-      WHERE docketDate >= ? ${withDeletedFilter ? 'AND coalesce(isDeleted, 0) = 0' : ''} GROUP BY 1, 2`,
+      `SELECT upper(trim(coalesce(marketingPerson, ''))) n, SUBSTRING(docketDate, 1, 7) m, count(*) c, sum(CASE WHEN docketDate <= ? THEN 1 ELSE 0 END) cTo FROM Shipments
+      WHERE docketDate >= ? ${withDeletedFilter ? 'AND coalesce(isDeleted, 0) = 0' : ''}
+      GROUP BY upper(trim(coalesce(marketingPerson, ''))), SUBSTRING(docketDate, 1, 7)`,
       [lastYearToday, lastFyStart],
     );
   return selectWithFallback(

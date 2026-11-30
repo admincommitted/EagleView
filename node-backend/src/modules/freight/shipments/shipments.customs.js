@@ -176,7 +176,7 @@ async function syncCustomsStatus(shipmentId, side, job, user, transaction) {
   }
   const latest = (
     await selectRows(
-      "SELECT title FROM ShipmentEvents WHERE shipmentId = ? AND kind = 'status' ORDER BY eventDate DESC, id DESC LIMIT 1",
+      "SELECT TOP (1) title FROM ShipmentEvents WHERE shipmentId = ? AND kind = 'status' ORDER BY eventDate DESC, id DESC",
       [shipmentId],
       transaction,
     )
@@ -192,7 +192,7 @@ export async function docketOfJob(jobNo) {
   const number = String(jobNo || '').trim();
   if (!number || /^draft$/i.test(number)) return null;
   const rows = await selectRows(
-    "SELECT id, docketNo, division, stage, currentStatus FROM Shipments WHERE upper(trim(ediJobNo)) = upper(?) AND coalesce(stage, '') <> 'Cancelled' ORDER BY id LIMIT 1",
+    "SELECT TOP (1) id, docketNo, division, stage, currentStatus FROM Shipments WHERE upper(trim(ediJobNo)) = upper(?) AND coalesce(stage, '') <> 'Cancelled' ORDER BY id",
     [number],
   );
   return rows[0] || null;
@@ -288,7 +288,7 @@ export async function registerDocketFromJob(body, user) {
   await assertJobCanBeRegistered(side, job);
   const existing = (
     await selectRows(
-      "SELECT id, docketNo, division FROM Shipments WHERE upper(trim(ediJobNo)) = upper(?) AND coalesce(stage, '') <> 'Cancelled' LIMIT 1",
+      "SELECT TOP (1) id, docketNo, division FROM Shipments WHERE upper(trim(ediJobNo)) = upper(?) AND coalesce(stage, '') <> 'Cancelled'",
       [job.jobNo],
     )
   )[0];

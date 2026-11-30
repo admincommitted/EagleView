@@ -58,6 +58,9 @@ const monthKey = (isoDate) => String(isoDate).slice(0, 7);
 const monthLabel = (month) =>
   new Date(month + '-01T00:00:00Z').toLocaleString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 const idList = (ids) => [...ids].map(Number).filter(Number.isFinite).join(',') || '0';
+// 'YYYY-MM' of a voucher date (Vouchers.date is a DATE column)
+const MONTH_OF_VOUCHER = 'LEFT(CONVERT(NVARCHAR(30), v.date, 121), 7)';
+
 const sqlCodeList = (codes) => codes.map((code) => `'${String(code).replace(/[^A-Z0-9]/g, '')}'`).join(',');
 const signedLine = (line, amountKey = 'amount') =>
   line.dc === 'Dr' ? toNumber(line[amountKey]) : -toNumber(line[amountKey]);
@@ -448,8 +451,8 @@ async function unbilledDockets({ q, fy, asOn, billedFirst }) {
 /** Billing vs collection on the debtors' side (incl. GST), month by month. */
 async function collectionFigures({ q, VALID, fy, asOn, debtorList, months }) {
   const rows = await q(
-    `SELECT substr(v.date, 1, 7) m, t.baseType, d.dc, sum(d.amount) amt FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
-      JOIN AccountLedgers l ON l.id = d.ledgerId WHERE ${VALID} AND v.date >= ? AND v.date <= ? AND l.groupId IN (${debtorList}) AND t.baseType IN ('Sales', 'Credit Note', 'Debit Note', 'Receipt') GROUP BY 1, 2, 3`,
+    `SELECT ${MONTH_OF_VOUCHER} m, t.baseType, d.dc, sum(d.amount) amt FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
+      JOIN AccountLedgers l ON l.id = d.ledgerId WHERE ${VALID} AND v.date >= ? AND v.date <= ? AND l.groupId IN (${debtorList}) AND t.baseType IN ('Sales', 'Credit Note', 'Debit Note', 'Receipt') GROUP BY ${MONTH_OF_VOUCHER}, t.baseType, d.dc`,
     [fy.startDate, asOn],
   );
   const monthly = new Map(months.map((month) => [month.m, { m: month.m, billed: 0, collected: 0 }]));
@@ -505,8 +508,8 @@ async function lastYearFigures({ q, VALID, fy, asOn, plIds, classes }) {
   const from = shiftYear(fy.startDate, -1);
   const to = shiftYear(asOn, -1);
   const rows = await q(
-    `SELECT d.ledgerId, d.dc, sum(d.amount) amt, substr(v.date, 1, 7) m FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
-      WHERE ${VALID} AND v.date >= ? AND v.date <= ? AND d.ledgerId IN (${plIds}) GROUP BY 1, 2, 4`,
+    `SELECT d.ledgerId, d.dc, sum(d.amount) amt, ${MONTH_OF_VOUCHER} m FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
+      WHERE ${VALID} AND v.date >= ? AND v.date <= ? AND d.ledgerId IN (${plIds}) GROUP BY d.ledgerId, d.dc, ${MONTH_OF_VOUCHER}`,
     [from, to],
   );
   const totals = { income: 0, expense: 0, dInc: 0, dExp: 0 };
@@ -687,11 +690,11 @@ async function bankReconciliationStatus({ q, VALID, fy, asOn, ledgers, bankG, le
   const cut = addDays(asOn, -BANK_RECONCILE_GRACE_DAYS);
   const unreconciled = await q(
     `SELECT d.ledgerId, count(*) n, sum(d.amount) amt, min(v.date) oldest FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
-      WHERE ${VALID} AND v.date >= ? AND v.date <= ? AND d.ledgerId IN (${bankIds.join(',')}) AND (d.clearanceDate IS NULL OR d.clearanceDate = '') GROUP BY 1`,
+      WHERE ${VALID} AND v.date >= ? AND v.date <= ? AND d.ledgerId IN (${bankIds.join(',')}) AND d.clearanceDate IS NULL GROUP BY d.ledgerId`,
     [fy.startDate, cut],
   );
   const lastReconciled = await q(
-    `SELECT d.ledgerId, max(d.clearanceDate) last FROM VoucherDetails d WHERE d.ledgerId IN (${bankIds.join(',')}) AND coalesce(d.clearanceDate, '') <> '' GROUP BY 1`,
+    `SELECT d.ledgerId, max(d.clearanceDate) last FROM VoucherDetails d WHERE d.ledgerId IN (${bankIds.join(',')}) AND d.clearanceDate IS NOT NULL GROUP BY d.ledgerId`,
   );
   const lastByLedger = new Map(lastReconciled.map((row) => [row.ledgerId, String(row.last).slice(0, 10)]));
   const rows = unreconciled
@@ -737,7 +740,7 @@ async function branchFigures({ q, VALID, fy, asOn, plIds, classes, reimbursableI
     // __noScope: this comparison reads every branch the user may see, not only the one picked
     const rows = await sequelize.query(
       `SELECT ${branchOf} br, d.ledgerId, d.dc, sum(d.amount) amt FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
-        WHERE ${VALID} AND v.date >= ? AND v.date <= ? AND d.ledgerId IN (${plIds})${allowedFilter} GROUP BY 1, 2, 3`,
+        WHERE ${VALID} AND v.date >= ? AND v.date <= ? AND d.ledgerId IN (${plIds})${allowedFilter} GROUP BY ${branchOf}, d.ledgerId, d.dc`,
       { replacements: [fy.startDate, asOn], type: QueryTypes.SELECT, __noScope: true },
     );
     let companyBranches;
@@ -816,7 +819,7 @@ export async function buildManagementDashboard(args) {
   const plIds = idList(classes.keys());
   const lines = await q(
     `SELECT d.voucherId vid, d.ledgerId, d.dc, d.amount, v.date, upper(coalesce(v.division, '')) division, upper(trim(coalesce(v.jobNo, ''))) jobNo,
-      upper(coalesce(v.icaffeType, '') || ' ' || coalesce(t.name, '')) vtype, t.baseType
+      upper(CONCAT(coalesce(v.icaffeType, ''), ' ', coalesce(t.name, ''))) vtype, t.baseType
       FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
       WHERE ${VALID} AND v.date >= ? AND v.date <= ? AND d.ledgerId IN (${plIds})`,
     [fy.startDate, asOn],
@@ -852,7 +855,7 @@ export async function buildManagementDashboard(args) {
   );
   const billedJobs =
     await q(`SELECT upper(trim(v.jobNo)) j, min(v.date) first FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId
-      WHERE ${VALID} AND t.baseType = 'Sales' AND coalesce(v.jobNo, '') <> '' GROUP BY 1`);
+      WHERE ${VALID} AND t.baseType = 'Sales' AND coalesce(v.jobNo, '') <> '' GROUP BY upper(trim(v.jobNo))`);
   const billedFirst = new Map(billedJobs.map((row) => [row.j, row.first]));
   out.jobs = jobFigures(year, billedFirst, fy, ledgerById);
   out.dockets = await unbilledDockets({ q, fy, asOn, billedFirst });

@@ -18,7 +18,7 @@ const ImportInvoice = sequelize.define(
     insuranceRate: { type: DataTypes.TEXT, allowNull: true },
     miscChargesRate: { type: DataTypes.TEXT, allowNull: true },
     hssCurrency: { type: DataTypes.TEXT, allowNull: true },
-    importJobId: { type: DataTypes.TEXT, allowNull: true },
+    importJobId: { type: DataTypes.INTEGER, allowNull: true },
     authorizedEconomicOperatorCode: { type: DataTypes.TEXT, allowNull: true },
     lcDate: { type: DataTypes.TEXT, allowNull: true },
     miscCurrency: { type: DataTypes.TEXT, allowNull: true },

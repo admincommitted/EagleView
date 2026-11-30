@@ -180,15 +180,16 @@ export async function listEnquiries(salesViewer, query) {
   addListFilters(query, conditions, params);
   const limit = Math.min(Number(query.limit) || DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT);
   const rows = await q(
-    `SELECT e.id, e.enquiryNo, e.date, e.customerId, e.clientName, e.contactPerson, e.salesPersonId, sp.name salesPerson,
+    `SELECT TOP (?) e.id, e.enquiryNo, e.date, e.customerId, e.clientName, e.contactPerson, e.salesPersonId, sp.name salesPerson,
         e.branchCode, e.serviceType, e.origin, e.destination, e.commodity, e.pkgs, e.grossWt, e.chargeableWt, e.cbm, e.containers,
         e.quoteBy, e.priority, e.status, e.lostReason, e.receivedVia,
         (SELECT count(*) FROM Quotations z WHERE z.leadId = e.id) quotes,
-        (SELECT z.quoteNo || '|' || z.status || '|' || coalesce(z.totalSellInr, 0) || '|' || coalesce(z.marginPct, '') FROM Quotations z
-          WHERE z.leadId = e.id AND z.status <> 'SUPERSEDED' ORDER BY z.id DESC LIMIT 1) lastQuote
+        (SELECT TOP 1 CONCAT(z.quoteNo, '|', z.status, '|', coalesce(z.totalSellInr, 0), '|',
+            coalesce(CONVERT(NVARCHAR(50), z.marginPct, 3), '')) FROM Quotations z
+          WHERE z.leadId = e.id AND z.status <> 'SUPERSEDED' ORDER BY z.id DESC) lastQuote
       FROM Leads e LEFT JOIN SalesPersons sp ON sp.id = e.salesPersonId ${whereClause(conditions)}
-      ORDER BY e.date DESC, e.id DESC LIMIT ?`,
-    [...params, limit],
+      ORDER BY e.date DESC, e.id DESC`,
+    [limit, ...params],
   );
   const day = today();
   return { success: true, data: rows.map((row) => withLastQuote(row, day)) };

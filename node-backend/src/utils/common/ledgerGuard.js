@@ -13,6 +13,7 @@
 //     another party's ledger already has (two accounts of the same party - same party link - are allowed);
 //   - ledger create / change / delete / merge are written to AccLedgerAudit (who, when, before / after).
 import { QueryTypes } from 'sequelize';
+import { columnNames, createIndexIfMissing, createTableIfMissing } from '../db/sqlServer.js';
 import { sequelize } from '../../config/database.js';
 
 // __noScope: the top-bar branch scope is not applied to these reads
@@ -46,8 +47,7 @@ const CANDIDATES_RETURNED = 10;
 let hasActive = null;
 async function activeCol(transaction) {
   if (hasActive === null) {
-    const columns = await selectRows('PRAGMA table_info(AccountLedgers)', [], transaction);
-    hasActive = columns.some((column) => column.name === 'isActive');
+    hasActive = (await columnNames('AccountLedgers', transaction)).has('isActive');
   }
   return hasActive ? 'coalesce(isActive, 1) = 1' : '1 = 1';
 }
@@ -169,7 +169,7 @@ async function checkAllocations(allocs, lineLedgerIds, selfId, t) {
     if (!againstVoucherId) continue;
     if (selfId && againstVoucherId === Number(selfId)) throw badRequest('A voucher cannot be set off against itself');
     const billLine = await selectRows(
-      'SELECT 1 FROM VoucherDetails WHERE voucherId = ? AND ledgerId = ? LIMIT 1',
+      'SELECT TOP 1 1 AS found FROM VoucherDetails WHERE voucherId = ? AND ledgerId = ?',
       [againstVoucherId, ledgerId],
       t,
     );
@@ -232,8 +232,8 @@ async function checkLedgerMaster({ id, name, gstin, partyId }, t) {
   await checkGstinIsFree(id, gstin, partyId, previous, t);
 }
 
-const CREATE_AUDIT_TABLE = `CREATE TABLE IF NOT EXISTS AccLedgerAudit (id INTEGER PRIMARY KEY AUTOINCREMENT, ledgerId INTEGER, ledgerName TEXT, action TEXT, byUser TEXT,
-    beforeJson TEXT, afterJson TEXT, createdAt DATETIME)`;
+const AUDIT_TABLE_COLUMNS = `id INT IDENTITY(1,1) PRIMARY KEY, ledgerId INT, ledgerName NVARCHAR(MAX), action NVARCHAR(MAX), byUser NVARCHAR(MAX),
+    beforeJson NVARCHAR(MAX), afterJson NVARCHAR(MAX), createdAt NVARCHAR(40)`;
 
 let auditReady = null;
 function ensureAuditTable() {
@@ -241,8 +241,8 @@ function ensureAuditTable() {
     auditReady ||
     (async () => {
       try {
-        await execute(CREATE_AUDIT_TABLE);
-        await execute('CREATE INDEX IF NOT EXISTS idx_accledaudit_ledger ON AccLedgerAudit (ledgerId)');
+        await createTableIfMissing('AccLedgerAudit', AUDIT_TABLE_COLUMNS);
+        await createIndexIfMissing('idx_accledaudit_ledger', 'AccLedgerAudit', 'ledgerId');
       } catch (error) {
         auditReady = null;
         throw error;

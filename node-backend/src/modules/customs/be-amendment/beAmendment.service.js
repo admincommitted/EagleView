@@ -7,6 +7,7 @@ import * as beAmendment from '../../../utils/customs/beAmendment.js';
 import * as settingsStore from '../../../utils/common/settingsStore.js';
 import * as numberSeries from '../../../utils/common/numberSeries.js';
 import { sendMail } from '../../../utils/integrations/mailer.js';
+import { tableColumns } from '../../../utils/db/sqlServer.js';
 
 // a Rejected amendment can still be corrected (codes, reason, file, void)
 const OPEN_STATUSES = ['Draft', 'Ready', 'Rejected'];
@@ -165,8 +166,8 @@ export async function listAmendments(query) {
   const filter = registerFilter(query);
   const limit = Math.min(MAX_REGISTER_LIMIT, Math.max(1, Number(query.limit) || DEFAULT_REGISTER_LIMIT));
   const rows = await select(
-    `SELECT a.*, coalesce(j.nameOfImporter, j.autoField_4, '') importer, j.mawbNo mawbNo, j.hawbNo hawbNo FROM BeAmendments a LEFT JOIN ImportJobs j ON j.id = a.importJobId
-      ${filter.sql} ORDER BY a.amendDate DESC, a.id DESC LIMIT ${limit}`,
+    `SELECT TOP (${limit}) a.*, coalesce(j.nameOfImporter, j.autoField_4, '') importer, j.mawbNo mawbNo, j.hawbNo hawbNo FROM BeAmendments a LEFT JOIN ImportJobs j ON j.id = a.importJobId
+      ${filter.sql} ORDER BY a.amendDate DESC, a.id DESC`,
     filter.replacements,
   );
   const statusCounts = await select('SELECT status, count(*) n FROM BeAmendments GROUP BY status');
@@ -237,24 +238,23 @@ async function takeAmendmentNumber(parent, transaction) {
 // the same base the changes are read against, so a new amendment shows only its own changes
 async function lastSentAmendment(parentId, transaction) {
   const rows = await select(
-    `SELECT amendedJobId, amendNo FROM BeAmendments WHERE importJobId = ? AND status IN ('Submitted', 'Accepted') AND amendedJobId IS NOT NULL
-      AND amendedJobId IN (SELECT id FROM ImportJobs) ORDER BY amendDate DESC, id DESC LIMIT 1`,
+    `SELECT TOP (1) amendedJobId, amendNo FROM BeAmendments WHERE importJobId = ? AND status IN ('Submitted', 'Accepted') AND amendedJobId IS NOT NULL
+      AND amendedJobId IN (SELECT id FROM ImportJobs) ORDER BY amendDate DESC, id DESC`,
     [parentId],
     transaction,
   );
   return rows[0];
 }
 
-const lastInsertId = async (transaction) => (await select('SELECT last_insert_rowid() id', [], transaction))[0].id;
+// MS SQL: an INSERT ... OUTPUT INSERTED.id hands back the new row's id
+const insertedId = async (sql, replacements, transaction) => (await select(sql, replacements, transaction))[0].id;
 const copiedColumns = async (table, transaction) =>
-  (await select(`PRAGMA table_info(${table})`, [], transaction))
-    .map((column) => column.name)
-    .filter((name) => name !== 'id');
+  (await tableColumns(table, transaction)).map((column) => column.name).filter((name) => name !== 'id');
 
 async function insertAmendmentRow({ parent, number, newAmendment, body, by, at }, transaction) {
-  await execute(
+  return insertedId(
     `INSERT INTO BeAmendments (importJobId, parentJobNo, amendNo, amendDate, branchCode, division, fyCode, beNo, beDate, reqLetterNo, reqLetterDate, codes, reason, status, icegateProfileId, source, createdBy, updatedBy, createdAt, updatedAt)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      OUTPUT INSERTED.id VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       parent.id,
       parent.jobNo,
@@ -281,7 +281,6 @@ async function insertAmendmentRow({ parent, number, newAmendment, body, by, at }
     ],
     transaction,
   );
-  return lastInsertId(transaction);
 }
 
 // the amended job: a full copy of the BE job (header, invoices with items, containers), row for row in SQL so that
@@ -300,12 +299,11 @@ async function copyBeJob(
       {},
     ) || {};
 
-  await execute(
-    `INSERT INTO ImportJobs (${jobColumns.map(quoted).join(', ')}) SELECT ${jobColumns.map((column) => (column === 'jobNo' ? '?' : quoted(column))).join(', ')} FROM ImportJobs WHERE id = ?`,
+  const copyJobId = await insertedId(
+    `INSERT INTO ImportJobs (${jobColumns.map(quoted).join(', ')}) OUTPUT INSERTED.id SELECT ${jobColumns.map((column) => (column === 'jobNo' ? '?' : quoted(column))).join(', ')} FROM ImportJobs WHERE id = ?`,
     [copyJobNo, sourceJobId],
     transaction,
   );
-  const copyJobId = await lastInsertId(transaction);
   const copyValues = {
     jobNo: copyJobNo,
     jobDate: number.amendDate,
@@ -351,12 +349,11 @@ async function copyBeJob(
     [sourceJobId],
     transaction,
   )) {
-    await execute(
-      `INSERT INTO ImportInvoices (importJobId, ${invoiceCopyColumns.map(quoted).join(', ')}) SELECT ?, ${invoiceCopyColumns.map(quoted).join(', ')} FROM ImportInvoices WHERE id = ?`,
+    const copyInvoiceId = await insertedId(
+      `INSERT INTO ImportInvoices (importJobId, ${invoiceCopyColumns.map(quoted).join(', ')}) OUTPUT INSERTED.id SELECT ?, ${invoiceCopyColumns.map(quoted).join(', ')} FROM ImportInvoices WHERE id = ?`,
       [copyJobId, invoice.id],
       transaction,
     );
-    const copyInvoiceId = await lastInsertId(transaction);
     await execute(
       `INSERT INTO ImportItems (importInvoiceId, ${itemCopyColumns.map(quoted).join(', ')}) SELECT ?, ${itemCopyColumns.map(quoted).join(', ')} FROM ImportItems WHERE importInvoiceId = ? ORDER BY id`,
       [copyInvoiceId, invoice.id],

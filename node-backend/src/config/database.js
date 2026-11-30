@@ -1,40 +1,72 @@
-import { DataTypes, Op, Sequelize } from 'sequelize';
+import { DataTypes, Op, QueryTypes, Sequelize } from 'sequelize';
 import { env } from './env.js';
 
-const POOL = { max: 5, min: 0, acquire: 30000, idle: 10000 };
+// MS SQL Server (node-backend/.env: DB_HOST, DB_NAME, DB_USER, DB_PASSWORD, DB_ENCRYPT, DB_INSTANCE_NAME).
+// Several users work at once, so the pool keeps more connections than the old single-file SQLite one did.
+const POOL = { max: 15, min: 0, acquire: 60000, idle: 10000 };
+// the account reports add up the whole voucher history: give them longer than tedious' 15 s default
+const REQUEST_TIMEOUT_MS = 120000;
 
-// WAL lets readers work while one writer writes; the rest trades a little safety on power loss for speed
-const SQLITE_PRAGMAS = [
-  'PRAGMA foreign_keys = ON;',
-  'PRAGMA journal_mode = WAL;',
-  'PRAGMA synchronous = NORMAL;',
-  'PRAGMA cache_size = -64000;',
-  'PRAGMA temp_store = MEMORY;',
-  'PRAGMA mmap_size = 30000000000;',
-];
+const { name, user, password, host, encrypt, instanceName, port } = env.database;
 
-const createMssqlConnection = ({ name, user, password, host, encrypt, instanceName }) =>
-  new Sequelize(name, user, password, {
-    host,
-    dialect: 'mssql',
-    logging: false,
-    dialectOptions: { options: { encrypt, trustServerCertificate: true, instanceName } },
-    pool: POOL,
-  });
+export const sequelize = new Sequelize(name, user, password, {
+  host,
+  port: instanceName ? undefined : port,
+  dialect: 'mssql',
+  logging: false,
+  dialectOptions: {
+    options: { encrypt, trustServerCertificate: true, instanceName, requestTimeout: REQUEST_TIMEOUT_MS },
+  },
+  pool: POOL,
+});
 
-const createSqliteConnection = ({ storage }) =>
-  new Sequelize({ dialect: 'sqlite', storage, logging: false, pool: POOL });
+// The code was written for SQLite, where a raw SELECT gave every date back as the text that was stored:
+// '2026-11-30' for a date-only column and '2026-11-30 10:20:30.123 +00:00' for a date-time one (Sequelize's format).
+// MS SQL gives JavaScript Date objects instead, so raw SELECT rows are turned back into that same text here
+// (and true / false of a BIT column back into 1 / 0).
+// (Model reads - findAll / findOne - are left alone: Sequelize itself turns their dates into the right values.)
+const twoDigits = (number) => String(number).padStart(2, '0');
 
-export const sequelize =
-  env.database.dialect === 'mssql' ? createMssqlConnection(env.database) : createSqliteConnection(env.database);
+function sqliteDateText(date) {
+  if (Number.isNaN(date.getTime())) return null;
+  const day = `${date.getUTCFullYear()}-${twoDigits(date.getUTCMonth() + 1)}-${twoDigits(date.getUTCDate())}`;
+  const isMidnight =
+    date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0;
+  if (isMidnight) return day;
+  const time = `${twoDigits(date.getUTCHours())}:${twoDigits(date.getUTCMinutes())}:${twoDigits(date.getUTCSeconds())}`;
+  return `${day} ${time}.${String(date.getUTCMilliseconds()).padStart(3, '0')} +00:00`;
+}
 
-const isSqlite = env.database.dialect === 'sqlite';
+// a BIT column comes back as true / false; SQLite gave 1 / 0, and the code compares with 1 / 0
+function datesAsText(rows) {
+  if (!Array.isArray(rows)) return rows;
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    for (const key of Object.keys(row)) {
+      const value = row[key];
+      if (value instanceof Date) row[key] = sqliteDateText(value);
+      else if (value === true) row[key] = 1;
+      else if (value === false) row[key] = 0;
+    }
+  }
+  return rows;
+}
 
-/** Runs the SQLite speed settings once the connection is open (nothing to do on MS SQL). */
+const originalQuery = sequelize.query.bind(sequelize);
+sequelize.query = async function queryWithTextDates(sql, options) {
+  const result = await originalQuery(sql, options);
+  if (!options || options.model) return result;
+  if (options.type === QueryTypes.SELECT) return datesAsText(result);
+  if (options.type === undefined || options.type === QueryTypes.RAW) {
+    if (Array.isArray(result) && Array.isArray(result[0])) datesAsText(result[0]);
+  }
+  return result;
+};
+
+/** Nothing to tune on MS SQL at startup (SQLite needed its PRAGMAs here). Kept so the startup order stays the same. */
 export async function applyDatabaseSettings() {
-  if (!isSqlite) return;
-  for (const pragma of SQLITE_PRAGMAS) await sequelize.query(pragma);
-  console.log('SQLite Optimized: WAL, Normal Sync, 64MB Cache, Memory Temp, MMAP active.');
+  await sequelize.authenticate();
+  console.log(`MS SQL connected: ${host}${instanceName ? '\\' + instanceName : ''} / ${name}`);
 }
 
 export { DataTypes, Op };

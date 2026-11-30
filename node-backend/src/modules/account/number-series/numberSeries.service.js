@@ -101,7 +101,8 @@ async function insertSeries(series, userName) {
       ],
     );
   } catch (error) {
-    if (/UNIQUE/.test(error.message)) {
+    // MS SQL: Sequelize answers a duplicate key as a SequelizeUniqueConstraintError ('Validation error')
+    if (error.name === 'SequelizeUniqueConstraintError' || /UNIQUE/.test(error.message)) {
       throw new ConflictError(DUPLICATE_SERIES_MESSAGE, { body: { error: DUPLICATE_SERIES_MESSAGE } });
     }
     throw error;
@@ -122,7 +123,7 @@ async function checkNextNumberIsFree(series) {
   const number = numberSeries.render(series, series.nextNo, sampleDate, series.division || SAMPLE_DIVISION);
   const doc = numberSeries.DOCS[series.docType];
   if (!doc) return;
-  const used = await selectRows(`SELECT 1 FROM ${doc.table} WHERE ${doc.col} = ? LIMIT 1`, [number]).catch(() => []);
+  const used = await selectRows(`SELECT TOP 1 1 AS found FROM ${doc.table} WHERE ${doc.col} = ?`, [number]).catch(() => []);
   if (used.length) throw badRequest(number + ' is already used - give a higher next number');
 }
 

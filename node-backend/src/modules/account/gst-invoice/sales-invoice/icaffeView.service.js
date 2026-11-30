@@ -44,7 +44,7 @@ async function fillAddress(invoice, gstin) {
   const gstinBranch =
     !partyBranch && gstin
       ? await firstRow(
-          'SELECT address1, address2, city, state, pinCode, country FROM PartyBranches WHERE upper(trim(gstin)) = ? OR upper(trim(regNo)) = ? ORDER BY id LIMIT 1',
+          'SELECT TOP 1 address1, address2, city, state, pinCode, country FROM PartyBranches WHERE upper(trim(gstin)) = ? OR upper(trim(regNo)) = ? ORDER BY id',
           [gstin, gstin],
         )
       : null;

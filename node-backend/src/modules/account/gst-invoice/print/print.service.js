@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import QRCode from 'qrcode';
 import { ASSETS_DIR } from '../../../../config/env.js';
+import { tableExists } from '../../../../utils/db/sqlServer.js';
 import { invoiceNotFound, parseJsonList, selectRows, toNumber } from '../shared/invoiceDb.js';
 import { GST_STATES } from '../shared/invoiceKinds.js';
 import { COMPANY_NAME } from '../shared/ourCompany.js';
@@ -148,8 +149,8 @@ async function companyHead() {
   // never the e-invoice user / password columns
   const profile =
     (await firstRow(
-      `SELECT companyName, legalName, address1, address2, city, state, pincode, country, gstin, pan, cin, phone, email, website, logoDataUrl,
-      lutNo, tagline, fax, registeredOffice, invoiceNotes FROM CompanyProfile ORDER BY id LIMIT 1`,
+      `SELECT TOP 1 companyName, legalName, address1, address2, city, state, pincode, country, gstin, pan, cin, phone, email, website, logoDataUrl,
+      lutNo, tagline, fax, registeredOffice, invoiceNotes FROM CompanyProfile ORDER BY id`,
     )) || {};
   const defaults = HEAD_DEFAULT;
   return {
@@ -225,7 +226,7 @@ async function partyOfInvoice(invoice) {
   const gstinBranch =
     !partyBranch && gstin
       ? await firstRow(
-          'SELECT address1, address2, city, state, pinCode, country FROM PartyBranches WHERE upper(trim(gstin)) = ? OR upper(trim(regNo)) = ? ORDER BY id LIMIT 1',
+          'SELECT TOP 1 address1, address2, city, state, pinCode, country FROM PartyBranches WHERE upper(trim(gstin)) = ? OR upper(trim(regNo)) = ? ORDER BY id',
           [gstin.toUpperCase(), gstin.toUpperCase()],
         )
       : null;
@@ -296,7 +297,7 @@ async function docketsOfInvoice(invoice, lines) {
   const left = docketNos.filter((docketNo) => !dockets[docketNo]);
   if (
     !left.length ||
-    !(await selectRows("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'IcaffeDockets'")).length
+    !(await tableExists('IcaffeDockets'))
   ) {
     return dockets;
   }
@@ -325,7 +326,7 @@ export async function printData(id) {
   const head = await companyHead();
   const branch =
     (await firstRow(
-      'SELECT branchCode, branchName, address, gstin, stateCode, phone, email FROM CompanyBranches WHERE branchCode = ? OR icaffeCode = ? LIMIT 1',
+      'SELECT TOP 1 branchCode, branchName, address, gstin, stateCode, phone, email FROM CompanyBranches WHERE branchCode = ? OR icaffeCode = ?',
       [invoice.branchCode || '', invoice.branchCode || ''],
     )) || null;
   applyBillingBranch(head, branch);

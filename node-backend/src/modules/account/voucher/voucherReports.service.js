@@ -381,13 +381,13 @@ async function cashVouchers(cashLedgerIds, from, to) {
     (
       await select(
         `SELECT sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE -d.amount END) m FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
-      WHERE d.ledgerId IN (${cashIdList}) AND substr(v.date, 1, 10) < ?`,
+      WHERE d.ledgerId IN (${cashIdList}) AND LEFT(CONVERT(NVARCHAR(30), v.date, 121), 10) < ?`,
         [from],
       )
     )[0] || {};
   const lines = await select(
     `SELECT d.voucherId, d.ledgerId, d.dc, d.amount, v.date FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
-      WHERE substr(v.date, 1, 10) >= ? AND substr(v.date, 1, 10) <= ?
+      WHERE LEFT(CONVERT(NVARCHAR(30), v.date, 121), 10) >= ? AND LEFT(CONVERT(NVARCHAR(30), v.date, 121), 10) <= ?
       AND d.voucherId IN (SELECT voucherId FROM VoucherDetails WHERE ledgerId IN (${cashIdList}))
       ORDER BY v.date, v.id, d.id`,
     [from, to],

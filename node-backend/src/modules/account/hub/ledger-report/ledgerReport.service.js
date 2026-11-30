@@ -53,7 +53,7 @@ async function openingBalance(ledger, from) {
 const ledgerEntries = (ledgerId, from, to) =>
   selectRows(
     `SELECT v.id, v.date, v.voucherNumber, v.refNo, v.jobNo, v.narration, v.status, t.name typeName, t.baseType, d.dc, d.amount, d.remarks, d.currency, d.amountFcy,
-        (SELECT group_concat(l2.name, char(31)) FROM VoucherDetails d2 JOIN AccountLedgers l2 ON l2.id = d2.ledgerId WHERE d2.voucherId = v.id AND d2.ledgerId <> d.ledgerId AND d2.dc <> d.dc) contra
+        (SELECT STRING_AGG(CAST(l2.name AS NVARCHAR(MAX)), CHAR(31)) FROM VoucherDetails d2 JOIN AccountLedgers l2 ON l2.id = d2.ledgerId WHERE d2.voucherId = v.id AND d2.ledgerId <> d.ledgerId AND d2.dc <> d.dc) contra
         FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
         WHERE ${VALID_VOUCHER} AND d.ledgerId = ? AND v.date >= ? AND v.date <= ? ORDER BY v.date, v.id, d.id`,
     [ledgerId, from, to],

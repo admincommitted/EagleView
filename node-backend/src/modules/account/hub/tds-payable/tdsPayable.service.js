@@ -26,8 +26,8 @@ async function tdsLedgerLines(from, to) {
   try {
     return await selectRows(
       `SELECT ${TDS_LINE_COLUMNS},
-      (SELECT l2.name FROM VoucherDetails d2 JOIN AccountLedgers l2 ON l2.id = d2.ledgerId WHERE d2.voucherId = v.id AND lower(l2.name) NOT LIKE '%tds%' AND d2.dc = 'Cr' ORDER BY d2.amount DESC LIMIT 1) party,
-      (SELECT n.section FROM VoucherDetails d3 JOIN AccountLedgers l3 ON l3.id = d3.ledgerId JOIN TdsNatures n ON n.id = l3.tdsNatureId WHERE d3.voucherId = v.id LIMIT 1) partySection
+      (SELECT TOP 1 l2.name FROM VoucherDetails d2 JOIN AccountLedgers l2 ON l2.id = d2.ledgerId WHERE d2.voucherId = v.id AND lower(l2.name) NOT LIKE '%tds%' AND d2.dc = 'Cr' ORDER BY d2.amount DESC) party,
+      (SELECT TOP 1 n.section FROM VoucherDetails d3 JOIN AccountLedgers l3 ON l3.id = d3.ledgerId JOIN TdsNatures n ON n.id = l3.tdsNatureId WHERE d3.voucherId = v.id) partySection
       ${TDS_LINE_JOINS}
       WHERE ${VALID_VOUCHER} AND lower(l.name) LIKE '%tds%' AND lower(l.name) NOT LIKE '%receivable%' AND v.date >= ? AND v.date <= ? ORDER BY v.date`,
       [from, to],
@@ -145,7 +145,10 @@ export async function tdsPayableSummary(requestedYearId) {
 
 /** The TDS lines of one month (YYYY-MM), of one section when given. */
 export async function tdsMonthDetail(month, section) {
-  const lines = await tdsLines(month + '-01', month + '-31');
+  // the month's real last day: MS SQL refuses a date like 2026-11-31 (SQLite compared it as text)
+  const [year, monthNo] = String(month).split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, monthNo, 0)).toISOString().slice(0, 10);
+  const lines = await tdsLines(month + '-01', lastDay);
   return lines.filter((line) => !section || line.section === String(section).toUpperCase());
 }
 

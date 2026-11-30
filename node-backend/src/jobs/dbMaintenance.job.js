@@ -7,7 +7,7 @@ async function runDbMaintenance() {
   await optimizeDb();
 }
 
-/** Folds the SQLite WAL file back into database.sqlite and refreshes its query statistics, every 6 hours. */
+/** Database upkeep every 6 hours (on MS SQL both steps are no-ops: the server manages its log and statistics itself). */
 export function startDbMaintenanceJob() {
   setInterval(runDbMaintenance, DB_MAINTENANCE_INTERVAL_MS).unref();
 }

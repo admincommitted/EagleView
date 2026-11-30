@@ -18,9 +18,9 @@ export async function listApprovals(state) {
   const rules = await selectRows('SELECT * FROM AccApprovalRules WHERE coalesce(isActive, 1) = 1 ORDER BY level');
   const pending = state === 'pending';
   const vouchers =
-    await selectRows(`SELECT v.id, v.voucherNumber, v.date, v.totalAmount, v.status, v.narration, v.refNo, v.jobNo, v.branchCode, v.createdByName, v.rejectionReason, v.updatedAt, t.name typeName, t.baseType,
-        (SELECT group_concat(l.name || '~' || d.dc || '~' || d.amount, '|') FROM VoucherDetails d JOIN AccountLedgers l ON l.id = d.ledgerId WHERE d.voucherId = v.id) accounts
-        FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId WHERE ${pending ? WAITING_CONDITION : DECIDED_CONDITION} ORDER BY ${pending ? 'v.date, v.id' : 'v.updatedAt DESC'} LIMIT ${MAX_LISTED}`);
+    await selectRows(`SELECT TOP (${MAX_LISTED}) v.id, v.voucherNumber, v.date, v.totalAmount, v.status, v.narration, v.refNo, v.jobNo, v.branchCode, v.createdByName, v.rejectionReason, v.updatedAt, t.name typeName, t.baseType,
+        (SELECT STRING_AGG(CAST(CONCAT(l.name, '~', d.dc, '~', d.amount) AS NVARCHAR(MAX)), '|') FROM VoucherDetails d JOIN AccountLedgers l ON l.id = d.ledgerId WHERE d.voucherId = v.id) accounts
+        FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId WHERE ${pending ? WAITING_CONDITION : DECIDED_CONDITION} ORDER BY ${pending ? 'v.date, v.id' : 'v.updatedAt DESC'}`);
   const today = todayIso();
   return {
     rules,

@@ -1,29 +1,25 @@
-import path from 'node:path';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
-import { Worker } from 'node:worker_threads';
 import { Op, QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { BadRequestError, NotFoundError } from '../../../core/http/index.js';
 import { Party, PartyADCode, PartyBranch, PartyDrawbackAccount } from '../../../models/index.js';
+import { columnNames } from '../../../utils/db/sqlServer.js';
 
 /*
  * The Party master holds ~28,000 parties with ~42,000 addresses. The full list (GET /api/masters/parties, loaded by the
- * job screens) is built once, kept in memory and sent gzip-compressed. It is read on its own read-only SQLite
- * connection in a worker thread (WAL: writes go on meanwhile); several GETs share one build; after a party write the
- * cache is rebuilt in the background, and a generation counter drops a build that started before that write.
+ * job screens) is built once, kept in memory and sent gzip-compressed. It is read with plain SQL through Sequelize;
+ * several GETs share one build; after a party write the cache is rebuilt in the background, and a generation counter
+ * drops a build that started before that write.
  */
 const PARTY_CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_REBUILD_DELAY_MS = 1500;
 const GZIP_OPTIONS = { level: 6 };
-const WORKER_HEAP_LIMIT_MB = 2048;
-const SQLITE_BUSY_TIMEOUT_MS = 15000;
 const PARTIES_PER_SLICE = 2000;
 const SEARCH_RESULT_LIMIT = 20;
 const FIND_DEFAULT_LIMIT = 50;
 const FIND_MAX_LIMIT = 200;
-const PARTY_LIST_WORKER = path.join(import.meta.dirname, '..', '..', '..', 'utils', 'db', 'partyListWorker.js');
 
 const PARTY_TABLES = {
   Parties: Party,
@@ -54,7 +50,7 @@ const FIND_TYPE_FLAGS = {
   BANK: 'isBank',
 };
 
-// names starting with punctuation sort by their first letter
+// names starting with punctuation sort by their first letter (LTRIM with a character list: SQL Server 2022 and later)
 const FIND_NAME_SORT = "ltrim(p.name, '#\"''([{.|&\\,%*-_/ ')";
 
 const gzipAsync = promisify(zlib.gzip);
@@ -93,15 +89,11 @@ export function clearPartyCache() {
 /** Parties.searchOnly marks the bulk-loaded iCAFFE consignees (~1.2 lakh) that stay out of the full list. */
 async function hasSearchOnlyColumn() {
   if (searchOnlyColumnFound) return true;
-  let rows;
   try {
-    rows = await sequelize.query("SELECT 1 FROM pragma_table_info('Parties') WHERE name = 'searchOnly'", {
-      type: QueryTypes.SELECT,
-    });
+    searchOnlyColumnFound = (await columnNames('Parties')).has('searchOnly');
   } catch {
-    rows = [];
+    searchOnlyColumnFound = false;
   }
-  searchOnlyColumnFound = rows.length > 0;
   return searchOnlyColumnFound;
 }
 
@@ -115,79 +107,13 @@ function columnKindsOf(Model) {
   return kinds;
 }
 
-const isSqliteFile = () => sequelize.getDialect() === 'sqlite' && Boolean(sequelize.options.storage);
+/** The big list SELECTs, run together through Sequelize. */
+const readTables = (sqls) => Promise.all(sqls.map((sql) => sequelize.query(sql, { type: QueryTypes.SELECT })));
 
-function buildPartyListInWorker(searchOnly) {
-  const spec = {};
-  for (const [table, Model] of Object.entries(PARTY_TABLES)) spec[table] = columnKindsOf(Model);
-
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(PARTY_LIST_WORKER, {
-      workerData: { storage: sequelize.options.storage, so: searchOnly, spec },
-      resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_LIMIT_MB },
-    });
-    let settled = false;
-    worker.once('message', (message) => {
-      settled = true;
-      if (message.error) return reject(new Error(message.error));
-      return resolve({
-        json: Buffer.from(message.json),
-        cjson: Buffer.from(message.compact),
-        gz: Buffer.from(message.gz),
-        cgz: Buffer.from(message.cgz),
-      });
-    });
-    worker.once('error', (error) => {
-      if (settled) return;
-      settled = true;
-      reject(error);
-    });
-    worker.once('exit', (code) => {
-      if (settled) return;
-      settled = true;
-      reject(new Error(`worker stopped (${code})`));
-    });
-  });
-}
-
-/** The whole list built in a worker thread (SQLite only; other databases build it here). */
-async function buildPartyListOffThread() {
-  if (!isSqliteFile()) throw new Error('not SQLite');
-  return buildPartyListInWorker(await hasSearchOnlyColumn());
-}
-
-const allRows = (db, sql) =>
-  new Promise((resolve, reject) => {
-    db.all(sql, (error, rows) => (error ? reject(error) : resolve(rows)));
-  });
-
-/** The big list SELECTs on their own read-only connection (SQLite), so they do not hold up writes and other reads. */
-async function readTablesOnOwnConnection(sqls) {
-  const readViaSequelize = () => Promise.all(sqls.map((sql) => sequelize.query(sql, { type: QueryTypes.SELECT })));
-  if (!isSqliteFile()) return readViaSequelize();
-  let sqlite3;
-  try {
-    sqlite3 = (await import('sqlite3')).default;
-  } catch {
-    return readViaSequelize();
-  }
-  return new Promise((resolve) => {
-    const db = new sqlite3.Database(sequelize.options.storage, sqlite3.OPEN_READONLY, async (openError) => {
-      if (openError) return resolve(readViaSequelize());
-      db.configure('busyTimeout', SQLITE_BUSY_TIMEOUT_MS);
-      try {
-        const results = await Promise.all(sqls.map((sql) => allRows(db, sql)));
-        db.close();
-        return resolve(results);
-      } catch {
-        db.close();
-        return resolve(readViaSequelize());
-      }
-    });
-  });
-}
-
-/** Turns raw SQLite values into what Sequelize answers: 0/1 -> booleans, date texts -> ISO strings. */
+/**
+ * Turns raw values into what Sequelize answers: 0/1 -> booleans, date texts -> ISO strings (raw MS SQL rows come back
+ * like SQLite's - BIT as 1/0, dates as text - see config/database.js).
+ */
 function rowFixerFor(Model) {
   const { bools, dates } = columnKindsOf(Model);
   return (row) => {
@@ -246,7 +172,7 @@ async function buildPartyJson() {
   const childFilter = searchOnly ? ' WHERE partyId IN (SELECT id FROM Parties WHERE coalesce(searchOnly, 0) = 0)' : '';
   const selectAll = (table) => `SELECT * FROM ${table}${table === 'Parties' ? partyFilter : childFilter}`;
 
-  const [parties, branches, adCodes, drawbackAccounts] = await readTablesOnOwnConnection(
+  const [parties, branches, adCodes, drawbackAccounts] = await readTables(
     Object.keys(PARTY_TABLES).map(selectAll),
   );
   const branchesByParty = groupByParty(branches, rowFixerFor(PartyBranch));
@@ -265,14 +191,9 @@ async function buildPartyJson() {
 }
 
 async function buildPartyListCache() {
-  try {
-    return await buildPartyListOffThread();
-  } catch (error) {
-    console.warn('[parties] worker build failed, building here:', error.message);
-    const built = await buildPartyJson();
-    const [gz, cgz] = await Promise.all([gzipAsync(built.json, GZIP_OPTIONS), gzipAsync(built.compact, GZIP_OPTIONS)]);
-    return { json: built.json, gz, cjson: built.compact, cgz };
-  }
+  const built = await buildPartyJson();
+  const [gz, cgz] = await Promise.all([gzipAsync(built.json, GZIP_OPTIONS), gzipAsync(built.compact, GZIP_OPTIONS)]);
+  return { json: built.json, gz, cjson: built.compact, cgz };
 }
 
 async function startPartyBuild() {
@@ -337,11 +258,11 @@ export async function findParties({ q, type, limit }) {
   }
   const searchOnlyColumn = searchOnly ? 'coalesce(p.searchOnly, 0)' : '0';
   const sql =
-    `SELECT p.id, p.code, p.name, p.partyType, p.city, p.countryCode, ${searchOnlyColumn} searchOnly FROM Parties p` +
+    `SELECT TOP (?) p.id, p.code, p.name, p.partyType, p.city, p.countryCode, ${searchOnlyColumn} searchOnly FROM Parties p` +
     (conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '') +
-    ` ORDER BY CASE WHEN p.name LIKE ? THEN 0 ELSE 1 END, ${FIND_NAME_SORT} LIMIT ?`;
+    ` ORDER BY CASE WHEN p.name LIKE ? THEN 0 ELSE 1 END, ${FIND_NAME_SORT}`;
   return sequelize.query(sql, {
-    replacements: [...replacements, `${text}%`, findLimitOf(limit)],
+    replacements: [findLimitOf(limit), ...replacements, `${text}%`],
     type: QueryTypes.SELECT,
   });
 }

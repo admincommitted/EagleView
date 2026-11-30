@@ -1,5 +1,6 @@
 import { BadRequestError, ConflictError, ForbiddenError } from '../../../../core/http/index.js';
 import { q, x, today, clean, upper, numOrNull, EMAIL_RE } from '../../../../utils/common/salesHub.js';
+import { columnNames } from '../../../../utils/db/sqlServer.js';
 import { sendMail } from '../../../../utils/integrations/mailer.js';
 import { htmlToPdf } from '../../../account/gst-invoice/gstInvoice.service.js';
 import { addDays, inTransaction, queryOrEmpty } from '../../shared/salesHelpers.js';
@@ -133,12 +134,12 @@ export async function listQuotations(salesViewer, query) {
   addListFilters(query, conditions, params, day);
   const limit = Math.min(Number(query.limit) || DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT);
   const rows = await q(
-    `SELECT e.id, e.quoteNo, e.revision, e.date, e.validUntil, e.leadId, l.enquiryNo, e.customerId, e.clientName,
+    `SELECT TOP (?) e.id, e.quoteNo, e.revision, e.date, e.validUntil, e.leadId, l.enquiryNo, e.customerId, e.clientName,
         e.salesPersonId, sp.name salesPerson, e.serviceType, e.origin, e.destination, e.commodity, e.status, e.totalSellInr, e.totalBuyInr,
         e.marginInr, e.marginPct, e.sentAt, e.sentTo, e.docketNo, e.rejectReason
       FROM Quotations e LEFT JOIN Leads l ON l.id = e.leadId LEFT JOIN SalesPersons sp ON sp.id = e.salesPersonId ${whereClause(conditions)}
-      ORDER BY e.date DESC, e.id DESC LIMIT ?`,
-    [...params, limit],
+      ORDER BY e.date DESC, e.id DESC`,
+    [limit, ...params],
   );
   const data = rows.map((row) => ({
     ...row,
@@ -151,8 +152,8 @@ export async function listQuotations(salesViewer, query) {
 // the branch that quotes (its address / GSTIN go on the print when it has them)
 async function quotingBranch(branchCode) {
   const [branch] = await queryOrEmpty(
-    `SELECT branchCode, branchName, address, gstin, phone, email FROM CompanyBranches
-      WHERE upper(branchCode) = upper(?) OR (? IS NULL AND isDefault = 1) ORDER BY isDefault DESC LIMIT 1`,
+    `SELECT TOP 1 branchCode, branchName, address, gstin, phone, email FROM CompanyBranches
+      WHERE upper(branchCode) = upper(?) OR (? IS NULL AND isDefault = 1) ORDER BY isDefault DESC`,
     [branchCode || '', branchCode || null],
   );
   return branch || null;
@@ -270,9 +271,7 @@ export async function updateQuotation(salesViewer, quotationId, body) {
 }
 
 async function copiedColumns(table, excluded, transaction) {
-  return (await q(`PRAGMA table_info(${table})`, [], transaction))
-    .map((column) => column.name)
-    .filter((column) => !excluded.includes(column));
+  return [...(await columnNames(table, transaction))].filter((column) => !excluded.includes(column));
 }
 
 async function insertRevision(original, quoteNo, revision, rootNo, salesViewer, transaction) {
@@ -595,10 +594,10 @@ export async function quotationsToCopy(salesViewer, query) {
   await ensureDealTables();
   const { w: conditions, p: params } = dealWhere(salesViewer, 'e');
   const rows = await q(
-    `SELECT e.id, e.quoteNo, e.date, e.clientName, e.serviceType, e.origin, e.destination, e.status, e.totalSellInr,
+    `SELECT TOP ${COPY_CANDIDATES_LIMIT} e.id, e.quoteNo, e.date, e.clientName, e.serviceType, e.origin, e.destination, e.status, e.totalSellInr,
         (CASE WHEN e.customerId = ? THEN 2 ELSE 0 END) + (CASE WHEN e.serviceType = ? THEN 1 ELSE 0 END)
           + (CASE WHEN e.origin = ? AND e.destination = ? THEN 1 ELSE 0 END) score
-      FROM Quotations e ${whereClause(conditions)} ORDER BY score DESC, e.id DESC LIMIT ${COPY_CANDIDATES_LIMIT}`,
+      FROM Quotations e ${whereClause(conditions)} ORDER BY score DESC, e.id DESC`,
     [
       numOrNull(query.customerId) || 0,
       upper(query.service) || '',

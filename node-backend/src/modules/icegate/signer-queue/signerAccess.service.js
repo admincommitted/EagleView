@@ -40,10 +40,10 @@ export async function divisionAccess(user) {
 }
 
 const DIVISION_LOOKUPS = [
-  { division: 'Import', sql: 'SELECT 1 FROM ImportJobs WHERE extendedData LIKE ? LIMIT 1' },
-  { division: 'Import', sql: 'SELECT 1 FROM ImportItems WHERE extendedData LIKE ? LIMIT 1' },
-  { division: 'Export', sql: 'SELECT 1 FROM ExportJobs WHERE eSanchitList LIKE ? LIMIT 1' },
-  { division: 'Export', sql: 'SELECT 1 FROM ExportItems WHERE eSanchitList LIKE ? LIMIT 1' },
+  { division: 'Import', sql: 'SELECT TOP (1) 1 AS found FROM ImportJobs WHERE extendedData LIKE ?' },
+  { division: 'Import', sql: 'SELECT TOP (1) 1 AS found FROM ImportItems WHERE extendedData LIKE ?' },
+  { division: 'Export', sql: 'SELECT TOP (1) 1 AS found FROM ExportJobs WHERE eSanchitList LIKE ?' },
+  { division: 'Export', sql: 'SELECT TOP (1) 1 AS found FROM ExportItems WHERE eSanchitList LIKE ?' },
 ];
 
 async function anyRowMatches(sql, pattern) {

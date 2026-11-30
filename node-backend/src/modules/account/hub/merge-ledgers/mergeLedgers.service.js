@@ -5,7 +5,8 @@ import { nowIso, round2 } from '../shared/hubFormat.service.js';
 import { clearEarlierYearsMovements, signedOpening } from '../shared/ledgerMovements.service.js';
 import { badRequest, forbidden } from '../shared/hubHttp.js';
 
-const changedRowsOf = (result) => (result && result[1] && result[1].changes) || 0;
+// MS SQL answers a raw UPDATE as [rows, number of rows changed]
+const changedRowsOf = (result) => (result && Number(result[1])) || 0;
 
 // Merge Account: every entry of one ledger moves onto another and the first one is deleted. Moving one party's entries
 // onto another account is for an admin only, and is written to AccLedgerAudit.

@@ -156,7 +156,7 @@ async function purchaseBooks() {
   const largestCredit = new Map(
     (
       await readOnlyQuery(`SELECT voucherId, name FROM (SELECT d.voucherId, l.name,
-      row_number() OVER (PARTITION BY d.voucherId ORDER BY CAST(d.amount AS REAL) DESC, d.id) rn
+      row_number() OVER (PARTITION BY d.voucherId ORDER BY CAST(d.amount AS FLOAT) DESC, d.id) rn
       FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
       LEFT JOIN AccountLedgers l ON l.id = d.ledgerId
       WHERE t.baseType = 'Purchase' AND d.dc = 'Cr') x WHERE rn = 1`)

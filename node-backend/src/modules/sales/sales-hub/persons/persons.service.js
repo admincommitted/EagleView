@@ -283,7 +283,7 @@ export async function addPersonsFromNames(salesViewer, body) {
 }
 
 async function docketMarketingNames() {
-  const rows = await queryOrEmpty(`SELECT marketingPerson n, count(*) c, max(docketDate) last FROM Shipments
+  const rows = await queryOrEmpty(`SELECT max(marketingPerson) n, count(*) c, max(docketDate) last FROM Shipments
       WHERE trim(coalesce(marketingPerson, '')) <> '' GROUP BY upper(trim(marketingPerson))`);
   return rows.map((row) => ({ name: row.n.trim(), dockets: row.c, parties: 0, last: row.last }));
 }
@@ -291,7 +291,7 @@ async function docketMarketingNames() {
 async function partyMarketingNames() {
   const names = [];
   for (const column of MARKETING_PERSON_COLUMNS) {
-    const rows = await queryOrEmpty(`SELECT ${column} n, count(*) c FROM Parties
+    const rows = await queryOrEmpty(`SELECT max(${column}) n, count(*) c FROM Parties
         WHERE trim(coalesce(${column}, '')) <> '' GROUP BY upper(trim(${column}))`);
     rows.forEach((row) => names.push({ name: row.n.trim(), dockets: 0, parties: row.c, last: null }));
   }

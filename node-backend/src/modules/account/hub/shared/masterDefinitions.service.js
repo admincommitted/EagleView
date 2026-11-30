@@ -1,4 +1,4 @@
-import { runSql, selectRows } from './hubQuery.service.js';
+import { addColumnIfMissing, createTableIfMissing } from '../../../../utils/db/sqlServer.js';
 
 // Small accounting masters, one table each. A field is [key, label, type, required]; a type "select:A,B" lists its options.
 export const MASTER_DEFINITIONS = {
@@ -141,8 +141,8 @@ const NUMERIC_FIELD_TYPES = ['number', 'ledger', 'tdsnature', 'costcentre'];
 export const isNumericFieldType = (type) => NUMERIC_FIELD_TYPES.includes(type);
 
 const columnTypeOf = (type) => {
-  if (isNumericFieldType(type)) return 'REAL';
-  return type === 'bool' ? 'TINYINT(1)' : 'TEXT';
+  if (isNumericFieldType(type)) return 'FLOAT';
+  return type === 'bool' ? 'TINYINT' : 'NVARCHAR(MAX)';
 };
 
 const readyMasters = new Set();
@@ -151,14 +151,13 @@ const readyMasters = new Set();
 export async function ensureMasterTable(kind) {
   const master = MASTER_DEFINITIONS[kind];
   if (readyMasters.has(kind)) return master;
-  await runSql(`CREATE TABLE IF NOT EXISTS ${master.table} (id INTEGER PRIMARY KEY AUTOINCREMENT, ${master.fields.map(([key, , type]) => key + ' ' + columnTypeOf(type)).join(', ')},
-    isActive TINYINT(1) DEFAULT 1, createdAt DATETIME, updatedAt DATETIME)`);
-  const existingColumns = new Set(
-    (await selectRows(`PRAGMA table_info(${master.table})`)).map((column) => column.name),
+  await createTableIfMissing(
+    master.table,
+    `id INT IDENTITY(1,1) PRIMARY KEY, ${master.fields.map(([key, , type]) => key + ' ' + columnTypeOf(type)).join(', ')},
+    isActive TINYINT DEFAULT 1, createdAt NVARCHAR(40), updatedAt NVARCHAR(40)`,
   );
-  for (const [key, , type] of master.fields) {
-    if (!existingColumns.has(key)) await runSql(`ALTER TABLE ${master.table} ADD COLUMN ${key} ${columnTypeOf(type)}`);
-  }
+  // a column added to the definition since the table was made
+  for (const [key, , type] of master.fields) await addColumnIfMissing(master.table, key, columnTypeOf(type));
   readyMasters.add(kind);
   return master;
 }

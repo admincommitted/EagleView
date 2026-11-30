@@ -2,19 +2,14 @@
 //   npm run show-job -- import 4975        (Bill of Entry job no)
 //   npm run show-job -- export 1234        (Shipping Bill job no)
 //   npm run show-job -- import 4975 full   (also the extra fields kept as JSON)
-import path from 'node:path';
-import sqlite3 from 'sqlite3';
+import { QueryTypes } from 'sequelize';
+import { sequelize } from '../src/config/database.js';
 
-const BACKEND_ROOT = path.resolve(import.meta.dirname, '..');
-const DATABASE_FILE = process.env.DB_STORAGE || path.join(BACKEND_ROOT, 'database.sqlite');
 const [kind = '', jobNo = '', detail = ''] = process.argv.slice(2);
 const showExtra = detail === 'full';
 
-const database = new sqlite3.Database(DATABASE_FILE, sqlite3.OPEN_READONLY);
-const rows = (sql, params) =>
-  new Promise((resolve, reject) =>
-    database.all(sql, params, (error, result) => (error ? reject(error) : resolve(result))),
-  );
+// the MS SQL database of node-backend/.env
+const rows = (sql, params) => sequelize.query(sql, { replacements: params, type: QueryTypes.SELECT });
 
 const parseJson = (text) => {
   try {
@@ -51,8 +46,8 @@ async function printFilledColumns(table, id, jsonColumn) {
 
 async function showImportJob() {
   const [job] = await rows(
-    `SELECT id, jobNo, jobDate, shipmentMode, boeType, iecCode, beNo, icegateStatus, updatedAt, extendedData
-       FROM ImportJobs WHERE jobNo = ? ORDER BY id DESC LIMIT 1`,
+    `SELECT TOP 1 id, jobNo, jobDate, shipmentMode, boeType, iecCode, beNo, icegateStatus, updatedAt, extendedData
+       FROM ImportJobs WHERE jobNo = ? ORDER BY id DESC`,
     [jobNo],
   );
   if (!job) return console.log(`No import job ${jobNo}`);
@@ -69,10 +64,10 @@ async function showImportJob() {
   printTable(
     'Items (ImportItems)',
     await rows(
-      `SELECT it.invSrNo, it.itemSrNo, it.ritc, substr(it."desc", 1, 40) AS description, it.qty, it.bcdRate,
+      `SELECT it.invSrNo, it.itemSrNo, it.ritc, SUBSTRING(it."desc", 1, 40) AS description, it.qty, it.bcdRate,
               it.bcdNotificationNo, it.bcdSrNo
          FROM ImportItems it JOIN ImportInvoices inv ON inv.id = it.importInvoiceId
-        WHERE inv.importJobId = ? ORDER BY CAST(it.invSrNo AS INTEGER), CAST(it.itemSrNo AS INTEGER)`,
+        WHERE inv.importJobId = ? ORDER BY TRY_CAST(it.invSrNo AS INT), TRY_CAST(it.itemSrNo AS INT)`,
       [job.id],
     ),
   );
@@ -84,8 +79,8 @@ async function showImportJob() {
 
 async function showExportJob() {
   const [job] = await rows(
-    `SELECT id, jobNo, jobDate, shipmentMode, status, sbNo, sbDate, updatedAt, additionalData
-       FROM ExportJobs WHERE jobNo = ? ORDER BY id DESC LIMIT 1`,
+    `SELECT TOP 1 id, jobNo, jobDate, shipmentMode, status, sbNo, sbDate, updatedAt, additionalData
+       FROM ExportJobs WHERE jobNo = ? ORDER BY id DESC`,
     [jobNo],
   );
   if (!job) return console.log(`No export job ${jobNo}`);
@@ -103,9 +98,9 @@ async function showExportJob() {
   printTable(
     'Items (ExportItems)',
     await rows(
-      `SELECT it.invSr, it.itemSr, it.ritc, substr(coalesce(it."desc", it.productDescription), 1, 40) AS description, it.quantity, it.unit, it.rate
+      `SELECT it.invSr, it.itemSr, it.ritc, SUBSTRING(coalesce(it."desc", it.productDescription), 1, 40) AS description, it.quantity, it.unit, it.rate
          FROM ExportItems it JOIN ExportInvoices inv ON inv.id = it.exportInvoiceId
-        WHERE inv.exportJobId = ? ORDER BY CAST(it.invSr AS INTEGER), CAST(it.itemSr AS INTEGER)`,
+        WHERE inv.exportJobId = ? ORDER BY TRY_CAST(it.invSr AS INT), TRY_CAST(it.itemSr AS INT)`,
       [job.id],
     ),
   );
@@ -124,5 +119,5 @@ try {
     await showExportJob();
   }
 } finally {
-  database.close();
+  await sequelize.close();
 }

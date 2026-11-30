@@ -25,8 +25,8 @@ export async function getDealMeta() {
     'SELECT currencyCode code, importRate, exportRate FROM Currencies ORDER BY currencyCode',
   );
   const [company] =
-    await queryOrEmpty(`SELECT companyName, legalName, address1, address2, city, state, pincode, country, gstin, pan, phone, email,
-      website, logoDataUrl FROM CompanyProfile ORDER BY id LIMIT 1`);
+    await queryOrEmpty(`SELECT TOP 1 companyName, legalName, address1, address2, city, state, pincode, country, gstin, pan, phone, email,
+      website, logoDataUrl FROM CompanyProfile ORDER BY id`);
   return {
     success: true,
     enquiryStatus: ENQUIRY_STATUSES,
@@ -79,7 +79,7 @@ export async function getDealsSummary(salesViewer, query) {
   );
   const wonThisMonth = await firstRow(
     `SELECT count(*) n, sum(e.totalSellInr) v, sum(e.marginInr) m FROM Quotations e
-      ${where(["e.status = 'WON'", 'substr(e.wonAt, 1, 10) >= ?'])}`,
+      ${where(["e.status = 'WON'", 'SUBSTRING(e.wonAt, 1, 10) >= ?'])}`,
     [...filter.p, day.slice(0, 8) + '01'],
   );
   const yearWonLost = await firstRow(

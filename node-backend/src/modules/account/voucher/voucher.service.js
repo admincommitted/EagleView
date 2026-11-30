@@ -42,7 +42,7 @@ const numberOrNull = (value) => {
 };
 
 const hasSeriesForBranch = async (doc, branchCode) =>
-  (await selectRows('SELECT 1 FROM NumberSeries WHERE docType = ? AND branchCode = ? LIMIT 1', [doc, branchCode]))
+  (await selectRows('SELECT TOP 1 1 AS found FROM NumberSeries WHERE docType = ? AND branchCode = ?', [doc, branchCode]))
     .length > 0;
 
 /** With a Number Series (iCAFFE) for the branch the number is only shown here; it is given on Save. */

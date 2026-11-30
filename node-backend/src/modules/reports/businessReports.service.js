@@ -33,7 +33,7 @@ const MIS_VOUCHERS_SQL = `SELECT v.id, v.jobNo, v.totalAmount, t.baseType FROM V
             WHERE v.date BETWEEN ? AND ? AND t.baseType IN ('Sales', 'Purchase')`;
 // the party of a sales voucher: its largest Dr line
 const SALES_PARTY_SQL = `SELECT voucherId, ledgerName FROM (SELECT d.voucherId, l.name ledgerName,
-                row_number() OVER (PARTITION BY d.voucherId ORDER BY CAST(d.amount AS REAL) DESC, d.id) rn
+                row_number() OVER (PARTITION BY d.voucherId ORDER BY TRY_CAST(d.amount AS FLOAT) DESC, d.id) rn
               FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
               LEFT JOIN AccountLedgers l ON l.id = d.ledgerId
               WHERE v.date BETWEEN ? AND ? AND t.baseType = 'Sales' AND d.dc = 'Dr') x WHERE rn = 1`;
@@ -264,7 +264,7 @@ const expenseLinesSql = (
                 ORDER BY v.date DESC, v.id DESC, d.id`;
 // the vendor of a voucher: its largest Cr line
 const EXPENSE_VENDOR_SQL = `SELECT voucherId, lname FROM (SELECT d.voucherId, l.name lname,
-                    row_number() OVER (PARTITION BY d.voucherId ORDER BY CAST(d.amount AS REAL) DESC, d.id) rn
+                    row_number() OVER (PARTITION BY d.voucherId ORDER BY TRY_CAST(d.amount AS FLOAT) DESC, d.id) rn
                   FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId JOIN AccountLedgers l ON l.id = d.ledgerId
                   WHERE v.date BETWEEN ? AND ? AND t.baseType IN ('Purchase', 'Payment', 'Journal') AND d.dc = 'Cr') x WHERE rn = 1`;
 const EXPENSES_NOTE =
@@ -329,10 +329,10 @@ export async function expenseRegister(query) {
   };
 }
 
-const BILLED_AND_COLLECTED_SQL = `SELECT d.ledgerId, l.name, CASE WHEN t.baseType = 'Sales' THEN 'B' ELSE 'R' END k, sum(d.amount) amt
+const BILLED_AND_COLLECTED_SQL = `SELECT d.ledgerId, max(l.name) name, CASE WHEN t.baseType = 'Sales' THEN 'B' ELSE 'R' END k, sum(d.amount) amt
             FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId JOIN VoucherDetails d ON d.voucherId = v.id JOIN AccountLedgers l ON l.id = d.ledgerId
             WHERE v.date BETWEEN ? AND ? AND ((t.baseType = 'Sales' AND d.dc = 'Dr') OR (t.baseType IN ('Receipt', 'Contra') AND d.dc = 'Cr'))
-            GROUP BY d.ledgerId, k`;
+            GROUP BY d.ledgerId, CASE WHEN t.baseType = 'Sales' THEN 'B' ELSE 'R' END`;
 const NO_OVERDUE_YET = -99999;
 
 const roundMoney = (value) => Math.round((value || 0) * 100) / 100;

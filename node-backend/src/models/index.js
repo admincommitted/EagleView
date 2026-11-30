@@ -188,7 +188,7 @@ function defineMasterAssociations() {
   FinancialYear.hasMany(FinancialPeriod, {
     foreignKey: 'financialYearId',
     as: 'periods',
-    onDelete: 'RESTRICT',
+    onDelete: 'NO ACTION',
     onUpdate: 'CASCADE',
   });
   FinancialPeriod.belongsTo(FinancialYear, { foreignKey: 'financialYearId' });
@@ -244,7 +244,8 @@ function defineImportJobAssociations() {
   ImportJob.hasMany(ImportContainer, { foreignKey: 'importJobId', as: 'containers', onDelete: 'CASCADE' });
   ImportContainer.belongsTo(ImportJob, { foreignKey: 'importJobId' });
 
-  ImportJob.belongsTo(ImportJob, { foreignKey: 'inBondJobId', as: 'warehouseJob' });
+  // no database constraint: MS SQL refuses ON DELETE SET NULL on a table that points to itself
+  ImportJob.belongsTo(ImportJob, { foreignKey: 'inBondJobId', as: 'warehouseJob', constraints: false });
 }
 
 function defineSalesAssociations() {

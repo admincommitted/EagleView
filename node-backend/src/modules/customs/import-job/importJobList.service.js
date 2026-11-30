@@ -2,6 +2,7 @@ import { Op, QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { ImportFinalDoc } from '../../../models/index.js';
 import { unpackExtra } from '../../../utils/db/extraFields.js';
+import { columnNames } from '../../../utils/db/sqlServer.js';
 import { attachShipmentDockets } from '../shared/shipmentDockets.js';
 
 const DEFAULT_LIST_LIMIT = 100;
@@ -69,8 +70,7 @@ let tableColumnsCache = null;
 const quoted = (column) => `"${column}"`;
 const select = (sql, replacements) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
 
-const tableColumns = async (table) =>
-  new Set((await select(`PRAGMA table_info(${table})`)).map((column) => column.name));
+const tableColumns = (table) => columnNames(table);
 
 async function listTableColumns() {
   if (!tableColumnsCache || Date.now() - tableColumnsCache.at > TABLE_COLUMNS_CACHE_MS) {
@@ -129,7 +129,8 @@ function filterAmended(filter, query) {
 
 // job date (yyyy-mm-dd or yyyymmdd in the table), else the day it was made
 function filterJobDate(filter, query) {
-  const day = `replace(substr(coalesce(nullif(trim(j.jobDate), ''), j.createdAt), 1, 10), '-', '')`;
+  // createdAt is a date-time column on MS SQL: made text first (yyyy-mm-dd ...)
+  const day = `replace(LEFT(coalesce(nullif(trim(j.jobDate), ''), CONVERT(NVARCHAR(30), j.createdAt, 121)), 10), '-', '')`;
   if (yyyymmdd(query.from)) filter.add(`${day} >= ?`, yyyymmdd(query.from));
   if (yyyymmdd(query.to)) filter.add(`${day} <= ?`, yyyymmdd(query.to));
 }
@@ -175,7 +176,7 @@ function filterSearchText(filter, query) {
     columns.filter((column) => filter.hasJobColumn(column)).map((column) => `j.${quoted(column)} LIKE ? ESCAPE '\\'`);
   const extendedDataLike = filter.hasJobColumn('extendedData') ? [`j.extendedData LIKE ? ESCAPE '\\'`] : [];
   const invoiceColumns = INVOICE_SEARCH_COLUMNS.filter((column) => filter.columns.inv.has(column));
-  const invoiceLike = `j.id IN (SELECT importJobId FROM ImportInvoices WHERE ${invoiceColumns.map((column) => `${quoted(column)} LIKE ? ESCAPE '\\'`).join(' OR ') || '0'})`;
+  const invoiceLike = `j.id IN (SELECT importJobId FROM ImportInvoices WHERE ${invoiceColumns.map((column) => `${quoted(column)} LIKE ? ESCAPE '\\'`).join(' OR ') || '1 = 0'})`;
   const byField = {
     JOB_NO: columnLikes(['jobNo']),
     BE_NO: columnLikes(['beNo']),
@@ -361,7 +362,7 @@ export async function listImportJobs(query) {
   const pickedColumns = LIST_KEYS.filter((column) => columns.job.has(column));
   const extendedDataColumn = columns.job.has('extendedData') ? ', j.extendedData' : '';
   const jobs = await select(
-    `SELECT ${pickedColumns.map((column) => `j.${quoted(column)}`).join(', ')}${extendedDataColumn} FROM ImportJobs j ${filter.sql} ORDER BY j.id DESC LIMIT ?`,
+    `SELECT ${pickedColumns.map((column) => `j.${quoted(column)}`).join(', ')}${extendedDataColumn} FROM ImportJobs j ${filter.sql} ORDER BY j.id DESC OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY`,
     [...filter.replacements, limit],
   );
   const { invoicesByJob, containersByJob } = await readInvoicesAndContainers(

@@ -16,11 +16,11 @@ const HEAD_OFFICE_DEFAULT = {
 };
 
 const COMPANY_PROFILE_SQL =
-  'SELECT companyName, legalName, address1, address2, city, state, pincode, country, gstin, phone, email ' +
-  'FROM CompanyProfile ORDER BY id LIMIT 1';
+  'SELECT TOP (1) companyName, legalName, address1, address2, city, state, pincode, country, gstin, phone, email ' +
+  'FROM CompanyProfile ORDER BY id';
 const DEFAULT_BRANCH_SQL =
-  'SELECT id, branchCode, branchName, address, gstin, phone, email FROM CompanyBranches ' +
-  "WHERE coalesce(status, 'Active') <> 'Inactive' ORDER BY isDefault DESC, id LIMIT 1";
+  'SELECT TOP (1) id, branchCode, branchName, address, gstin, phone, email FROM CompanyBranches ' +
+  "WHERE coalesce(status, 'Active') <> 'Inactive' ORDER BY isDefault DESC, id";
 const BRANCH_BY_ID_SQL =
   'SELECT id, branchCode, branchName, address, gstin, phone, email FROM CompanyBranches WHERE id = ?';
 

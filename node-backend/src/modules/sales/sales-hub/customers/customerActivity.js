@@ -146,11 +146,11 @@ async function addBookFigures(figures, ledgers, fyStart, lastFyStart) {
   );
   const ledgerIdList = ledgers.map((ledger) => Number(ledger.ledgerId)).join(',');
   const rows = await q(
-    `SELECT d.ledgerId lid, substr(v.date, 1, 7) m, sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE -d.amount END) amt,
+    `SELECT d.ledgerId lid, LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7) m, sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE -d.amount END) amt,
         count(DISTINCT CASE WHEN t.baseType = 'Sales' THEN v.id END) bills, max(CASE WHEN t.baseType = 'Sales' THEN v.date END) last
       FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
       WHERE d.ledgerId IN (${ledgerIdList}) AND t.baseType IN ('Sales', 'Credit Note') AND coalesce(v.status, '') <> 'Rejected'
-        AND v.date >= ? GROUP BY d.ledgerId, m ORDER BY m`,
+        AND v.date >= ? GROUP BY d.ledgerId, LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7) ORDER BY m`,
     [lastFyStart],
   );
   const monthsByKey = new Map();

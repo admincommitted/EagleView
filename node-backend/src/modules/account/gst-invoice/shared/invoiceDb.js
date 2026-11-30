@@ -1,6 +1,7 @@
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../../../config/database.js';
 import { BadRequestError, NotFoundError } from '../../../../core/http/index.js';
+import { addColumnIfMissing, columnNames, createIndexIfMissing, createTableIfMissing } from '../../../../utils/db/sqlServer.js';
 
 /** A SELECT with positional replacements, optionally inside a transaction. */
 export const selectRows = (sql, replacements = [], transaction) =>
@@ -32,58 +33,59 @@ export const statusOf = (error) => error.statusCode || error.status;
 
 export const parseJsonList = (text) => JSON.parse(text || '[]');
 
-const INVOICE_COLUMNS = `kind TEXT, invoiceNo TEXT UNIQUE, date TEXT, branchCode TEXT, voucherId INTEGER, status TEXT, partyType TEXT, partyName TEXT, partyId INTEGER,
-  partyBranchId INTEGER, ledgerId INTEGER, address TEXT, gstin TEXT, stateName TEXT, stateCode TEXT, pos TEXT, posName TEXT, sez TEXT, paymentOption TEXT,
-  countryCode TEXT, currency TEXT, exRate REAL, costCentre TEXT, roundOff INTEGER, gstExempt INTEGER, hideExRate INTEGER, rcm INTEGER, withOut INTEGER,
-  prevInvoiceId INTEGER, prevInvoiceNo TEXT, prevInvoiceDate TEXT, reason TEXT, docketBy TEXT, jobNo TEXT, hawbNo TEXT, mawbNo TEXT, quotationNo TEXT,
-  email TEXT, advance REAL, remarks TEXT, linesJson TEXT, chargeTotal REAL, grossInr REAL, igst REAL, cgst REAL, sgst REAL, roundOffAmt REAL, total REAL,
-  totalFcy REAL, voidReason TEXT, createdBy TEXT, modifiedBy TEXT, bulk INTEGER, dockets TEXT, irn TEXT, ackNo TEXT, ackDate TEXT, signedQr TEXT, irnStatus TEXT,
-  irnCancelReason TEXT, mailLog TEXT, division TEXT`;
+// MS SQL types: text that is indexed / unique is NVARCHAR(450) (or smaller), dates stay text like SQLite stored them
+const INVOICE_COLUMNS = `kind NVARCHAR(100), invoiceNo NVARCHAR(450), date NVARCHAR(40), branchCode NVARCHAR(MAX), voucherId INT, status NVARCHAR(MAX), partyType NVARCHAR(MAX), partyName NVARCHAR(MAX), partyId INT,
+  partyBranchId INT, ledgerId INT, address NVARCHAR(MAX), gstin NVARCHAR(MAX), stateName NVARCHAR(MAX), stateCode NVARCHAR(MAX), pos NVARCHAR(MAX), posName NVARCHAR(MAX), sez NVARCHAR(MAX), paymentOption NVARCHAR(MAX),
+  countryCode NVARCHAR(MAX), currency NVARCHAR(MAX), exRate FLOAT, costCentre NVARCHAR(MAX), roundOff INT, gstExempt INT, hideExRate INT, rcm INT, withOut INT,
+  prevInvoiceId INT, prevInvoiceNo NVARCHAR(MAX), prevInvoiceDate NVARCHAR(MAX), reason NVARCHAR(MAX), docketBy NVARCHAR(MAX), jobNo NVARCHAR(450), hawbNo NVARCHAR(MAX), mawbNo NVARCHAR(MAX), quotationNo NVARCHAR(MAX),
+  email NVARCHAR(MAX), advance FLOAT, remarks NVARCHAR(MAX), linesJson NVARCHAR(MAX), chargeTotal FLOAT, grossInr FLOAT, igst FLOAT, cgst FLOAT, sgst FLOAT, roundOffAmt FLOAT, total FLOAT,
+  totalFcy FLOAT, voidReason NVARCHAR(MAX), createdBy NVARCHAR(MAX), modifiedBy NVARCHAR(MAX), [bulk] INT, dockets NVARCHAR(MAX), irn NVARCHAR(MAX), ackNo NVARCHAR(MAX), ackDate NVARCHAR(MAX), signedQr NVARCHAR(MAX), irnStatus NVARCHAR(MAX),
+  irnCancelReason NVARCHAR(MAX), mailLog NVARCHAR(MAX), division NVARCHAR(MAX)`;
 const PROVISIONAL_COLUMNS =
-  'jobNo TEXT UNIQUE, partyName TEXT, linesJson TEXT, remarks TEXT, createdBy TEXT, modifiedBy TEXT';
+  'jobNo NVARCHAR(450), partyName NVARCHAR(MAX), linesJson NVARCHAR(MAX), remarks NVARCHAR(MAX), createdBy NVARCHAR(MAX), modifiedBy NVARCHAR(MAX)';
 export const DELETED_INVOICES_TABLE_SQL =
-  'CREATE TABLE IF NOT EXISTS AccSalesInvoiceDeleted (id INTEGER PRIMARY KEY AUTOINCREMENT, invoiceId INTEGER, invoiceNo TEXT, dataJson TEXT, voucherJson TEXT, deletedBy TEXT, createdAt DATETIME, updatedAt DATETIME)';
+  "IF OBJECT_ID(N'AccSalesInvoiceDeleted', 'U') IS NULL CREATE TABLE AccSalesInvoiceDeleted (id INT IDENTITY(1,1) PRIMARY KEY, invoiceId INT, invoiceNo NVARCHAR(MAX), dataJson NVARCHAR(MAX), voucherJson NVARCHAR(MAX), deletedBy NVARCHAR(MAX), createdAt NVARCHAR(40), updatedAt NVARCHAR(40))";
 
-// [name, type] of each column; UNIQUE cannot be used when a column is added to an existing table
+// [name, type] of each column ([bulk] is quoted in the list because BULK is a reserved word on MS SQL)
 const columnList = (sql) =>
   sql
     .split(',')
     .map((column) => column.trim().split(/\s+/))
     .filter((parts) => parts[0])
-    .map((parts) => [
-      parts[0],
-      parts
-        .slice(1)
-        .join(' ')
-        .replace(/UNIQUE/i, '')
-        .trim(),
-    ]);
-
-const columnNames = async (table) =>
-  new Set((await selectRows(`PRAGMA table_info(${table})`)).map((column) => column.name));
+    .map((parts) => [parts[0].replace(/^\[|\]$/g, ''), parts.slice(1).join(' ').trim()]);
 
 async function createInvoiceTables() {
-  await runSql(
-    `CREATE TABLE IF NOT EXISTS AccSalesInvoices (id INTEGER PRIMARY KEY AUTOINCREMENT, ${INVOICE_COLUMNS}, createdAt DATETIME, updatedAt DATETIME)`,
+  await createTableIfMissing(
+    'AccSalesInvoices',
+    `id INT IDENTITY(1,1) PRIMARY KEY, ${INVOICE_COLUMNS}, createdAt NVARCHAR(40), updatedAt NVARCHAR(40)`,
   );
   // columns added after the first release are added to an existing table on first use
   const invoiceColumns = await columnNames('AccSalesInvoices');
   for (const [column, type] of columnList(INVOICE_COLUMNS)) {
-    if (!invoiceColumns.has(column)) await runSql(`ALTER TABLE AccSalesInvoices ADD COLUMN ${column} ${type}`);
+    if (!invoiceColumns.has(column)) await addColumnIfMissing('AccSalesInvoices', column, type);
   }
-  await runSql('CREATE INDEX IF NOT EXISTS idx_accsalesinv_voucher ON AccSalesInvoices (voucherId)');
-  await runSql(
-    `CREATE TABLE IF NOT EXISTS AccProvisionalSheets (id INTEGER PRIMARY KEY AUTOINCREMENT, ${PROVISIONAL_COLUMNS}, createdAt DATETIME, updatedAt DATETIME)`,
+  // invoiceNo is UNIQUE (a filtered index, so several empty numbers are allowed as on SQLite)
+  await createIndexIfMissing('uq_accsalesinv_invoiceno', 'AccSalesInvoices', 'invoiceNo', {
+    unique: true,
+    where: 'invoiceNo IS NOT NULL',
+  });
+  await createIndexIfMissing('idx_accsalesinv_voucher', 'AccSalesInvoices', 'voucherId');
+  await createTableIfMissing(
+    'AccProvisionalSheets',
+    `id INT IDENTITY(1,1) PRIMARY KEY, ${PROVISIONAL_COLUMNS}, createdAt NVARCHAR(40), updatedAt NVARCHAR(40)`,
   );
+  await createIndexIfMissing('uq_accprovsheet_job', 'AccProvisionalSheets', 'jobNo', {
+    unique: true,
+    where: 'jobNo IS NOT NULL',
+  });
   await runSql(DELETED_INVOICES_TABLE_SQL);
-  await runSql('CREATE INDEX IF NOT EXISTS idx_accsalesinv_job ON AccSalesInvoices (jobNo)');
-  await runSql('CREATE INDEX IF NOT EXISTS idx_accsalesinv_kind_date ON AccSalesInvoices (kind, date)');
-  await runSql('CREATE INDEX IF NOT EXISTS idx_accsalesinv_prev ON AccSalesInvoices (prevInvoiceId)');
+  await createIndexIfMissing('idx_accsalesinv_job', 'AccSalesInvoices', 'jobNo');
+  await createIndexIfMissing('idx_accsalesinv_kind_date', 'AccSalesInvoices', 'kind, date');
+  await createIndexIfMissing('idx_accsalesinv_prev', 'AccSalesInvoices', 'prevInvoiceId');
   // iCAFFE: a party is billed only through its account (ledger) - the party master id is kept on its ledger
-  const ledgerColumns = await columnNames('AccountLedgers');
-  if (!ledgerColumns.has('partyId')) await runSql('ALTER TABLE AccountLedgers ADD COLUMN partyId INTEGER');
+  await addColumnIfMissing('AccountLedgers', 'partyId', 'INT');
   // the same column the Ledger Account screen adds
-  if (!ledgerColumns.has('isActive')) await runSql('ALTER TABLE AccountLedgers ADD COLUMN isActive TINYINT(1)');
+  await addColumnIfMissing('AccountLedgers', 'isActive', 'TINYINT');
 }
 
 let tablesReady = null;

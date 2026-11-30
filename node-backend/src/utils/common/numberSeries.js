@@ -11,6 +11,7 @@
 // A document whose series is not set is refused, with the place to set it - numbers are never made up.
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../config/database.js';
+import { addColumnIfMissing, createTableIfMissing } from '../db/sqlServer.js';
 
 const selectRows = (sql, replacements = [], transaction) =>
   sequelize.query(sql, { replacements, type: QueryTypes.SELECT, transaction });
@@ -57,21 +58,17 @@ const MAX_USED_NUMBERS_SKIPPED = 2000;
 const APRIL = 4;
 const VOUCHER_BASES_WITH_BOOK = ['Receipt', 'Payment', 'Contra'];
 
-const CREATE_NUMBER_SERIES_TABLE = `CREATE TABLE IF NOT EXISTS NumberSeries (id INTEGER PRIMARY KEY AUTOINCREMENT, docType TEXT NOT NULL, branchCode TEXT NOT NULL, division TEXT NOT NULL DEFAULT '',
-    fyCode TEXT NOT NULL, format TEXT NOT NULL, pad INTEGER DEFAULT 0, nextNo INTEGER NOT NULL DEFAULT 1, lastNo TEXT, lastDate TEXT, source TEXT, isActive TINYINT(1) DEFAULT 1,
-    modifiedBy TEXT, createdAt DATETIME, updatedAt DATETIME, UNIQUE (docType, branchCode, division, fyCode))`;
-
-const columnNames = (rows) => new Set(rows.map((column) => column.name));
+// the four key columns are sized (not MAX) because they are in the UNIQUE key
+const NUMBER_SERIES_COLUMNS = `id INT IDENTITY(1,1) PRIMARY KEY, docType NVARCHAR(100) NOT NULL, branchCode NVARCHAR(100) NOT NULL, division NVARCHAR(50) NOT NULL DEFAULT '',
+    fyCode NVARCHAR(20) NOT NULL, format NVARCHAR(MAX) NOT NULL, pad INT DEFAULT 0, nextNo INT NOT NULL DEFAULT 1, lastNo NVARCHAR(MAX), lastDate NVARCHAR(MAX), source NVARCHAR(MAX), isActive TINYINT DEFAULT 1,
+    modifiedBy NVARCHAR(MAX), createdAt NVARCHAR(40), updatedAt NVARCHAR(40), UNIQUE (docType, branchCode, division, fyCode)`;
 
 async function createTablesAndColumns() {
-  await execute(CREATE_NUMBER_SERIES_TABLE);
-  const voucherColumns = columnNames(await selectRows('PRAGMA table_info(Vouchers)'));
-  if (!voucherColumns.has('division')) await execute('ALTER TABLE Vouchers ADD COLUMN division TEXT');
-  const branchColumns = columnNames(await selectRowsOrEmpty('PRAGMA table_info(CompanyBranches)'));
-  if (branchColumns.size && !branchColumns.has('icaffeCode'))
-    await execute('ALTER TABLE CompanyBranches ADD COLUMN icaffeCode TEXT');
-  if (branchColumns.size && !branchColumns.has('stateCode'))
-    await execute('ALTER TABLE CompanyBranches ADD COLUMN stateCode TEXT');
+  await createTableIfMissing('NumberSeries', NUMBER_SERIES_COLUMNS);
+  await addColumnIfMissing('Vouchers', 'division', 'NVARCHAR(MAX)');
+  // (only when the CompanyBranches table is there)
+  await addColumnIfMissing('CompanyBranches', 'icaffeCode', 'NVARCHAR(MAX)');
+  await addColumnIfMissing('CompanyBranches', 'stateCode', 'NVARCHAR(MAX)');
 }
 
 let ready = null;
@@ -133,14 +130,17 @@ async function rowForDivision(docType, branchCode, division, date, transaction) 
   );
   if (current) return current;
   const [previous] = await selectRows(
-    'SELECT * FROM NumberSeries WHERE docType = ? AND branchCode = ? AND division = ? AND coalesce(isActive, 1) = 1 ORDER BY fyCode DESC LIMIT 1',
+    'SELECT TOP 1 * FROM NumberSeries WHERE docType = ? AND branchCode = ? AND division = ? AND coalesce(isActive, 1) = 1 ORDER BY fyCode DESC',
     [docType, branch, divisionCode],
     transaction,
   );
   if (!previous) return null;
   const now = new Date().toISOString();
+  // (made only when it is not there yet; UPDLOCK + HOLDLOCK so two users at once cannot both make it)
   await execute(
-    'INSERT OR IGNORE INTO NumberSeries (docType, branchCode, division, fyCode, format, pad, nextNo, source, isActive, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    `INSERT INTO NumberSeries (docType, branchCode, division, fyCode, format, pad, nextNo, source, isActive, createdAt, updatedAt)
+      SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM NumberSeries WITH (UPDLOCK, HOLDLOCK)
+        WHERE docType = ? AND branchCode = ? AND division = ? AND fyCode = ?)`,
     [
       docType,
       branch,
@@ -153,6 +153,10 @@ async function rowForDivision(docType, branchCode, division, date, transaction) 
       1,
       now,
       now,
+      docType,
+      branch,
+      divisionCode,
+      fyCode,
     ],
     transaction,
   );
@@ -181,7 +185,7 @@ async function used(docType, documentNo, transaction) {
   const doc = DOCS[docType];
   if (!doc) return false;
   const rows = await selectRowsOrEmpty(
-    `SELECT 1 FROM ${doc.table} WHERE ${doc.col} = ? LIMIT 1`,
+    `SELECT TOP 1 1 AS found FROM ${doc.table} WHERE ${doc.col} = ?`,
     [documentNo],
     transaction,
   );
@@ -220,7 +224,10 @@ async function take(docType, { branchCode, division, date } = {}, t) {
         ' - set it in Settings > Number Series (iCAFFE)',
     );
   }
-  const { number, documentNo } = await firstFreeNumber(docType, row, date, division, t);
+  // the row is read again with UPDLOCK: it stays locked until the caller's transaction ends, so two users saving at
+  // once wait for each other and never get the same number
+  const [lockedRow] = await selectRows('SELECT * FROM NumberSeries WITH (UPDLOCK, ROWLOCK) WHERE id = ?', [row.id], t);
+  const { number, documentNo } = await firstFreeNumber(docType, lockedRow || row, date, division, t);
   await execute(
     'UPDATE NumberSeries SET nextNo = ?, lastNo = ?, lastDate = ?, updatedAt = ? WHERE id = ?',
     [number + 1, documentNo, String(date || '').slice(0, 10) || null, new Date().toISOString(), row.id],
@@ -233,7 +240,7 @@ async function take(docType, { branchCode, division, date } = {}, t) {
 async function has(docType, branchCode, division, t) {
   await ensure();
   const rows = await selectRows(
-    "SELECT 1 FROM NumberSeries WHERE docType = ? AND branchCode = ? AND (division = ? OR division = '') AND coalesce(isActive, 1) = 1 LIMIT 1",
+    "SELECT TOP 1 1 AS found FROM NumberSeries WHERE docType = ? AND branchCode = ? AND (division = ? OR division = '') AND coalesce(isActive, 1) = 1",
     [docType, upper(branchCode), upper(division)],
     t,
   );
@@ -246,8 +253,8 @@ async function voucherDoc(base, ledgerIds, t) {
   const ids = (ledgerIds || []).map(Number).filter(Boolean);
   if (!ids.length) return 'VCH_BANK';
   const groupRows = await selectRowsOrEmpty(
-    `WITH RECURSIVE up(id, parentId, name) AS (SELECT g.id, g.parentId, g.name FROM AccountGroups g JOIN AccountLedgers l ON l.groupId = g.id WHERE l.id IN (${ids.join(',')})
-      UNION SELECT g.id, g.parentId, g.name FROM AccountGroups g JOIN up ON g.id = up.parentId) SELECT lower(name) name FROM up`,
+    `WITH up(id, parentId, name) AS (SELECT g.id, g.parentId, g.name FROM AccountGroups g JOIN AccountLedgers l ON l.groupId = g.id WHERE l.id IN (${ids.join(',')})
+      UNION ALL SELECT g.id, g.parentId, g.name FROM AccountGroups g JOIN up ON g.id = up.parentId) SELECT DISTINCT lower(name) name FROM up`,
     [],
     t,
   );
@@ -259,7 +266,7 @@ async function voucherDoc(base, ledgerIds, t) {
 
 async function defaultBranch(t) {
   const [branch] = await selectRowsOrEmpty(
-    "SELECT branchCode FROM CompanyBranches WHERE coalesce(status, 'Active') = 'Active' ORDER BY isDefault DESC, id LIMIT 1",
+    "SELECT TOP 1 branchCode FROM CompanyBranches WHERE coalesce(status, 'Active') = 'Active' ORDER BY isDefault DESC, id",
     [],
     t,
   );

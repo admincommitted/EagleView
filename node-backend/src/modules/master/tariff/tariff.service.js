@@ -5,6 +5,7 @@ import { sequelize } from '../../../config/database.js';
 import { TARIFF_LOOKUP_DIR } from '../../../config/env.js';
 import { NotFoundError } from '../../../core/http/index.js';
 import { TariffComponent, TariffDutyComponent, TariffHeader } from '../../../models/index.js';
+import { columnNames } from '../../../utils/db/sqlServer.js';
 
 const MAX_EXEMPTIONS = 6;
 const MAX_OTHER_NOTIFICATIONS = 8;
@@ -121,8 +122,7 @@ const exemptionKey = (notificationNo, serialNo) =>
     .toUpperCase()}`;
 
 async function importItemColumns() {
-  const columns = await sequelize.query('PRAGMA table_info(ImportItems)', { type: QueryTypes.SELECT });
-  return new Set(columns.map((column) => column.name));
+  return columnNames('ImportItems');
 }
 
 const filedExemptionRows = (ritc) =>
@@ -130,7 +130,8 @@ const filedExemptionRows = (ritc) =>
     `SELECT TRIM(COALESCE(it.bcdNotificationNo, '')) AS n, TRIM(COALESCE(it.bcdSrNo, '')) AS s, TRIM(COALESCE(it.bcdRate, '')) AS r,
                             COUNT(*) AS c, COUNT(DISTINCT inv.importJobId) AS jobs, COUNT(DISTINCT j.iecCode) AS importers, MAX(j.jobDate) AS last
                        FROM ImportItems it JOIN ImportInvoices inv ON inv.id = it.importInvoiceId JOIN ImportJobs j ON j.id = inv.importJobId
-                      WHERE it.ritc = ? GROUP BY 1, 2, 3`,
+                      WHERE it.ritc = ?
+                      GROUP BY TRIM(COALESCE(it.bcdNotificationNo, '')), TRIM(COALESCE(it.bcdSrNo, '')), TRIM(COALESCE(it.bcdRate, ''))`,
     { replacements: [ritc], type: QueryTypes.SELECT },
   );
 
@@ -186,7 +187,7 @@ async function masterExemptionRows(ritc) {
     return await sequelize.query(
       `SELECT h.notifNo, h.effectiveDate, d.serialNo, d.tariffHead, d.dutyRate, d.itemDescription, d.conditionNo
                FROM DutyNotifDetails d JOIN DutyNotifHeaders h ON h.id = d.headerId
-              WHERE upper(h.type) = 'CUSTOM' AND h.isActive = 1 AND length(replace(d.tariffHead, ' ', '')) >= 4 AND ? LIKE replace(d.tariffHead, ' ', '') || '%'`,
+              WHERE upper(h.type) = 'CUSTOM' AND h.isActive = 1 AND LEN(replace(d.tariffHead, ' ', '')) >= 4 AND ? LIKE replace(d.tariffHead, ' ', '') + '%'`,
       { replacements: [ritc], type: QueryTypes.SELECT },
     );
   } catch {
@@ -318,7 +319,7 @@ export async function ftaConcessions(cth, originText) {
     `SELECT h.notifNo, h.effectiveDate, d.serialNo, d.tariffHead, d.dutyRate, d.itemDescription, d.conditionNo
              FROM DutyNotifDetails d JOIN DutyNotifHeaders h ON h.id = d.headerId
              WHERE upper(h.type) = 'CUSTOM' AND h.isActive = 1 AND h.notifNo IN (${notificationNos.map(() => '?').join(',')})
-               AND ? LIKE replace(d.tariffHead, ' ', '') || '%'
+               AND ? LIKE replace(d.tariffHead, ' ', '') + '%'
              ORDER BY h.effectiveDate DESC, h.notifNo`,
     { replacements: [...notificationNos, cth], type: QueryTypes.SELECT },
   );
@@ -336,7 +337,7 @@ async function antiDumpingRowsOf(cth) {
   try {
     return await sequelize.query(
       `SELECT notifNo, notifDate, endDate, serialNo, cthSlNo, cth, specSeries, originCountry, exportCountry, flag, rate, amount, uqc, currency, factor
-                 FROM AddDutyRates WHERE isActive = 1 AND ? LIKE cth || '%' ORDER BY notifDate DESC, notifNo DESC, CAST(serialNo AS INTEGER), CAST(cthSlNo AS INTEGER)`,
+                 FROM AddDutyRates WHERE isActive = 1 AND ? LIKE cth + '%' ORDER BY notifDate DESC, notifNo DESC, TRY_CAST(serialNo AS INT), TRY_CAST(cthSlNo AS INT)`,
       { replacements: [cth], type: QueryTypes.SELECT },
     );
   } catch {

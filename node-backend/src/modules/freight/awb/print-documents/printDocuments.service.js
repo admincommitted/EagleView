@@ -222,7 +222,7 @@ async function airportOf(code) {
   const airportCode = text(code).toUpperCase();
   if (!airportCode) return { code: '', name: '', country: '' };
   const rows = await sequelize
-    .query('SELECT code, name, countryCode FROM Airports WHERE upper(code) = ? LIMIT 1', {
+    .query('SELECT TOP (1) code, name, countryCode FROM Airports WHERE upper(code) = ?', {
       replacements: [airportCode],
       type: QueryTypes.SELECT,
     })

@@ -38,8 +38,11 @@ async function billedJobs() {
   return billed;
 }
 
+// the 'YYYY-MM-DD' day of a column, whether it is a real date (ExportJobs) or text (ImportJobs, Shipments)
+const dayOf = (column) => `LEFT(CONVERT(NVARCHAR(30), ${column}, 121), 10)`;
+
 function jobFilter(dateColumn, partyColumn, { from, to, search, party }) {
-  const conditions = [`date(${dateColumn}) >= date(?)`, `date(${dateColumn}) <= date(?)`];
+  const conditions = [`${dayOf(dateColumn)} >= LEFT(?, 10)`, `${dayOf(dateColumn)} <= LEFT(?, 10)`];
   const values = [from, to];
   if (search) {
     conditions.push('upper(jobNo) LIKE ?');
@@ -64,20 +67,20 @@ export async function jobsForBulkInvoice(query) {
   const [exportWhere, exportValues] = jobFilter('jobDate', 'shipperName', filter);
   const [importWhere, importValues] = jobFilter('jobDate', 'nameOfImporter', filter);
   const exportJobs = await selectRows(
-    `SELECT jobNo, jobDate, mawbNo, hawbNo, shipperName party, 'Export' dir, shipmentMode mode FROM ExportJobs WHERE ${exportWhere}
-      ORDER BY jobDate DESC LIMIT 200`,
+    `SELECT TOP (200) jobNo, jobDate, mawbNo, hawbNo, shipperName party, 'Export' dir, shipmentMode mode FROM ExportJobs WHERE ${exportWhere}
+      ORDER BY jobDate DESC`,
     exportValues,
   ).catch(() => []);
   const importJobs = await selectRows(
-    `SELECT jobNo, jobDate, coalesce(mawbNo, mawbblNo) mawbNo, coalesce(hawbNo, hawbhblNo) hawbNo, nameOfImporter party, 'Import' dir,
-      shipmentMode mode FROM ImportJobs WHERE ${importWhere} ORDER BY jobDate DESC LIMIT 200`,
+    `SELECT TOP (200) jobNo, jobDate, coalesce(mawbNo, mawbblNo) mawbNo, coalesce(hawbNo, hawbhblNo) hawbNo, nameOfImporter party, 'Import' dir,
+      shipmentMode mode FROM ImportJobs WHERE ${importWhere} ORDER BY jobDate DESC`,
     importValues,
   ).catch(() => []);
   const [shipmentWhere, shipmentValues] = jobFilter('docketDate', 'mainParty', filter);
   const shipments = await selectRows(
-    `SELECT docketNo jobNo, docketDate jobDate, mawbNo, hawbNo, mainParty party, division FROM Shipments
+    `SELECT TOP (300) docketNo jobNo, docketDate jobDate, mawbNo, hawbNo, mainParty party, division FROM Shipments
       WHERE coalesce(stage, '') <> 'Cancelled' AND ${shipmentWhere.replace(/upper\(jobNo\)/, 'upper(docketNo)')}
-      ORDER BY docketDate DESC LIMIT 300`,
+      ORDER BY docketDate DESC`,
     shipmentValues,
   ).catch(() => []);
   exportJobs.unshift(
@@ -98,19 +101,19 @@ async function docketRowsOfParty({ partyName, partyId, from, to }) {
   const partyKey = partyName.toUpperCase();
   const shipments = await selectRows(
     `SELECT id shipmentId, docketNo, docketDate, division, mainParty party, mawbNo, hawbNo FROM Shipments
-      WHERE coalesce(stage, '') <> 'Cancelled' AND date(docketDate) BETWEEN date(?) AND date(?)
+      WHERE coalesce(stage, '') <> 'Cancelled' AND ${dayOf('docketDate')} BETWEEN LEFT(?, 10) AND LEFT(?, 10)
       AND (upper(trim(mainParty)) = ?${partyId ? ' OR mainPartyId = ?' : ''}) ORDER BY docketDate, docketNo`,
     [from, to, partyKey, ...(partyId ? [partyId] : [])],
   ).catch(() => []);
   const exportJobs = await selectRows(
     `SELECT id shipmentId, jobNo docketNo, jobDate docketDate, shipmentMode mode, shipperName party, mawbNo, hawbNo FROM ExportJobs
-      WHERE date(jobDate) BETWEEN date(?) AND date(?) AND upper(trim(shipperName)) = ? ORDER BY jobDate, jobNo`,
+      WHERE ${dayOf('jobDate')} BETWEEN LEFT(?, 10) AND LEFT(?, 10) AND upper(trim(shipperName)) = ? ORDER BY jobDate, jobNo`,
     [from, to, partyKey],
   ).catch(() => []);
   const importJobs = await selectRows(
     `SELECT id shipmentId, jobNo docketNo, jobDate docketDate, shipmentMode mode, nameOfImporter party, coalesce(mawbNo, mawbblNo) mawbNo,
       coalesce(hawbNo, hawbhblNo) hawbNo FROM ImportJobs
-      WHERE date(jobDate) BETWEEN date(?) AND date(?) AND upper(trim(nameOfImporter)) = ? ORDER BY jobDate, jobNo`,
+      WHERE ${dayOf('jobDate')} BETWEEN LEFT(?, 10) AND LEFT(?, 10) AND upper(trim(nameOfImporter)) = ? ORDER BY jobDate, jobNo`,
     [from, to, partyKey],
   ).catch(() => []);
   return { shipments, exportJobs, importJobs };

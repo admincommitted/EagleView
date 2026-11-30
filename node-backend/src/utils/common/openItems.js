@@ -56,7 +56,7 @@ function groupAndChildren(rootId, allGroups) {
 async function loadLedgerLines(ledgerIds, asOn) {
   const rows = await VoucherDetail.sequelize.query(
     `SELECT d.ledgerId, d.dc, d.amount, v.id vid, v.voucherNumber, v.date, v.narration, v.refNo, v.jobNo
-           FROM AccountLedgers l CROSS JOIN VoucherDetails d ON d.ledgerId = l.id JOIN Vouchers v ON v.id = d.voucherId
+           FROM AccountLedgers l JOIN VoucherDetails d ON d.ledgerId = l.id JOIN Vouchers v ON v.id = d.voucherId
           WHERE l.id IN (${ledgerIds.join(',') || '0'}) AND v.date <= ?`,
     { replacements: [asOn], type: QueryTypes.SELECT },
   );

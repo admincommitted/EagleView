@@ -41,8 +41,9 @@ async function nextFallbackNumber(kind, branch, date, transaction) {
     .replace(/[^A-Z0-9]/g, '')
     .slice(0, BRANCH_PART_LENGTH);
   const head = `${KINDS[kind].prefix}/${branchPart}/${fyCode(date)}/`;
+  // UPDLOCK + HOLDLOCK: two users saving at once in the same series wait for each other (no duplicate number)
   const rows = await selectRows(
-    'SELECT invoiceNo FROM AccSalesInvoices WHERE invoiceNo LIKE ?',
+    'SELECT invoiceNo FROM AccSalesInvoices WITH (UPDLOCK, HOLDLOCK) WHERE invoiceNo LIKE ?',
     [head + '%'],
     transaction,
   );
