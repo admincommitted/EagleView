@@ -82,17 +82,28 @@ export async function directorEmail() {
     .join(', ');
 }
 
+// adapters that only exist inside this PC (Hyper-V / WSL / Docker / VirtualBox / VMware): other devices cannot reach them
+const VIRTUAL_ADAPTER = /vEthernet|Hyper-V|WSL|Docker|VirtualBox|VMware|Loopback|vbox|virbr|tailscale|zerotier/i;
+
+// the office LAN first: 192.168.x.x, then 10.x.x.x, then 172.16-31.x.x (also used by virtual switches), then the rest
+function lanRank(address) {
+  if (/^192\.168\./.test(address)) return 0;
+  if (/^10\./.test(address)) return 1;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(address)) return 2;
+  if (/^169\.254\./.test(address)) return 9;
+  return 3;
+}
+
 /** This PC's network address when the request came to localhost, so the links work on other devices. */
 export function networkAddressOf(hostname) {
-  let address = hostname;
-  if (address !== 'localhost' && address !== '127.0.0.1') return address;
-  const interfaces = os.networkInterfaces();
-  for (const name of Object.keys(interfaces)) {
-    for (const networkInterface of interfaces[name]) {
-      if (networkInterface.family === 'IPv4' && !networkInterface.internal) address = networkInterface.address;
-    }
-  }
-  return address;
+  if (hostname !== 'localhost' && hostname !== '127.0.0.1') return hostname;
+  const candidates = Object.entries(os.networkInterfaces()).flatMap(([name, addresses]) =>
+    (addresses || [])
+      .filter((entry) => entry.family === 'IPv4' && !entry.internal)
+      .map((entry) => ({ address: entry.address, rank: lanRank(entry.address) + (VIRTUAL_ADAPTER.test(name) ? 10 : 0) })),
+  );
+  candidates.sort((first, second) => first.rank - second.rank);
+  return candidates[0] ? candidates[0].address : hostname;
 }
 
 export const frontendOriginOf = (requestOrigin, networkAddress) =>

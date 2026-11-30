@@ -19,7 +19,7 @@ const readJwtSecret = () => {
 
 /** Settings read from node-backend/.env (and the process environment). */
 export const env = Object.freeze({
-  port: Number(process.env.PORT) || 5000,
+  port: Number(process.env.PORT) || 5001,
   nodeEnv: process.env.NODE_ENV || 'development',
   jwtSecret: readJwtSecret(),
   jobsDisabled: process.env.DISABLE_JOBS === '1',
