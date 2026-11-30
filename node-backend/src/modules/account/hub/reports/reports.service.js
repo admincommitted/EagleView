@@ -58,7 +58,7 @@ export async function companyHead() {
   const company =
     (
       await selectRowsOrEmpty(
-        'SELECT companyName, legalName, address1, address2, city, state, pincode, country, phone, email, website, gstin FROM CompanyProfile ORDER BY id LIMIT 1',
+        'SELECT TOP 1 companyName, legalName, address1, address2, city, state, pincode, country, phone, email, website, gstin FROM CompanyProfile ORDER BY id',
       )
     )[0] || {};
   const address =

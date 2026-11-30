@@ -65,20 +65,20 @@ async function dashboardGroups() {
 
 async function controlFigures(year, asOn) {
   const pendingList =
-    await selectRowsOrEmpty(`SELECT v.id, v.voucherNumber, v.date, v.totalAmount, t.name typeName, t.baseType, v.createdByName FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId
-        WHERE coalesce(v.status, 'Pending') NOT IN ('Approved', 'Rejected') ORDER BY v.date DESC LIMIT ${PENDING_LISTED}`);
+    await selectRowsOrEmpty(`SELECT TOP (${PENDING_LISTED}) v.id, v.voucherNumber, v.date, v.totalAmount, t.name typeName, t.baseType, v.createdByName FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId
+        WHERE coalesce(v.status, 'Pending') NOT IN ('Approved', 'Rejected') ORDER BY v.date DESC`);
   const pending = await firstRowOf(
     selectRows,
     `SELECT count(*) n, sum(totalAmount) amt FROM Vouchers WHERE coalesce(status, 'Pending') NOT IN ('Approved', 'Rejected')`,
   );
   const recent =
-    await selectRowsOrEmpty(`SELECT v.id, v.voucherNumber, v.date, v.totalAmount, v.status, t.name typeName, t.baseType,
-        (SELECT l.name FROM VoucherDetails d JOIN AccountLedgers l ON l.id = d.ledgerId WHERE d.voucherId = v.id ORDER BY d.amount DESC LIMIT 1) party
-        FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId ORDER BY v.id DESC LIMIT ${RECENT_LISTED}`);
+    await selectRowsOrEmpty(`SELECT TOP (${RECENT_LISTED}) v.id, v.voucherNumber, v.date, v.totalAmount, v.status, t.name typeName, t.baseType,
+        (SELECT TOP 1 l.name FROM VoucherDetails d JOIN AccountLedgers l ON l.id = d.ledgerId WHERE d.voucherId = v.id ORDER BY d.amount DESC) party
+        FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId ORDER BY v.id DESC`);
   const unbalanced = await firstRowOf(
     readRows,
     `SELECT count(*) n FROM (SELECT d.voucherId, sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE -d.amount END) diff FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
-        WHERE v.date >= ? AND v.date <= ? GROUP BY d.voucherId HAVING abs(diff) > 0.01)`,
+        WHERE v.date >= ? AND v.date <= ? GROUP BY d.voucherId HAVING abs(sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE -d.amount END)) > 0.01) unbalanced`,
     [year.startDate, year.endDate],
   );
   let closedMonths = 0;
@@ -135,15 +135,15 @@ async function buildDashboard(requestedYearId, user) {
 
   // the year's lines per ledger, side and month (for months, GST, expenses)
   const lines = await readRows(
-    `SELECT d.ledgerId, d.dc, sum(d.amount) amount, substr(v.date, 1, 7) date FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
-        WHERE ${VALID_VOUCHER} AND v.date >= ? AND v.date <= ? GROUP BY d.ledgerId, d.dc, substr(v.date, 1, 7)`,
+    `SELECT d.ledgerId, d.dc, sum(d.amount) amount, LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7) date FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
+        WHERE ${VALID_VOUCHER} AND v.date >= ? AND v.date <= ? GROUP BY d.ledgerId, d.dc, LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7)`,
     [year.startDate, asOn],
   );
   const ledgerById = new Map(ledgers.map((ledger) => [ledger.id, ledger]));
   const { months, monthByKey } = emptyYearMonths(year.startDate);
   const typeMonthRows = await selectRows(
-    `SELECT substr(v.date, 1, 7) m, t.baseType, count(*) n, sum(v.totalAmount) amt FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId
-        WHERE ${VALID_VOUCHER} AND v.date >= ? AND v.date <= ? GROUP BY 1, 2`,
+    `SELECT LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7) m, t.baseType, count(*) n, sum(v.totalAmount) amt FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId
+        WHERE ${VALID_VOUCHER} AND v.date >= ? AND v.date <= ? GROUP BY LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7), t.baseType`,
     [year.startDate, asOn],
   );
   const byType = addVoucherTypeTotals(typeMonthRows, monthByKey);

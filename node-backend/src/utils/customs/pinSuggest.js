@@ -65,14 +65,14 @@ async function suggest(q, { iec, branchSrNo, address1, jobId, state } = {}) {
   };
   const masterBranches = await q(
     `SELECT b.pinCode, b.address1 FROM PartyBranches b JOIN Parties p ON p.id = b.partyId
-      WHERE upper(trim(p.taxId)) = ? AND trim(CAST(coalesce(b.branchSrNo, 0) AS TEXT)) = ?`,
+      WHERE upper(trim(p.taxId)) = ? AND trim(coalesce(CAST(b.branchSrNo AS NVARCHAR(MAX)), '0')) = ?`,
     [importerIec, branch],
   );
   masterBranches.forEach((r) => addPin(r.pinCode, () => ({ master: true })));
   const addressKey = addrKey(address1);
   const jobs = await q(
     `SELECT id, coalesce(nullif(trim(autoField_10), ''), trim(pin)) AS p, address1 FROM ImportJobs
-      WHERE upper(trim(iecCode)) = ? AND trim(CAST(coalesce(branchSrNo, 0) AS TEXT)) = ? AND coalesce(jobNo, '') NOT LIKE 'AMD/%'`,
+      WHERE upper(trim(iecCode)) = ? AND trim(coalesce(CAST(branchSrNo AS NVARCHAR(MAX)), '0')) = ? AND coalesce(jobNo, '') NOT LIKE 'AMD/%'`,
     [importerIec, branch],
   );
   jobs.forEach((r) => {

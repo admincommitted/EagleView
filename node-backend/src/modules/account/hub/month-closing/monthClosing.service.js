@@ -12,7 +12,7 @@ export async function listYearMonths(requestedYearId) {
   const year = await findFinancialYear(requestedYearId);
   const stateByMonth = new Map((await selectRows('SELECT * FROM AccMonthClosings')).map((row) => [row.month, row]));
   const voucherCounts = await selectRowsOrEmpty(
-    `SELECT substr(date, 1, 7) m, count(*) n FROM Vouchers WHERE date >= ? AND date <= ? GROUP BY 1`,
+    `SELECT LEFT(CONVERT(NVARCHAR(10), date, 23), 7) m, count(*) n FROM Vouchers WHERE date >= ? AND date <= ? GROUP BY LEFT(CONVERT(NVARCHAR(10), date, 23), 7)`,
     [year.startDate, year.endDate],
   );
   const vouchersByMonth = new Map(voucherCounts.map((row) => [row.m, row.n]));
@@ -39,9 +39,9 @@ export async function setMonthClosed(month, action, closedBy) {
   const isClosed = action === 'close' ? 1 : 0;
   const stamp = nowIso();
   await runSql(
-    `INSERT INTO AccMonthClosings (month, isClosed, closedBy, closedOn, createdAt, updatedAt) VALUES (?,?,?,?,?,?)
-      ON CONFLICT(month) DO UPDATE SET isClosed = excluded.isClosed, closedBy = excluded.closedBy, closedOn = excluded.closedOn, updatedAt = excluded.updatedAt`,
-    [month, isClosed, closedBy, stamp, stamp, stamp],
+    `UPDATE AccMonthClosings SET isClosed = ?, closedBy = ?, closedOn = ?, updatedAt = ? WHERE month = ?;
+      IF @@ROWCOUNT = 0 INSERT INTO AccMonthClosings (month, isClosed, closedBy, closedOn, createdAt, updatedAt) VALUES (?,?,?,?,?,?)`,
+    [isClosed, closedBy, stamp, stamp, month, month, isClosed, closedBy, stamp, stamp, stamp],
   );
 }
 

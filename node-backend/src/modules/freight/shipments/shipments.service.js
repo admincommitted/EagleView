@@ -314,7 +314,7 @@ export async function searchDockets(query) {
   const filters = Object.fromEntries(Object.entries(query).map(([key, value]) => [key, lastValue(value)]));
   const { conditions, params } = await searchConditions(filters);
   const rows = await selectRows(
-    `SELECT * FROM Shipments WHERE ${conditions.join(' AND ')} ORDER BY docketDate DESC, id DESC LIMIT 501`,
+    `SELECT TOP (501) * FROM Shipments WHERE ${conditions.join(' AND ')} ORDER BY docketDate DESC, id DESC`,
     params,
   );
   const dockets = rows.slice(0, MAX_SEARCH_ROWS).map((row) => {
@@ -384,7 +384,7 @@ async function linkPartyMaster(body) {
   const notInMaster = [];
   if (body.mainParty && !Number(body.mainPartyId)) {
     const party = (
-      await selectRows('SELECT id FROM Parties WHERE upper(name) = upper(?) LIMIT 1', [
+      await selectRows('SELECT TOP (1) id FROM Parties WHERE upper(name) = upper(?)', [
         String(body.mainParty).trim(),
       ]).catch(() => [])
     )[0];
@@ -393,7 +393,7 @@ async function linkPartyMaster(body) {
   for (const [key, label] of PARTY_FIELDS) {
     const name = String(body[key] || '').trim();
     if (!name) continue;
-    const found = await selectRows('SELECT 1 FROM Parties WHERE upper(name) = upper(?) LIMIT 1', [name]).catch(() => [
+    const found = await selectRows('SELECT TOP (1) 1 AS found FROM Parties WHERE upper(name) = upper(?)', [name]).catch(() => [
       1,
     ]);
     if (!found.length) notInMaster.push(label + ' "' + name + '"');
@@ -480,7 +480,7 @@ async function assertDocketCanBeDeleted(docket) {
     );
   }
   const vouchers = await selectRows(
-    "SELECT voucherNumber FROM Vouchers WHERE upper(trim(jobNo)) = upper(?) AND coalesce(status, '') <> 'Rejected' LIMIT 5",
+    "SELECT TOP (5) voucherNumber FROM Vouchers WHERE upper(trim(jobNo)) = upper(?) AND coalesce(status, '') <> 'Rejected'",
     [docket.docketNo],
   ).catch(() => []);
   if (vouchers.length) {
@@ -605,7 +605,7 @@ async function billedOrCostedNote(docket) {
     [docket.docketNo, '%"' + docket.docketNo + '"%'],
   ).catch(() => []);
   const vouchers = await selectRows(
-    "SELECT voucherNumber FROM Vouchers WHERE upper(jobNo) = upper(?) AND coalesce(status, '') <> 'Rejected' LIMIT 3",
+    "SELECT TOP (3) voucherNumber FROM Vouchers WHERE upper(jobNo) = upper(?) AND coalesce(status, '') <> 'Rejected'",
     [docket.docketNo],
   ).catch(() => []);
   if (!invoices.length && !vouchers.length) return '';
@@ -681,7 +681,7 @@ export async function listEvents(shipmentId) {
 async function refreshCurrentStatus(docketId, title, now) {
   const latest = (
     await selectRows(
-      "SELECT title, eventDate FROM ShipmentEvents WHERE shipmentId = ? AND kind = 'status' ORDER BY eventDate DESC, coalesce(eventTime, '') DESC, id DESC LIMIT 1",
+      "SELECT TOP (1) title, eventDate FROM ShipmentEvents WHERE shipmentId = ? AND kind = 'status' ORDER BY eventDate DESC, coalesce(eventTime, '') DESC, id DESC",
       [docketId],
     )
   )[0];
@@ -737,7 +737,7 @@ export async function deleteEvent(shipmentId, eventId) {
   await execute('DELETE FROM ShipmentEvents WHERE id = ? AND shipmentId = ?', [eventId, shipmentId]);
   const latest = (
     await selectRows(
-      "SELECT title FROM ShipmentEvents WHERE shipmentId = ? AND kind = 'status' ORDER BY eventDate DESC, id DESC LIMIT 1",
+      "SELECT TOP (1) title FROM ShipmentEvents WHERE shipmentId = ? AND kind = 'status' ORDER BY eventDate DESC, id DESC",
       [shipmentId],
     )
   )[0];
@@ -775,7 +775,7 @@ export async function dueDates(query) {
     params.push(...codes);
   }
   return selectRows(
-    `SELECT e.*, s.docketNo, s.mainParty FROM ShipmentEvents e JOIN Shipments s ON s.id = e.shipmentId WHERE ${conditions} ORDER BY e.eventDate LIMIT ${MAX_DUE_ROWS}`,
+    `SELECT TOP (${MAX_DUE_ROWS}) e.*, s.docketNo, s.mainParty FROM ShipmentEvents e JOIN Shipments s ON s.id = e.shipmentId WHERE ${conditions} ORDER BY e.eventDate`,
     params,
   );
 }

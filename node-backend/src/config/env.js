@@ -23,10 +23,10 @@ export const env = Object.freeze({
   nodeEnv: process.env.NODE_ENV || 'development',
   jwtSecret: readJwtSecret(),
   jobsDisabled: process.env.DISABLE_JOBS === '1',
+  // MS SQL Server only (the old SQLite file is read only by scripts/copySqliteToMssql.js)
   database: Object.freeze({
-    dialect: process.env.DB_DIALECT === 'mssql' ? 'mssql' : 'sqlite',
-    storage: process.env.DB_STORAGE || path.join(BACKEND_ROOT, 'database.sqlite'),
-    host: process.env.DB_HOST,
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT) || 1433,
     name: process.env.DB_NAME,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,

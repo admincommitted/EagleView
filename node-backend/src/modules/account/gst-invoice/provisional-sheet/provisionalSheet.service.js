@@ -24,8 +24,8 @@ const firstRow = async (sql, replacements) => (await selectRows(sql, replacement
 
 async function jobOf(jobNo) {
   const shipment = await firstRow(
-    `SELECT docketNo jobNo, docketDate jobDate, grossWeight, pkgs totalPackages, division, mainParty party FROM Shipments
-      WHERE upper(trim(docketNo)) = upper(?) LIMIT 1`,
+    `SELECT TOP 1 docketNo jobNo, docketDate jobDate, grossWeight, pkgs totalPackages, division, mainParty party FROM Shipments
+      WHERE upper(trim(docketNo)) = upper(?)`,
     [jobNo],
   );
   if (shipment) {
@@ -36,15 +36,15 @@ async function jobOf(jobNo) {
     };
   }
   const exportJob = await firstRow(
-    `SELECT jobNo, jobDate, grossWeight, totalPackages, shipmentMode mode, shipperName party, 'Export' dir FROM ExportJobs
-      WHERE upper(trim(jobNo)) = upper(?) LIMIT 1`,
+    `SELECT TOP 1 jobNo, jobDate, grossWeight, totalPackages, shipmentMode mode, shipperName party, 'Export' dir FROM ExportJobs
+      WHERE upper(trim(jobNo)) = upper(?)`,
     [jobNo],
   );
   if (exportJob) return exportJob;
   return (
     (await firstRow(
-      `SELECT jobNo, jobDate, shipmentMode mode, nameOfImporter party, 'Import' dir FROM ImportJobs
-      WHERE upper(trim(jobNo)) = upper(?) LIMIT 1`,
+      `SELECT TOP 1 jobNo, jobDate, shipmentMode mode, nameOfImporter party, 'Import' dir FROM ImportJobs
+      WHERE upper(trim(jobNo)) = upper(?)`,
       [jobNo],
     )) || null
   );
@@ -107,11 +107,11 @@ const hasCharge = (lines, charge) => lines.some((line) => line.charge === charge
 // over the quantity
 async function quotationLines(jobNo, lines) {
   const quotationNo =
-    ((await firstRow('SELECT quotationNo FROM Shipments WHERE upper(trim(docketNo)) = ? LIMIT 1', [jobNo])) || {})
+    ((await firstRow('SELECT TOP 1 quotationNo FROM Shipments WHERE upper(trim(docketNo)) = ?', [jobNo])) || {})
       .quotationNo || '';
   const quoteKey = String(quotationNo).trim().toUpperCase();
   const quotation = await firstRow(
-    "SELECT id, quoteNo FROM Quotations WHERE upper(trim(jobNo)) = ? OR (? <> '' AND upper(trim(quoteNo)) = ?) ORDER BY id DESC LIMIT 1",
+    "SELECT TOP 1 id, quoteNo FROM Quotations WHERE upper(trim(jobNo)) = ? OR (? <> '' AND upper(trim(quoteNo)) = ?) ORDER BY id DESC",
     [jobNo, quoteKey, quoteKey],
   );
   if (!quotation) return;

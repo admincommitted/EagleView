@@ -1,31 +1,35 @@
-import { runSql } from './hubQuery.service.js';
+import { createTableIfMissing } from '../../../../utils/db/sqlServer.js';
 
-// The accounts-hub tables are created on first use (and once at startup): CREATE TABLE IF NOT EXISTS only.
+// The accounts-hub tables are created on first use (and once at startup): CREATE TABLE only when missing.
+// Dates are kept as text (NVARCHAR(40)) like SQLite stored them, so the strings the code writes and compares stay the same.
 const createdTables = new Set();
 
 export async function ensureSimpleTable(table, columns) {
   if (createdTables.has(table)) return;
-  await runSql(
-    `CREATE TABLE IF NOT EXISTS ${table} (id INTEGER PRIMARY KEY AUTOINCREMENT, ${columns}, createdAt DATETIME, updatedAt DATETIME)`,
+  await createTableIfMissing(
+    table,
+    `id INT IDENTITY(1,1) PRIMARY KEY, ${columns}, createdAt NVARCHAR(40), updatedAt NVARCHAR(40)`,
   );
   createdTables.add(table);
 }
 
-const CHEQUE_LEAVES_COLUMNS = 'bookId INTEGER, chequeNo TEXT, status TEXT, reason TEXT, byUser TEXT';
+const CHEQUE_LEAVES_COLUMNS =
+  'bookId INT, chequeNo NVARCHAR(MAX), status NVARCHAR(MAX), reason NVARCHAR(MAX), byUser NVARCHAR(MAX)';
 const TDS_CHALLAN_COLUMNS =
-  'month TEXT, section TEXT, challanNo TEXT, bsrCode TEXT, paidOn TEXT, amount REAL, interest REAL, remarks TEXT, byUser TEXT';
+  'month NVARCHAR(MAX), section NVARCHAR(MAX), challanNo NVARCHAR(MAX), bsrCode NVARCHAR(MAX), paidOn NVARCHAR(MAX), amount FLOAT, interest FLOAT, remarks NVARCHAR(MAX), byUser NVARCHAR(MAX)';
 const VOUCHER_AUDIT_COLUMNS =
-  'voucherId INTEGER, voucherNumber TEXT, action TEXT, byUser TEXT, beforeJson TEXT, afterJson TEXT';
+  'voucherId INT, voucherNumber NVARCHAR(MAX), action NVARCHAR(MAX), byUser NVARCHAR(MAX), beforeJson NVARCHAR(MAX), afterJson NVARCHAR(MAX)';
 
 // Trade Invoice extras (bill details, HBL / Master, SEZ, 2nd TDS, Hold Payment, the vendor's credit note against a
 // bill): one row per voucher in its own table, so the Vouchers table is not changed
-const PURCHASE_INFO_COLUMNS = `voucherId INTEGER UNIQUE, kind TEXT, desk TEXT, billNo TEXT, billDate TEXT, dueDate TEXT, hblNo TEXT, mblNo TEXT,
-  isSez TINYINT(1) DEFAULT 0, sezType TEXT, tds1Section TEXT, tds1Amount REAL, tds2Section TEXT, tds2Amount REAL,
-  againstVoucherId INTEGER, cnReason TEXT, holdPayment TINYINT(1) DEFAULT 0, holdReason TEXT, holdBy TEXT, holdAt TEXT, createdByName TEXT`;
+const PURCHASE_INFO_COLUMNS = `voucherId INT UNIQUE, kind NVARCHAR(MAX), desk NVARCHAR(MAX), billNo NVARCHAR(MAX), billDate NVARCHAR(MAX), dueDate NVARCHAR(MAX), hblNo NVARCHAR(MAX), mblNo NVARCHAR(MAX),
+  isSez TINYINT DEFAULT 0, sezType NVARCHAR(MAX), tds1Section NVARCHAR(MAX), tds1Amount FLOAT, tds2Section NVARCHAR(MAX), tds2Amount FLOAT,
+  againstVoucherId INT, cnReason NVARCHAR(MAX), holdPayment TINYINT DEFAULT 0, holdReason NVARCHAR(MAX), holdBy NVARCHAR(MAX), holdAt NVARCHAR(MAX), createdByName NVARCHAR(MAX)`;
 
-const INTER_BRANCH_COLUMNS = `ibNo TEXT, type TEXT, fromBranch TEXT, toBranch TEXT, date TEXT, amount REAL, fromLedgerId INTEGER, toLedgerId INTEGER,
-  toLines TEXT, refNo TEXT, narration TEXT, status TEXT, raiseVoucherId INTEGER, acceptVoucherId INTEGER, reverseVoucherId INTEGER,
-  raisedBy TEXT, decidedBy TEXT, decidedAt TEXT, returnReason TEXT`;
+// date and status are sized (not MAX) because idx_accib_status indexes them
+const INTER_BRANCH_COLUMNS = `ibNo NVARCHAR(MAX), type NVARCHAR(MAX), fromBranch NVARCHAR(MAX), toBranch NVARCHAR(MAX), date NVARCHAR(40), amount FLOAT, fromLedgerId INT, toLedgerId INT,
+  toLines NVARCHAR(MAX), refNo NVARCHAR(MAX), narration NVARCHAR(MAX), status NVARCHAR(40), raiseVoucherId INT, acceptVoucherId INT, reverseVoucherId INT,
+  raisedBy NVARCHAR(MAX), decidedBy NVARCHAR(MAX), decidedAt NVARCHAR(MAX), returnReason NVARCHAR(MAX)`;
 
 export const ensureChequeLeavesTable = () => ensureSimpleTable('AccChequeLeaves', CHEQUE_LEAVES_COLUMNS);
 export const ensureTdsChallansTable = () => ensureSimpleTable('AccTdsChallans', TDS_CHALLAN_COLUMNS);
@@ -36,7 +40,8 @@ export const ensureInterBranchTable = () => ensureSimpleTable('AccInterBranch', 
 // FinancialPeriods allows one row per year (its periodNo / financialYearId are UNIQUE), so month closing keeps its
 // own register: one row per month 'YYYY-MM'
 export async function ensureMonthClosingTable() {
-  await runSql(
-    'CREATE TABLE IF NOT EXISTS AccMonthClosings (id INTEGER PRIMARY KEY AUTOINCREMENT, month VARCHAR(7) NOT NULL UNIQUE, isClosed TINYINT(1) DEFAULT 0, closedBy VARCHAR(100), closedOn DATETIME, createdAt DATETIME, updatedAt DATETIME)',
+  await createTableIfMissing(
+    'AccMonthClosings',
+    'id INT IDENTITY(1,1) PRIMARY KEY, month NVARCHAR(7) NOT NULL UNIQUE, isClosed TINYINT DEFAULT 0, closedBy NVARCHAR(100), closedOn NVARCHAR(40), createdAt NVARCHAR(40), updatedAt NVARCHAR(40)',
   );
 }

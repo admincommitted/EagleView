@@ -97,7 +97,7 @@ export async function postBranchVoucher(
   { base, date, narration, refNo, branchCode, lines, by, division },
 ) {
   const type = (
-    await selectRows('SELECT id FROM VoucherTypes WHERE baseType = ? ORDER BY id LIMIT 1', [base], transaction)
+    await selectRows('SELECT TOP 1 id FROM VoucherTypes WHERE baseType = ? ORDER BY id', [base], transaction)
   )[0];
   if (!type) throw badRequest('Voucher type "' + base + '" is missing');
   const debit = sideTotal(lines, 'Dr');
@@ -128,7 +128,7 @@ export async function postBranchVoucher(
   );
   const voucherId = (
     await selectRows(
-      'SELECT id FROM Vouchers WHERE voucherTypeId = ? AND voucherNumber = ? ORDER BY id DESC LIMIT 1',
+      'SELECT TOP 1 id FROM Vouchers WHERE voucherTypeId = ? AND voucherNumber = ? ORDER BY id DESC',
       [type.id, voucherNumber],
       transaction,
     )

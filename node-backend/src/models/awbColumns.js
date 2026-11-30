@@ -1,4 +1,5 @@
 import { DataTypes } from '../config/database.js';
+import { jsonColumn } from './jsonColumn.js';
 
 /**
  * Columns shared by Airwaybill (MAWB / direct AWB), HouseAWB and MasterAWB.
@@ -108,7 +109,7 @@ const awbColumns = {
   totalChargeCC: F(),
   ccChargesDest: F(),
   // Extra screen data (read by the XML builders as `fd`)
-  formData: { type: DataTypes.JSON },
+  formData: jsonColumn('formData'),
   createdBy: S(),
   modifiedBy: S(),
 };

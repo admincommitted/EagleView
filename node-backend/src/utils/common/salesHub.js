@@ -5,6 +5,7 @@
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../config/database.js';
 import { allowedFor } from '../../middlewares/branchScope.middleware.js';
+import { createIndexIfMissing, createTableIfMissing } from '../db/sqlServer.js';
 
 const q = (sql, p = [], t) => sequelize.query(sql, { replacements: p, type: QueryTypes.SELECT, transaction: t });
 const x = (sql, p = [], t) => sequelize.query(sql, { replacements: p, transaction: t });
@@ -143,38 +144,75 @@ const LOOKUP_KINDS = {
 
 const MANAGER_ROLES = ['MANAGER', 'HEAD'];
 
+// MS SQL: dates stay text (NVARCHAR(40)) as SQLite kept them; a text column in an index / UNIQUE needs a sized NVARCHAR.
+// SQLite's UNIQUE let many rows have NULL (a prospect has no ledgerId, a person may have no code); MS SQL's UNIQUE allows
+// only one NULL, so those two are unique indexes on the non-NULL values instead.
 const CREATE_SALES_TABLES = [
-  `CREATE TABLE IF NOT EXISTS SalesPersons (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, name TEXT NOT NULL, userId INTEGER, username TEXT,
-    mobile TEXT, phone TEXT, email TEXT, whatsapp TEXT, designation TEXT, role TEXT, reportingToId INTEGER, branchCodes TEXT, services TEXT, aliases TEXT,
-    joinDate TEXT, leaveDate TEXT, isActive INTEGER DEFAULT 1, remarks TEXT, createdBy TEXT, updatedBy TEXT, createdAt DATETIME, updatedAt DATETIME)`,
-  `CREATE TABLE IF NOT EXISTS SalesCustomers (id INTEGER PRIMARY KEY AUTOINCREMENT, ledgerId INTEGER UNIQUE, partyId INTEGER, name TEXT NOT NULL, status TEXT,
-    customerType TEXT, industry TEXT, segment TEXT, source TEXT, sourceDetail TEXT, kamId INTEGER, secondaryIds TEXT, branchCode TEXT, services TEXT,
-    address TEXT, city TEXT, state TEXT, country TEXT, pinCode TEXT, gstin TEXT, pan TEXT, iec TEXT, website TEXT, phone TEXT, email TEXT,
-    turnoverBand TEXT, employees TEXT, potentialAirKg REAL, potentialSeaFclTeu REAL, potentialSeaLclCbm REAL, potentialCustomsJobs REAL, potentialTrucks REAL,
-    potentialRevenue REAL, currentSharePct REAL, competitors TEXT, creditTerm TEXT, creditDaysAsked INTEGER, creditLimitAsked REAL,
-    firstContactDate TEXT, nextReviewDate TEXT, lostReason TEXT, lostTo TEXT, lostDate TEXT, remarks TEXT,
-    createdBy TEXT, updatedBy TEXT, createdAt DATETIME, updatedAt DATETIME)`,
-  'CREATE INDEX IF NOT EXISTS idx_salescust_kam ON SalesCustomers (kamId, status)',
-  'CREATE INDEX IF NOT EXISTS idx_salescust_name ON SalesCustomers (name)',
-  `CREATE TABLE IF NOT EXISTS SalesContacts (id INTEGER PRIMARY KEY AUTOINCREMENT, customerId INTEGER NOT NULL, name TEXT NOT NULL, designation TEXT, department TEXT,
-    mobile TEXT, phone TEXT, email TEXT, whatsapp TEXT, isPrimary INTEGER DEFAULT 0, isDecisionMaker INTEGER DEFAULT 0, sendQuotes INTEGER DEFAULT 1,
-    birthday TEXT, anniversary TEXT, linkedin TEXT, remarks TEXT, isActive INTEGER DEFAULT 1, createdAt DATETIME, updatedAt DATETIME)`,
-  'CREATE INDEX IF NOT EXISTS idx_salescontacts ON SalesContacts (customerId)',
-  `CREATE TABLE IF NOT EXISTS SalesLanes (id INTEGER PRIMARY KEY AUTOINCREMENT, customerId INTEGER NOT NULL, service TEXT, origin TEXT, originCountry TEXT,
-    destination TEXT, destinationCountry TEXT, commodity TEXT, hsCode TEXT, incoterm TEXT, containerType TEXT, shipmentsPerMonth REAL, volumePerShipment REAL,
-    volumeUnit TEXT, isDg INTEGER DEFAULT 0, isTempControlled INTEGER DEFAULT 0, currentVendor TEXT, currentRate REAL, rateCurrency TEXT, rateBasis TEXT, targetRate REAL,
-    status TEXT, remarks TEXT, isActive INTEGER DEFAULT 1, createdAt DATETIME, updatedAt DATETIME)`,
-  'CREATE INDEX IF NOT EXISTS idx_saleslanes ON SalesLanes (customerId)',
-  `CREATE TABLE IF NOT EXISTS SalesAssignments (id INTEGER PRIMARY KEY AUTOINCREMENT, customerId INTEGER NOT NULL, salesPersonId INTEGER, role TEXT, fromDate TEXT, toDate TEXT,
-    reason TEXT, changedBy TEXT, createdAt DATETIME)`,
-  'CREATE INDEX IF NOT EXISTS idx_salesassign ON SalesAssignments (customerId, fromDate)',
+  () =>
+    createTableIfMissing(
+      'SalesPersons',
+      `id INT IDENTITY(1,1) PRIMARY KEY, code NVARCHAR(450), name NVARCHAR(MAX) NOT NULL, userId INT, username NVARCHAR(MAX),
+    mobile NVARCHAR(MAX), phone NVARCHAR(MAX), email NVARCHAR(MAX), whatsapp NVARCHAR(MAX), designation NVARCHAR(MAX), role NVARCHAR(MAX), reportingToId INT,
+    branchCodes NVARCHAR(MAX), services NVARCHAR(MAX), aliases NVARCHAR(MAX), joinDate NVARCHAR(40), leaveDate NVARCHAR(40), isActive INT DEFAULT 1,
+    remarks NVARCHAR(MAX), createdBy NVARCHAR(MAX), updatedBy NVARCHAR(MAX), createdAt NVARCHAR(40), updatedAt NVARCHAR(40)`,
+    ),
+  () => createIndexIfMissing('uq_salespersons_code', 'SalesPersons', 'code', { unique: true, where: 'code IS NOT NULL' }),
+  () =>
+    createTableIfMissing(
+      'SalesCustomers',
+      `id INT IDENTITY(1,1) PRIMARY KEY, ledgerId INT, partyId INT, name NVARCHAR(450) NOT NULL, status NVARCHAR(450),
+    customerType NVARCHAR(MAX), industry NVARCHAR(MAX), segment NVARCHAR(MAX), source NVARCHAR(MAX), sourceDetail NVARCHAR(MAX), kamId INT, secondaryIds NVARCHAR(MAX),
+    branchCode NVARCHAR(MAX), services NVARCHAR(MAX), address NVARCHAR(MAX), city NVARCHAR(MAX), state NVARCHAR(MAX), country NVARCHAR(MAX), pinCode NVARCHAR(MAX),
+    gstin NVARCHAR(MAX), pan NVARCHAR(MAX), iec NVARCHAR(MAX), website NVARCHAR(MAX), phone NVARCHAR(MAX), email NVARCHAR(MAX),
+    turnoverBand NVARCHAR(MAX), employees NVARCHAR(MAX), potentialAirKg FLOAT, potentialSeaFclTeu FLOAT, potentialSeaLclCbm FLOAT, potentialCustomsJobs FLOAT,
+    potentialTrucks FLOAT, potentialRevenue FLOAT, currentSharePct FLOAT, competitors NVARCHAR(MAX), creditTerm NVARCHAR(MAX), creditDaysAsked INT, creditLimitAsked FLOAT,
+    firstContactDate NVARCHAR(40), nextReviewDate NVARCHAR(40), lostReason NVARCHAR(MAX), lostTo NVARCHAR(MAX), lostDate NVARCHAR(40), remarks NVARCHAR(MAX),
+    createdBy NVARCHAR(MAX), updatedBy NVARCHAR(MAX), createdAt NVARCHAR(40), updatedAt NVARCHAR(40)`,
+    ),
+  () => createIndexIfMissing('uq_salescust_ledger', 'SalesCustomers', 'ledgerId', { unique: true, where: 'ledgerId IS NOT NULL' }),
+  () => createIndexIfMissing('idx_salescust_kam', 'SalesCustomers', 'kamId, status'),
+  () => createIndexIfMissing('idx_salescust_name', 'SalesCustomers', 'name'),
+  () =>
+    createTableIfMissing(
+      'SalesContacts',
+      `id INT IDENTITY(1,1) PRIMARY KEY, customerId INT NOT NULL, name NVARCHAR(MAX) NOT NULL, designation NVARCHAR(MAX), department NVARCHAR(MAX),
+    mobile NVARCHAR(MAX), phone NVARCHAR(MAX), email NVARCHAR(MAX), whatsapp NVARCHAR(MAX), isPrimary INT DEFAULT 0, isDecisionMaker INT DEFAULT 0, sendQuotes INT DEFAULT 1,
+    birthday NVARCHAR(40), anniversary NVARCHAR(40), linkedin NVARCHAR(MAX), remarks NVARCHAR(MAX), isActive INT DEFAULT 1, createdAt NVARCHAR(40), updatedAt NVARCHAR(40)`,
+    ),
+  () => createIndexIfMissing('idx_salescontacts', 'SalesContacts', 'customerId'),
+  () =>
+    createTableIfMissing(
+      'SalesLanes',
+      `id INT IDENTITY(1,1) PRIMARY KEY, customerId INT NOT NULL, service NVARCHAR(MAX), origin NVARCHAR(MAX), originCountry NVARCHAR(MAX),
+    destination NVARCHAR(MAX), destinationCountry NVARCHAR(MAX), commodity NVARCHAR(MAX), hsCode NVARCHAR(MAX), incoterm NVARCHAR(MAX), containerType NVARCHAR(MAX),
+    shipmentsPerMonth FLOAT, volumePerShipment FLOAT, volumeUnit NVARCHAR(MAX), isDg INT DEFAULT 0, isTempControlled INT DEFAULT 0, currentVendor NVARCHAR(MAX),
+    currentRate FLOAT, rateCurrency NVARCHAR(MAX), rateBasis NVARCHAR(MAX), targetRate FLOAT,
+    status NVARCHAR(MAX), remarks NVARCHAR(MAX), isActive INT DEFAULT 1, createdAt NVARCHAR(40), updatedAt NVARCHAR(40)`,
+    ),
+  () => createIndexIfMissing('idx_saleslanes', 'SalesLanes', 'customerId'),
+  () =>
+    createTableIfMissing(
+      'SalesAssignments',
+      `id INT IDENTITY(1,1) PRIMARY KEY, customerId INT NOT NULL, salesPersonId INT, role NVARCHAR(MAX), fromDate NVARCHAR(40), toDate NVARCHAR(40),
+    reason NVARCHAR(MAX), changedBy NVARCHAR(MAX), createdAt NVARCHAR(40)`,
+    ),
+  () => createIndexIfMissing('idx_salesassign', 'SalesAssignments', 'customerId, fromDate'),
   // a customer billed on more than one ledger (iCAFFE keeps e.g. "X PVT LTD" and "X PVT LTD (IMPORT DUTY ACCOUNT)" / "-DUTY A/C" / "- DO"):
   // the main ledger is SalesCustomers.ledgerId, the others are here. kind REIMB = duty / DO / direct-party (reimbursement) account
-  `CREATE TABLE IF NOT EXISTS SalesCustomerLedgers (id INTEGER PRIMARY KEY AUTOINCREMENT, customerId INTEGER NOT NULL, ledgerId INTEGER NOT NULL UNIQUE, kind TEXT,
-    createdBy TEXT, createdAt DATETIME)`,
-  'CREATE INDEX IF NOT EXISTS idx_salescustledgers ON SalesCustomerLedgers (customerId)',
-  `CREATE TABLE IF NOT EXISTS SalesLookups (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, value TEXT NOT NULL, sortOrder INTEGER, isActive INTEGER DEFAULT 1,
-    createdAt DATETIME, updatedAt DATETIME, UNIQUE (kind, value))`,
+  () =>
+    createTableIfMissing(
+      'SalesCustomerLedgers',
+      `id INT IDENTITY(1,1) PRIMARY KEY, customerId INT NOT NULL, ledgerId INT NOT NULL UNIQUE, kind NVARCHAR(MAX),
+    createdBy NVARCHAR(MAX), createdAt NVARCHAR(40)`,
+    ),
+  () => createIndexIfMissing('idx_salescustledgers', 'SalesCustomerLedgers', 'customerId'),
+  // kind + value together must stay under MS SQL's 1700-byte index key limit
+  () =>
+    createTableIfMissing(
+      'SalesLookups',
+      `id INT IDENTITY(1,1) PRIMARY KEY, kind NVARCHAR(100) NOT NULL, value NVARCHAR(450) NOT NULL, sortOrder INT, isActive INT DEFAULT 1,
+    createdAt NVARCHAR(40), updatedAt NVARCHAR(40), UNIQUE (kind, value)`,
+    ),
 ];
 
 async function seedLookups() {
@@ -185,9 +223,11 @@ async function seedLookups() {
     if (seededKinds.has(kind)) continue;
     let sortOrder = 0;
     for (const value of values) {
+      // insert unless that kind + value is already there (was INSERT OR IGNORE on SQLite)
       await x(
-        'INSERT OR IGNORE INTO SalesLookups (kind, value, sortOrder, isActive, createdAt, updatedAt) VALUES (?,?,?,1,?,?)',
-        [kind, value, ++sortOrder, now(), now()],
+        `INSERT INTO SalesLookups (kind, value, sortOrder, isActive, createdAt, updatedAt) SELECT ?, ?, ?, 1, ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM SalesLookups WHERE kind = ? AND value = ?)`,
+        [kind, value, ++sortOrder, now(), now(), kind, value],
       );
     }
   }
@@ -199,7 +239,7 @@ const ensure = () => {
     ready ||
     (async () => {
       try {
-        for (const statement of CREATE_SALES_TABLES) await x(statement);
+        for (const createStep of CREATE_SALES_TABLES) await createStep();
         await seedLookups();
       } catch (error) {
         ready = null;
@@ -252,7 +292,7 @@ async function viewer(req) {
   const user = req.user || {};
   const isAdmin = String(user.role || '').toLowerCase() === 'admin';
   const [me] = user.id
-    ? await q('SELECT * FROM SalesPersons WHERE userId = ? AND coalesce(isActive, 1) = 1 ORDER BY id LIMIT 1', [
+    ? await q('SELECT TOP 1 * FROM SalesPersons WHERE userId = ? AND coalesce(isActive, 1) = 1 ORDER BY id', [
         user.id,
       ])
     : [null];
@@ -268,7 +308,7 @@ function customerWhere(v, alias = 'c') {
   const p = [];
   if (v.team) {
     const ids = [...v.team];
-    const secondary = ids.map(() => `(',' || coalesce(${alias}.secondaryIds, '') || ',') LIKE ?`).join(' OR ');
+    const secondary = ids.map(() => `CONCAT(',', coalesce(${alias}.secondaryIds, ''), ',') LIKE ?`).join(' OR ');
     w.push(`(${alias}.kamId IN (${ids.map(() => '?').join(',')}) OR ${secondary})`);
     p.push(...ids, ...ids.map((id) => `%,${id},%`));
   } else if (v.branches && v.branches.length) {

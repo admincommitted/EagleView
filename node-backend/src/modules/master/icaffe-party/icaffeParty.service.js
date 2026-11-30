@@ -3,6 +3,7 @@ import { sequelize } from '../../../config/database.js';
 import { BadRequestError, NotFoundError } from '../../../core/http/index.js';
 import { Party, PartyADCode, PartyBranch } from '../../../models/index.js';
 import { clearPartyCache } from '../party/party.service.js';
+import { tableExists } from '../../../utils/db/sqlServer.js';
 
 /*
  * The iCAFFE party directory (table IcaffeParties, filled by load_icaffe_parties.js): exporters, consignees, agents,
@@ -34,8 +35,7 @@ const notFound = () => new NotFoundError('Not found', { body: { error: 'Not foun
 
 const selectRows = (sql, replacements = []) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
 
-const directoryLoaded = async () =>
-  (await selectRows("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'IcaffeParties'")).length > 0;
+const directoryLoaded = () => tableExists('IcaffeParties');
 
 const parseJson = (text, fallback) => {
   try {
@@ -84,9 +84,11 @@ export async function searchDirectory({ q, type: typeText, limit: limitText }) {
     replacements.push(`%${text}%`, upperText, upperText, upperText, `%${upperText}%`);
   }
   const sql =
-    `SELECT * FROM IcaffeParties${conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ''}` +
-    ' ORDER BY CASE WHEN name LIKE ? THEN 0 ELSE 1 END, name LIMIT ?';
-  replacements.push(`${text}%`, limit);
+    `SELECT TOP (?) * FROM IcaffeParties${conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ''}` +
+    ' ORDER BY CASE WHEN name LIKE ? THEN 0 ELSE 1 END, name';
+  // TOP comes first in the statement, so the limit is the first value
+  replacements.unshift(limit);
+  replacements.push(`${text}%`);
   return (await selectRows(sql, replacements)).map(directoryEntryOf);
 }
 

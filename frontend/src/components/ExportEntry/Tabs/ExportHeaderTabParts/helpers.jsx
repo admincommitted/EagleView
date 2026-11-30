@@ -69,14 +69,12 @@ export function CustomsPortSelect({ ports, exportData, setExportData, id }) {
   const selectPort = (port) => setExportData((prev) => ({ ...prev, customsPortCode: port.portCode, customsPortName: port.portName }));
 
   return (
-    <>
-      <ComboInput id={id} required placeholder="PORT CODE" className="tw:w-[70px] tw:flex-none" listClassName="tw:min-w-72"
-        options={matches} filter={() => true} limit={MAX_ROWS} {...PORT_LIST}
-        value={exportData.customsPortCode || ''} onValueChange={setQuery} onFocus={() => setQuery('')} onSelect={selectPort} />
-      <Input readOnly placeholder="PORT NAME" value={exportData.customsPortName || ''} />
-    </>
+    <ComboInput id={id} required placeholder="PORT CODE" listClassName="tw:min-w-72"
+      options={matches} filter={() => true} limit={MAX_ROWS} {...PORT_LIST}
+      value={exportData.customsPortCode || ''} onValueChange={setQuery} onFocus={() => setQuery('')} onSelect={selectPort} />
   );
 }
+CustomsPortSelect.floatsLabel = true;
 
 const PARTY_ROLES = {
   SHIPPER: { isRole: (party) => party.isShipper, nameKey: 'shipperName', idKey: 'shipperId', required: true },
@@ -189,3 +187,4 @@ export function PartySelect({ parties, type, exportData, setExportData, id }) {
     />
   );
 }
+PartySelect.floatsLabel = true;

@@ -1,6 +1,7 @@
 import { Op, QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { ImportFinalDoc, Party } from '../../../models/index.js';
+import { columnNames } from '../../../utils/db/sqlServer.js';
 
 const DAY_MS = 86400000;
 const HOUR_MS = 3600000;
@@ -98,8 +99,7 @@ let jobColumnsCache = null;
 
 async function importJobColumns() {
   if (!jobColumnsCache || Date.now() - jobColumnsCache.at > TABLE_COLUMNS_CACHE_MS) {
-    const columns = await sequelize.query('PRAGMA table_info(ImportJobs)', { type: QueryTypes.SELECT });
-    jobColumnsCache = { at: Date.now(), set: new Set(columns.map((column) => column.name)) };
+    jobColumnsCache = { at: Date.now(), set: await columnNames('ImportJobs') };
   }
   return jobColumnsCache.set;
 }
@@ -115,14 +115,16 @@ const toIso = (value) => {
 async function slimJobs(limit) {
   const columns = await importJobColumns();
   const hasExtendedData = columns.has('extendedData');
-  const fromJson = (key) => `CASE WHEN json_valid(extendedData) THEN json_extract(extendedData, '$.${key}') END`;
+  // JSON_VALUE gives a text / number value, JSON_QUERY an array / object (SQLite's json_extract gave either)
+  const fromJson = (key) =>
+    `CASE WHEN ISJSON(extendedData) = 1 THEN coalesce(JSON_VALUE(extendedData, '$."${key}"'), JSON_QUERY(extendedData, '$."${key}"')) END`;
   const fieldSql = (key) => {
     if (columns.has(key))
       return hasExtendedData && !NOT_FROM_JSON.has(key) ? `coalesce("${key}", ${fromJson(key)})` : `"${key}"`;
     return hasExtendedData ? fromJson(key) : 'NULL';
   };
   const rows = await sequelize.query(
-    `SELECT ${DASHBOARD_FIELDS.map((key) => `${fieldSql(key)} AS "${key}"`).join(', ')} FROM ImportJobs WHERE coalesce(jobNo, '') NOT LIKE 'AMD/%' ORDER BY id DESC LIMIT ?`,
+    `SELECT TOP (?) ${DASHBOARD_FIELDS.map((key) => `${fieldSql(key)} AS "${key}"`).join(', ')} FROM ImportJobs WHERE coalesce(jobNo, '') NOT LIKE 'AMD/%' ORDER BY id DESC`,
     { replacements: [limit], type: QueryTypes.SELECT },
   );
   for (const row of rows) {

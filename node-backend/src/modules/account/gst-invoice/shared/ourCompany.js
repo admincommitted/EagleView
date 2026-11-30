@@ -11,8 +11,8 @@ async function ourGstin(companyProfile) {
   if (companyProfile.gstin) return companyProfile.gstin;
   const name = companyProfile.legalName || companyProfile.companyName || COMPANY_NAME;
   const branch = await firstRow(
-    `SELECT b.gstin FROM PartyBranches b JOIN Parties p ON p.id = b.partyId WHERE upper(trim(p.name)) = upper(trim(?))
-      AND coalesce(b.gstin, '') <> '' ORDER BY b.isDefault DESC, b.id LIMIT 1`,
+    `SELECT TOP 1 b.gstin FROM PartyBranches b JOIN Parties p ON p.id = b.partyId WHERE upper(trim(p.name)) = upper(trim(?))
+      AND coalesce(b.gstin, '') <> '' ORDER BY b.isDefault DESC, b.id`,
     [name],
   );
   return (branch && branch.gstin) || '';
@@ -22,7 +22,7 @@ async function ourGstin(companyProfile) {
 async function fillAddressFromCompanyBranch(profile) {
   if (profile.address1) return;
   const branch = await firstRow(
-    "SELECT address FROM CompanyBranches WHERE coalesce(status, 'Active') = 'Active' ORDER BY isDefault DESC, id LIMIT 1",
+    "SELECT TOP 1 address FROM CompanyBranches WHERE coalesce(status, 'Active') = 'Active' ORDER BY isDefault DESC, id",
   );
   if (!branch || !branch.address) return;
   const pinMatch = String(branch.address).match(/\b(\d{6})\b/);
@@ -35,21 +35,21 @@ async function fillAddressFromCompanyBranch(profile) {
 /** Our GSTIN, state code / name and address - the state decides CGST + SGST or IGST. */
 export async function ourGst() {
   const company =
-    (await firstRow('SELECT companyName, legalName, gstin, state FROM CompanyProfile ORDER BY id LIMIT 1')) || {};
+    (await firstRow('SELECT TOP 1 companyName, legalName, gstin, state FROM CompanyProfile ORDER BY id')) || {};
   const gstin = await ourGstin(company);
   const gstBranch = gstin
     ? await firstRow(
-        'SELECT address1, address2, city, pinCode, phone, email1 FROM PartyBranches WHERE upper(gstin) = upper(?) ORDER BY isDefault DESC, id LIMIT 1',
+        'SELECT TOP 1 address1, address2, city, pinCode, phone, email1 FROM PartyBranches WHERE upper(gstin) = upper(?) ORDER BY isDefault DESC, id',
         [gstin],
       )
     : null;
   const profile =
     (await firstRow(
-      'SELECT companyName, legalName, address1, address2, city, pincode, phone, email FROM CompanyProfile ORDER BY id LIMIT 1',
+      'SELECT TOP 1 companyName, legalName, address1, address2, city, pincode, phone, email FROM CompanyProfile ORDER BY id',
     )) || {};
   await fillAddressFromCompanyBranch(profile);
   const code = /^\d{2}/.test(gstin) ? gstin.slice(0, 2) : DELHI_STATE_CODE;
-  const state = await firstRow('SELECT stateName FROM States WHERE countryId = 1 AND taxCode = ? LIMIT 1', [code]);
+  const state = await firstRow('SELECT TOP 1 stateName FROM States WHERE countryId = 1 AND taxCode = ?', [code]);
   let stateName = '';
   if (state) stateName = state.stateName;
   else if (code === DELHI_STATE_CODE) stateName = 'DELHI';

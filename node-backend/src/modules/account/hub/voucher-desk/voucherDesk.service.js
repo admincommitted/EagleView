@@ -22,7 +22,7 @@ function jobConditionOf(job) {
 // a voucher saved with the branch left blank belongs to the default branch
 async function branchCondition(branch) {
   const defaultBranch = (
-    await selectRowsOrEmpty('SELECT branchCode FROM CompanyBranches WHERE isDefault = 1 LIMIT 1')
+    await selectRowsOrEmpty('SELECT TOP 1 branchCode FROM CompanyBranches WHERE isDefault = 1')
   )[0];
   const isDefault =
     defaultBranch && String(defaultBranch.branchCode).toLowerCase().includes(String(branch).trim().toLowerCase());
@@ -109,10 +109,10 @@ export async function listVouchers(query) {
   const year = await findFinancialYear(query.fyId);
   const { where, replacements } = await voucherListFilter(query, year);
   const rows = await selectRows(
-    `SELECT v.id, v.voucherNumber, v.date, v.refNo, v.jobNo, v.narration, v.totalAmount, v.status, v.branchCode, v.createdByName, v.updatedAt, t.name typeName, t.baseType,
-        (SELECT l.name FROM VoucherDetails d JOIN AccountLedgers l ON l.id = d.ledgerId WHERE d.voucherId = v.id AND d.dc = (CASE WHEN t.baseType IN ('Receipt', 'Purchase', 'Credit Note') THEN 'Cr' ELSE 'Dr' END) ORDER BY d.amount DESC LIMIT 1) party,
-        (SELECT group_concat(l.name || '~' || d.dc || '~' || d.amount, '|') FROM VoucherDetails d JOIN AccountLedgers l ON l.id = d.ledgerId WHERE d.voucherId = v.id) accounts
-        FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId WHERE ${where.join(' AND ')} ORDER BY v.date DESC, v.id DESC LIMIT ${LIST_LIMIT + 1}`,
+    `SELECT TOP (${LIST_LIMIT + 1}) v.id, v.voucherNumber, v.date, v.refNo, v.jobNo, v.narration, v.totalAmount, v.status, v.branchCode, v.createdByName, v.updatedAt, t.name typeName, t.baseType,
+        (SELECT TOP 1 l.name FROM VoucherDetails d JOIN AccountLedgers l ON l.id = d.ledgerId WHERE d.voucherId = v.id AND d.dc = (CASE WHEN t.baseType IN ('Receipt', 'Purchase', 'Credit Note') THEN 'Cr' ELSE 'Dr' END) ORDER BY d.amount DESC) party,
+        (SELECT STRING_AGG(CAST(CONCAT(l.name, '~', d.dc, '~', d.amount) AS NVARCHAR(MAX)), '|') FROM VoucherDetails d JOIN AccountLedgers l ON l.id = d.ledgerId WHERE d.voucherId = v.id) accounts
+        FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId WHERE ${where.join(' AND ')} ORDER BY v.date DESC, v.id DESC`,
     replacements,
   );
   const hasMore = rows.length > LIST_LIMIT;

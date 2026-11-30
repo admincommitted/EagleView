@@ -10,6 +10,7 @@ import { BACKEND_ROOT, env } from '../../config/env.js';
 import { JWT_SECRET } from '../../middlewares/auth.middleware.js';
 import { isOfficeIp } from '../../utils/security/webSecurity.js';
 import { revoke } from '../../utils/security/tokenRevoke.js';
+import { quoteName } from '../../utils/db/sqlServer.js';
 import * as settingsStore from '../../utils/common/settingsStore.js';
 import { lazyTransport } from '../../utils/integrations/mailer.js';
 import { normalizePermissions } from '../../utils/common/moduleCatalog.js';
@@ -530,8 +531,9 @@ export async function resetPassword({ token, newPassword }) {
 }
 
 // ---- Admin system backup ---------------------------------------------------------------------------------------
-// The database is copied with SQLite "VACUUM INTO" (a clean, complete copy while the server keeps running; copying
-// database.sqlite as a file could miss the changes still in database.sqlite-wal). Code is copied without node_modules /
+// The database is copied with MS SQL "BACKUP DATABASE ... WITH COPY_ONLY" (a complete copy while the server keeps running,
+// written by the SQL Server service itself, so that service needs write access to the backup folder; COPY_ONLY leaves
+// the regular backup chain alone). Code is copied without node_modules /
 // dist / old backups / the WhatsApp login (they make it slow and very big; npm install brings node_modules back).
 const PROJECT_ROOT = path.resolve(BACKEND_ROOT, '..');
 const BACKUP_PARTS = ['frontend', 'node-backend'];
@@ -578,7 +580,9 @@ async function copyCodeAndDatabase(startedAt) {
     if (fs.existsSync(source))
       await fs.promises.cp(source, path.join(backupDir, part), { recursive: true, filter: isCopied });
   }
-  await sequelize.query('VACUUM INTO ?', { replacements: [path.join(backupDir, 'database.sqlite')] });
+  await sequelize.query(`BACKUP DATABASE ${quoteName(sequelize.config.database)} TO DISK = ? WITH COPY_ONLY, INIT`, {
+    replacements: [path.join(backupDir, sequelize.config.database + '.bak')],
+  });
 
   const { files, bytes } = folderTotals(backupDir);
   const sizeMb = (bytes / BYTES_PER_MB).toFixed(1);

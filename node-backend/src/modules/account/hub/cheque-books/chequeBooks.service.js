@@ -19,7 +19,7 @@ const digitWidth = (text) => String(text || '').replace(/\D/g, '').length;
 async function issuedLeaves(bankLedgerId) {
   const rows = await selectRows(
     `SELECT v.id, v.voucherNumber, v.date, v.refNo, v.status, d.amount,
-      (SELECT l.name FROM VoucherDetails d2 JOIN AccountLedgers l ON l.id = d2.ledgerId WHERE d2.voucherId = v.id AND d2.ledgerId <> d.ledgerId ORDER BY d2.amount DESC LIMIT 1) party
+      (SELECT TOP 1 l.name FROM VoucherDetails d2 JOIN AccountLedgers l ON l.id = d2.ledgerId WHERE d2.voucherId = v.id AND d2.ledgerId <> d.ledgerId ORDER BY d2.amount DESC) party
       FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId WHERE d.ledgerId = ? AND d.dc = 'Cr' AND coalesce(v.refNo, '') <> ''`,
     [bankLedgerId],
   );

@@ -2,6 +2,7 @@ import { Op, QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { ImportInvoice, ImportItem, ImportJob } from '../../../models/index.js';
 import { unpackExtra } from '../../../utils/db/extraFields.js';
+import { columnNames } from '../../../utils/db/sqlServer.js';
 import { NotFoundError } from '../../../core/http/index.js';
 
 const WAREHOUSE_BOE_TYPES = ['WAREHOUSING', 'WAREHOUSE', 'W'];
@@ -61,14 +62,12 @@ async function balancesFor(warehouseJob, excludeJobId) {
 }
 
 const itemColumnOrJson = (itemColumns, name) => {
-  const fromJson = `CASE WHEN json_valid(it.extendedData) THEN json_extract(it.extendedData, '$.${name}') END`;
-  return `${itemColumns.has(name) ? `COALESCE(it.${name}, ${fromJson})` : fromJson} AS ${name}`;
+  // JSON_VALUE gives a text / number value, JSON_QUERY an array / object (SQLite's json_extract gave either)
+  const fromJson = `CASE WHEN ISJSON(it.extendedData) = 1 THEN COALESCE(JSON_VALUE(it.extendedData, '$."${name}"'), JSON_QUERY(it.extendedData, '$."${name}"')) END`;
+  return `${itemColumns.has(name) ? `COALESCE(it.[${name}], ${fromJson})` : fromJson} AS [${name}]`;
 };
 
-async function importItemColumns() {
-  const columns = await sequelize.query('PRAGMA table_info(ImportItems)', { type: QueryTypes.SELECT });
-  return new Set(columns.map((column) => column.name));
-}
+const importItemColumns = () => columnNames('ImportItems');
 
 const readBalanceItemRows = async (jobIds) => {
   const itemColumns = await importItemColumns();

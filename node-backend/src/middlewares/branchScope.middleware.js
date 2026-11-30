@@ -70,19 +70,24 @@ const branchClause = (list, def) =>
     ? `coalesce(nullif(upper(trim(branchCode)), ''), '${def}') IN (${list.map((code) => `'${code}'`).join(', ')})`
     : null;
 
-// "FROM Vouchers v" / "JOIN `Vouchers` AS `Voucher`" -> the same table limited to the branches in scope
+// "FROM Vouchers v" / "JOIN [Vouchers] AS [Voucher]" (Sequelize on MS SQL) -> the same table limited to the branches
+// in scope
 const SQL_KEYWORDS =
-  '(?:WHERE|JOIN|LEFT|RIGHT|INNER|OUTER|CROSS|ON|GROUP|ORDER|LIMIT|UNION|USING|HAVING|SET|AND|OR|NATURAL)';
+  '(?:WHERE|JOIN|LEFT|RIGHT|INNER|OUTER|CROSS|ON|GROUP|ORDER|LIMIT|OFFSET|UNION|USING|HAVING|SET|AND|OR|NATURAL|WITH)';
+const VOUCHERS_TABLE = '(?:\\[Vouchers\\]|`Vouchers`|"Vouchers"|Vouchers)';
+const ALIAS = `(?:\\[(\\w+)\\]|\`(\\w+)\`|"(\\w+)"|(?!${SQL_KEYWORDS}\\b)([A-Za-z_]\\w*))`;
 const VOUCHERS_TABLE_REFERENCE = new RegExp(
-  `\\b(FROM|JOIN)(\\s+)([\`"]?)Vouchers\\3(?=[\\s,)]|$)((\\s+AS)?\\s+([\`"]?)(?!${SQL_KEYWORDS}\\b)([A-Za-z_]\\w*)\\6)?`,
+  `\\b(FROM|JOIN)(\\s+)${VOUCHERS_TABLE}(?=[\\s,)]|$)((?:\\s+AS)?\\s+${ALIAS})?`,
   'gi',
 );
 
 export function rewrite(sql, clause) {
   return sql.replace(
     VOUCHERS_TABLE_REFERENCE,
-    (match, keyword, whitespace, quote, aliasPart, asKeyword, aliasQuote, alias) =>
-      `${keyword}${whitespace}(SELECT * FROM Vouchers WHERE ${clause}) AS ${alias ? aliasQuote + alias + aliasQuote : 'Vouchers'}`,
+    (match, keyword, whitespace, aliasPart, bracketAlias, backtickAlias, quotedAlias, plainAlias) => {
+      const alias = bracketAlias || backtickAlias || quotedAlias || plainAlias || 'Vouchers';
+      return `${keyword}${whitespace}(SELECT * FROM Vouchers WHERE ${clause}) AS [${alias}]`;
+    },
   );
 }
 

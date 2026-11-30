@@ -2,6 +2,7 @@
 // token stops working at logout instead of at expiry. Kept in table RevokedTokens (survives a restart) and in memory for
 // the check on every call.
 import { sequelize } from '../../config/database.js';
+import { createTableIfMissing } from '../db/sqlServer.js';
 
 const ONE_DAY_SECONDS = 86400; // a token without exp is kept as long as a login token lives
 
@@ -11,9 +12,8 @@ let ready = null;
 const nowInSeconds = () => Math.floor(Date.now() / 1000);
 
 async function loadRevokedTokens() {
-  await sequelize.query(
-    'CREATE TABLE IF NOT EXISTS RevokedTokens (jti TEXT PRIMARY KEY, exp INTEGER NOT NULL, userId INTEGER, at TEXT)',
-  );
+  // jti is the PRIMARY KEY, so it needs a sized NVARCHAR (MAX cannot be a key); exp is seconds, fits INT
+  await createTableIfMissing('RevokedTokens', 'jti NVARCHAR(450) PRIMARY KEY, exp INT NOT NULL, userId INT, at NVARCHAR(40)');
   await sequelize.query('DELETE FROM RevokedTokens WHERE exp < ?', { replacements: [nowInSeconds()] });
   const [rows] = await sequelize.query('SELECT jti, exp FROM RevokedTokens');
   rows.forEach((row) => revoked.set(row.jti, row.exp));
@@ -41,9 +41,14 @@ async function revoke(payload) {
   const exp = Number(payload.exp) || nowInSeconds() + ONE_DAY_SECONDS;
   revoked.set(payload.jti, exp);
   await load();
-  await sequelize.query('INSERT OR REPLACE INTO RevokedTokens (jti, exp, userId, at) VALUES (?,?,?,?)', {
-    replacements: [String(payload.jti), exp, payload.id || null, new Date().toISOString()],
-  });
+  const jti = String(payload.jti);
+  const userId = payload.id || null;
+  const at = new Date().toISOString();
+  // update the row when the token is already there, else insert it (was INSERT OR REPLACE on SQLite)
+  await sequelize.query(
+    'UPDATE RevokedTokens SET exp = ?, userId = ?, at = ? WHERE jti = ?; IF @@ROWCOUNT = 0 INSERT INTO RevokedTokens (jti, exp, userId, at) VALUES (?,?,?,?)',
+    { replacements: [exp, userId, at, jti, jti, exp, userId, at] },
+  );
   return true;
 }
 

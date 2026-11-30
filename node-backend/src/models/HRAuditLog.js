@@ -1,4 +1,5 @@
 import { sequelize, DataTypes } from '../config/database.js';
+import { jsonColumn } from './jsonColumn.js';
 
 const HRAuditLog = sequelize.define('HRAuditLog', {
   id: {
@@ -16,9 +17,7 @@ const HRAuditLog = sequelize.define('HRAuditLog', {
   performedBy: {
     type: DataTypes.STRING,
   },
-  details: {
-    type: DataTypes.JSON,
-  },
+  details: jsonColumn('details'),
 });
 
 export default HRAuditLog;

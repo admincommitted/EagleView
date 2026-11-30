@@ -1,4 +1,5 @@
 import { sequelize, DataTypes } from '../config/database.js';
+import { jsonColumn } from './jsonColumn.js';
 
 const MasterData = sequelize.define('MasterData', {
   category: {
@@ -13,10 +14,7 @@ const MasterData = sequelize.define('MasterData', {
     type: DataTypes.STRING,
     allowNull: true,
   },
-  extraInfo: {
-    type: DataTypes.JSON,
-    allowNull: true,
-  },
+  extraInfo: jsonColumn('extraInfo', { allowNull: true }),
 });
 
 export default MasterData;

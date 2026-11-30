@@ -59,7 +59,7 @@ async function portCodes(query, text) {
   if (bracketCode) codes.add(bracketCode[1]);
   const name = normalisePortName(text);
   if (!name) return codes;
-  const foreignPorts = await query('SELECT code FROM ForeignPorts WHERE upper(trim(name)) = ? LIMIT 20', [name]).catch(
+  const foreignPorts = await query('SELECT TOP 20 code FROM ForeignPorts WHERE upper(trim(name)) = ?', [name]).catch(
     () => [],
   );
   for (const port of foreignPorts) {
@@ -68,7 +68,7 @@ async function portCodes(query, text) {
     else if (code.length === IATA_CODE_LENGTH) codes.add(code);
   }
   const airports = await query(
-    'SELECT code FROM Airports WHERE upper(trim(name)) = ? OR upper(trim(name)) LIKE ? LIMIT 20',
+    'SELECT TOP 20 code FROM Airports WHERE upper(trim(name)) = ? OR upper(trim(name)) LIKE ?',
     [name, name + ' %'],
   ).catch(() => []);
   for (const airport of airports) codes.add(upper(airport.code));
@@ -84,7 +84,7 @@ async function carrierCodes(query, carrier, mawbNo) {
     .replace(/\D/g, '')
     .slice(0, 3);
   const airlines = await query(
-    "SELECT name, code2, code3, prefix FROM Airlines WHERE upper(trim(name)) = ? OR upper(code2) = ? OR upper(code3) = ? OR (? <> '' AND prefix = ?) LIMIT 10",
+    "SELECT TOP 10 name, code2, code3, prefix FROM Airlines WHERE upper(trim(name)) = ? OR upper(code2) = ? OR upper(code3) = ? OR (? <> '' AND prefix = ?)",
     [carrierText, carrierText, carrierText, prefix, prefix],
   ).catch(() => []);
   for (const airline of airlines) {
@@ -97,15 +97,15 @@ async function carrierCodes(query, carrier, mawbNo) {
 const loadShipment = async (query, jobNo) =>
   (
     await query(
-      `SELECT docketNo, docketDate, division, mainParty, mainPartyId, billingParty, quotationNo, originPort, destinationPort,
+      `SELECT TOP 1 docketNo, docketDate, division, mainParty, mainPartyId, billingParty, quotationNo, originPort, destinationPort,
     carrier, mawbNo, cargoType, grossWeight, chargeableWeight, pkgs, volume, containersJson, dataJson
-    FROM Shipments WHERE upper(trim(docketNo)) = ? LIMIT 1`,
+    FROM Shipments WHERE upper(trim(docketNo)) = ?`,
       [jobNo],
     ).catch(() => [])
   )[0];
 
 async function partyIdsByName(query, name) {
-  const rows = await query('SELECT id FROM Parties WHERE upper(trim(name)) = ? LIMIT 3', [upper(name)]).catch(() => []);
+  const rows = await query('SELECT TOP 3 id FROM Parties WHERE upper(trim(name)) = ?', [upper(name)]).catch(() => []);
   return rows.map((row) => row.id);
 }
 
@@ -113,7 +113,7 @@ async function partyIdsByName(query, name) {
 async function findContract(query, shipment, date) {
   if (shipment.quotationNo) {
     const byNumber = (
-      await query("SELECT * FROM CustomerContracts WHERE upper(trim(contractNo)) = ? AND status = 'Active' LIMIT 1", [
+      await query("SELECT TOP 1 * FROM CustomerContracts WHERE upper(trim(contractNo)) = ? AND status = 'Active'", [
         upper(shipment.quotationNo),
       ]).catch(() => [])
     )[0];
@@ -127,9 +127,9 @@ async function findContract(query, shipment, date) {
   return (
     (
       await query(
-        `SELECT * FROM CustomerContracts WHERE status = 'Active' AND partyId IN (${partyIds.map(Number).join(',')})
-      AND coalesce(validFrom, '0000-00-00') <= ? AND validTo >= ?
-      ORDER BY CASE WHEN partyId = ? THEN 0 ELSE 1 END, id DESC LIMIT 1`,
+        `SELECT TOP 1 * FROM CustomerContracts WHERE status = 'Active' AND partyId IN (${partyIds.map(Number).join(',')})
+      AND (validFrom IS NULL OR validFrom <= ?) AND validTo >= ?
+      ORDER BY CASE WHEN partyId = ? THEN 0 ELSE 1 END, id DESC`,
         [date, date, partyIds[0]],
       ).catch(() => [])
     )[0] || null
@@ -140,7 +140,7 @@ async function findContract(query, shipment, date) {
 const exchangeRateReader = (query, isImport) => async (currency) => {
   if (!currency || upper(currency) === INR) return 1;
   const rates = (
-    await query('SELECT importRate, exportRate FROM Currencies WHERE upper(currencyCode) = ? LIMIT 1', [
+    await query('SELECT TOP 1 importRate, exportRate FROM Currencies WHERE upper(currencyCode) = ?', [
       upper(currency),
     ]).catch(() => [])
   )[0];

@@ -1,4 +1,4 @@
-import { runSql, runSqlQuietly } from './shared/hubQuery.service.js';
+import { createIndexIfMissing } from '../../../utils/db/sqlServer.js';
 import {
   ensureChequeLeavesTable,
   ensureInterBranchTable,
@@ -17,22 +17,31 @@ export { isJobClosed } from './job-closing/jobClosing.service.js';
 
 const TABLE_SETUP_DELAY_MS = 4000;
 
+// an index whose failure does not matter (a table that may be missing)
+async function createIndexQuietly(indexName, table, columnsSql) {
+  try {
+    await createIndexIfMissing(indexName, table, columnsSql);
+  } catch {
+    // the index is optional
+  }
+}
+
 async function createIndexes() {
-  await runSql('CREATE INDEX IF NOT EXISTS idx_accaudit_voucher ON AccVoucherAudit (voucherId)');
-  await runSql('CREATE INDEX IF NOT EXISTS idx_accpinfo_voucher ON AccPurchaseInfo (voucherId)');
-  await runSql('CREATE INDEX IF NOT EXISTS idx_accib_status ON AccInterBranch (status, date)');
+  await createIndexIfMissing('idx_accaudit_voucher', 'AccVoucherAudit', 'voucherId');
+  await createIndexIfMissing('idx_accpinfo_voucher', 'AccPurchaseInfo', 'voucherId');
+  await createIndexIfMissing('idx_accib_status', 'AccInterBranch', 'status, date');
   // set-offs, ledger addresses / banks and the outstanding snapshot are read per ledger / voucher
-  await runSqlQuietly('CREATE INDEX IF NOT EXISTS idx_valloc_ledger ON VoucherAllocations (ledgerId)');
-  await runSqlQuietly('CREATE INDEX IF NOT EXISTS idx_valloc_voucher ON VoucherAllocations (voucherId)');
-  await runSqlQuietly('CREATE INDEX IF NOT EXISTS idx_valloc_against ON VoucherAllocations (againstVoucherId)');
-  await runSqlQuietly('CREATE INDEX IF NOT EXISTS idx_accledaddr_ledger ON AccLedgerAddresses (ledgerId)');
-  await runSqlQuietly('CREATE INDEX IF NOT EXISTS idx_accledbank_ledger ON AccLedgerBanks (ledgerId)');
-  await runSqlQuietly('CREATE INDEX IF NOT EXISTS idx_vdocs_voucher ON VoucherDocuments (voucherId)');
-  await runSqlQuietly('CREATE INDEX IF NOT EXISTS idx_vouchers_branch_date ON Vouchers (branchCode, date)');
+  await createIndexQuietly('idx_valloc_ledger', 'VoucherAllocations', 'ledgerId');
+  await createIndexQuietly('idx_valloc_voucher', 'VoucherAllocations', 'voucherId');
+  await createIndexQuietly('idx_valloc_against', 'VoucherAllocations', 'againstVoucherId');
+  await createIndexQuietly('idx_accledaddr_ledger', 'AccLedgerAddresses', 'ledgerId');
+  await createIndexQuietly('idx_accledbank_ledger', 'AccLedgerBanks', 'ledgerId');
+  await createIndexQuietly('idx_vdocs_voucher', 'VoucherDocuments', 'voucherId');
+  await createIndexQuietly('idx_vouchers_branch_date', 'Vouchers', 'branchCode, date');
 }
 
 /**
- * Makes every accounts-hub table (CREATE TABLE IF NOT EXISTS / ADD COLUMN only - nothing is dropped or changed) and
+ * Makes every accounts-hub table (CREATE TABLE when missing / ADD column only - nothing is dropped or changed) and
  * logs which were made; a step that fails is listed and the others still run.
  */
 async function setUpAccountsHubTables() {

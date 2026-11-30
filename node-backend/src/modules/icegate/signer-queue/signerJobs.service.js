@@ -72,9 +72,9 @@ async function findImportJobs(text, pattern) {
     ? "AND (jobNo LIKE ? ESCAPE '\\' OR nameOfImporter LIKE ? ESCAPE '\\' OR beNo LIKE ? ESCAPE '\\' OR beNumber LIKE ? ESCAPE '\\')"
     : '';
   const jobs = await selectRows(
-    `SELECT id, jobNo, nameOfImporter, iecCode, address1, address2, autoField_6, autoField_7, autoField_8, autoField_10, branchCode, beNo, beNumber, beDate, status, hawbDate, mawbDate, _igmRows
+    `SELECT TOP (25) id, jobNo, nameOfImporter, iecCode, address1, address2, autoField_6, autoField_7, autoField_8, autoField_10, branchCode, beNo, beNumber, beDate, status, hawbDate, mawbDate, _igmRows
           FROM ImportJobs WHERE jobNo IS NOT NULL AND jobNo <> 'DRAFT' ${textFilter}
-          ORDER BY id DESC LIMIT 25`,
+          ORDER BY id DESC`,
     text ? [pattern, pattern, pattern, pattern] : [],
   );
   return jobs.map((job) => ({
@@ -104,9 +104,9 @@ async function findExportJobs(text, pattern) {
     ? "AND (jobNo LIKE ? ESCAPE '\\' OR shipperName LIKE ? ESCAPE '\\' OR sbNo LIKE ? ESCAPE '\\')"
     : '';
   const jobs = await selectRows(
-    `SELECT id, jobNo, shipperName, shipperIec, shipperAddress1, shipperAddress2, shipperCity, shipperPin, branchCode, sbNo, sbDate, status
+    `SELECT TOP (25) id, jobNo, shipperName, shipperIec, shipperAddress1, shipperAddress2, shipperCity, shipperPin, branchCode, sbNo, sbDate, status
           FROM ExportJobs WHERE jobNo IS NOT NULL AND jobNo <> 'DRAFT' ${textFilter}
-          ORDER BY id DESC LIMIT 25`,
+          ORDER BY id DESC`,
     text ? [pattern, pattern, pattern] : [],
   );
   return jobs.map((job) => ({

@@ -49,7 +49,7 @@ export async function invoiceContact(id) {
     const branch =
       (
         await selectRows(
-          'SELECT email1, phone, mobile FROM PartyBranches WHERE partyId = ? ORDER BY isDefault DESC, id LIMIT 1',
+          'SELECT TOP 1 email1, phone, mobile FROM PartyBranches WHERE partyId = ? ORDER BY isDefault DESC, id',
           [row.partyId],
         ).catch(() => [])
       )[0] || {};

@@ -3,6 +3,7 @@ import { sequelize } from '../../../config/database.js';
 import { BadRequestError, ConflictError } from '../../../core/http/index.js';
 import { ImportInvoice, ImportItem, ImportJob } from '../../../models/index.js';
 import { packExtra, unpackExtra } from '../../../utils/db/extraFields.js';
+import { columnNames } from '../../../utils/db/sqlServer.js';
 import { validateImportSave } from '../../../utils/customs/importJobValidate.js';
 import { lightBalances } from '../warehouse-be/warehouseBe.service.js';
 import {
@@ -52,13 +53,13 @@ function checkNotSavedByOthers(job, loadedAt) {
 }
 
 const columnOrJson = (itemColumns, name) => {
-  const fromJson = `CASE WHEN json_valid(it.extendedData) THEN json_extract(it.extendedData, '$.${name}') END`;
-  return `${itemColumns.has(name) ? `COALESCE(it.${name}, ${fromJson})` : fromJson} AS ${name}`;
+  // JSON_VALUE gives a text / number value, JSON_QUERY an array / object (SQLite's json_extract gave either)
+  const fromJson = `CASE WHEN ISJSON(it.extendedData) = 1 THEN COALESCE(JSON_VALUE(it.extendedData, '$."${name}"'), JSON_QUERY(it.extendedData, '$."${name}"')) END`;
+  return `${itemColumns.has(name) ? `COALESCE(it.[${name}], ${fromJson})` : fromJson} AS [${name}]`;
 };
 
 async function readSavedItemKeys(invoiceRows) {
-  const columns = await sequelize.query('PRAGMA table_info(ImportItems)', { type: QueryTypes.SELECT });
-  const itemColumns = new Set(columns.map((column) => column.name));
+  const itemColumns = await columnNames('ImportItems');
   const fields = ['invSrNo', 'itemSrNo', 'itemNo', 'value'].map((name) => columnOrJson(itemColumns, name));
   return sequelize.query(
     `SELECT it.id, it.importInvoiceId AS iid, ${fields.join(', ')} FROM ImportItems it` +

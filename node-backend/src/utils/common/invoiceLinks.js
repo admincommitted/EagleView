@@ -2,17 +2,12 @@
 // the GST Invoice desk. voucherIds -> Map(voucherId -> { kind, invoiceNo, irn: true/false, fromIcaffe })
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../config/database.js';
+import { tableExists } from '../db/sqlServer.js';
 
-// keeps each IN (...) list well under SQLite's bound-variable limit
+// keeps each IN (...) list short
 const IDS_PER_QUERY = 800;
 
-async function salesInvoiceTableExists() {
-  const tables = await sequelize.query(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'AccSalesInvoices'",
-    { type: QueryTypes.SELECT },
-  );
-  return tables.length > 0;
-}
+const salesInvoiceTableExists = () => tableExists('AccSalesInvoices');
 
 const linkOf = (invoice) => ({
   kind: invoice.kind,

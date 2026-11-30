@@ -32,11 +32,11 @@ async function partyEmails(docket) {
   for (const name of [docket.billingParty, docket.mainParty]) {
     if (!name) continue;
     const party = (
-      await selectRows('SELECT id, email FROM Parties WHERE upper(name) = upper(?) LIMIT 1', [name]).catch(() => [])
+      await selectRows('SELECT TOP (1) id, email FROM Parties WHERE upper(name) = upper(?)', [name]).catch(() => [])
     )[0];
     if (!party) continue;
     const branches = await selectRows(
-      'SELECT email1, email2 FROM PartyBranches WHERE partyId = ? ORDER BY isDefault DESC, id LIMIT 3',
+      'SELECT TOP (3) email1, email2 FROM PartyBranches WHERE partyId = ? ORDER BY isDefault DESC, id',
       [party.id],
     ).catch(() => []);
     for (const text of [party.email, ...branches.flatMap((branch) => [branch.email1, branch.email2])]) {
@@ -122,7 +122,7 @@ async function mailDraft(docket) {
 export async function statusMail(shipmentId) {
   const docket = await loadDocket(shipmentId);
   const log = await selectRows(
-    "SELECT title, eventDate, eventTime, remarks, createdBy FROM ShipmentEvents WHERE shipmentId = ? AND kind = 'mail' ORDER BY id DESC LIMIT 20",
+    "SELECT TOP (20) title, eventDate, eventTime, remarks, createdBy FROM ShipmentEvents WHERE shipmentId = ? AND kind = 'mail' ORDER BY id DESC",
     [docket.id],
   );
   return { ...(await mailDraft(docket)), log };

@@ -313,6 +313,6 @@ export async function returnTransfer(transferId, body, userName) {
 export async function branchBalances() {
   const rows =
     await selectRows(`SELECT l.id, l.name, coalesce(sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE -d.amount END), 0) net
-      FROM AccountLedgers l LEFT JOIN VoucherDetails d ON d.ledgerId = l.id WHERE l.name LIKE 'BRANCH A/C - %' GROUP BY l.id ORDER BY l.name`);
+      FROM AccountLedgers l LEFT JOIN VoucherDetails d ON d.ledgerId = l.id WHERE l.name LIKE 'BRANCH A/C - %' GROUP BY l.id, l.name ORDER BY l.name`);
   return rows.map((row) => ({ ...row, branch: row.name.replace('BRANCH A/C - ', ''), net: round2(row.net) }));
 }

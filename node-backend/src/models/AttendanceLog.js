@@ -1,4 +1,5 @@
 import { sequelize, DataTypes } from '../config/database.js';
+import { jsonColumn } from './jsonColumn.js';
 
 const AttendanceLog = sequelize.define('AttendanceLog', {
   id: {
@@ -40,9 +41,7 @@ const AttendanceLog = sequelize.define('AttendanceLog', {
   punchOutPhotoUrl: {
     type: DataTypes.STRING,
   },
-  allPunches: {
-    type: DataTypes.JSON,
-  },
+  allPunches: jsonColumn('allPunches'),
 });
 
 export default AttendanceLog;

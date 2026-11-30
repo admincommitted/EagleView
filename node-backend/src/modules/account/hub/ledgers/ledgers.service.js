@@ -100,9 +100,9 @@ export async function listLedgers(query) {
   const { whereSql, replacements } = await ledgerListFilter(query);
   const limit = Math.min(Number(query.limit) || DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT);
   const rows = await selectRows(
-    `SELECT l.id, l.name, l.groupId, l.gstin, l.pan, l.state, l.openingBalance, l.balanceType, l.creditDays, l.creditLimit, l.accountCode, l.isBlacklisted, l.msmeNo, l.msmeType, l.isActive, l.isUnregistered, g.name groupName
-      FROM AccountLedgers l LEFT JOIN AccountGroups g ON g.id = l.groupId ${whereSql} ORDER BY l.name LIMIT ?`,
-    [...replacements, limit],
+    `SELECT TOP (?) l.id, l.name, l.groupId, l.gstin, l.pan, l.state, l.openingBalance, l.balanceType, l.creditDays, l.creditLimit, l.accountCode, l.isBlacklisted, l.msmeNo, l.msmeType, l.isActive, l.isUnregistered, g.name groupName
+      FROM AccountLedgers l LEFT JOIN AccountGroups g ON g.id = l.groupId ${whereSql} ORDER BY l.name`,
+    [limit, ...replacements],
   );
   const movements = await ledgerMovements(null, todayIso());
   // the total lets "20 of 7,800" show only when the list is really cut short

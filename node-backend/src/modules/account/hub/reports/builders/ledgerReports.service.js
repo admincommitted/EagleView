@@ -55,8 +55,8 @@ export async function monthlyLedger(params) {
   if (!ledger) return { columns: [['month', 'Month']], rows: [], note: 'Ledger not found' };
   const before = (await ledgerMovements(null, dayBefore(year.startDate))).get(ledger.id) || NO_MOVEMENT;
   const monthTotals = await selectRows(
-    `SELECT substr(v.date, 1, 7) m, sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE 0 END) dr, sum(CASE WHEN d.dc = 'Cr' THEN d.amount ELSE 0 END) cr
-        FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId WHERE ${VALID_VOUCHER} AND d.ledgerId = ? AND v.date >= ? AND v.date <= ? GROUP BY 1`,
+    `SELECT LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7) m, sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE 0 END) dr, sum(CASE WHEN d.dc = 'Cr' THEN d.amount ELSE 0 END) cr
+        FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId WHERE ${VALID_VOUCHER} AND d.ledgerId = ? AND v.date >= ? AND v.date <= ? GROUP BY LEFT(CONVERT(NVARCHAR(10), v.date, 23), 7)`,
     [ledger.id, year.startDate, year.endDate],
   );
   const totalsByMonth = new Map(monthTotals.map((row) => [row.m, row]));

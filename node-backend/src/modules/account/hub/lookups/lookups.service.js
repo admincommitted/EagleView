@@ -5,7 +5,7 @@ import { ensureMasterTable } from '../shared/masterDefinitions.service.js';
 // a blacklisted / inactive ledger shows it in front of its group name in every picker
 export async function listLedgerChoices() {
   await ensureLedgerColumns();
-  return selectRows(`SELECT l.id, l.name, l.groupId, (CASE WHEN coalesce(l.isBlacklisted, 0) = 1 THEN 'BLACKLISTED - ' WHEN coalesce(l.isActive, 1) = 0 THEN 'INACTIVE - ' ELSE '' END) || coalesce(g.name, '') groupName,
+  return selectRows(`SELECT l.id, l.name, l.groupId, CONCAT(CASE WHEN coalesce(l.isBlacklisted, 0) = 1 THEN 'BLACKLISTED - ' WHEN coalesce(l.isActive, 1) = 0 THEN 'INACTIVE - ' ELSE '' END, coalesce(g.name, '')) groupName,
       coalesce(l.isBlacklisted, 0) isBlacklisted, coalesce(l.isActive, 1) isActive FROM AccountLedgers l LEFT JOIN AccountGroups g ON g.id = l.groupId ORDER BY l.name`);
 }
 

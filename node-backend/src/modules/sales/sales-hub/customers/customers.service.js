@@ -40,7 +40,7 @@ function addListFilters(query, conditions, params) {
     if (query.kamId === 'none') {
       conditions.push('c.kamId IS NULL');
     } else {
-      conditions.push("(c.kamId = ? OR (',' || coalesce(c.secondaryIds, '') || ',') LIKE ?)");
+      conditions.push("(c.kamId = ? OR CONCAT(',', coalesce(c.secondaryIds, ''), ',') LIKE ?)");
       params.push(Number(query.kamId), `%,${Number(query.kamId)},%`);
     }
   }
@@ -61,7 +61,7 @@ function addListFilters(query, conditions, params) {
     params.push(upper(query.branch));
   }
   if (query.service) {
-    conditions.push("(',' || coalesce(c.services, '') || ',') LIKE ?");
+    conditions.push("CONCAT(',', coalesce(c.services, ''), ',') LIKE ?");
     params.push(`%,${upper(query.service)},%`);
   }
   if (query.reviewDue === '1') {
@@ -414,13 +414,13 @@ export async function listDebtorLedgers(query) {
       .toLowerCase() +
     '%';
   const rows = await q(
-    `SELECT l.id, l.name, l.gstin, l.pan, l.state, l.address, l.pinCode, l.country, l.email, l.phone, l.contactPerson,
+    `SELECT TOP ${LEDGER_PICK_LIMIT} l.id, l.name, l.gstin, l.pan, l.state, l.address, l.pinCode, l.country, l.email, l.phone, l.contactPerson,
         l.dealingBranch, l.creditDays, l.creditLimit, l.partyId,
         coalesce((SELECT id FROM SalesCustomers c WHERE c.ledgerId = l.id), (SELECT customerId FROM SalesCustomerLedgers cl WHERE cl.ledgerId = l.id)) profileId,
         (SELECT g.name FROM AccountGroups g WHERE g.id = l.groupId) groupName
       FROM AccountLedgers l WHERE l.groupId IN (${groupIds.join(',')}) AND coalesce(l.isActive, 1) = 1
         AND (lower(l.name) LIKE ? OR lower(coalesce(l.gstin, '')) LIKE ?)
-      ORDER BY l.name LIMIT ${LEDGER_PICK_LIMIT}`,
+      ORDER BY l.name`,
     [pattern, pattern],
   );
   const data =

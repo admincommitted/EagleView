@@ -92,7 +92,7 @@ async function gstChargeRow(transaction, name) {
   return (
     (
       await selectRows(
-        'SELECT * FROM AccGstCharges WHERE lower(trim(chargeName)) = lower(trim(?)) ORDER BY id LIMIT 1',
+        'SELECT TOP 1 * FROM AccGstCharges WHERE lower(trim(chargeName)) = lower(trim(?)) ORDER BY id',
         [name],
         transaction,
       ).catch(() => [])
@@ -116,7 +116,7 @@ async function reimbursementLedgerOf(transaction, line) {
   if (charge && charge.expenseLedgerId) return charge.expenseLedgerId;
   const fallback = (
     await selectRows(
-      `SELECT id FROM AccountLedgers WHERE lower(trim(name)) = '${REIMBURSEMENT_LEDGER}' AND coalesce(isActive, 1) = 1 LIMIT 1`,
+      `SELECT TOP 1 id FROM AccountLedgers WHERE lower(trim(name)) = '${REIMBURSEMENT_LEDGER}' AND coalesce(isActive, 1) = 1`,
       [],
       transaction,
     )
@@ -133,7 +133,7 @@ async function reimbursementLedgerOf(transaction, line) {
 async function existingLedger(transaction, name) {
   const ledger = (
     await selectRows(
-      'SELECT id FROM AccountLedgers WHERE lower(trim(name)) = lower(trim(?)) AND coalesce(isActive, 1) = 1 ORDER BY id LIMIT 1',
+      'SELECT TOP 1 id FROM AccountLedgers WHERE lower(trim(name)) = lower(trim(?)) AND coalesce(isActive, 1) = 1 ORDER BY id',
       [name],
       transaction,
     )

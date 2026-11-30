@@ -5,6 +5,7 @@
 // The screen asks "save anyway?" and sends _dupOk: true to go on.
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../config/database.js';
+import { columnNames } from '../db/sqlServer.js';
 
 const LOOKBACK_DAYS = 400;
 const DAY_MS = 86400000;
@@ -28,8 +29,7 @@ const columnsCache = {};
 async function columnsOf(table) {
   const cached = columnsCache[table];
   if (!cached || Date.now() - cached.at > COLUMN_CACHE_MS) {
-    const info = await q(`PRAGMA table_info(${table})`, []);
-    columnsCache[table] = { at: Date.now(), set: new Set(info.map((c) => c.name)) };
+    columnsCache[table] = { at: Date.now(), set: await columnNames(table) };
   }
   return columnsCache[table].set;
 }
@@ -59,7 +59,7 @@ function fieldExpressions(columns, names, alias) {
   if (jsonColumn) {
     for (const n of names) {
       parts.push(
-        `nullif(trim(CASE WHEN json_valid(${alias}.${jsonColumn}) THEN json_extract(${alias}.${jsonColumn}, '$.${n}') END), '')`,
+        `nullif(trim(CASE WHEN ISJSON(${alias}.${jsonColumn}) = 1 THEN JSON_VALUE(${alias}.${jsonColumn}, '$."${n}"') END), '')`,
       );
     }
   }
@@ -76,7 +76,8 @@ async function check(side, payload) {
   const jobColumns = await columnsOf(jobTable);
   const invoiceColumns = await columnsOf(invoiceTable);
 
-  const day = `replace(substr(coalesce(nullif(trim(j.jobDate), ''), j.createdAt), 1, 10), '-', '')`;
+  // jobDate is text on ImportJobs and a date-time on ExportJobs, createdAt a date-time: all made text (yyyy-mm-dd ...)
+  const day = `replace(LEFT(coalesce(nullif(trim(CONVERT(NVARCHAR(40), j.jobDate, 121)), ''), CONVERT(NVARCHAR(30), j.createdAt, 121)), 10), '-', '')`;
   const live = [
     `${day} >= ?`,
     "coalesce(j.jobNo, '') NOT LIKE 'AMD/%'",
@@ -97,8 +98,8 @@ async function check(side, payload) {
   const iecExpr = `upper(replace(${coalesceOf(fieldExpressions(jobColumns, iecNames, 'j'))}, ' ', ''))`;
   if (iec && invoiceNos.length && invoiceExpr !== "upper(replace('', ' ', ''))") {
     const rows = await q(
-      `SELECT DISTINCT j.id, j.jobNo, j.jobDate, ${invoiceExpr} k FROM ${invoiceTable} i JOIN ${jobTable} j ON j.id = i.${foreignKey}
-      WHERE ${liveWhere}${notSelf} AND ${iecExpr} = ? AND ${invoiceExpr} IN (${placeholders(invoiceNos)}) LIMIT 50`,
+      `SELECT DISTINCT TOP (50) j.id, j.jobNo, j.jobDate, ${invoiceExpr} k FROM ${invoiceTable} i JOIN ${jobTable} j ON j.id = i.${foreignKey}
+      WHERE ${liveWhere}${notSelf} AND ${iecExpr} = ? AND ${invoiceExpr} IN (${placeholders(invoiceNos)})`,
       withBaseArgs([iec, ...invoiceNos]),
     );
     for (const r of rows) addMatch(found, r, 'Invoice ' + r.k);
@@ -112,14 +113,14 @@ async function check(side, payload) {
   const mawbExpr = `upper(replace(${coalesceOf(fieldExpressions(jobColumns, ['mawbNo'], 'j'))}, ' ', ''))`;
   if (hawbs.length) {
     const rows = await q(
-      `SELECT j.id, j.jobNo, j.jobDate, ${hawbExpr} k FROM ${jobTable} j WHERE ${liveWhere}${notSelf} AND ${hawbExpr} IN (${placeholders(hawbs)}) LIMIT 50`,
+      `SELECT TOP (50) j.id, j.jobNo, j.jobDate, ${hawbExpr} k FROM ${jobTable} j WHERE ${liveWhere}${notSelf} AND ${hawbExpr} IN (${placeholders(hawbs)})`,
       withBaseArgs(hawbs),
     );
     for (const r of rows) addMatch(found, r, 'HAWB ' + r.k);
     if (isImport && jobColumns.has('_igmRows')) {
       for (const hawb of hawbs.slice(0, MAX_HAWBS_IN_IGM_SEARCH)) {
         const candidates = await q(
-          `SELECT j.id, j.jobNo, j.jobDate, j._igmRows FROM ${jobTable} j WHERE ${liveWhere}${notSelf} AND j._igmRows LIKE ? LIMIT 50`,
+          `SELECT TOP (50) j.id, j.jobNo, j.jobDate, j._igmRows FROM ${jobTable} j WHERE ${liveWhere}${notSelf} AND j._igmRows LIKE ?`,
           withBaseArgs(['%' + hawb + '%']),
         );
         for (const r of candidates)
@@ -129,7 +130,7 @@ async function check(side, payload) {
   } else if (mawbs.length) {
     const noHawb = ` AND ${hawbExpr} IN ('', 'NA', 'NIL', 'NOHAWB')`;
     const rows = await q(
-      `SELECT j.id, j.jobNo, j.jobDate, ${mawbExpr} k FROM ${jobTable} j WHERE ${liveWhere}${notSelf} AND ${mawbExpr} IN (${placeholders(mawbs)})${noHawb} LIMIT 50`,
+      `SELECT TOP (50) j.id, j.jobNo, j.jobDate, ${mawbExpr} k FROM ${jobTable} j WHERE ${liveWhere}${notSelf} AND ${mawbExpr} IN (${placeholders(mawbs)})${noHawb}`,
       withBaseArgs(mawbs),
     );
     for (const r of rows) addMatch(found, r, 'MAWB ' + r.k);

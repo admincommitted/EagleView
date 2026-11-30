@@ -83,7 +83,7 @@ async function partyMasterMatches(search, role) {
   const like = '%' + search + '%';
   const condition = PARTY_ROLE_CONDITION[role] || '1 = 1';
   const parties = await quietRows(
-    `SELECT id, code, name, email, marketingPerson1, countryCode FROM Parties WHERE ${condition} AND coalesce(blackList, 0) = 0 AND name LIKE ? ORDER BY (name LIKE ?) DESC, name LIMIT 20`,
+    `SELECT TOP (20) id, code, name, email, marketingPerson1, countryCode FROM Parties WHERE ${condition} AND coalesce(blackList, 0) = 0 AND name LIKE ? ORDER BY CASE WHEN name LIKE ? THEN 1 ELSE 0 END DESC, name`,
     [like, search + '%'],
   );
   const ids = parties.map((party) => party.id);
@@ -119,7 +119,7 @@ async function icaffeDirectoryMatches(search, role, rows) {
   const seen = new Set(rows.map((row) => row.name.toUpperCase()));
   const typeCondition = types ? ` AND partyType IN (${placeholders(types)})` : '';
   const directory = await quietRows(
-    `SELECT id, code, name, partyType, email, gstin, addresses, city, countryCode FROM IcaffeParties WHERE importedPartyId IS NULL AND coalesce(isActive, 1) = 1 AND name LIKE ?${typeCondition} ORDER BY (name LIKE ?) DESC, name LIMIT ?`,
+    `SELECT id, code, name, partyType, email, gstin, addresses, city, countryCode FROM IcaffeParties WHERE importedPartyId IS NULL AND coalesce(isActive, 1) = 1 AND name LIKE ?${typeCondition} ORDER BY CASE WHEN name LIKE ? THEN 1 ELSE 0 END DESC, name OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY`,
     [like, ...(types || []), search + '%', MAX_PARTY_ROWS - rows.length],
   );
   const matches = [];
@@ -159,7 +159,7 @@ async function lookupParties(search, role) {
 async function partyIdByName(name) {
   if (!name) return null;
   return (
-    (await selectRows('SELECT id FROM Parties WHERE upper(name) = upper(?) LIMIT 1', [String(name).trim()]))[0] || {}
+    (await selectRows('SELECT TOP (1) id FROM Parties WHERE upper(name) = upper(?)', [String(name).trim()]))[0] || {}
   ).id;
 }
 
@@ -197,86 +197,86 @@ async function lookupPartyAddresses(query) {
 const MASTER_LOOKUPS = {
   airport: ({ like, upper }) =>
     quietRows(
-      'SELECT code, name, countryCode country FROM Airports WHERE code LIKE ? OR name LIKE ? ORDER BY (code = ?) DESC, name LIMIT 20',
+      'SELECT TOP (20) code, name, countryCode country FROM Airports WHERE code LIKE ? OR name LIKE ? ORDER BY CASE WHEN code = ? THEN 1 ELSE 0 END DESC, name',
       [like, like, upper],
     ),
   port: async ({ like, upper }) => [
     ...(await quietRows(
-      'SELECT portCode code, portName name, country FROM Ports WHERE coalesce(isActive, 1) = 1 AND (portCode LIKE ? OR portName LIKE ?) ORDER BY (portCode = ?) DESC LIMIT 12',
+      'SELECT TOP (12) portCode code, portName name, country FROM Ports WHERE coalesce(isActive, 1) = 1 AND (portCode LIKE ? OR portName LIKE ?) ORDER BY CASE WHEN portCode = ? THEN 1 ELSE 0 END DESC',
       [like, like, upper],
     )),
     ...(await quietRows(
-      'SELECT code, name, countryCode country FROM ForeignPorts WHERE coalesce(isActive, 1) = 1 AND (code LIKE ? OR name LIKE ?) ORDER BY (code = ?) DESC LIMIT 15',
+      'SELECT TOP (15) code, name, countryCode country FROM ForeignPorts WHERE coalesce(isActive, 1) = 1 AND (code LIKE ? OR name LIKE ?) ORDER BY CASE WHEN code = ? THEN 1 ELSE 0 END DESC',
       [like, like, upper],
     )),
   ],
   airline: ({ like, upper }) =>
     quietRows(
-      "SELECT name, code2 code, prefix FROM Airlines WHERE coalesce(status, 'ACTIVE') <> 'INACTIVE' AND (name LIKE ? OR code2 LIKE ? OR prefix LIKE ? OR code3 LIKE ?) ORDER BY (code2 = ? OR prefix = ?) DESC, name LIMIT 20",
+      "SELECT TOP (20) name, code2 code, prefix FROM Airlines WHERE coalesce(status, 'ACTIVE') <> 'INACTIVE' AND (name LIKE ? OR code2 LIKE ? OR prefix LIKE ? OR code3 LIKE ?) ORDER BY CASE WHEN code2 = ? OR prefix = ? THEN 1 ELSE 0 END DESC, name",
       [like, like, like, like, upper, upper],
     ),
   line: ({ like }) =>
     quietRows(
-      'SELECT name, code FROM ShippingLines WHERE coalesce(isActive, 1) = 1 AND (name LIKE ? OR code LIKE ?) ORDER BY name LIMIT 20',
+      'SELECT TOP (20) name, code FROM ShippingLines WHERE coalesce(isActive, 1) = 1 AND (name LIKE ? OR code LIKE ?) ORDER BY name',
       [like, like],
     ),
   vessel: ({ like }) =>
     quietRows(
-      'SELECT vesselName name, imoNumber code, carrierAgent country FROM Vessels WHERE vesselName LIKE ? OR imoNumber LIKE ? ORDER BY vesselName LIMIT 20',
+      'SELECT TOP (20) vesselName name, imoNumber code, carrierAgent country FROM Vessels WHERE vesselName LIKE ? OR imoNumber LIKE ? ORDER BY vesselName',
       [like, like],
     ),
   // marketing person = a sales person of the Sales module, then the users
   salesperson: async ({ like }) => [
     ...(await quietRows(
-      "SELECT name, coalesce(role, '') || CASE WHEN coalesce(branchCodes, '') <> '' THEN ' - ' || branchCodes ELSE '' END country FROM SalesPersons WHERE coalesce(isActive, 1) = 1 AND (name LIKE ? OR coalesce(aliases, '') LIKE ? OR coalesce(code, '') LIKE ?) ORDER BY name LIMIT 20",
+      "SELECT TOP (20) name, CONCAT(coalesce(role, ''), CASE WHEN coalesce(branchCodes, '') <> '' THEN CONCAT(' - ', branchCodes) ELSE '' END) country FROM SalesPersons WHERE coalesce(isActive, 1) = 1 AND (name LIKE ? OR coalesce(aliases, '') LIKE ? OR coalesce(code, '') LIKE ?) ORDER BY name",
       [like, like, like],
     )),
     ...(await quietRows(
-      "SELECT coalesce(nullif(fullName, ''), username) name, coalesce(designation, '') country FROM Users WHERE (coalesce(fullName, '') || ' ' || coalesce(username, '')) LIKE ? ORDER BY 1 LIMIT 10",
+      "SELECT TOP (10) coalesce(nullif(fullName, ''), username) name, coalesce(designation, '') country FROM Users WHERE CONCAT(coalesce(fullName, ''), ' ', coalesce(username, '')) LIKE ? ORDER BY 1",
       [like],
     )),
   ],
   user: async ({ like }) => [
     ...(await quietRows(
-      "SELECT coalesce(nullif(fullName, ''), username) name, coalesce(designation, '') || CASE WHEN coalesce(branch, '') <> '' THEN ' - ' || branch ELSE '' END country FROM Users WHERE coalesce(fullName, '') || ' ' || coalesce(username, '') LIKE ? ORDER BY 1 LIMIT 20",
+      "SELECT TOP (20) coalesce(nullif(fullName, ''), username) name, CONCAT(coalesce(designation, ''), CASE WHEN coalesce(branch, '') <> '' THEN CONCAT(' - ', branch) ELSE '' END) country FROM Users WHERE CONCAT(coalesce(fullName, ''), ' ', coalesce(username, '')) LIKE ? ORDER BY 1",
       [like],
     )),
     ...(await quietRows(
-      "SELECT trim(coalesce(firstName, '') || ' ' || coalesce(lastName, '')) name, coalesce(designation, '') country FROM EmployeeMasters WHERE coalesce(status, 'Active') <> 'Inactive' AND coalesce(firstName, '') || ' ' || coalesce(lastName, '') LIKE ? LIMIT 20",
+      "SELECT TOP (20) trim(CONCAT(coalesce(firstName, ''), ' ', coalesce(lastName, ''))) name, coalesce(designation, '') country FROM EmployeeMasters WHERE coalesce(status, 'Active') <> 'Inactive' AND CONCAT(coalesce(firstName, ''), ' ', coalesce(lastName, '')) LIKE ?",
       [like],
     )),
   ],
-  costcentre: ({ like }) => quietRows('SELECT name FROM CostCentres WHERE name LIKE ? ORDER BY name LIMIT 20', [like]),
+  costcentre: ({ like }) => quietRows('SELECT TOP (20) name FROM CostCentres WHERE name LIKE ? ORDER BY name', [like]),
   cha: async ({ like }) => [
     ...(await quietRows(
-      'SELECT chaName name, chaCode code, chaAddress address FROM ChaMasters WHERE chaName LIKE ? OR chaCode LIKE ? ORDER BY isDefault DESC, chaName LIMIT 10',
+      'SELECT TOP (10) chaName name, chaCode code, chaAddress address FROM ChaMasters WHERE chaName LIKE ? OR chaCode LIKE ? ORDER BY isDefault DESC, chaName',
       [like, like],
     )),
   ],
   warehouse: ({ like, upper }) =>
     quietRows(
-      "SELECT warehouseCode code, warehouseName name, coalesce(linkedPortCode, '') || CASE WHEN coalesce(address, '') <> '' THEN ' - ' || address ELSE '' END country FROM Warehouses WHERE warehouseCode LIKE ? OR warehouseName LIKE ? OR linkedPortCode LIKE ? ORDER BY (linkedPortCode = ?) DESC, warehouseName LIMIT 20",
+      "SELECT TOP (20) warehouseCode code, warehouseName name, CONCAT(coalesce(linkedPortCode, ''), CASE WHEN coalesce(address, '') <> '' THEN CONCAT(' - ', address) ELSE '' END) country FROM Warehouses WHERE warehouseCode LIKE ? OR warehouseName LIKE ? OR linkedPortCode LIKE ? ORDER BY CASE WHEN linkedPortCode = ? THEN 1 ELSE 0 END DESC, warehouseName",
       [like, like, like, upper],
     ),
   uqc: ({ like, upper }) =>
     quietRows(
-      'SELECT uqcCode code, description name FROM Uqcs WHERE coalesce(isActive, 1) = 1 AND (uqcCode LIKE ? OR description LIKE ?) ORDER BY (uqcCode = ?) DESC, uqcCode LIMIT 20',
+      'SELECT TOP (20) uqcCode code, description name FROM Uqcs WHERE coalesce(isActive, 1) = 1 AND (uqcCode LIKE ? OR description LIKE ?) ORDER BY CASE WHEN uqcCode = ? THEN 1 ELSE 0 END DESC, uqcCode',
       [like, like, upper],
     ),
   country: ({ like, upper }) =>
     quietRows(
-      'SELECT code, name FROM Countries WHERE code LIKE ? OR name LIKE ? ORDER BY (code = ?) DESC, name LIMIT 20',
+      'SELECT TOP (20) code, name FROM Countries WHERE code LIKE ? OR name LIKE ? ORDER BY CASE WHEN code = ? THEN 1 ELSE 0 END DESC, name',
       [like, like, upper],
     ),
   state: ({ like, search, upper }) =>
     quietRows(
-      'SELECT taxCode code, stateName name FROM States WHERE countryId = 1 AND (stateName LIKE ? OR taxCode = ? OR stateCode = ?) ORDER BY stateName LIMIT 40',
+      'SELECT TOP (40) taxCode code, stateName name FROM States WHERE countryId = 1 AND (stateName LIKE ? OR taxCode = ? OR stateCode = ?) ORDER BY stateName',
       [like, search, upper],
     ),
   currency: async ({ like, upper }) =>
     (
       await quietRows(
-        'SELECT currencyCode code, currencyName name, importRate, exportRate FROM Currencies WHERE currencyCode LIKE ? OR currencyName LIKE ? ORDER BY (currencyCode = ?) DESC, standard DESC, currencyCode LIMIT 20',
+        'SELECT TOP (20) currencyCode code, currencyName name, importRate, exportRate FROM Currencies WHERE currencyCode LIKE ? OR currencyName LIKE ? ORDER BY CASE WHEN currencyCode = ? THEN 1 ELSE 0 END DESC, standard DESC, currencyCode',
         [like, like, upper],
       )
     ).map((currency) => ({
@@ -286,21 +286,21 @@ const MASTER_LOOKUPS = {
   // active customer contracts too (Customer Contract & Quotation Master) - the Provisional Sheet bills at its rates
   quotation: async ({ like }) => [
     ...(await quietRows(
-      "SELECT contractNo code, coalesce(partyName, '') name, 'Contract, valid to ' || coalesce(validTo, '') country FROM CustomerContracts WHERE status = 'Active' AND (contractNo LIKE ? OR partyName LIKE ?) ORDER BY id DESC LIMIT 20",
+      "SELECT TOP (20) contractNo code, coalesce(partyName, '') name, CONCAT('Contract, valid to ', coalesce(CONVERT(NVARCHAR(10), validTo, 23), '')) country FROM CustomerContracts WHERE status = 'Active' AND (contractNo LIKE ? OR partyName LIKE ?) ORDER BY id DESC",
       [like, like],
     )),
     ...(await quietRows(
-      "SELECT quoteNo code, coalesce(clientName, '') name, coalesce(origin, '') || ' > ' || coalesce(destination, '') || ' ' || coalesce(status, '') country FROM Quotations WHERE quoteNo LIKE ? OR clientName LIKE ? ORDER BY id DESC LIMIT 20",
+      "SELECT TOP (20) quoteNo code, coalesce(clientName, '') name, CONCAT(coalesce(origin, ''), ' > ', coalesce(destination, ''), ' ', coalesce(status, '')) country FROM Quotations WHERE quoteNo LIKE ? OR clientName LIKE ? ORDER BY id DESC",
       [like, like],
     )),
   ],
   edijob: async ({ like }) => [
     ...(await quietRows(
-      "SELECT jobNo code, coalesce(nameOfImporter, '') name, 'Import' dir FROM ImportJobs WHERE jobNo LIKE ? LIMIT 10",
+      "SELECT TOP (10) jobNo code, coalesce(nameOfImporter, '') name, 'Import' dir FROM ImportJobs WHERE jobNo LIKE ?",
       [like],
     )),
     ...(await quietRows(
-      "SELECT jobNo code, coalesce(shipperName, '') name, 'Export' dir FROM ExportJobs WHERE jobNo LIKE ? LIMIT 10",
+      "SELECT TOP (10) jobNo code, coalesce(shipperName, '') name, 'Export' dir FROM ExportJobs WHERE jobNo LIKE ?",
       [like],
     )),
   ],
@@ -347,7 +347,7 @@ async function insertPartyFromDirectory(entry, now) {
     now,
     now,
   ]);
-  return (await selectRows('SELECT id FROM Parties WHERE name = ? ORDER BY id DESC LIMIT 1', [entry.name]))[0].id;
+  return (await selectRows('SELECT TOP (1) id FROM Parties WHERE name = ? ORDER BY id DESC', [entry.name]))[0].id;
 }
 
 async function insertPartyAddresses(partyId, entry, addresses, now) {
@@ -381,7 +381,7 @@ export async function partyFromDirectory(icaffeId) {
   const entry = (await selectRows('SELECT * FROM IcaffeParties WHERE id = ?', [Number(icaffeId)]))[0];
   if (!entry) throw badRequest('Party not found in the iCAFFE directory');
   if (entry.importedPartyId) return { id: entry.importedPartyId, name: entry.name, already: true };
-  const existing = (await selectRows('SELECT id FROM Parties WHERE upper(name) = upper(?) LIMIT 1', [entry.name]))[0];
+  const existing = (await selectRows('SELECT TOP (1) id FROM Parties WHERE upper(name) = upper(?)', [entry.name]))[0];
   if (existing) {
     await execute('UPDATE IcaffeParties SET importedPartyId = ? WHERE id = ?', [existing.id, entry.id]);
     return { id: existing.id, name: entry.name, already: true };

@@ -8,6 +8,7 @@ import {
   CustomerContract,
   Party,
 } from '../../../models/index.js';
+import { addColumnIfMissing, columnNames } from '../../../utils/db/sqlServer.js';
 
 /**
  * Customer Contract & Quotation master. A contract = header (party, validity, currency, status, terms) + freight rate
@@ -45,14 +46,13 @@ const AIRPORT_CODE_RE = /^[A-Z]{3}$/;
 const CURRENCY_CODE_RE = /^[A-Z]{3}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function sqliteColumnType(attribute) {
-  const typeKey = String((attribute.type && attribute.type.key) || '');
-  if (/DECIMAL|FLOAT|DOUBLE|REAL/.test(typeKey)) return 'REAL';
-  if (/INTEGER|BOOLEAN/.test(typeKey)) return 'INTEGER';
-  return 'TEXT';
+// the MS SQL type the model gives the column (DECIMAL(14,2), NVARCHAR(40), BIT, ...), so the model reads it as usual
+function columnTypeOf(attribute) {
+  if (attribute.type && typeof attribute.type.toSql === 'function') return attribute.type.toSql();
+  return 'NVARCHAR(MAX)';
 }
 
-function sqliteDefault(attribute) {
+function columnDefault(attribute) {
   const value = attribute.defaultValue;
   if (value === undefined || typeof value === 'object' || typeof value === 'function') return '';
   if (typeof value === 'string') return ` DEFAULT '${value.replace(/'/g, "''")}'`;
@@ -65,15 +65,11 @@ function sqliteDefault(attribute) {
 // (no rate / normal / +45... / amount columns): every model column the table lacks is added here
 async function addMissingColumns(model) {
   const table = model.getTableName();
-  const existing = new Set(
-    (await sequelize.query(`PRAGMA table_info(${table})`, { type: QueryTypes.SELECT })).map((column) => column.name),
-  );
+  const existing = await columnNames(table);
   for (const [key, attribute] of Object.entries(model.rawAttributes)) {
     const column = attribute.field || key;
     if (existing.has(column)) continue;
-    await sequelize.query(
-      `ALTER TABLE ${table} ADD COLUMN ${column} ${sqliteColumnType(attribute)}${sqliteDefault(attribute)}`,
-    );
+    await addColumnIfMissing(table, column, `${columnTypeOf(attribute)}${columnDefault(attribute)}`);
   }
 }
 

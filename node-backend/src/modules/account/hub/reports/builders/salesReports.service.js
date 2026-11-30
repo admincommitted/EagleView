@@ -40,7 +40,7 @@ const gstSplit = (tax, sign) => ({
 // BRO: export shipping bills against the money received for the job
 export async function bro(params) {
   const jobs = await selectRowsOrEmpty(
-    `SELECT jobNo, jobDate, sbNo, sbDate, shipperName, consigneeName, currency, invoiceValue, fobRs FROM ExportJobs WHERE coalesce(sbDate, jobDate) >= ? AND coalesce(sbDate, jobDate) <= ? ORDER BY coalesce(sbDate, jobDate)`,
+    `SELECT jobNo, jobDate, sbNo, sbDate, shipperName, consigneeName, currency, invoiceValue, fobRs FROM ExportJobs WHERE coalesce(sbDate, CONVERT(NVARCHAR(30), jobDate, 121)) >= ? AND coalesce(sbDate, CONVERT(NVARCHAR(30), jobDate, 121)) <= ? ORDER BY coalesce(sbDate, CONVERT(NVARCHAR(30), jobDate, 121))`,
     [params.from, params.to],
   );
   const receipts = await selectRowsOrEmpty(
@@ -395,7 +395,7 @@ async function jobIncomeAndCost(params) {
 // bulk GST invoices carry no docket on the voucher - their lines say which docket each charge is for
 async function addBulkInvoiceIncome(jobs, to) {
   const bulkInvoices = await selectRowsOrEmpty(
-    "SELECT date, linesJson, kind FROM AccSalesInvoices WHERE bulk = 1 AND coalesce(status, '') <> 'Void' AND date <= ?",
+    "SELECT date, linesJson, kind FROM AccSalesInvoices WHERE [bulk] = 1 AND coalesce(status, '') <> 'Void' AND date <= ?",
     [to],
   );
   for (const invoice of bulkInvoices) {

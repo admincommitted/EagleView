@@ -41,9 +41,12 @@ export async function voucherRegister(baseTypes, from, to, options = {}) {
   );
   if (!vouchers.length) return [];
   const ids = vouchers.map((voucher) => voucher.id);
-  const details =
-    await selectRows(`SELECT d.voucherId, d.dc, d.amount, d.currency, d.amountFcy, d.roe, l.id ledgerId, l.name ledgerName, l.groupId, l.gstin
-      FROM VoucherDetails d JOIN AccountLedgers l ON l.id = d.ledgerId WHERE d.voucherId IN (${ids.join(',')})`);
+  // in batches: MS SQL refuses an IN list of a whole year's voucher ids (out of internal resources)
+  const details = await selectInBatches(
+    ids,
+    (list) => `SELECT d.voucherId, d.dc, d.amount, d.currency, d.amountFcy, d.roe, l.id ledgerId, l.name ledgerName, l.groupId, l.gstin
+      FROM VoucherDetails d JOIN AccountLedgers l ON l.id = d.ledgerId WHERE d.voucherId IN (${list})`,
+  );
   const linesByVoucher = groupLinesByVoucher(details, (line) => line);
   return vouchers.map((voucher) => {
     const lines = linesByVoucher.get(voucher.id) || [];
@@ -167,8 +170,9 @@ export async function voucherLines(baseTypes, from, to, options = {}) {
       )
     )[0].n;
   const order = options.limit
-    ? 'v.date DESC, v.id DESC LIMIT ' +
-      Math.max(1, Math.min(MAX_LATEST_COUNT, Number(options.limit) || DEFAULT_LATEST_COUNT))
+    ? 'v.date DESC, v.id DESC OFFSET 0 ROWS FETCH NEXT ' +
+      Math.max(1, Math.min(MAX_LATEST_COUNT, Number(options.limit) || DEFAULT_LATEST_COUNT)) +
+      ' ROWS ONLY'
     : 'v.date, v.id';
   let vouchers = await selectRows(
     `SELECT v.id, v.voucherNumber, v.date, v.refNo, v.jobNo, v.narration, v.totalAmount, v.status, v.branchCode, t.name typeName, t.baseType

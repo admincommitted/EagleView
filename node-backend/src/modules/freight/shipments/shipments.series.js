@@ -36,8 +36,9 @@ export async function seriesRow(branch, division, date, transaction) {
   if (existing) return existing;
   const now = new Date().toISOString();
   await execute(
-    'INSERT OR IGNORE INTO ShipmentSeries (branchCode, division, fy, nextNo, createdAt, updatedAt) VALUES (?,?,?,?,?,?)',
-    [branch, division, financialYearKey(date), FIRST_DOCKET_SERIAL, now, now],
+    `INSERT INTO ShipmentSeries (branchCode, division, fy, nextNo, createdAt, updatedAt) SELECT ?,?,?,?,?,?
+     WHERE NOT EXISTS (SELECT 1 FROM ShipmentSeries WHERE branchCode = ? AND division = ? AND fy = ?)`,
+    [branch, division, financialYearKey(date), FIRST_DOCKET_SERIAL, now, now, branch, division, financialYearKey(date)],
     transaction,
   );
   return (await selectRows(SERIES_SQL, [branch, division, financialYearKey(date)], transaction))[0];
@@ -97,7 +98,7 @@ export async function branchCodesOf(branch) {
 
 export async function defaultBranch() {
   const rows = await selectRows(
-    "SELECT branchCode FROM CompanyBranches WHERE coalesce(status, 'Active') = 'Active' ORDER BY isDefault DESC, id LIMIT 1",
+    "SELECT TOP (1) branchCode FROM CompanyBranches WHERE coalesce(status, 'Active') = 'Active' ORDER BY isDefault DESC, id",
   ).catch(() => []);
   return rows[0] ? rows[0].branchCode : 'DEL';
 }

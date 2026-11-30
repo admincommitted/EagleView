@@ -1,30 +1,32 @@
-// Safe daily backup of the EagleView database while the backend keeps running.
-// SQLite "VACUUM INTO" takes a consistent snapshot (a plain file copy can be half-written and misses the -wal file),
-// the copy is checked (PRAGMA quick_check), compressed (.sqlite.gz, about a fifth of the size) and only the newest
-// backups are kept.
+// Daily backup of the EagleView MS SQL database while the backend keeps running.
+// SQL Server writes a full backup (.bak) itself - a consistent copy even while users work - checks it
+// (RESTORE VERIFYONLY ... WITH CHECKSUM), the copy is compressed and only the newest backups are kept.
 //
 //   node scripts/backupDatabase.js           -> EDI_AUTOMATION_BACKUPS\db next to the project folder
-//   set EDI_BACKUP_DIR=E:\Backups\EDI        -> another folder (another disk / pen drive / NAS is better than the same disk)
+//   set EDI_BACKUP_DIR=E:\Backups\EDI        -> another folder (another disk / NAS is better than the same disk)
 //   set EDI_BACKUP_COPY_DIR=G:\My Drive\EDI_DB -> also copy each backup there (e.g. a Google Drive folder)
 //   set EDI_BACKUP_KEEP=7                    -> how many backups to keep in each folder (default 7)
-// Restore: stop the backend, rename database.sqlite to database.sqlite.old (and delete -wal / -shm), unzip the chosen
-// .sqlite.gz (7-Zip) to node-backend\database.sqlite, start the backend.
+//
+// Run it ON the PC where SQL Server runs: SQL Server itself writes the .bak file, as its own Windows account
+// (NT Service\MSSQLSERVER). That account needs "Modify" rights on the backup folder (folder > Properties > Security).
+// Windows Task Scheduler runs it once a day (SQL Server Express has no SQL Agent for this).
+//
+// Restore (in SSMS, backend stopped):
+//   RESTORE DATABASE [EagleView] FROM DISK = N'D:\...\edi_db_YYYYMMDD_HHMM.bak' WITH REPLACE;
+//   (a .bak.gz is unzipped with 7-Zip first)
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { pipeline } from 'node:stream/promises';
-import sqlite3 from 'sqlite3';
+import { Sequelize, QueryTypes } from 'sequelize';
+import { BACKEND_ROOT, env } from '../src/config/env.js';
 
-const BACKEND_ROOT = path.resolve(import.meta.dirname, '..');
-const DATABASE_FILE = path.join(BACKEND_ROOT, 'database.sqlite');
-const BACKUP_DIR = process.env.EDI_BACKUP_DIR || path.join(BACKEND_ROOT, '..', '..', 'EDI_AUTOMATION_BACKUPS', 'db');
+const BACKUP_DIR = path.resolve(process.env.EDI_BACKUP_DIR || path.join(BACKEND_ROOT, '..', '..', 'EDI_AUTOMATION_BACKUPS', 'db'));
 const COPY_DIR = process.env.EDI_BACKUP_COPY_DIR || '';
 const BACKUPS_TO_KEEP = Math.max(1, parseInt(process.env.EDI_BACKUP_KEEP || '7', 10) || 7);
 const LOG_FILE = path.join(BACKEND_ROOT, 'logs', 'db_backup.log');
-const BUSY_TIMEOUT_MS = 60000;
-// the uncompressed snapshot is written first, then compressed: about 1.3 x the database must be free for a moment
-const FREE_SPACE_FACTOR = 1.3;
-const BACKUP_FILE_NAME = /^edi_db_\d{8}_\d{4}\.sqlite\.gz$/;
+const BACKUP_FILE_NAME = /^edi_db_\d{8}_\d{4}\.bak(\.gz)?$/;
+const EXPRESS_ENGINE_EDITION = 4; // SQL Server Express cannot compress backups itself
 
 const twoDigits = (number) => String(number).padStart(2, '0');
 const megabytes = (bytes) => `${(bytes / 1048576).toFixed(0)} MB`;
@@ -44,21 +46,22 @@ function log(message) {
   }
 }
 
-function freeBytes(dir) {
-  try {
-    const stats = fs.statfsSync(dir);
-    return stats.bavail * stats.bsize;
-  } catch {
-    return null;
-  }
+// its own connection without a time limit: a backup of a few GB takes minutes
+function connect() {
+  const { name, user, password, host, port, encrypt, instanceName } = env.database;
+  return new Sequelize(name, user, password, {
+    host,
+    port: instanceName ? undefined : port,
+    dialect: 'mssql',
+    logging: false,
+    dialectOptions: { options: { encrypt, trustServerCertificate: true, instanceName, requestTimeout: 0 } },
+  });
 }
 
+const sqlText = (text) => "N'" + String(text).replace(/'/g, "''") + "'";
+
 function removeOldBackups(dir) {
-  const backups = fs
-    .readdirSync(dir)
-    .filter((name) => BACKUP_FILE_NAME.test(name))
-    .sort()
-    .reverse();
+  const backups = fs.readdirSync(dir).filter((name) => BACKUP_FILE_NAME.test(name)).sort().reverse();
   for (const name of backups.slice(BACKUPS_TO_KEEP)) {
     const file = path.join(dir, name);
     try {
@@ -70,56 +73,19 @@ function removeOldBackups(dir) {
   }
 }
 
-function databaseSize() {
-  const walFile = `${DATABASE_FILE}-wal`;
-  return fs.statSync(DATABASE_FILE).size + (fs.existsSync(walFile) ? fs.statSync(walFile).size : 0);
+async function compress(backupFile) {
+  const archiveFile = `${backupFile}.gz`;
+  await pipeline(fs.createReadStream(backupFile), zlib.createGzip({ level: 6 }), fs.createWriteStream(archiveFile));
+  fs.unlinkSync(backupFile);
+  return archiveFile;
 }
 
-function checkFreeSpace(size) {
-  const free = freeBytes(BACKUP_DIR);
-  if (free === null || free >= size * FREE_SPACE_FACTOR) return;
-  throw new Error(
-    `Not enough free disk space in ${BACKUP_DIR}: ${megabytes(free)} free, about ${megabytes(size * FREE_SPACE_FACTOR)} needed. Free some space or set EDI_BACKUP_DIR to another disk.`,
-  );
-}
-
-const openReadOnly = (file) => new sqlite3.Database(file, sqlite3.OPEN_READONLY);
-const closeDatabase = (database) => new Promise((resolve) => database.close(resolve));
-
-async function takeSnapshot(snapshotFile) {
-  const database = openReadOnly(DATABASE_FILE);
-  database.configure('busyTimeout', BUSY_TIMEOUT_MS);
-  await new Promise((resolve, reject) =>
-    database.run('VACUUM INTO ?', [snapshotFile], (error) => (error ? reject(error) : resolve())),
-  );
-  await closeDatabase(database);
-}
-
-async function checkSnapshot(snapshotFile) {
-  const database = openReadOnly(snapshotFile);
-  const rows = await new Promise((resolve, reject) =>
-    database.all('PRAGMA quick_check', (error, result) => (error ? reject(error) : resolve(result))),
-  );
-  await closeDatabase(database);
-  const verdict = rows.map((row) => Object.values(row)[0]).join('; ');
-  if (verdict === 'ok') return;
-  fs.rmSync(snapshotFile, { force: true });
-  throw new Error(
-    `The snapshot failed its check (${verdict.slice(0, 300)}). The live database itself may need attention - nothing was kept.`,
-  );
-}
-
-async function compress(snapshotFile, archiveFile) {
-  await pipeline(fs.createReadStream(snapshotFile), zlib.createGzip({ level: 6 }), fs.createWriteStream(archiveFile));
-  fs.unlinkSync(snapshotFile);
-}
-
-function copyToSecondFolder(archiveFile) {
+function copyToSecondFolder(file) {
   if (!COPY_DIR) return;
   try {
     fs.mkdirSync(COPY_DIR, { recursive: true });
-    const copy = path.join(COPY_DIR, path.basename(archiveFile));
-    fs.copyFileSync(archiveFile, copy);
+    const copy = path.join(COPY_DIR, path.basename(file));
+    fs.copyFileSync(file, copy);
     log(`Copied to ${copy}`);
     removeOldBackups(COPY_DIR);
   } catch (error) {
@@ -130,26 +96,48 @@ function copyToSecondFolder(archiveFile) {
 
 async function backupDatabase() {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
-  const size = databaseSize();
-  checkFreeSpace(size);
-  const stamp = timestamp();
-  const snapshotFile = path.join(BACKUP_DIR, `edi_db_${stamp}.sqlite.tmp`);
-  const archiveFile = path.join(BACKUP_DIR, `edi_db_${stamp}.sqlite.gz`);
-  fs.rmSync(snapshotFile, { force: true });
-  log(`Backup started: ${DATABASE_FILE} (${megabytes(size)}) -> ${archiveFile}`);
-  const startedAt = Date.now();
+  const sequelize = connect();
+  try {
+    const [server] = await sequelize.query(
+      "SELECT DB_NAME() AS dbName, CAST(SERVERPROPERTY('EngineEdition') AS INT) AS engineEdition",
+      { type: QueryTypes.SELECT },
+    );
+    const backupFile = path.join(BACKUP_DIR, `edi_db_${timestamp()}.bak`);
+    const compression = server.engineEdition === EXPRESS_ENGINE_EDITION ? '' : ', COMPRESSION';
+    log(`Backup started: ${server.dbName} -> ${backupFile}`);
+    const startedAt = Date.now();
 
-  await takeSnapshot(snapshotFile);
-  await checkSnapshot(snapshotFile);
-  await compress(snapshotFile, archiveFile);
-  log(
-    `Backup OK in ${Math.round((Date.now() - startedAt) / 1000)} s: ${archiveFile} (${megabytes(fs.statSync(archiveFile).size)}, check ok)`,
-  );
-  removeOldBackups(BACKUP_DIR);
-  copyToSecondFolder(archiveFile);
+    await sequelize.query(
+      `BACKUP DATABASE [${server.dbName.replace(/]/g, ']]')}] TO DISK = ${sqlText(backupFile)} WITH INIT, CHECKSUM${compression}, NAME = ${sqlText('EagleView daily backup')}`,
+    );
+    // CHECKSUM above already checks every page while writing; the full read-back check needs the server role
+    // dbcreator, which the app login does not have - then it is skipped
+    let check = 'read-back check ok';
+    try {
+      await sequelize.query(`RESTORE VERIFYONLY FROM DISK = ${sqlText(backupFile)} WITH CHECKSUM`);
+    } catch (error) {
+      const inner = error.original?.errors || error.parent?.errors || [];
+      if (!inner.some((item) => /permission denied/i.test(item.message))) throw error;
+      check = 'page checksums ok, read-back check skipped (login has no dbcreator role)';
+    }
+
+    let finalFile = backupFile;
+    if (!compression && fs.existsSync(backupFile)) finalFile = await compress(backupFile);
+    const size = fs.existsSync(finalFile) ? megabytes(fs.statSync(finalFile).size) : 'size unknown';
+    log(`Backup OK in ${Math.round((Date.now() - startedAt) / 1000)} s: ${finalFile} (${size}, ${check})`);
+    if (fs.existsSync(BACKUP_DIR)) removeOldBackups(BACKUP_DIR);
+    copyToSecondFolder(finalFile);
+  } finally {
+    await sequelize.close();
+  }
 }
 
 backupDatabase().catch((error) => {
-  log(`BACKUP FAILED: ${error.message}`);
+  const inner = error.original?.errors || error.parent?.errors;
+  const message = (inner && inner.map((item) => item.message).join(' | ')) || error.original?.message || error.message;
+  const hint = /Operating system error 5|Access is denied/i.test(message)
+    ? ` - give the SQL Server account (NT Service\\MSSQLSERVER) "Modify" rights on ${BACKUP_DIR}`
+    : '';
+  log(`BACKUP FAILED: ${message}${hint}`);
   process.exit(1);
 });

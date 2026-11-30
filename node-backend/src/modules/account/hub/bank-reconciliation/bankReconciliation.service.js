@@ -21,7 +21,7 @@ async function bookBalanceChange(ledgerId, condition, replacements) {
 const bankLines = (ledgerId, from, to) =>
   selectRows(
     `SELECT d.id, d.voucherId, d.dc, d.amount, d.clearanceDate, d.remarks, v.date, v.voucherNumber, v.refNo, v.narration, t.name typeName,
-        (SELECT l2.name FROM VoucherDetails d2 JOIN AccountLedgers l2 ON l2.id = d2.ledgerId WHERE d2.voucherId = v.id AND d2.ledgerId <> d.ledgerId ORDER BY d2.amount DESC LIMIT 1) party
+        (SELECT TOP 1 l2.name FROM VoucherDetails d2 JOIN AccountLedgers l2 ON l2.id = d2.ledgerId WHERE d2.voucherId = v.id AND d2.ledgerId <> d.ledgerId ORDER BY d2.amount DESC) party
       FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
       WHERE ${VALID_VOUCHER} AND d.ledgerId = ? AND v.date <= ? AND (v.date >= ? OR d.clearanceDate IS NULL OR d.clearanceDate = '' OR d.clearanceDate > ?)
       ORDER BY v.date, v.id`,

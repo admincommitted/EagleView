@@ -34,7 +34,7 @@ const ExportInvoice = sequelize.define(
     invFobInr: { type: DataTypes.TEXT, allowNull: true },
     tpAddress1: { type: DataTypes.TEXT, allowNull: true },
     commissionCurr: { type: DataTypes.TEXT, allowNull: true },
-    exportJobId: { type: DataTypes.TEXT, allowNull: true },
+    exportJobId: { type: DataTypes.INTEGER, allowNull: true },
     commissionAmount: { type: DataTypes.TEXT, allowNull: true },
     commType: { type: DataTypes.TEXT, allowNull: true },
     tpCntry: { type: DataTypes.TEXT, allowNull: true },
