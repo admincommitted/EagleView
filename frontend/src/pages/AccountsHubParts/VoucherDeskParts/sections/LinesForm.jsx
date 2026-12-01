@@ -1,4 +1,4 @@
-import { Field, Input } from '@/components/ui';
+import { Field, FieldGrid, Input } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { BalanceStrip, Badge, Box, Grid, Money, fmtDate, inr } from '../../ui';
 import { num } from '../amounts';
@@ -52,13 +52,13 @@ function LinesGrid({ form, cfg }) {
 function LinesTotals({ form }) {
   return (
     <Box>
-      <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2.5 tw:sm:grid-cols-2 tw:lg:grid-cols-[minmax(0,3fr)_repeat(2,minmax(120px,1fr))]">
-        <Field label="Narration" layout="col" className="tw:sm:col-span-2 tw:lg:col-span-1">
+      <FieldGrid>
+        <Field label="Narration" span={2}>
           <Input data-allow-text value={form.header.narration} onChange={(event) => form.setHeaderField('narration')(event.target.value)} />
         </Field>
-        <Field label="Dr." layout="col"><Input readOnly className="tw:text-right tw:font-extrabold tw:text-destructive" value={inr(form.dr)} /></Field>
-        <Field label="Cr." layout="col"><Input readOnly className="tw:text-right tw:font-extrabold tw:text-success" value={inr(form.cr)} /></Field>
-      </div>
+        <Field label="Dr."><Input readOnly className="tw:text-right tw:font-extrabold tw:text-destructive" value={inr(form.dr)} /></Field>
+        <Field label="Cr."><Input readOnly className="tw:text-right tw:font-extrabold tw:text-success" value={inr(form.cr)} /></Field>
+      </FieldGrid>
     </Box>
   );
 }

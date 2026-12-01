@@ -1,6 +1,6 @@
 import { AlertTriangle, FileBadge } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui';
+import { Badge, FieldGrid } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -64,15 +64,13 @@ export default function LicenseMasterForm() {
           <span className="tw:flex tw:items-center tw:gap-1 tw:font-bold"><AlertTriangle className="tw:size-3.5" /> LICENSE VALIDITY:</span>
           EXPIRED LICENSES ARE SHOWN IN RED IN THE LIST BELOW. NO REMINDER MAIL IS SENT FROM HERE - CHECK THE VALID TILL DATE BEFORE USING A LICENSE.
         </p>
-        <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:md:grid-cols-[1fr_2fr]">
+        <FieldGrid>
           <TextField master={master} name="licenseNumber" label="License Number" required upper placeholder="e.g. 0510008432" />
           <TextField master={master} name="partyName" label="Importer Name" required upper placeholder="Select or Type Importer Name" />
           <SelectField master={master} name="licenseType" label="License Type" required options={LICENSE_TYPES} />
-          <div className="tw:flex tw:flex-col tw:gap-4 tw:sm:flex-row tw:sm:items-end">
-            <DateField master={master} name="validUpTo" label="Valid Up To" required className="tw:flex-1" />
-            <CheckField master={master} />
-          </div>
-        </div>
+          <DateField master={master} name="validUpTo" label="Valid Up To" required />
+          <CheckField master={master} />
+        </FieldGrid>
       </div>
       <p className="tw:mt-4 tw:mb-0 tw:text-[11px] tw:text-muted-foreground">
         * LICENSE TRACKING RELIES ON ACCURATE EXPIRY DATES FOR PROACTIVE OPERATIONS MANAGEMENT.

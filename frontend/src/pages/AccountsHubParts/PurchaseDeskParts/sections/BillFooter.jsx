@@ -1,5 +1,4 @@
-import { PauseCircle } from 'lucide-react';
-import { Field, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Checkbox, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { Badge, Box, Money, inr } from '../../ui';
 import { CheckLabel } from '../../VoucherDeskParts/sections/CheckLabel';
 import { TDS_BASE_OPTIONS } from '../purchaseConfig';
@@ -10,16 +9,16 @@ function TdsRow({ entry, setEntry, label, amount, natures }) {
     setEntry({ ...entry, natureId, rate: nature ? String(nature.rate) : '' });
   };
   return (
-    <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2.5 tw:sm:grid-cols-2 tw:xl:grid-cols-[84px_minmax(200px,2fr)_repeat(3,minmax(100px,1fr))]">
-      <CheckLabel className="tw:pb-1" checked={entry.on} onChange={(on) => setEntry({ ...entry, on })}>{label}</CheckLabel>
-      <Field label="TDS Account / Section" layout="col">
+    <FieldGrid>
+      <Field label={label}><Checkbox checked={!!entry.on} onCheckedChange={(on) => setEntry({ ...entry, on: on === true })} /></Field>
+      <Field label="TDS Account / Section">
         <SelectBox options={natures.map((nature) => ({ value: nature.id, label: `${nature.section} - ${nature.name} (${nature.rate}%)` }))} value={entry.natureId}
           onValueChange={pickNature} disabled={!entry.on} placeholder="No TDS" clearable clearLabel="No TDS" />
       </Field>
-      <Field label="TDS On" layout="col"><SelectBox options={TDS_BASE_OPTIONS} value={entry.base} disabled={!entry.on} onValueChange={(base) => setEntry({ ...entry, base })} /></Field>
-      <Field label="TDS Rate" layout="col"><NumberInput align="right" disabled={!entry.on} value={entry.rate} onValueChange={(rate) => setEntry({ ...entry, rate })} /></Field>
-      <Field label="TDS Amount" layout="col"><Input readOnly className="tw:text-right" value={inr(amount)} /></Field>
-    </div>
+      <Field label="TDS On"><SelectBox options={TDS_BASE_OPTIONS} value={entry.base} disabled={!entry.on} onValueChange={(base) => setEntry({ ...entry, base })} /></Field>
+      <Field label="TDS Rate"><NumberInput align="right" disabled={!entry.on} value={entry.rate} onValueChange={(rate) => setEntry({ ...entry, rate })} /></Field>
+      <Field label="TDS Amount"><Input readOnly className="tw:text-right" value={inr(amount)} /></Field>
+    </FieldGrid>
   );
 }
 
@@ -27,13 +26,13 @@ function HoldPaymentBox({ form }) {
   const { header, setHeaderField } = form;
   return (
     <Box title="Hold Payment" right={header.hold ? <Badge tone="warn">No payment until released</Badge> : null}>
-      <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2.5 tw:sm:grid-cols-[auto_minmax(0,1fr)]">
-        <CheckLabel className="tw:pb-1" checked={header.hold} onChange={setHeaderField('hold')}><PauseCircle size={13} /> Hold this bill</CheckLabel>
-        <Field label="Reason" required={header.hold} layout="col">
+      <FieldGrid>
+        <Field label="Hold this bill"><Checkbox checked={!!header.hold} onCheckedChange={(hold) => setHeaderField('hold')(hold === true)} /></Field>
+        <Field label="Reason" required={header.hold}>
           <Input data-allow-text required={header.hold && !header.holdReason} disabled={!header.hold} value={header.holdReason}
             onChange={(event) => setHeaderField('holdReason')(event.target.value)} placeholder="Short delivery, rate dispute, documents pending ..." />
         </Field>
-      </div>
+      </FieldGrid>
     </Box>
   );
 }
@@ -77,10 +76,12 @@ export function BillFooter({ form }) {
         </Box>
         {!creditNote && <HoldPaymentBox form={form} />}
         <Box>
-          <Field label="Narration" layout="col">
-            <Input data-allow-text value={form.header.narration} onChange={(event) => form.setHeaderField('narration')(event.target.value)}
-              placeholder={creditNote ? 'Leave blank to use the credit note and bill no' : 'Leave blank to use the bill no and dates'} />
-          </Field>
+          <FieldGrid>
+            <Field label="Narration" span={5}>
+              <Input data-allow-text value={form.header.narration} onChange={(event) => form.setHeaderField('narration')(event.target.value)}
+                placeholder={creditNote ? 'Leave blank to use the credit note and bill no' : 'Leave blank to use the bill no and dates'} />
+            </Field>
+          </FieldGrid>
         </Box>
       </div>
       <BillTotalBox form={form} />

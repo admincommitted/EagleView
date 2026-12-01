@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { askConfirm } from '../common/askConfirm';
 import { freightApi } from '../FreightForwarding/freightApi';
 import { cn } from '@/lib/utils';
-import { Badge, Button, Card, DataTable, DateInput, Field, Input } from '@/components/ui';
+import { Badge, Button, Card, DataTable, DateInput, Field, FieldGrid, Input } from '@/components/ui';
 
 // Recording an IGM, VGM or manifest / AMS here is only a record of what the office did. It does NOT transmit anything
 // to SCMTR / ICEGATE, the shipping line's VGM portal or US customs - each needs that system's own channel.
@@ -146,17 +146,17 @@ function EventForm({ recorder, eventType, externalNote }) {
         <Button variant="ghost" size="icon" aria-label="Close" onClick={closeEvent}><X /></Button>
       </div>
       {!eventType.internal && <div className="tw:mt-2 tw:mb-3 tw:text-xs tw:font-semibold tw:text-warning">{externalNote}</div>}
-      <div className="tw:mt-3 tw:grid tw:grid-cols-1 tw:gap-3 tw:md:grid-cols-[1fr_1fr_2fr]">
-        <Field layout="col" label="Date">
+      <FieldGrid className="tw:mt-3">
+        <Field label="Date">
           <DateInput value={form.eventDate} onValueChange={(date) => setField('eventDate', date)} />
         </Field>
-        <Field layout="col" label={`Reference / document no${TYPES_NEEDING_REFERENCE.includes(type) ? ' (required)' : ''}`}>
+        <Field label={`Reference / document no${TYPES_NEEDING_REFERENCE.includes(type) ? ' (required)' : ''}`}>
           <Input data-allow-text value={form.refNo} onChange={(event) => setField('refNo', event.target.value)} placeholder={REFERENCE_PLACEHOLDERS[type] || ''} />
         </Field>
-        <Field layout="col" label="Detail">
+        <Field label="Detail" span={2}>
           <Input data-allow-text value={form.detail} onChange={(event) => setField('detail', event.target.value)} placeholder={DETAIL_PLACEHOLDERS[type] || 'Anything worth keeping'} />
         </Field>
-      </div>
+      </FieldGrid>
       <Button size="lg" onClick={saveEvent} disabled={saving} className="tw:mt-3 tw:border-(--board-accent) tw:bg-(--board-accent) tw:text-white">
         {saving ? 'Recording...' : 'Record it'}
       </Button>

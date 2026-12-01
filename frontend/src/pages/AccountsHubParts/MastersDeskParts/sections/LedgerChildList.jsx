@@ -1,13 +1,11 @@
 import { Download, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, DateInput, Input, SelectBox, Textarea } from '@/components/ui';
+import { Badge, Button, DateInput, Field, FieldGrid, Input, SelectBox, Textarea } from '@/components/ui';
 import { ActionBar, Box, Grid, fmtDate, inr } from '../../ui';
-import { CheckField } from '../../GstInvoiceDeskParts/sections/formParts';
 import { STATE_OPTIONS, stateOfGstin } from '../mastersData';
 import useLedgerChildren from '../hooks/useLedgerChildren';
-import { FormField } from './masterParts';
+import { CheckCell, FormField } from './masterParts';
 
-const ENTRY_GRID = 'tw:grid tw:grid-cols-1 tw:items-end tw:gap-2.5 tw:sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]';
 const balanced = (difference) => Math.abs(difference) < 0.01;
 const drCr = (value) => inr(Math.abs(value)) + ' ' + (value < 0 ? 'Cr' : 'Dr');
 
@@ -86,12 +84,12 @@ export default function LedgerChildList({ kind, ledger, onChanged }) {
     <div className="tw:flex tw:flex-col tw:gap-2.5">
       {kind === 'openings' && <OpeningBalanceCheck billsTotal={childForm.billsTotal} ledgerOpening={childForm.ledgerOpening} difference={childForm.difference} />}
       <Box title={(entry.id ? 'Change ' : 'Add ') + config.title.toLowerCase().replace(/s$/, '')} className="tw:bg-card">
-        <div className={ENTRY_GRID}>
+        <FieldGrid>
           {kind === 'addresses' && <AddressFields entry={entry} setField={setField} />}
           {kind === 'banks' && BANK_FIELDS.map((field) => <TextField key={field[0]} field={field} entry={entry} setField={setField} />)}
           {kind === 'openings' && <OpeningFields entry={entry} setField={setField} />}
-          {kind !== 'openings' && <CheckField label="Default" checked={!!Number(entry.isDefault)} onCheckedChange={(value) => setField('isDefault', value ? 1 : 0)} />}
-        </div>
+          {kind !== 'openings' && <CheckCell label="Default" checked={!!Number(entry.isDefault)} onCheckedChange={(value) => setField('isDefault', value ? 1 : 0)} />}
+        </FieldGrid>
       </Box>
       <ActionBar note={msg}>
         <Button variant="success" size="lg" onClick={childForm.save}>{entry.id ? <Pencil /> : <Plus />} {entry.id ? 'Update' : 'Add'}</Button>
@@ -99,10 +97,14 @@ export default function LedgerChildList({ kind, ledger, onChanged }) {
       </ActionBar>
       {kind === 'openings' && (
         <Box title="Paste bills from Excel" right={<span className="tw:text-[10.5px] tw:font-semibold tw:text-muted-foreground">Columns: Bill no, Bill date (dd/mm/yyyy), Amount, Dr/Cr, Due date, Job no</span>} className="tw:bg-card">
-          <div className="tw:flex tw:flex-col tw:gap-2.5 tw:md:flex-row tw:md:items-end">
-            <Textarea value={paste} onChange={(event) => setPaste(event.target.value)} rows={3} placeholder="Copy the rows in Excel and paste here" className="tw:flex-1 tw:font-mono" />
-            <Button variant="default" size="lg" onClick={childForm.importPaste} disabled={!paste.trim()}><Download /> Import</Button>
-          </div>
+          <FieldGrid>
+            <Field label="Rows from Excel" span={3}>
+              <Textarea value={paste} onChange={(event) => setPaste(event.target.value)} rows={3} placeholder="Copy the rows in Excel and paste here" className="tw:font-mono" />
+            </Field>
+            <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+              <Button variant="default" size="lg" onClick={childForm.importPaste} disabled={!paste.trim()}><Download /> Import</Button>
+            </div>
+          </FieldGrid>
         </Box>
       )}
       <Grid title={config.title + ' (' + rows.length + ')'} maxHeight={300} rows={rows} rowKey={(row) => row.id} activeKey={entry.id} onRow={childForm.edit}

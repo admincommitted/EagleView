@@ -1,5 +1,5 @@
 import { Copy } from 'lucide-react';
-import { Field, Input, SelectBox } from '@/components/ui';
+import { Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { Box, Btn, fmtDate, inr } from '../../ui';
 
 const billLabel = (bill) => (bill.billNo || '-') + ' / ' + bill.voucherNumber + ' / ' + fmtDate(bill.date) + ' / ' + inr(bill.amount) + (bill.credited ? ' (credited ' + inr(bill.credited) + ')' : '');
@@ -13,21 +13,21 @@ export function AgainstBillBox({ form }) {
     .filter((item) => item.left > 0 || String(item.id) === String(header.against))
     .map((item) => ({ value: item.id, label: billLabel(item) }));
   const amountField = (label, value, className = 'tw:text-right') => (
-    <Field label={label} layout="col"><Input readOnly className={className} value={bill ? inr(value) : ''} /></Field>
+    <Field label={label}><Input readOnly className={className} value={bill ? inr(value) : ''} /></Field>
   );
   return (
     <Box title="Against Bill" right={bill ? <Btn small kind="ghost" onClick={form.copyFromBill}><Copy size={11} /> Copy charges from this bill</Btn> : null}>
-      <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(140px,1fr))] tw:items-end tw:gap-2.5">
-        <Field label="Bill" required layout="col" className="tw:sm:col-span-2">
+      <FieldGrid>
+        <Field label="Bill" required>
           <SelectBox options={options} value={header.against} onValueChange={setHeaderField('against')} disabled={!vendor} required={!bill} placeholder={placeholder} />
         </Field>
         {amountField('Bill Amount', bill?.amount)}
         {amountField('Already Credited', bill?.credited)}
         {amountField('Can Still Credit', bill?.left, 'tw:text-right tw:font-extrabold')}
-        <Field label="Reason" layout="col" className="tw:sm:col-span-2">
+        <Field label="Reason">
           <Input data-allow-text value={header.cnReason} onChange={(event) => setHeaderField('cnReason')(event.target.value)} placeholder="Rate difference, short shipment, discount ..." />
         </Field>
-      </div>
+      </FieldGrid>
     </Box>
   );
 }

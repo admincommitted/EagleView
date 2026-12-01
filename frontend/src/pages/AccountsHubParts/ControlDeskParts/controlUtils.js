@@ -4,6 +4,9 @@ export const daysBetween = (from, to) => Math.round((new Date(to + 'T00:00:00Z')
 export const digitsOf = (text) => String(text || '').replace(/\D/g, '').replace(/^0+/, '');
 export const sumOf = (rows, key) => round2(rows.reduce((total, row) => total + row[key], 0));
 
+// a cell of buttons on a line of fields; it lines up with the floating boxes beside it
+export const BUTTON_CELL = 'tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2';
+
 export const AGE = [['notDue', 'Not due'], ['d30', '1-30 days'], ['d60', '31-60 days'], ['d90', '61-90 days'], ['d90p', 'Over 90 days']];
 export const AGE_TONE = { notDue: 'tw:text-success', d30: 'tw:text-warning', d60: 'tw:text-orange-700', d90: 'tw:text-red-700', d90p: 'tw:text-red-900' };
 export const ageKey = (days) => (days <= 0 ? 'notDue' : days <= 30 ? 'd30' : days <= 60 ? 'd60' : days <= 90 ? 'd90' : 'd90p');

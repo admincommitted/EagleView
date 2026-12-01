@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { Button, Input, NumberInput, SelectBox } from '@/components/ui';
-import { FormGrid, GridField, Panel, RemovableChip } from './layout';
+import { Button, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
+import { ActionCell, Panel, RemovableChip } from './layout';
 import { OPTIONS, toNumber } from './shipmentForm';
 
 const CONTAINER_NO = /^[A-Z]{4}\d{7}$/;
@@ -29,14 +29,14 @@ export function DimensionsPanel({ form, volumeWeight, cubicMetres }) {
   const title = 'Dimension Details' + (shipment.dimensions.length ? ' - volume weight ' + volumeWeight + ' kg, ' + cubicMetres + ' CBM' : '');
   return (
     <Panel title={title}>
-      <FormGrid columns={7}>
-        <GridField label="Length"><NumberInput value={size.l} onValueChange={setPart('l')} /></GridField>
-        <GridField label="Width"><NumberInput value={size.w} onValueChange={setPart('w')} /></GridField>
-        <GridField label="Height"><NumberInput value={size.h} onValueChange={setPart('h')} /></GridField>
-        <GridField label="Pkgs"><NumberInput value={size.p} onValueChange={setPart('p')} /></GridField>
-        <GridField label="Unit"><SelectBox value={size.unit} onValueChange={setPart('unit')} options={OPTIONS.dimensionUnit} /></GridField>
-        <Button variant="default" onClick={add}><Plus className="tw:size-3" /> Add</Button>
-      </FormGrid>
+      <FieldGrid>
+        <Field label="Length"><NumberInput value={size.l} onValueChange={setPart('l')} /></Field>
+        <Field label="Width"><NumberInput value={size.w} onValueChange={setPart('w')} /></Field>
+        <Field label="Height"><NumberInput value={size.h} onValueChange={setPart('h')} /></Field>
+        <Field label="Pkgs"><NumberInput value={size.p} onValueChange={setPart('p')} /></Field>
+        <Field label="Unit"><SelectBox value={size.unit} onValueChange={setPart('unit')} options={OPTIONS.dimensionUnit} /></Field>
+        <ActionCell><Button variant="default" onClick={add}><Plus className="tw:size-3" /> Add</Button></ActionCell>
+      </FieldGrid>
       {shipment.dimensions.length > 0 && (
         <ChipList>
           {shipment.dimensions.map((dimension, index) => (
@@ -70,16 +70,16 @@ export function ContainersPanel({ form }) {
 
   return (
     <Panel title={'Container Details (' + shipment.containers.length + ')'}>
-      <FormGrid columns={7}>
-        <GridField label="Container No" span={2}>
+      <FieldGrid>
+        <Field label="Container No">
           <Input data-allow-text value={container.no} onChange={(event) => setPart('no')(event.target.value.toUpperCase())} placeholder="ABCU1234567" />
-        </GridField>
-        <GridField label="Size"><SelectBox value={container.size} onValueChange={setPart('size')} options={OPTIONS.containerSize} /></GridField>
-        <GridField label="Type"><SelectBox value={container.type} onValueChange={setPart('type')} options={OPTIONS.containerType} /></GridField>
-        <GridField label="Seal No"><Input value={container.seal} onChange={(event) => setPart('seal')(event.target.value.toUpperCase())} /></GridField>
-        <GridField label="Pkgs"><NumberInput value={container.pkgs} onValueChange={setPart('pkgs')} /></GridField>
-        <Button variant="default" onClick={add}><Plus className="tw:size-3" /> Add</Button>
-      </FormGrid>
+        </Field>
+        <Field label="Size"><SelectBox value={container.size} onValueChange={setPart('size')} options={OPTIONS.containerSize} /></Field>
+        <Field label="Type"><SelectBox value={container.type} onValueChange={setPart('type')} options={OPTIONS.containerType} /></Field>
+        <Field label="Seal No"><Input value={container.seal} onChange={(event) => setPart('seal')(event.target.value.toUpperCase())} /></Field>
+        <Field label="Pkgs"><NumberInput value={container.pkgs} onValueChange={setPart('pkgs')} /></Field>
+        <ActionCell><Button variant="default" onClick={add}><Plus className="tw:size-3" /> Add</Button></ActionCell>
+      </FieldGrid>
       {shipment.containers.length > 0 && (
         <ChipList>
           {shipment.containers.map((added, index) => (

@@ -5,22 +5,20 @@ import UserProfileHeader from './UserManagementFormParts/sections/UserProfileHea
 import UserDetailsSection from './UserManagementFormParts/sections/UserDetailsSection';
 import SecuritySection from './UserManagementFormParts/sections/SecuritySection';
 import PermissionsSection from './UserManagementFormParts/sections/PermissionsSection';
-import UserActionsBar from './UserManagementFormParts/sections/UserActionsBar';
 
-// users and their rights per module / form (F7 saves)
+// users and their rights per module / form (F7 saves): user list on the left, the form card on the right
 export default function UserManagementForm() {
   const ctx = useUserManagement();
   return (
-    <div className="tw:flex tw:flex-col tw:gap-3 tw:p-2 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row">
+    <div className="tw:flex tw:flex-col tw:gap-4 tw:p-2 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row">
       <UserDirectorySection ctx={ctx} />
-      <Card className="tw:min-w-0 tw:flex-1 tw:gap-0 tw:overflow-hidden">
+      <Card className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-4 tw:p-4 tw:md:p-6 tw:lg:overflow-y-auto">
         <UserProfileHeader ctx={ctx} />
-        <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:gap-2 tw:overflow-y-auto tw:px-3 tw:py-1.5">
+        <div className="tw:flex tw:flex-col tw:gap-4 tw:rounded-lg tw:border tw:border-border tw:bg-page tw:p-4">
           <UserDetailsSection ctx={ctx} />
           <SecuritySection ctx={ctx} />
-          <PermissionsSection ctx={ctx} />
         </div>
-        <UserActionsBar ctx={ctx} />
+        <PermissionsSection ctx={ctx} />
       </Card>
     </div>
   );

@@ -1,7 +1,8 @@
 import { Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
-import { Button, Checkbox, ComboInput, Field, Input, Label, NumberInput, SelectBox } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { Button, Checkbox, ComboInput, Field, fieldGridClass, gridSpan, Input, Label, NumberInput, SelectBox } from '@/components/ui';
 import { PanelBand } from '../../ExportInvoiceTabParts/sections/FormPanel';
 import SegmentedChoice from '../../ExportInvoiceTabParts/sections/SegmentedChoice';
 import { districtsOf } from '../districtCodes';
@@ -25,19 +26,19 @@ const END_USE_OPTIONS = [
 ].map(([value, label]) => ({ value, label }));
 const IGST_STATUSES = ['Select', 'Not Applicable (NA)', 'Export Under Bond (LUT)', 'Export Against Payment (P)'];
 const PMV_OPTIONS = [['Percentage', '%'], ['Manual', 'Manual']];
-const BODY = 'tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5 tw:px-2.5 tw:py-1.5';
+const BODY = cn(fieldGridClass(), 'tw:px-2.5 tw:py-1.5');
 const QUANTITY_FIELDS = [
   { key: 'qty', label: 'Qty', number: true },
   { key: 'unit', label: 'Qty Unit', className: 'tw:bg-success/10' },
   { key: 'per', label: 'Per', number: true },
   { key: 'rate', label: 'Rate', number: true },
   { key: 'rateUnit', label: 'Rate UQC', className: 'tw:bg-success/10' },
-  { key: 'totalFc', label: 'Total FC', number: true, labelWidth: '70px', className: 'tw:font-bold' },
+  { key: 'totalFc', label: 'Total FC', number: true, className: 'tw:font-bold' },
 ];
 const PMV_FIELDS = [
   { key: 'pmvPer', label: 'PMV %' },
   { key: 'pmv', label: 'PMV/Unit' },
-  { key: 'totalPmv', label: 'Total PMV', labelWidth: '70px' },
+  { key: 'totalPmv', label: 'Total PMV' },
 ];
 
 const stateMatches = (state, query) => state.stateName?.toLowerCase().includes(query.toLowerCase()) || state.taxCode?.includes(query);
@@ -53,6 +54,16 @@ const schemeDescriptionOf = (scheme) => (String(scheme || '').includes('-') ? St
 function SearchButton({ title, onClick }) {
   return <Button variant="ghost" size="icon-sm" tabIndex={-1} title={title} aria-label={title} onClick={onClick}><Info className="tw:text-primary" /></Button>;
 }
+
+// the % / Manual choice drawn as a box like the others, so its Field label sits on the box border
+function PmvChoice({ value, onChange }) {
+  return (
+    <div data-filled="true" className="tw:flex tw:h-[26px] tw:w-full tw:min-w-0 tw:items-center tw:rounded-sm tw:border tw:border-input tw:bg-background tw:px-1.5">
+      <SegmentedChoice title="PMV as % of value or typed by hand (arrow keys / P / M)" value={value} options={PMV_OPTIONS} onChange={onChange} />
+    </div>
+  );
+}
+PmvChoice.floatsLabel = true;
 
 function ItemDetailsFields({ ctx }) {
   const { exportData, formData, handleFormChange, schemesList, tariffs, openSchemeSearch, openRitcSearch, showCcr } = ctx;
@@ -88,49 +99,47 @@ function ItemDetailsFields({ ctx }) {
 
   return (
     <div className={BODY}>
-      <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-[1.1fr_.6fr_2fr_1.6fr]">
-        <Field label="Inv Sr No" labelWidth="86px">
-          <SelectBox className="tw:font-bold tw:text-primary" options={invoiceOptions} value={String(formData.invSr || 1)} onValueChange={(serial) => handleFormChange('invSr', serial)} />
-        </Field>
-        <Field label="Item Sr" labelWidth="46px">
-          <Input value={formData.itemSr ?? ''} onChange={(event) => handleFormChange('itemSr', event.target.value)} />
-        </Field>
-        <Field label="Scheme" labelWidth="54px">
-          <Input data-allow-text="" className="tw:w-[82px] tw:flex-none" value={schemeCodeOf(formData.scheme)}
-            onChange={(event) => handleFormChange('scheme', event.target.value)} onBlur={completeScheme} />
-          <SearchButton title="Search scheme codes" onClick={() => openSchemeSearch(FORM_TARGET)} />
-          <Input readOnly tabIndex={-1} title="Scheme description" value={schemeDescriptionOf(formData.scheme)} />
-        </Field>
-        <Field label="RITC" labelWidth="34px">
-          <Input maxLength={8} value={formData.ritc || ''} onChange={(event) => handleFormChange('ritc', event.target.value)} onBlur={completeRitc} />
-          <SearchButton title="Search RITC" onClick={searchRitc} />
-          <Button variant="warning" tabIndex={-1} title="Compulsory compliance requirements of this RITC" onClick={() => showCcr(formData)}>CCRs</Button>
-        </Field>
-      </div>
-      <Field label="Description" labelWidth="86px">
+      <Field label="Inv Sr No">
+        <SelectBox className="tw:font-bold tw:text-primary" options={invoiceOptions} value={String(formData.invSr || 1)} onValueChange={(serial) => handleFormChange('invSr', serial)} />
+      </Field>
+      <Field label="Item Sr">
+        <Input value={formData.itemSr ?? ''} onChange={(event) => handleFormChange('itemSr', event.target.value)} />
+      </Field>
+      <Field label="Scheme">
+        <Input data-allow-text="" value={schemeCodeOf(formData.scheme)}
+          onChange={(event) => handleFormChange('scheme', event.target.value)} onBlur={completeScheme} />
+        <SearchButton title="Search scheme codes" onClick={() => openSchemeSearch(FORM_TARGET)} />
+      </Field>
+      <Field label="Scheme Description">
+        <Input readOnly tabIndex={-1} title="Scheme description" value={schemeDescriptionOf(formData.scheme)} />
+      </Field>
+      <Field label="RITC">
+        <Input maxLength={8} value={formData.ritc || ''} onChange={(event) => handleFormChange('ritc', event.target.value)} onBlur={completeRitc} />
+        <SearchButton title="Search RITC" onClick={searchRitc} />
+        <Button variant="warning" tabIndex={-1} title="Compulsory compliance requirements of this RITC" onClick={() => showCcr(formData)}>CCRs</Button>
+      </Field>
+      <Field label="Description" span={5}>
         <Input data-allow-text="" className="tw:border-success tw:bg-success/10" value={formData.desc ?? ''} onChange={(event) => handleFormChange('desc', event.target.value)} />
       </Field>
-      <Field label="Checklist" labelWidth="86px">
+      <Field label="Checklist" span={5}>
         <Input data-allow-text="" placeholder="only printed on the checklist, not sent to customs" value={formData.chkDesc ?? ''} onChange={(event) => handleFormChange('chkDesc', event.target.value)} />
       </Field>
-      <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:md:grid-cols-3 tw:xl:grid-cols-6">
-        {QUANTITY_FIELDS.map(({ key, label, number, labelWidth = '62px', className }) => (
-          <Field key={key} label={label} labelWidth={labelWidth}>
-            {number
-              ? numberBox(key, { className })
-              : <Input data-allow-text="" className={className} value={formData[key] ?? ''} onChange={(event) => handleFormChange(key, event.target.value)} />}
-          </Field>
-        ))}
-        <Field label="PMV" labelWidth="62px">
-          <SegmentedChoice title="PMV as % of value or typed by hand (arrow keys / P / M)" value={formData.pmvOption} options={PMV_OPTIONS} onChange={(option) => handleFormChange('pmvOption', option)} />
+      {QUANTITY_FIELDS.map(({ key, label, number, className }) => (
+        <Field key={key} label={label}>
+          {number
+            ? numberBox(key, { className })
+            : <Input data-allow-text="" className={className} value={formData[key] ?? ''} onChange={(event) => handleFormChange(key, event.target.value)} />}
         </Field>
-        {PMV_FIELDS.map(({ key, label, labelWidth = '62px' }) => (
-          <Field key={key} label={label} labelWidth={labelWidth}>{numberBox(key)}</Field>
-        ))}
-        <Field label="FOB ₹" labelWidth="62px" className="tw:sm:col-span-2">
-          <Input readOnly tabIndex={-1} className="tw:text-right tw:font-bold" title="Item FOB (INR), worked out from the invoice" value={formData.itemFob ?? ''} />
-        </Field>
-      </div>
+      ))}
+      <Field label="PMV">
+        <PmvChoice value={formData.pmvOption} onChange={(option) => handleFormChange('pmvOption', option)} />
+      </Field>
+      {PMV_FIELDS.map(({ key, label }) => (
+        <Field key={key} label={label}>{numberBox(key)}</Field>
+      ))}
+      <Field label="FOB ₹">
+        <Input readOnly tabIndex={-1} className="tw:text-right tw:font-bold" title="Item FOB (INR), worked out from the invoice" value={formData.itemFob ?? ''} />
+      </Field>
     </div>
   );
 }
@@ -149,36 +158,34 @@ function GstOriginFields({ ctx }) {
   );
 
   return (
-    <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:px-2.5 tw:py-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-4">
-      <Field label="Job Work Notn" labelWidth="86px">
+    <div className={BODY}>
+      <Field label="Job Work Notn">
         <Input data-allow-text="" maxLength={10} placeholder="notification no" title="Job-work notification number (SB jobWorkNotificationNo); blank when the export is not under job work"
           value={formData.jobWorkNotificationNo || ''} onChange={(event) => handleFormChange('jobWorkNotificationNo', event.target.value.toUpperCase())} />
       </Field>
-      <Field label="End Use" labelWidth="86px">
+      <Field label="End Use">
         <ComboInput upper placeholder="e.g. GNX100" listClassName="tw:min-w-80" options={END_USE_OPTIONS}
           value={formData.endUse || ''} onValueChange={(code) => handleFormChange('endUse', code.toUpperCase())} />
       </Field>
-      <Field label="IGST Status" labelWidth="86px">
+      <Field label="IGST Status">
         <SelectBox options={IGST_STATUSES} value={formData.igstPayStatus} onValueChange={(status) => handleFormChange('igstPayStatus', status)} />
       </Field>
-      <Field label="Taxable ₹" labelWidth="86px">{igstBox('taxableValue')}</Field>
-      <Field label="IGST % / ₹" labelWidth="86px">
-        {igstBox('igstRate', { className: 'tw:w-[30%] tw:flex-none', title: 'IGST rate %' })}
-        {igstBox('igstAmt', { title: 'IGST amount (INR)' })}
-      </Field>
-      <Field label="Source State" labelWidth="86px">
+      <Field label="Taxable ₹">{igstBox('taxableValue')}</Field>
+      <Field label="IGST %">{igstBox('igstRate', { title: 'IGST rate %' })}</Field>
+      <Field label="IGST ₹">{igstBox('igstAmt', { title: 'IGST amount (INR)' })}</Field>
+      <Field label="Source State">
         <ComboInput placeholder="State Name" options={states} getValue={(state) => state.stateName} filter={stateMatches} renderOption={stateOption}
           value={formData.sourceState} onValueChange={(name) => handleFormChange('sourceState', name)} onSelect={pickState} />
         <Input readOnly tabIndex={-1} className="tw:w-10 tw:flex-none tw:text-center" title="State code" value={formData.stateCode || ''} />
       </Field>
-      <Field label="District" labelWidth="86px">
+      <Field label="District">
         <SelectBox clearable clearLabel={districtPrompt} placeholder={districtPrompt} options={districtOptions}
           value={formData.districtCode || ''} onValueChange={(code) => handleFormChange('districtCode', code)} />
       </Field>
-      <Field label="HAWB No" labelWidth="86px">
+      <Field label="HAWB No">
         <Input data-allow-text="" value={formData.hawb || ''} onChange={(event) => handleFormChange('hawb', event.target.value.toUpperCase())} />
       </Field>
-      <Field label="Total Pkgs" labelWidth="86px">
+      <Field label="Total Pkgs">
         <NumberInput decimals={0} align="right" value={formData.totalPkgs || ''} onValueChange={(packages) => handleFormChange('totalPkgs', packages)} />
       </Field>
     </div>
@@ -206,30 +213,28 @@ function SwitchesFields({ ctx }) {
     { label: 'AR4', field: 'ar4' },
     { label: 'Reward', field: 'reward' },
   ];
-  const switchRow = (heading, switches) => (
+  // a heading line, then one switch per grid cell
+  const switchCells = (heading, switches) => (
     <>
-      <span className="tw:self-center tw:text-[10px] tw:font-bold tw:tracking-widest tw:text-muted-foreground">{heading}</span>
+      <span className={cn(gridSpan(5), 'tw:pt-1 tw:text-[10px] tw:font-bold tw:tracking-widest tw:text-muted-foreground')}>{heading}</span>
       {switches.map((props) => <ItemSwitch key={props.field} {...props} formData={formData} handleFormChange={handleFormChange} />)}
     </>
   );
 
   return (
     <div className={BODY}>
-      <div className="tw:flex tw:flex-wrap tw:gap-1.5">{switchRow('SW', singleWindow)}</div>
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
-        {switchRow('OTHER', other)}
-        <span className="tw:hidden tw:flex-1 tw:lg:block" />
-        <Label className="tw:h-[26px] tw:cursor-pointer tw:gap-1.5 tw:rounded-full tw:border tw:border-border tw:bg-background tw:px-2 tw:text-[11px] tw:font-semibold">
-          <Checkbox checked={!!formData.addInTemplate} onCheckedChange={(checked) => handleFormChange('addInTemplate', checked === true)} />
-          Add in template
-        </Label>
-        <Field label={<span title="Add in middle: before item no">Add before item</span>} labelWidth="104px" className="tw:w-full tw:sm:w-[186px]">
-          <NumberInput decimals={0} placeholder="no" value={formData.addInMiddle || ''} onValueChange={(itemNo) => handleFormChange('addInMiddle', itemNo)} />
-        </Field>
-        <Field label={<span title="Copy licence rows from item no">Copy licence of</span>} labelWidth="104px" className="tw:w-full tw:sm:w-[186px]">
-          <NumberInput decimals={0} placeholder="item" value={formData.copyLicence || ''} onValueChange={(itemNo) => handleFormChange('copyLicence', itemNo)} />
-        </Field>
-      </div>
+      {switchCells('SW', singleWindow)}
+      {switchCells('OTHER', other)}
+      <Label className="tw:mt-2 tw:h-[26px] tw:cursor-pointer tw:gap-1.5 tw:rounded-full tw:border tw:border-border tw:bg-background tw:px-2 tw:text-[11px] tw:font-semibold">
+        <Checkbox checked={!!formData.addInTemplate} onCheckedChange={(checked) => handleFormChange('addInTemplate', checked === true)} />
+        Add in template
+      </Label>
+      <Field label={<span title="Add in middle: before item no">Add before item</span>}>
+        <NumberInput decimals={0} placeholder="no" value={formData.addInMiddle || ''} onValueChange={(itemNo) => handleFormChange('addInMiddle', itemNo)} />
+      </Field>
+      <Field label={<span title="Copy licence rows from item no">Copy licence of</span>}>
+        <NumberInput decimals={0} placeholder="item" value={formData.copyLicence || ''} onValueChange={(itemNo) => handleFormChange('copyLicence', itemNo)} />
+      </Field>
     </div>
   );
 }

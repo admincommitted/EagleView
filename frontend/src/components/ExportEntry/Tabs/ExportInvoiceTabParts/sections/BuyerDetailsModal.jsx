@@ -53,12 +53,12 @@ export default function BuyerDetailsModal({ ctx }) {
 
   return (
     <Modal open={showBuyerModal} title="Buyer Details" width={500} closeOnOutside={false} onOk={confirm} onClose={cancel}>
-      <Field label="Buyer Name" required labelWidth="100px">
+      <Field label="Buyer Name" required>
         <ComboInput required placeholder="BUYER NAME" options={buyerOptions} getValue={(party) => party.name} filter={nameMatches} renderOption={partyOption}
           value={buyerDetails.name} onValueChange={(name) => setDetail('name', name)} onSelect={pickParty} />
       </Field>
       {ADDRESS_LINES.map((key, index) => (
-        <Field key={key} label={`Address${index + 1}`} labelWidth="100px">
+        <Field key={key} label={`Address${index + 1}`}>
           <Input data-allow-text="" placeholder={`ADDRESS ${index + 1}`} value={buyerDetails[key]} onChange={(event) => setDetail(key, event.target.value)} />
         </Field>
       ))}

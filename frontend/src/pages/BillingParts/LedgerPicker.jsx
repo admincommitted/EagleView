@@ -14,3 +14,6 @@ export default function LedgerPicker({ ledgers, value, onChange, getValue = ledg
   );
   return <SearchSelect options={options} value={value} onValueChange={onChange} {...props} />;
 }
+
+// it renders a SearchSelect at its root: inside a Field its label floats like the other boxes
+LedgerPicker.floatsLabel = true;

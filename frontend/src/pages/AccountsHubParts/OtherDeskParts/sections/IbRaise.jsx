@@ -1,5 +1,5 @@
 import { Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
-import { Button, DateInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Button, DateInput, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { ActionBar, Box, Btn, Grid, LedgerPicker, Money, inr } from '../../ui';
 import { DR_CR } from '../../VoucherDeskParts/voucherConfig';
 import { useIbRaise } from '../hooks/useIbRaise';
@@ -17,27 +17,27 @@ function TransferBox({ raise, branches }) {
   const fromPlaceholder = journal ? 'Account in your branch' : transfer.type === 'cash' ? 'Cash in hand' : 'Bank account';
   return (
     <Box>
-      <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] tw:items-end tw:gap-2.5">
-        <Field label="From Branch" required layout="col">
+      <FieldGrid>
+        <Field label="From Branch" required>
           <SelectBox options={branchOptions(branches)} value={transfer.fromBranch} onValueChange={setField('fromBranch')} placeholder="Select" required={!transfer.fromBranch} />
         </Field>
-        <Field label="To Branch" required layout="col">
+        <Field label="To Branch" required>
           <SelectBox options={branchOptions(branches.filter((branch) => branch.code !== transfer.fromBranch))} value={transfer.toBranch} onValueChange={setField('toBranch')} placeholder="Select" required={!transfer.toBranch} />
         </Field>
-        <Field label="Date" required layout="col"><DateInput value={transfer.date} onValueChange={setField('date')} /></Field>
-        <Field label={fromLabel} required layout="col" className="tw:sm:col-span-2">
+        <Field label="Date" required><DateInput value={transfer.date} onValueChange={setField('date')} /></Field>
+        <Field label={fromLabel} required>
           <LedgerPicker id="ibfrom" list={raise.fromList.length ? raise.fromList : look.all} value={transfer.fromLedgerId} onChange={setField('fromLedgerId')} placeholder={fromPlaceholder} mandatory />
         </Field>
         {journal
-          ? <Field label="Amount" layout="col"><Input readOnly className="tw:text-right tw:font-extrabold" value={inr(raise.amount)} /></Field>
-          : <Field label="Amount" required layout="col"><NumberInput align="right" required={!(Number(transfer.amount) > 0)} value={transfer.amount} onValueChange={setField('amount')} /></Field>}
-        <Field label={transfer.type === 'bank' ? 'UTR / Chq No' : 'Ref No'} layout="col">
+          ? <Field label="Amount"><Input readOnly className="tw:text-right tw:font-extrabold" value={inr(raise.amount)} /></Field>
+          : <Field label="Amount" required><NumberInput align="right" required={!(Number(transfer.amount) > 0)} value={transfer.amount} onValueChange={setField('amount')} /></Field>}
+        <Field label={transfer.type === 'bank' ? 'UTR / Chq No' : 'Ref No'}>
           <Input data-allow-text value={transfer.refNo} onChange={(event) => setField('refNo')(event.target.value)} />
         </Field>
-        <Field label="Narration" layout="col" className="tw:sm:col-span-2">
+        <Field label="Narration">
           <Input data-allow-text value={transfer.narration} onChange={(event) => setField('narration')(event.target.value)} placeholder="Leave blank to write it from the type and branch" />
         </Field>
-      </div>
+      </FieldGrid>
     </Box>
   );
 }
@@ -47,19 +47,19 @@ function OtherBranchEntries({ raise }) {
   return (
     <>
       <Box title={'Entries ' + (transfer.toBranch || 'the other branch') + ' should book'}>
-        <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] tw:items-end tw:gap-2.5">
-          <Field label="Account" required layout="col" className="tw:sm:col-span-2">
+        <FieldGrid>
+          <Field label="Account" required>
             <LedgerPicker id="ibto" list={raise.look.all} value={entry.ledgerId} onChange={setEntryField('ledgerId')} placeholder="Expense, income, party ..." mandatory />
           </Field>
-          <Field label="Dr / Cr" layout="col"><SelectBox options={DR_CR} value={entry.dc} onValueChange={setEntryField('dc')} /></Field>
-          <Field label="Amount" required layout="col">
+          <Field label="Dr / Cr"><SelectBox options={DR_CR} value={entry.dc} onValueChange={setEntryField('dc')} /></Field>
+          <Field label="Amount" required>
             <NumberInput align="right" value={entry.amount} onValueChange={setEntryField('amount')} onKeyDown={(event) => event.key === 'Enter' && raise.add()} />
           </Field>
-          <Field label="Remarks" layout="col" className="tw:sm:col-span-2">
+          <Field label="Remarks">
             <Input data-allow-text value={entry.remarks} onChange={(event) => setEntryField('remarks')(event.target.value)} />
           </Field>
-          <div className="tw:flex tw:justify-end"><Btn kind="primary" onClick={raise.add}><Plus size={13} /> Add</Btn></div>
-        </div>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2"><Btn kind="primary" onClick={raise.add}><Plus size={13} /> Add</Btn></div>
+        </FieldGrid>
       </Box>
       <Grid title="Other branch entries" maxHeight={220} rows={raise.lines} empty="Add what the other branch should book - e.g. their expense, paid by you"
         cols={[

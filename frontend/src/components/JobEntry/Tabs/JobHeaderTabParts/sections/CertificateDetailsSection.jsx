@@ -65,8 +65,8 @@ function WarehouseModal({ ctx, typeAheadRows, onTypeWarehouse, onPickWarehouse, 
   const close = () => setIsWarehouseModalOpen(false);
   return (
     <Modal open={isWarehouseModalOpen} title="Update Warehouse Code" width={600} onClose={close} onOk={close} closeOnOutside={false}>
-      <Field label="Warehouse Code" required labelWidth="120px">
-        <ComboInput name="warehouseCode" required upper placeholder="TYPE WAREHOUSE CODE / NAME" className="tw:min-w-0 tw:flex-1 tw:md:w-[250px] tw:md:flex-none"
+      <Field label="Warehouse Code" required>
+        <ComboInput name="warehouseCode" required upper placeholder="TYPE WAREHOUSE CODE / NAME"
           options={typeAheadRows} filter={() => true} limit={WAREHOUSE_TYPE_AHEAD_ROWS}
           getValue={(warehouse) => warehouse.warehouseCode} getLabel={(warehouse) => warehouse.warehouseName}
           value={jobData.warehouseCode || ''} onValueChange={onTypeWarehouse} onSelect={onPickWarehouse} />

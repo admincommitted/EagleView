@@ -183,6 +183,9 @@
   }
   .float-field-icon > .float-label { left: 22px; }
   .float-field-area > .float-label { top: 10px; }
+  /* a Textarea inside a screen's own wrapper (FWBTextArea): the resting label also sits at the top; :where keeps this
+     weaker than the floated-label rules below */
+  .float-field:where(:has(> :first-child > textarea)) > .float-label { top: 10px; }
   .float-field > .float-label[data-required="true"] { color: var(--required) !important; }
 
   .float-field:focus-within > .float-label,
@@ -325,4 +328,46 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Field grid of the entry / master screens (components/ui/field-grid.jsx). The grid sizes itself from its OWN width,
+   not the window's: every box is at least --field-min (220px) wide, at most --field-cols boxes per line (5, or 3 / 2 for a part
+   that sits beside another part), all equal. So a full-width screen gets 5 per line, a form beside a list 4, a popup 2-3,
+   a phone 1. The grid is also a size container, so a box that takes 2-4 columns (field-span-N) only does so when the
+   grid really has that many columns - else it takes the whole line. !important: the Tailwind utilities of this app
+   are !important, and a Section body's own tw:flex / tw:gap must not win over the grid. */
+@layer utilities {
+  .field-grid {
+    --field-min: 220px;
+    --field-gap: 12px;
+    --field-cols: 5;
+    container-type: inline-size;
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--field-min), calc((100% - (var(--field-cols) - 1) * var(--field-gap)) / var(--field-cols)))), 1fr)) !important;
+    column-gap: var(--field-gap) !important;
+    row-gap: 6px !important;
+    align-items: start !important;
+  }
+  .field-grid-3 { --field-cols: 3; }
+  .field-grid-2 { --field-cols: 2; }
+
+  /* N columns need N * 220px + (N - 1) * 12px of grid width */
+  .field-span-2, .field-span-3, .field-span-4, .field-span-full { grid-column: 1 / -1 !important; }
+  @container (min-width: 452px) { .field-span-2 { grid-column: span 2 !important; } }
+  @container (min-width: 684px) { .field-span-3 { grid-column: span 3 !important; } }
+  @container (min-width: 916px) { .field-span-4 { grid-column: span 4 !important; } }
+
+  /* side-by-side parts: only on a line of 5 columns (5 * 220 + 4 * 12 = 1148px), else each part takes the whole line */
+  .field-part-3, .field-part-2 { grid-column: 1 / -1 !important; min-width: 0; }
+  @container (min-width: 1148px) {
+    .field-part-3 { grid-column: span 3 !important; }
+    .field-part-2 { grid-column: span 2 !important; }
+  }
+}
+
+/* The master screens (Masters menu): at most 4 boxes per line, also on a big screen - the form sits beside the record
+   list. Side-by-side parts there take the whole line (a line of 4 has no room for 3 + 2). */
+@layer utilities {
+  .master-screens .field-grid { --field-cols: 4; }
+  .master-screens .field-part-3, .master-screens .field-part-2 { grid-column: 1 / -1 !important; }
 }

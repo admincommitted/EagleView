@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { BookOpen, Check, Plus, Save, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, DateInput, Field, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { Badge, Button, Checkbox, DateInput, Field, FieldGrid, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { Box, Grid, Money, fmtDate, inr } from '../../ui';
 import { ExcelButtons, sampleExcel } from '../../extras';
-import { CheckField } from '../../GstInvoiceDeskParts/sections/formParts';
+import { BUTTON_CELL } from '../controlUtils';
 import useCreditParty, { PARTY_LEDGER_COLUMNS } from '../hooks/useCreditParty';
 import Tiles from './Tiles';
 
@@ -12,7 +12,6 @@ const CHANNELS = ['CALL', 'EMAIL', 'VISIT', 'WHATSAPP'];
 const POLICY_FLAGS = [['autoSendLedger', 'Send the ledger statement automatically'], ['overdueReminders', 'Send overdue reminders'], ['autoHoldDelivery', 'Hold delivery when over limit / 60+ days']];
 const BAD_MESSAGE = /^Not|Could/;
 
-const ColField = ({ label, required, className, children }) => <Field label={label} required={required} layout="col" className={className}>{children}</Field>;
 const followUpTime = (entry) => new Date(entry.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
 function BillsTab({ party }) {
@@ -56,14 +55,14 @@ function FollowUpsTab({ credit, asOn }) {
   ];
   return (
     <>
-      <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2 tw:md:grid-cols-[120px_minmax(0,3fr)_140px_120px_120px_auto]">
-        <ColField label="Channel"><SelectBox value={followUp.channel} onValueChange={(value) => setField('channel', value)} options={CHANNELS} /></ColField>
-        <ColField label="What was said" required><Input data-allow-text value={followUp.note} onChange={(event) => setField('note', event.target.value)} placeholder="Spoke to accounts, payment next week ..." /></ColField>
-        <ColField label="Promise to pay on"><DateInput value={followUp.promiseDate} minDate={asOn} onValueChange={(value) => setField('promiseDate', value)} /></ColField>
-        <ColField label="Amount promised"><Input className="tw:text-right" inputMode="decimal" value={followUp.promiseAmount} onChange={(event) => setField('promiseAmount', event.target.value)} /></ColField>
-        <ColField label="Ref"><Input data-allow-text value={followUp.refNo} onChange={(event) => setField('refNo', event.target.value)} /></ColField>
-        <Button variant="default" size="lg" onClick={addFollowUp}><Plus /> Add</Button>
-      </div>
+      <FieldGrid className="tw:mb-2">
+        <Field label="Channel"><SelectBox value={followUp.channel} onValueChange={(value) => setField('channel', value)} options={CHANNELS} /></Field>
+        <Field label="What was said" required span={2}><Input data-allow-text value={followUp.note} onChange={(event) => setField('note', event.target.value)} placeholder="Spoke to accounts, payment next week ..." /></Field>
+        <Field label="Promise to pay on"><DateInput value={followUp.promiseDate} minDate={asOn} onValueChange={(value) => setField('promiseDate', value)} /></Field>
+        <Field label="Amount promised"><Input className="tw:text-right" inputMode="decimal" value={followUp.promiseAmount} onChange={(event) => setField('promiseAmount', event.target.value)} /></Field>
+        <Field label="Ref"><Input data-allow-text value={followUp.refNo} onChange={(event) => setField('refNo', event.target.value)} /></Field>
+        <div className={BUTTON_CELL}><Button variant="default" size="lg" onClick={addFollowUp}><Plus /> Add</Button></div>
+      </FieldGrid>
       <Grid title="Follow-up log" maxHeight={240} rows={party.followUps || []} rowKey={(entry) => entry.id} empty="No follow-up yet" cols={columns} />
     </>
   );
@@ -75,23 +74,25 @@ function LimitTab({ credit }) {
   return (
     <div className="tw:grid tw:grid-cols-1 tw:gap-2.5 tw:md:grid-cols-2">
       <Box title="Credit limit">
-        <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2 tw:sm:grid-cols-[1fr_1fr_auto]">
-          <ColField label="Credit limit (Rs)"><Input className="tw:text-right" inputMode="decimal" value={limit.creditLimit} onChange={(event) => setLimit((old) => ({ ...old, creditLimit: event.target.value }))} /></ColField>
-          <ColField label="Credit days"><Input className="tw:text-right" inputMode="numeric" value={limit.creditDays} onChange={(event) => setLimit((old) => ({ ...old, creditDays: event.target.value }))} /></ColField>
-          <Button variant="success" size="lg" onClick={saveLimit}><Save /> Save</Button>
-        </div>
+        <FieldGrid>
+          <Field label="Credit limit (Rs)"><Input className="tw:text-right" inputMode="decimal" value={limit.creditLimit} onChange={(event) => setLimit((old) => ({ ...old, creditLimit: event.target.value }))} /></Field>
+          <Field label="Credit days"><Input className="tw:text-right" inputMode="numeric" value={limit.creditDays} onChange={(event) => setLimit((old) => ({ ...old, creditDays: event.target.value }))} /></Field>
+          <div className={BUTTON_CELL}><Button variant="success" size="lg" onClick={saveLimit}><Save /> Save</Button></div>
+        </FieldGrid>
         <div className="tw:mt-1.5 tw:text-[10.5px] tw:text-muted-foreground">Saved on the ledger; due dates of bills are worked out from the credit days.</div>
       </Box>
       <Box title="Reminders">
-        <div className="tw:mb-1.5 tw:flex tw:flex-col tw:gap-1">
-          {POLICY_FLAGS.map(([key, label]) => <CheckField key={key} label={label} checked={!!policy[key]} onCheckedChange={(value) => setPolicyField(key, value)} />)}
-        </div>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2">
-          <ColField label="Statement on days (e.g. 1,15)"><Input value={policy.autoSendDays || ''} onChange={(event) => setPolicyField('autoSendDays', event.target.value)} /></ColField>
-          <ColField label="Remind after days overdue"><Input className="tw:text-right" inputMode="numeric" value={policy.reminderAfterDays ?? ''} onChange={(event) => setPolicyField('reminderAfterDays', event.target.value)} /></ColField>
-        </div>
-        <ColField label="Notes"><Input data-allow-text value={policy.notes || ''} onChange={(event) => setPolicyField('notes', event.target.value)} /></ColField>
-        <div className="tw:mt-2 tw:flex tw:justify-end"><Button variant="success" size="lg" onClick={savePolicy}><Save /> Save policy</Button></div>
+        <FieldGrid>
+          {POLICY_FLAGS.map(([key, label]) => (
+            <Field key={key} label={label}>
+              <Checkbox checked={!!policy[key]} onCheckedChange={(value) => setPolicyField(key, value === true)} />
+            </Field>
+          ))}
+          <Field label="Statement on days (e.g. 1,15)"><Input value={policy.autoSendDays || ''} onChange={(event) => setPolicyField('autoSendDays', event.target.value)} /></Field>
+          <Field label="Remind after days overdue"><Input className="tw:text-right" inputMode="numeric" value={policy.reminderAfterDays ?? ''} onChange={(event) => setPolicyField('reminderAfterDays', event.target.value)} /></Field>
+          <Field label="Notes" span={2}><Input data-allow-text value={policy.notes || ''} onChange={(event) => setPolicyField('notes', event.target.value)} /></Field>
+          <div className={BUTTON_CELL}><Button variant="success" size="lg" onClick={savePolicy}><Save /> Save policy</Button></div>
+        </FieldGrid>
       </Box>
     </div>
   );

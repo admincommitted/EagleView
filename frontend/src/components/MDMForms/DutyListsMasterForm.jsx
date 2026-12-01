@@ -7,7 +7,7 @@ import { Plus, Save, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
 import {
-  Button, Checkbox, DataTable, DateInput, Field, Input, Label, NumberInput, SelectBox, Tabs, TabsList, TabsTrigger,
+  Button, Checkbox, DataTable, DateInput, Field, FieldGrid, Input, Label, NumberInput, SelectBox, Tabs, TabsList, TabsTrigger,
 } from '@/components/ui';
 import askConfirm from '../common/askConfirm';
 import { mastersFormApi } from './masterKit/masterRecordsApi';
@@ -23,7 +23,7 @@ const rate4 = (value) => amount(value, 4);
 const dashDate = (value) => toDashDate(value) || '-';
 const countText = (number) => Number(number).toLocaleString('en-IN');
 
-// fields: the boxes of the edit panel (span = columns out of 12); columns: the grid
+// fields: the boxes of the edit panel (one grid cell each; span 2 for the long text boxes); columns: the grid
 const LISTS = [
   {
     key: 'add',
@@ -45,18 +45,18 @@ const LISTS = [
     hint: 'Search notification no, CTH, country code, goods, producer',
     note: 'Countervailing duty rows by notification, CTH, country and producer. A reference list for now - the item screen does not fill from it yet.',
     fields: [
-      { name: 'notifNo', label: 'Notification No', span: 2, required: true, maxLength: 20, placeholder: '001/2024' },
-      { name: 'serialNo', label: 'Sr No', span: 1, maxLength: 10 },
-      { name: 'itemSlNo', label: 'Item Sl', span: 1, maxLength: 10 },
-      { name: 'suppSlNo', label: 'Supp Sl', span: 1, maxLength: 10 },
-      { name: 'cth', label: 'CTH', span: 2, required: true, maxLength: 8, digits: true, placeholder: '8 digits' },
-      { name: 'originCountry', label: 'Origin Country', span: 1, maxLength: 2, placeholder: 'CN' },
-      { name: 'exportCountry', label: 'Export Country', span: 1, maxLength: 2, placeholder: 'CN' },
-      { name: 'rate', label: 'Rate', span: 1, number: true },
-      { name: 'calcMethod', label: 'Calculated On', span: 2, options: CALCULATED_ON },
-      { name: 'description', label: 'Goods', span: 4, maxLength: 500 },
-      { name: 'exporter', label: 'Exporter', span: 4, maxLength: 300 },
-      { name: 'producer', label: 'Producer', span: 4, maxLength: 300 },
+      { name: 'notifNo', label: 'Notification No', required: true, maxLength: 20, placeholder: '001/2024' },
+      { name: 'serialNo', label: 'Sr No', maxLength: 10 },
+      { name: 'itemSlNo', label: 'Item Sl', maxLength: 10 },
+      { name: 'suppSlNo', label: 'Supp Sl', maxLength: 10 },
+      { name: 'cth', label: 'CTH', required: true, maxLength: 8, digits: true, placeholder: '8 digits' },
+      { name: 'originCountry', label: 'Origin Country', maxLength: 2, placeholder: 'CN' },
+      { name: 'exportCountry', label: 'Export Country', maxLength: 2, placeholder: 'CN' },
+      { name: 'rate', label: 'Rate', number: true },
+      { name: 'calcMethod', label: 'Calculated On', options: CALCULATED_ON },
+      { name: 'description', label: 'Goods', span: 2, maxLength: 500 },
+      { name: 'exporter', label: 'Exporter', span: 2, maxLength: 300 },
+      { name: 'producer', label: 'Producer', span: 2, maxLength: 300 },
     ],
     columns: [
       { key: 'notifNo', header: 'Notification' }, { key: 'serialNo', header: 'Sr No' }, { key: 'itemSlNo', header: 'Item Sl' },
@@ -72,14 +72,14 @@ const LISTS = [
     hint: 'Search RITC (from the first digits) or goods',
     note: 'Export cess by RITC: a % rate, or an amount in Rs per unit. A reference list for now - the shipping bill screen does not fill from it yet.',
     fields: [
-      { name: 'ritc', label: 'RITC', span: 2, maxLength: 8, digits: true, placeholder: '8 digits' },
-      { name: 'serialNo', label: 'Serial No', span: 1, maxLength: 10 },
-      { name: 'ratePercent', label: 'Rate %', span: 2, number: true },
-      { name: 'rateRs', label: 'Rate Rs', span: 2, number: true },
-      { name: 'unit', label: 'Per Unit', span: 1, maxLength: 10, placeholder: 'KGS' },
-      { name: 'tariffValue', label: 'Tariff Value', span: 2, number: true },
-      { name: 'tariffUnit', label: 'Tariff Unit', span: 2, maxLength: 10 },
-      { name: 'description', label: 'Goods', span: 12, maxLength: 300 },
+      { name: 'ritc', label: 'RITC', maxLength: 8, digits: true, placeholder: '8 digits' },
+      { name: 'serialNo', label: 'Serial No', maxLength: 10 },
+      { name: 'ratePercent', label: 'Rate %', number: true },
+      { name: 'rateRs', label: 'Rate Rs', number: true },
+      { name: 'unit', label: 'Per Unit', maxLength: 10, placeholder: 'KGS' },
+      { name: 'tariffValue', label: 'Tariff Value', number: true },
+      { name: 'tariffUnit', label: 'Tariff Unit', maxLength: 10 },
+      { name: 'description', label: 'Goods', span: 2, maxLength: 300 },
     ],
     columns: [
       { key: 'ritc', header: 'RITC' }, { key: 'serialNo', header: 'Serial No' },
@@ -94,14 +94,14 @@ const LISTS = [
     hint: 'Search notification no, CTH or goods',
     note: 'Tariff values fixed by CBIC (36/2001-Cus (N.T.) and its changes) for edible oils, brass scrap, gold, silver and areca nuts. A reference list for now - the item screen does not fill from it yet.',
     fields: [
-      { name: 'notifNo', label: 'Notification No', span: 2, required: true, maxLength: 20, placeholder: '36/2001' },
-      { name: 'serialNo', label: 'Sr No', span: 1, maxLength: 10 },
-      { name: 'cth', label: 'CTH', span: 2, required: true, maxLength: 8, digits: true, placeholder: '8 digits' },
-      { name: 'tariffValue', label: 'Tariff Value', span: 2, required: true, number: true },
-      { name: 'currency', label: 'Currency', span: 1, maxLength: 3, placeholder: 'USD' },
-      { name: 'uqc', label: 'Unit', span: 1, maxLength: 6, placeholder: 'MTS' },
-      { name: 'effectiveDate', label: 'Effective Date', span: 3, date: true },
-      { name: 'description', label: 'Goods', span: 12, required: true, maxLength: 300 },
+      { name: 'notifNo', label: 'Notification No', required: true, maxLength: 20, placeholder: '36/2001' },
+      { name: 'serialNo', label: 'Sr No', maxLength: 10 },
+      { name: 'cth', label: 'CTH', required: true, maxLength: 8, digits: true, placeholder: '8 digits' },
+      { name: 'tariffValue', label: 'Tariff Value', required: true, number: true },
+      { name: 'currency', label: 'Currency', maxLength: 3, placeholder: 'USD' },
+      { name: 'uqc', label: 'Unit', maxLength: 6, placeholder: 'MTS' },
+      { name: 'effectiveDate', label: 'Effective Date', date: true },
+      { name: 'description', label: 'Goods', span: 2, required: true, maxLength: 300 },
     ],
     columns: [
       { key: 'notifNo', header: 'Notification' }, { key: 'serialNo', header: 'Sr No' }, { key: 'cth', header: 'CTH' },
@@ -110,14 +110,6 @@ const LISTS = [
     ],
   },
 ];
-
-const SPAN_CLASS = {
-  1: 'tw:md:col-span-1',
-  2: 'tw:md:col-span-2',
-  3: 'tw:md:col-span-3',
-  4: 'tw:sm:col-span-2 tw:md:col-span-4',
-  12: 'tw:sm:col-span-2 tw:md:col-span-12',
-};
 
 function EditBox({ id, field, value, onChange, onEnter }) {
   if (field.date) return <DateInput id={id} value={value || ''} onValueChange={onChange} />;
@@ -130,10 +122,13 @@ function EditBox({ id, field, value, onChange, onEnter }) {
   const enterSaves = (event) => { if (event.key === 'Enter') onEnter(); };
   if (field.number) return <NumberInput id={id} value={value || ''} onValueChange={onChange} onKeyDown={enterSaves} />;
   return (
-    <Input id={id} data-allow-text="" placeholder={field.placeholder || ''} value={value || ''} onChange={(event) => onChange(event.target.value)}
+    <Input id={id} data-allow-text="" placeholder={field.placeholder} value={value || ''} onChange={(event) => onChange(event.target.value)}
       onKeyDown={enterSaves} />
   );
 }
+
+// every kind renders one of the floating-label boxes, so its Field label floats
+EditBox.floatsLabel = true;
 
 export default function DutyListsMasterForm() {
   const [kind, setKind] = useState('add');
@@ -296,7 +291,7 @@ export default function DutyListsMasterForm() {
       <p className="tw:m-0 tw:text-entry tw:leading-normal tw:normal-case tw:text-muted-foreground">{list.note}</p>
 
       <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2.5">
-        <div className="tw:w-full tw:sm:max-w-[520px] tw:sm:flex-[1_1_320px]">
+        <div className="tw:w-full tw:sm:max-w-[520px] tw:sm:flex-1 tw:sm:basis-[320px]">
           <Input leftIcon={Search} data-allow-text="" aria-label={`Search ${list.name}`} placeholder={list.hint} className="tw:normal-case" value={query}
             onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
         </div>
@@ -312,13 +307,13 @@ export default function DutyListsMasterForm() {
       {edit && (
         <div className="tw:rounded-md tw:border tw:border-primary tw:bg-card tw:px-3 tw:py-2.5">
           <h4 className="tw:mt-0 tw:mb-2 tw:text-[13px] tw:font-bold tw:text-primary">{edit.id ? 'Change row' : 'Add row'} - {list.name}</h4>
-          <div className="tw:grid tw:grid-cols-1 tw:gap-x-2.5 tw:gap-y-2 tw:sm:grid-cols-2 tw:md:grid-cols-12">
+          <FieldGrid>
             {list.fields.map((field) => (
-              <Field key={field.name} label={field.label} required={field.required} layout="col" className={SPAN_CLASS[field.span]}>
+              <Field key={field.name} label={field.label} required={field.required} span={field.span}>
                 <EditBox field={field} value={edit[field.name]} onChange={changeField(field)} onEnter={save} />
               </Field>
             ))}
-          </div>
+          </FieldGrid>
           <div className="tw:mt-2.5 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
             <Button variant="default" disabled={saving} onClick={save}><Save /> {edit.id ? 'Save changes' : 'Add row'}</Button>
             <Button onClick={closeEdit}><X /> Cancel</Button>

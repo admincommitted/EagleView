@@ -1,17 +1,19 @@
 import { Download, FileText, Printer, RefreshCw } from 'lucide-react';
-import { SelectBox } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { SelectBox, gridSpan } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
 import { ActionBar, Btn, inr } from '../../ui';
 import VoucherDrawer from '../../VoucherDrawer';
 import { Notice } from '../../VoucherDeskParts/sections/Notice';
 import { StatStrip, Stat } from '../../OtherDeskParts/sections/StatStrip';
-import { SearchInput, ToolbarDivider } from '../../OtherDeskParts/sections/ToolbarBits';
+import { SearchInput } from '../../OtherDeskParts/sections/ToolbarBits';
 import { useReportView } from '../hooks/useReportView';
 import { excelReport, exportReportCsv } from '../reportOutput';
 import { ReportFilters } from './ReportFilters';
 import { ReportTable } from './ReportTable';
 
-function ReportToolbar({ item, report }) {
+// Show / Excel / Print / CSV: the button cell at the end of the filter line
+function ReportButtons({ item, report }) {
   const { data, rows } = report;
   const makeExcel = async () => {
     try {
@@ -21,14 +23,23 @@ function ReportToolbar({ item, report }) {
     }
   };
   return (
-    <ActionBar note={report.error}>
+    <div className={cn(gridSpan(2), 'tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2')}>
       <Btn kind="primary" onClick={() => report.run()} disabled={report.busy}><RefreshCw size={13} /> {report.busy ? 'Loading' : 'Show'}</Btn>
       <Btn kind="save" onClick={makeExcel} disabled={!rows.length}><Download size={13} /> Excel</Btn>
       <Btn kind="plain" onClick={report.print} disabled={!data}><Printer size={13} /> Print</Btn>
       <Btn kind="ghost" onClick={() => exportReportCsv(item.label, report.columns, rows)} disabled={!rows.length} title="Plain CSV of the rows"><FileText size={12} /> CSV</Btn>
+    </div>
+  );
+}
+
+// the tools of the rows on the screen (filter, group by) and the report's error
+function ReportToolbar({ report }) {
+  const { data } = report;
+  if (!data && !report.error) return null;
+  return (
+    <ActionBar note={report.error}>
       {data && (
         <>
-          <ToolbarDivider />
           <SearchInput className="tw:sm:w-[190px]" value={report.rowFilter} onChange={report.setRowFilter} placeholder="Filter rows" />
           {report.groupColumns.length > 0 && (
             <div className="tw:w-[170px]">
@@ -74,8 +85,8 @@ export function ReportView({ item }) {
   const { data, rows } = report;
   return (
     <div className="tw:flex tw:flex-col tw:gap-2.5">
-      <ReportFilters item={item} report={report} />
-      <ReportToolbar item={item} report={report} />
+      <ReportFilters item={item} report={report}><ReportButtons item={item} report={report} /></ReportFilters>
+      <ReportToolbar report={report} />
       {data?.limited && <LimitedNotice report={report} />}
       {data && report.moneyTotals.length > 0 && rows.length > 0 && <TotalsStrip report={report} />}
       {data && <ReportTable report={report} label={item.label} />}

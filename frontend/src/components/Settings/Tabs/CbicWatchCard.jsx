@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Landmark, Loader2, RefreshCw, Save, Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, DataTable, Field, Input, Table, TableBody, TableCell, TableRow, Textarea } from '@/components/ui';
+import { Button, Checkbox, DataTable, Field, FieldGrid, Input, Table, TableBody, TableCell, TableRow, Textarea } from '@/components/ui';
 import { settingsApi } from '../settingsApi';
 import { CheckboxField } from './SettingsParts/CheckboxField';
 import { CornerToast } from './SettingsParts/Notices';
@@ -216,22 +216,26 @@ export default function CbicWatchCard() {
     <SettingsCard icon={Landmark} title="Customs and trade updates" className="tw:normal-case"
       description="New notifications, circulars, advisories and public notices are mailed with their PDF. The first look at a source only notes what is there now; after that every new entry is mailed once.">
       <CornerToast notice={notice} />
-      <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-end">
-        <Field layout="col" label="Send to" className="tw:flex-1" note="More than one: separate with a comma. Sent with the SMTP set up above.">
+      <FieldGrid>
+        <Field label="Send to" note="More than one: separate with a comma. Sent with the SMTP set up above.">
           <Input className="tw:normal-case" data-allow-text="" value={sendTo} onChange={(event) => setSendTo(event.target.value)}
             placeholder="admin@committedcargo.com, impops@committedcargo.com" />
         </Field>
-        <CheckboxField label="Mail new ones" checked={mailNew} onCheckedChange={setMailNew} className="tw:md:pb-5" />
-      </div>
+        <Field label="Mail new ones">
+          <Checkbox checked={mailNew} onCheckedChange={(checked) => setMailNew(checked === true)} />
+        </Field>
+      </FieldGrid>
 
       <DataTable columns={sourceColumns} rows={(status && status.sources) || []} stickyHeader={false} emptyText="No sources"
         rowClassName={(source) => cn(offSources.includes(source.id) && 'tw:opacity-55')} />
 
-      <Field layout="col" label="Other pages to watch (for example a Custom House public notice page)" labelClassName="tw:whitespace-normal"
-        note="One page per line: a name, a bar ( | ), then the page address. Every PDF link that newly appears on the page is mailed. Up to 20 pages.">
-        <Textarea className="tw:min-h-16 tw:normal-case" data-allow-text="" value={pages} onChange={(event) => setPages(event.target.value)}
-          placeholder={'ACC Delhi public notices | https://...\nMumbai Customs Zone-I public notices | https://...'} />
-      </Field>
+      <FieldGrid>
+        <Field span={5} label="Other pages to watch (for example a Custom House public notice page)"
+          note="One page per line: a name, a bar ( | ), then the page address. Every PDF link that newly appears on the page is mailed. Up to 20 pages.">
+          <Textarea className="tw:min-h-16 tw:normal-case" data-allow-text="" value={pages} onChange={(event) => setPages(event.target.value)}
+            placeholder={'ACC Delhi public notices | https://...\nMumbai Customs Zone-I public notices | https://...'} />
+        </Field>
+      </FieldGrid>
 
       <div className="tw:flex tw:flex-wrap tw:gap-2">
         {actions.map(({ id, label, icon: Icon, variant, onClick, title }) => (

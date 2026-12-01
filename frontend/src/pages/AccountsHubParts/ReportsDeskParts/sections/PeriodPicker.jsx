@@ -14,9 +14,9 @@ export function PeriodPicker({ from, to, onChange }) {
   };
   return (
     <>
-      <Field label="Period" layout="col"><SelectBox options={PERIOD_OPTIONS} value={preset} onValueChange={pickPreset} /></Field>
-      <Field label="From Date" layout="col"><DateInput value={from} onValueChange={(value) => pickDate(value, to)} /></Field>
-      <Field label="To Date" layout="col"><DateInput value={to} onValueChange={(value) => pickDate(from, value)} /></Field>
+      <Field label="Period"><SelectBox options={PERIOD_OPTIONS} value={preset} onValueChange={pickPreset} /></Field>
+      <Field label="From Date"><DateInput value={from} onValueChange={(value) => pickDate(value, to)} /></Field>
+      <Field label="To Date"><DateInput value={to} onValueChange={(value) => pickDate(from, value)} /></Field>
     </>
   );
 }

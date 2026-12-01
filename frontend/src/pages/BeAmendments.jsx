@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Search, Settings, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Button, DataTable, DateInput, Input, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { Button, DataTable, DateInput, Field, fieldGridClass, Input, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { beAmendApi } from '../components/BeAmendment/beAmendApi';
 import AmendmentDetail from '../components/BeAmendment/AmendmentDetail';
@@ -87,20 +87,24 @@ export default function BeAmendments() {
             ))}
           </TabsList>
         </Tabs>
-        <form onSubmit={(event) => { event.preventDefault(); load(); }} className="tw:flex tw:w-full tw:flex-wrap tw:items-center tw:gap-1.5 tw:md:w-auto">
+        <Button className="tw:ml-auto" onClick={() => setShowSettings((shown) => !shown)}><Settings /> Settings</Button>
+      </div>
+
+      <form onSubmit={(event) => { event.preventDefault(); load(); }} className={fieldGridClass()}>
+        <Field label="Search">
           <Input
             leftIcon={Search}
-            className="tw:w-full tw:md:w-[240px]"
             placeholder="Amend no, BE no, job no, importer, code"
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
           />
-          <DateInput wrapperClassName="tw:w-32" placeholder="From" value={fromDate} onValueChange={setFromDate} />
-          <DateInput wrapperClassName="tw:w-32" placeholder="To" value={toDate} onValueChange={setToDate} />
+        </Field>
+        <Field label="From"><DateInput placeholder="From" value={fromDate} onValueChange={setFromDate} /></Field>
+        <Field label="To"><DateInput placeholder="To" value={toDate} onValueChange={setToDate} /></Field>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
           <Button type="submit" variant="default">{loading ? 'Loading…' : 'Search'}</Button>
-        </form>
-        <Button className="tw:ml-auto" onClick={() => setShowSettings((shown) => !shown)}><Settings /> Settings</Button>
-      </div>
+        </div>
+      </form>
 
       {showSettings && settings && (
         <AmendmentSettingsPanel settings={settings} mailTo={mailTo} onMailToChange={setMailTo} onSaveMailTo={saveMailTo} />

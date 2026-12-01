@@ -24,7 +24,10 @@ import { apiNotFound, errorHandler } from './middlewares/errorHandler.middleware
 import { findMoved as findMovedEsanchitFile } from './utils/customs/esanchitArchive.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import fieldTrackingRoutes from './modules/field-tracking/fieldTracking.routes.js';
-import { publicActionHandler as poPublicAction } from './modules/purchase/po/po.controller.js';
+import {
+  publicActionHandler as poPublicAction,
+  publicConfirmHandler as poPublicConfirm,
+} from './modules/purchase/po/po.controller.js';
 import { publicKycAction } from './modules/master/party/party.controller.js';
 import { createProtectedApiRouter } from './routes.js';
 
@@ -90,7 +93,9 @@ function usePublicApi(app) {
   app.use('/api/auth', authRoutes);
   app.use('/api/field-tracking', fieldTrackingRoutes);
   // approval links opened from e-mail / WhatsApp carry their own signature instead of a login
+  // the link only shows a confirm page; its button (a small form POST) saves the decision
   app.get('/api/po/:id/action', poPublicAction);
+  app.post('/api/po/:id/action', express.urlencoded({ extended: false, limit: '20kb' }), poPublicConfirm);
   app.get('/api/kyc-action/:docId', publicKycAction);
 }
 

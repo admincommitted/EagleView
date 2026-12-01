@@ -1,10 +1,9 @@
-import { Badge, Button, ComboInput, DateInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Badge, Button, ComboInput, DateInput, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { perUnit, rateText, toNotation, unitsOf, PER_100_CURRENCIES } from '@/utils/cbicExchange';
 import FormPanel from './FormPanel';
 import SegmentedChoice from './SegmentedChoice';
 import { ADD_FLAG_OF_CONTRACT } from '../invoiceRules';
 
-const LABEL_WIDTH = '92px';
 const STANDARD_RATE_OPTIONS = [{ value: 'N', label: 'Std' }, { value: 'Y', label: 'Non-std' }];
 const PAYMENT_NATURE_OPTIONS = [
   { value: 'DP', label: 'DP - Delivery against Payment' },
@@ -29,6 +28,16 @@ const currencyOption = (currency) => (
 );
 
 const titled = (label, title) => <span title={title}>{label}</span>;
+
+// a segmented choice drawn as a box like the others, so its Field label sits on the box border
+function ChoiceBox(props) {
+  return (
+    <div data-filled="true" className="tw:flex tw:h-[26px] tw:w-full tw:min-w-0 tw:items-center tw:rounded-sm tw:border tw:border-input tw:bg-background tw:px-1.5">
+      <SegmentedChoice {...props} />
+    </div>
+  );
+}
+ChoiceBox.floatsLabel = true;
 
 export default function InvoiceDetailsSection({ ctx }) {
   const {
@@ -59,21 +68,23 @@ export default function InvoiceDetailsSection({ ctx }) {
       note={selectedId ? `editing invoice ${serial || ''} (${formData.no || ''}) - Save / Modify keep the changes (Clear for a new one)` : 'new invoice - Save adds it'}
       noteClassName={selectedId ? 'tw:text-warning' : 'tw:text-success'}
     >
-      <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-4">
-        <Field label="Invoice No" required labelWidth={LABEL_WIDTH}>
+      <FieldGrid>
+        <Field label="Invoice No" required>
           <Input data-allow-text="" required maxLength={17} value={formData.no || ''} onChange={(event) => setField('no', event.target.value.toUpperCase())} />
         </Field>
-        <Field label="Invoice Date" required labelWidth={LABEL_WIDTH}>
+        <Field label="Invoice Date" required>
           <DateInput required value={formData.date} onValueChange={(date) => setField('date', date)} />
         </Field>
-        <Field label="Inv. Value" required labelWidth={LABEL_WIDTH}>
+        <Field label="Inv. Value" required>
           <NumberInput required align="right" className="tw:font-bold" value={formData.value || ''} onValueChange={(value) => setField('value', value)} />
         </Field>
-        <Field label="Curr / Rate" required labelWidth={LABEL_WIDTH}>
-          <ComboInput upper required placeholder="Curr" className="tw:w-[70px] tw:flex-none" listClassName="tw:min-w-56"
+        <Field label="Currency" required>
+          <ComboInput upper required placeholder="Curr" listClassName="tw:min-w-56"
             options={currencies} getValue={(master) => master.currencyCode} getLabel={(master) => master.currencyName}
             filter={currencyMatches} renderOption={currencyOption}
             value={formData.currency} onValueChange={typeCurrency} onSelect={pickCurrency} />
+        </Field>
+        <Field label="Exch. Rate" required>
           <NumberInput align="right" placeholder="Rate" readOnly={!manualRate} tabIndex={manualRate ? 0 : -1}
             title={(manualRate ? 'Manual entry enabled. ' : 'Rate of the currency master (CBIC). Set Non-std = Y to type it. ') + rateReading}
             value={formData.exchRate || ''} onValueChange={(rate) => setField('exchRate', rate)} />
@@ -84,57 +95,63 @@ export default function InvoiceDetailsSection({ ctx }) {
             value={manualRate ? 'Y' : 'N'} onValueChange={(answer) => setField('nonStandardCurr', answer)} />
         </Field>
 
-        <Field label="Pymt. Nature" labelWidth={LABEL_WIDTH}>
+        <Field label="Pymt. Nature">
           <SelectBox name="pymtNature" clearable clearLabel="Select" placeholder="Select" options={PAYMENT_NATURE_OPTIONS}
             value={String(formData.pymtNature || '').slice(0, 2).toUpperCase()} onValueChange={(nature) => setField('pymtNature', nature)} />
         </Field>
-        <Field label="Pymt. Period" labelWidth={LABEL_WIDTH}>
+        <Field label="Pymt. Period">
           <NumberInput name="pymtPeriod" decimals={0} maxLength={3} align="right" placeholder="days (e.g. 180)"
             value={formData.pymtPeriod || ''} onValueChange={(days) => setField('pymtPeriod', days.slice(0, 3))} />
         </Field>
-        <Field label="Contract No." labelWidth={LABEL_WIDTH}>
+        <Field label="Contract No.">
           <Input name="contractNo" data-allow-text="" value={formData.contractNo || ''} onChange={(event) => setField('contractNo', event.target.value)} />
         </Field>
-        <Field label={titled('Cons = Buyer', 'Is Consignee and Buyer same [Y/N]? Y = consignee of the SB Header goes as buyer')} labelWidth={LABEL_WIDTH}>
-          <SelectBox className="tw:w-[130px] tw:flex-none" options={CONSIGNEE_IS_BUYER_OPTIONS} value={consigneeSame} onValueChange={handleConsigneeSameChange} />
-          <span className="tw:min-w-0 tw:flex-1 tw:truncate tw:text-[11px] tw:font-semibold tw:text-foreground" title="Buyer sent in the SB">
-            {consigneeSame === 'Y' ? (exportData.consigneeName || '(consignee of SB Header)') : (buyerDetails.name || formData.buyer || '-')}
-          </span>
+        <Field
+          label={titled('Cons = Buyer', 'Is Consignee and Buyer same [Y/N]? Y = consignee of the SB Header goes as buyer')}
+          note={(
+            <span className="tw:block tw:truncate tw:font-semibold tw:text-foreground" title="Buyer sent in the SB">
+              {consigneeSame === 'Y' ? (exportData.consigneeName || '(consignee of SB Header)') : (buyerDetails.name || formData.buyer || '-')}
+            </span>
+          )}
+        >
+          <SelectBox options={CONSIGNEE_IS_BUYER_OPTIONS} value={consigneeSame} onValueChange={handleConsigneeSameChange} />
           {consigneeSame === 'N' && <Button variant="secondary" size="sm" onClick={() => setShowBuyerModal(true)}>Edit</Button>}
         </Field>
 
-        <Field label="Contract" labelWidth={LABEL_WIDTH}>
-          <SegmentedChoice value={natureOfContract} options={['FOB', 'CI', 'CIF', 'CF']} onChange={handleNatureOfContractChange} title="Nature of contract (CF / CI / CIF / FOB)" />
+        <Field label="Contract">
+          <ChoiceBox value={natureOfContract} options={['FOB', 'CI', 'CIF', 'CF']} onChange={handleNatureOfContractChange} title="Nature of contract (CF / CI / CIF / FOB)" />
         </Field>
-        <Field label={titled('Add F/I/N/B', 'Unit price includes: Freight / Insurance / None / Both (ICEGATE: CIF = B, CI = I, CF = F, FOB = N)')} labelWidth={LABEL_WIDTH}>
-          <SelectBox className="tw:w-[120px] tw:flex-none" options={ADD_FLAG_OPTIONS} value={addFreightInsurance} onValueChange={setAddFreightInsurance} />
-          {addFreightInsurance !== usualAddFlag && (
-            <span className="tw:whitespace-nowrap tw:text-[10px] tw:text-warning" title="ICEGATE advisory: CIF-B, CI-I, CF-F, FOB-N">âš  usually {usualAddFlag}</span>
+        <Field
+          label={titled('Add F/I/N/B', 'Unit price includes: Freight / Insurance / None / Both (ICEGATE: CIF = B, CI = I, CF = F, FOB = N)')}
+          note={addFreightInsurance !== usualAddFlag && (
+            <span className="tw:whitespace-nowrap tw:text-[10px] tw:text-warning" title="ICEGATE advisory: CIF-B, CI-I, CF-F, FOB-N">⚠ usually {usualAddFlag}</span>
           )}
+        >
+          <SelectBox options={ADD_FLAG_OPTIONS} value={addFreightInsurance} onValueChange={setAddFreightInsurance} />
         </Field>
-        <Field label="Inv FOB ₹" labelWidth={LABEL_WIDTH}>
+        <Field label="Inv FOB ₹">
           <Input name="invFobInr" readOnly tabIndex={-1} className="tw:text-right tw:font-bold" value={formData.invFobInr || ''} title="Invoice FOB in INR, worked out from value, rate and charges" />
         </Field>
-        <Field label="IGST Based On" labelWidth={LABEL_WIDTH}>
-          <SegmentedChoice value={igstBasedOn} options={['CIF', 'FOB', 'MANUAL']} onChange={setIgstBasedOn} title="Value the IGST is worked out on" />
+        <Field label="IGST Based On">
+          <ChoiceBox value={igstBasedOn} options={['CIF', 'FOB', 'MANUAL']} onChange={setIgstBasedOn} title="Value the IGST is worked out on" />
         </Field>
 
-        <Field label="AEO Code" labelWidth={LABEL_WIDTH}>
+        <Field label="AEO Code">
           <Input name="aeoCode" data-allow-text="" value={formData.aeoCode || ''} onChange={(event) => setField('aeoCode', event.target.value)} />
         </Field>
-        <Field label="AEO Country" labelWidth={LABEL_WIDTH}>
+        <Field label="AEO Country">
           <Input name="aeoCountry" data-allow-text="" placeholder="country name" value={formData.aeoCountry || ''} onChange={(event) => setField('aeoCountry', event.target.value)} />
           <Input name="aeoCountryCode" maxLength={2} placeholder="CC" title="Country code (2 letters)" className="tw:w-11 tw:flex-none tw:text-center"
             value={formData.aeoCountryCode || formData.aeoRoleCntr || ''}
             onChange={(event) => setFormData((previous) => ({ ...previous, aeoCountryCode: event.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2), aeoRoleCntr: '' }))} />
         </Field>
-        <Field label="AEO Role" labelWidth={LABEL_WIDTH}>
+        <Field label="AEO Role">
           <Input name="aeoRole" data-allow-text="" value={formData.aeoRole || ''} onChange={(event) => setField('aeoRole', event.target.value)} />
         </Field>
-        <Field label="Term Place" labelWidth={LABEL_WIDTH}>
+        <Field label="Term Place">
           <Input name="termPlace" data-allow-text="" value={formData.termPlace || ''} onChange={(event) => setField('termPlace', event.target.value)} />
         </Field>
-      </div>
+      </FieldGrid>
     </FormPanel>
   );
 }

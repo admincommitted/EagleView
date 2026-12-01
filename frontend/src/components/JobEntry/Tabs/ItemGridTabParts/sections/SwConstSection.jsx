@@ -26,7 +26,6 @@ function SwConstModal({ ctx }) {
       open={showSwConstModal} title="SW Const" width={900}
       onClose={() => setShowSwConstModal(false)} onOk={saveSwConstModal}
       boxes={SW_CONST_BOXES} values={swConstForm} onChange={(key, value) => setSwConstForm({ ...swConstForm, [key]: value })}
-      boxesClassName="tw:grid-cols-2 tw:md:grid-cols-6"
       actions={<AddButton variant="success" label="ADD" onClick={addSwConstRow} />}
       columns={[removeColumn((index, row) => removeSwConstRow(row.id)), ...SW_CONST_COLUMNS]}
       rows={tempSwConstData} emptyText="No Data Added"
@@ -52,7 +51,6 @@ function SwProductionModal({ ctx }) {
       open={showSwProductionModal} title="Single Window Production Details" width={1000}
       onClose={() => setShowSwProductionModal(false)} onOk={saveSwProductionModal}
       boxes={boxes} values={swProdForm} onChange={(key, value) => setSwProdForm({ ...swProdForm, [key]: value })}
-      boxesClassName="tw:grid-cols-2 tw:md:grid-cols-6"
       actions={<AddButton variant="success" label="ADD" onClick={addSwProdRow} />}
       columns={[removeColumn((index, row) => removeSwProdRow(row.id)), ...SW_PRODUCTION_COLUMNS]}
       rows={tempSwProdData} emptyText="No Data Added"

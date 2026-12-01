@@ -1,8 +1,8 @@
 ﻿import { useEffect, useState } from 'react';
-import { AlertTriangle, Clock, DollarSign, Edit2, List, Plus, RefreshCw, Save, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, Edit2, List, Plus, RefreshCw, Save, ShieldCheck, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Card, DataTable, Field, NumberInput, SelectBox } from '@/components/ui';
+import { Badge, Button, Card, DataTable, Field, FieldGrid, NumberInput, SelectBox } from '@/components/ui';
 import { mastersFormApi } from './masterKit/masterRecordsApi';
 import { askDelete } from './switchRow';
 
@@ -173,7 +173,17 @@ export default function PenaltyRulesMasterForm() {
 
       {view === 'form' && (
         <Card className="tw:p-4 tw:md:p-6">
-          <form onSubmit={saveRule} className="tw:flex tw:flex-col tw:gap-5">
+          <form onSubmit={saveRule} className="tw:flex tw:flex-col tw:gap-4">
+            <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+              <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[15px] tw:font-bold tw:tracking-[0.5px] tw:text-head tw:uppercase">
+                <span className="tw:h-[18px] tw:w-2 tw:rounded tw:bg-primary" />
+                <AlertTriangle className="tw:size-5 tw:text-primary" /> {rule.id ? 'Edit Penalty Rule' : 'New Penalty Rule'}
+              </h3>
+              <Button type="submit" variant="default" size="lg" disabled={loading}>
+                {loading ? <RefreshCw className="tw:animate-spin" /> : <Save />} Save Configuration
+              </Button>
+            </div>
+
             <div className="tw:rounded-lg tw:border-l-4 tw:border-destructive tw:bg-page tw:px-4 tw:py-3">
               <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-foreground">
                 <ShieldCheck className="tw:size-4 tw:text-destructive" /> System Policy Engine
@@ -181,34 +191,29 @@ export default function PenaltyRulesMasterForm() {
               <p className="tw:mt-1 tw:mb-0 tw:text-entry tw:text-muted-foreground">These rules will be directly applied to the Advance Calculator and Financial Radar. Please ensure they match standard tariff agreements.</p>
             </div>
 
-            <div className="tw:grid tw:grid-cols-1 tw:gap-6 tw:md:grid-cols-2">
-              <Field label="Trade Type" layout="col">
-                <SelectBox options={TRADE_TYPES} value={rule.tradeType} onValueChange={setRuleField('tradeType')} />
-              </Field>
-              <Field label="Penalty Type" layout="col">
-                <SelectBox options={isExport ? EXPORT_PENALTIES : IMPORT_PENALTIES} value={rule.type} onValueChange={setRuleField('type')} />
-              </Field>
-              <Field label="Transport Mode" layout="col">
-                <SelectBox options={MODES} value={rule.mode} onValueChange={setRuleField('mode')} />
-              </Field>
-              <Field label="Calculation Trigger (Basis)" layout="col">
-                <SelectBox options={isExport ? EXPORT_BASES : IMPORT_BASES} value={rule.basis} onValueChange={setRuleField('basis')} />
-              </Field>
-              <Field label={<span className="tw:inline-flex tw:items-center tw:gap-1.5"><Clock className="tw:size-3.5" /> Base Free Days</span>} layout="col">
-                <NumberInput decimals={0} value={rule.freeDays} className="tw:bg-success/10" onValueChange={setRuleField('freeDays')} />
-              </Field>
-              {SLAB_RATES.map((slab) => (
-                <Field key={slab.key} layout="col" labelClassName={slab.className}
-                  label={<span className="tw:inline-flex tw:items-center tw:gap-1.5"><DollarSign className="tw:size-3.5" /> {slab.label}</span>}>
-                  <NumberInput value={rule[slab.key]} onValueChange={setRuleField(slab.key)} />
+            <div className="tw:rounded-lg tw:border tw:border-border tw:bg-page tw:p-4">
+              <FieldGrid>
+                <Field label="Trade Type">
+                  <SelectBox options={TRADE_TYPES} value={rule.tradeType} onValueChange={setRuleField('tradeType')} />
                 </Field>
-              ))}
-            </div>
-
-            <div className="tw:mt-4 tw:flex tw:justify-end">
-              <Button type="submit" variant="default" size="lg" disabled={loading}>
-                {loading ? <RefreshCw className="tw:animate-spin" /> : <Save />} Save Configuration
-              </Button>
+                <Field label="Penalty Type">
+                  <SelectBox options={isExport ? EXPORT_PENALTIES : IMPORT_PENALTIES} value={rule.type} onValueChange={setRuleField('type')} />
+                </Field>
+                <Field label="Transport Mode">
+                  <SelectBox options={MODES} value={rule.mode} onValueChange={setRuleField('mode')} />
+                </Field>
+                <Field label="Calculation Trigger (Basis)">
+                  <SelectBox options={isExport ? EXPORT_BASES : IMPORT_BASES} value={rule.basis} onValueChange={setRuleField('basis')} />
+                </Field>
+                <Field label="Base Free Days">
+                  <NumberInput decimals={0} value={rule.freeDays} onValueChange={setRuleField('freeDays')} />
+                </Field>
+                {SLAB_RATES.map((slab) => (
+                  <Field key={slab.key} label={slab.label}>
+                    <NumberInput value={rule[slab.key]} className={slab.className} onValueChange={setRuleField(slab.key)} />
+                  </Field>
+                ))}
+              </FieldGrid>
             </div>
           </form>
         </Card>

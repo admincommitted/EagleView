@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Ban, Download, Pencil, RotateCcw, Save, Trash2, Undo2, X } from 'lucide-react';
-import { Button, DateInput, Field, Input, SelectBox } from '@/components/ui';
+import { Button, DateInput, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { ActionBar, Badge, Box, Btn, Empty, Grid, LedgerPicker, Money, fmtDate } from '../../ui';
 import { saveCsvColumns } from '../../ReportsDeskParts/csvFile';
@@ -46,22 +46,22 @@ function BookList({ books, activeId, onOpen }) {
 function BookForm({ cheques }) {
   const { form, setField, banks } = cheques;
   const textField = (key, label, extra) => (
-    <Field label={label} required={extra?.required} layout="col">
+    <Field label={label} required={extra?.required}>
       <Input data-allow-text value={form[key] || ''} onChange={(event) => setField(key)(event.target.value)} required={extra?.required && !form[key]} placeholder={extra?.placeholder} />
     </Field>
   );
   return (
     <Box title={form.id ? 'Cheque book - ' + (form.bankName || '') : 'New cheque book'}>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-2.5 tw:sm:grid-cols-3 tw:xl:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))]">
-        <Field label="Bank" required layout="col" className="tw:sm:col-span-3 tw:xl:col-span-1">
+      <FieldGrid>
+        <Field label="Bank" required>
           <LedgerPicker id="cbbank" list={banks} value={form.bankLedgerId} onChange={setField('bankLedgerId')} placeholder="Bank ledger" mandatory />
         </Field>
         {textField('bookNo', 'Book No')}
         {textField('fromNo', 'From Cheque', { required: true, placeholder: '000101' })}
         {textField('toNo', 'To Cheque', { required: true, placeholder: '000150' })}
-        <Field label="Received On" layout="col"><DateInput value={form.issuedOn ? String(form.issuedOn).slice(0, 10) : ''} onValueChange={setField('issuedOn')} /></Field>
-        <Field label="Status" layout="col"><SelectBox options={BOOK_STATUSES} value={form.status || 'IN USE'} onValueChange={setField('status')} /></Field>
-      </div>
+        <Field label="Received On"><DateInput value={form.issuedOn ? String(form.issuedOn).slice(0, 10) : ''} onValueChange={setField('issuedOn')} /></Field>
+        <Field label="Status"><SelectBox options={BOOK_STATUSES} value={form.status || 'IN USE'} onValueChange={setField('status')} /></Field>
+      </FieldGrid>
     </Box>
   );
 }

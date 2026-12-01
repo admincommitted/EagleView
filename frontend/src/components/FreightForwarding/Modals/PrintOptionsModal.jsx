@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Download, Printer } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button, Checkbox, Modal, Separator } from '@/components/ui';
+import { Button, Checkbox, Field, FieldGrid, Modal, Separator } from '@/components/ui';
 
 // in the order the copies are printed; the neutral copy has no footer text
 const COPIES = [
@@ -16,12 +15,11 @@ const COPIES = [
 const SHOWN_ORDER = ['neutral', 'shipper', 'consignee', 'carrier', 'delivery', 'extra'].map((name) => COPIES.find((copy) => copy.name === name));
 const INITIAL_COPIES = { neutral: true, shipper: false, consignee: false, carrier: false, delivery: false, extra: false };
 
-function OptionRow({ checked, onCheckedChange, className, children }) {
+function OptionField({ checked, onCheckedChange, labelClassName, children }) {
   return (
-    <label className={cn('tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:text-[13px]', className)}>
-      <Checkbox checked={checked} onCheckedChange={(value) => onCheckedChange(value === true)} className="tw:size-4" />
-      <span>{children}</span>
-    </label>
+    <Field label={children} labelClassName={labelClassName}>
+      <Checkbox checked={checked} onCheckedChange={(value) => onCheckedChange(value === true)} />
+    </Field>
   );
 }
 
@@ -49,15 +47,17 @@ export default function PrintOptionsModal({ isOpen, onClose, onPrint }) {
   return (
     <Modal open={isOpen} onClose={onClose} title="AWB PRINT OPTIONS" width={400} footer={footer}>
       <div className="tw:text-[13px] tw:font-bold">Select Copies to Generate:</div>
-      <div className="tw:flex tw:flex-col tw:gap-2.5 tw:pl-2.5">
+      <FieldGrid>
         {SHOWN_ORDER.map((copy) => (
-          <OptionRow key={copy.name} checked={copies[copy.name]} onCheckedChange={(checked) => setCopies((current) => ({ ...current, [copy.name]: checked }))}>
+          <OptionField key={copy.name} checked={copies[copy.name]} onCheckedChange={(checked) => setCopies((current) => ({ ...current, [copy.name]: checked }))}>
             {copy.colour ? <>{copy.label} - <b className={copy.colourClass}>{copy.colour}</b></> : copy.label}
-          </OptionRow>
+          </OptionField>
         ))}
-      </div>
+      </FieldGrid>
       <Separator />
-      <OptionRow checked={includeTerms} onCheckedChange={setIncludeTerms} className="tw:font-bold">Print Terms &amp; Conditions (Back Side)</OptionRow>
+      <FieldGrid>
+        <OptionField checked={includeTerms} onCheckedChange={setIncludeTerms} labelClassName="tw:font-bold">Print Terms &amp; Conditions (Back Side)</OptionField>
+      </FieldGrid>
     </Modal>
   );
 }

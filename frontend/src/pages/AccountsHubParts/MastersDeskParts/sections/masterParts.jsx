@@ -1,16 +1,23 @@
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Field, Input } from '@/components/ui';
+import { Checkbox, Field, Input } from '@/components/ui';
 
-export const TWO_PANE = 'tw:grid tw:grid-cols-1 tw:items-start tw:gap-3 tw:lg:grid-cols-[minmax(260px,330px)_minmax(0,1fr)]';
-export const GRID_2 = 'tw:grid tw:grid-cols-1 tw:gap-2.5 tw:sm:grid-cols-2';
-export const GRID_3 = 'tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-3';
-export const GRID_4 = 'tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-4';
-const SPAN = { 2: 'tw:sm:col-span-2', 4: 'tw:sm:col-span-2 tw:lg:col-span-4' };
+// the record list on the left (300px, like the master screens' RecordList; on top on a phone), the form on the right
+// list | form, like the Masters menu: master-screens keeps the form's field grids at 4 boxes per line (styles/tailwind.css)
+export const TWO_PANE = 'master-screens tw:grid tw:grid-cols-1 tw:items-start tw:gap-3 tw:lg:grid-cols-[300px_minmax(0,1fr)]';
 
-// label over its box; span = columns taken on the wider grids
+// one cell of a FieldGrid, label on the box border; hint = the note under the box; span only for long boxes (address)
 export function FormField({ label, required, hint, span, className, children }) {
-  return <Field label={label} required={required} note={hint} layout="col" className={cn(SPAN[span], className)}>{children}</Field>;
+  return <Field label={label} required={required} note={hint} span={span} className={className}>{children}</Field>;
+}
+
+// a tick box as one cell of a FieldGrid: a box of the same height as the others with the label inside it; hint = (i) tip
+export function CheckCell({ label, hint, checked, onCheckedChange, disabled, labelClassName }) {
+  return (
+    <Field label={label} hint={hint} labelClassName={labelClassName}>
+      <Checkbox checked={!!checked} disabled={disabled} onCheckedChange={(value) => onCheckedChange(value === true)} />
+    </Field>
+  );
 }
 
 export function Stat({ label, children }) {

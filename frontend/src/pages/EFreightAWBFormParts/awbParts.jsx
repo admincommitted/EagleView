@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, ComboInput, DateInput, Field, Input, SelectBox, Sheet, SheetContent, Textarea } from '@/components/ui';
+import { Button, ComboInput, DateInput, Field, FieldGrid, Input, SelectBox, Sheet, SheetContent, Textarea } from '@/components/ui';
 
 export function AwbCard({ icon: Icon, title, actions, className, children }) {
   return (
@@ -55,26 +55,25 @@ function LooseDate(props) {
   return <DateInput value={value} onValueChange={setValue} {...props} />;
 }
 
+// the box itself (not a wrapper component) goes into the Field, so its label floats on it
 const LOOSE_CONTROLS = {
-  input: ({ field }) => <Input data-allow-text required={field.required} defaultValue={field.defaultValue} placeholder={field.placeholder} className={field.className} />,
-  textarea: ({ field }) => <Textarea defaultValue={field.defaultValue} placeholder={field.placeholder} className={field.className} />,
-  select: ({ field }) => <LooseSelect options={field.options || []} placeholder={field.placeholder} required={field.required} className="tw:w-full" />,
+  input: (field) => <Input data-allow-text required={field.required} defaultValue={field.defaultValue} placeholder={field.placeholder} className={field.className} />,
+  textarea: (field) => <Textarea defaultValue={field.defaultValue} placeholder={field.placeholder} className={field.className} />,
+  select: (field) => <LooseSelect options={field.options || []} placeholder={field.placeholder} required={field.required} className="tw:w-full" />,
   date: () => <LooseDate />,
 };
 
 // fields: [{ label, required, kind: 'input' | 'textarea' | 'select' | 'date', defaultValue, placeholder, wide }]
+// wide: a text area that takes the whole line
 export function LooseFields({ fields }) {
   return (
-    <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2">
-      {fields.map((field, index) => {
-        const Control = LOOSE_CONTROLS[field.kind || 'input'];
-        return (
-          <Field key={field.label || index} layout="col" label={field.label} required={field.required} className={field.wide ? 'tw:sm:col-span-2' : undefined}>
-            <Control field={field} />
-          </Field>
-        );
-      })}
-    </div>
+    <FieldGrid>
+      {fields.map((field, index) => (
+        <Field key={field.label || index} label={field.label} required={field.required} span={field.wide ? 5 : undefined}>
+          {LOOSE_CONTROLS[field.kind || 'input'](field)}
+        </Field>
+      ))}
+    </FieldGrid>
   );
 }
 
@@ -100,3 +99,5 @@ export function AwbDrawer({ open, title, onClose, onConfirm, confirmLabel, class
 LooseSelect.floatsLabel = true;
 FormCombo.floatsLabel = true;
 UnitInput.floatsLabel = true;
+IconInput.floatsLabel = true;
+LooseDate.floatsLabel = true;

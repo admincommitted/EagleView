@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { downloadCsv } from '@/lib/download';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Checkbox, DateInput, Field, Input, Label, NumberInput, SelectBox } from '@/components/ui';
+import { Badge, Button, Checkbox, DateInput, Field, FieldGrid, Input, Label, NumberInput, SelectBox } from '@/components/ui';
 import { askDelete, askYes } from './switchRow';
 import { MasterPage } from './masterKit/MasterPage';
 import { mastersFormApi, masterRecordsApi } from './masterKit/masterRecordsApi';
@@ -235,35 +235,35 @@ export default function CurrencyMasterForm() {
   return (
     <MasterPage master={master} list={LIST} icon={Coins} formTitle="Update Exchange Rate" columns={columns} actions={actions}>
       <div className="tw:flex tw:flex-col tw:gap-4">
-        <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-3 tw:sm:grid-cols-2 tw:xl:grid-cols-[1fr_2fr_1fr_1fr_0.8fr_1.25fr_1.4fr_1fr]">
-          <Field label="Currency Code" layout="col">
+        <FieldGrid>
+          <Field label="Currency Code">
             <Input placeholder="e.g. USD" maxLength={3} className="tw:uppercase" data-allow-text="" value={form.currencyCode || ''}
               onChange={(event) => setField('currencyCode')(event.target.value.toUpperCase())} />
           </Field>
-          <Field label="Currency Name" layout="col">
+          <Field label="Currency Name">
             <Input placeholder="e.g. US Dollar" data-allow-text="" value={form.currencyName || ''}
               onChange={(event) => setField('currencyName')(event.target.value.toUpperCase())} />
           </Field>
-          <Field label="Import Rate (₹)" layout="col">
+          <Field label="Import Rate (₹)">
             <NumberInput placeholder="0.00" value={form.importRate || ''} onValueChange={setField('importRate')} />
           </Field>
-          <Field label="Export Rate (₹)" layout="col">
+          <Field label="Export Rate (₹)">
             <NumberInput placeholder="0.00" value={form.exportRate || ''} onValueChange={setField('exportRate')} />
           </Field>
-          <Field label="Standard" layout="col">
+          <Field label="Standard">
             <SelectBox options={STANDARD_OPTIONS} value={form.standard ? 'YES' : 'NO'} onValueChange={(value) => setField('standard')(value === 'YES')} />
           </Field>
-          <Field label="Effective Date" layout="col">
+          <Field label="Effective Date">
             <DateInput value={form.effectiveDate} onValueChange={setField('effectiveDate')} />
           </Field>
-          <Field label="Notification No" layout="col">
+          <Field label="Notification No">
             <Input placeholder="e.g. 75/2026-CUS(NT)" data-allow-text="" value={form.notificationNo || ''}
               onChange={(event) => setField('notificationNo')(event.target.value.toUpperCase())} />
           </Field>
-          <Field label="Custom Flag" layout="col">
-            <LogoUploadButton onLogo={setField('customLogo')}>{form.customLogo ? 'Change flag' : 'Choose image'}</LogoUploadButton>
-          </Field>
-        </div>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <LogoUploadButton onLogo={setField('customLogo')}>{form.customLogo ? 'Change custom flag' : 'Choose custom flag'}</LogoUploadButton>
+          </div>
+        </FieldGrid>
 
         {cbic && statusLine && (
           <div className={cn('tw:flex tw:flex-col tw:gap-2 tw:text-[11px] tw:md:flex-row tw:md:items-center', cbic.upToDate ? 'tw:text-success' : 'tw:text-warning')}>

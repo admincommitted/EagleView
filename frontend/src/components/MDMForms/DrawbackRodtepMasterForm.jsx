@@ -1,5 +1,5 @@
 ﻿import { Activity, Percent, ShieldAlert } from 'lucide-react';
-import { Badge, Button, Section } from '@/components/ui';
+import { Badge, Button, FieldGrid, fieldGridClass, gridSpan, partSpan, Section } from '@/components/ui';
 import { askDelete } from './switchRow';
 import { MasterPage } from './masterKit/MasterPage';
 import { masterRecordsApi } from './masterKit/masterRecordsApi';
@@ -19,12 +19,15 @@ const LIST = {
   secondaryText: (row) => row.description,
 };
 
-function SchemeBlock({ title, icon: Icon = Percent, columnsClassName = 'tw:sm:grid-cols-2', children }) {
+// one scheme's boxes: a part of `columns` (2 or 3) of the 5 columns, beside the next scheme on a wide screen
+function SchemeBlock({ title, icon: Icon = Percent, columns = 2, children }) {
   return (
-    <Section title={<span className="tw:flex tw:items-center tw:gap-2"><Icon className="tw:size-4 tw:text-primary" /> {title}</span>}
-      className="tw:rounded-lg tw:border tw:border-border tw:bg-card tw:p-3">
-      <div className={`tw:grid tw:grid-cols-1 tw:gap-4 ${columnsClassName}`}>{children}</div>
-    </Section>
+    <div className={partSpan(columns)}>
+      <Section title={<span className="tw:flex tw:items-center tw:gap-2"><Icon className="tw:size-4 tw:text-primary" /> {title}</span>}
+        bodyClassName={fieldGridClass(columns)}>
+        {children}
+      </Section>
+    </div>
   );
 }
 
@@ -75,20 +78,20 @@ export default function DrawbackRodtepMasterForm() {
   return (
     <MasterPage master={master} list={LIST} icon={Activity} formTitle="Drawback / RoDTEP / Export Master" columns={columns} emptyText="NO SCHEDULE DATA FOUND">
       <div className="tw:flex tw:flex-col tw:gap-4">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-[1fr_1.2fr_2fr]">
+        <FieldGrid>
           <TextField master={master} name="tariffItem" label="Tariff Item (HSN)" required placeholder="e.g. 6109" inputClassName="tw:font-bold" />
           <TextField master={master} name="schemeCode" label="Scheme Code (Sr No)" upper placeholder="e.g. 610901A" inputClassName="tw:font-bold" />
-          <TextField master={master} name="description" label="Commodity Description (HSN Desc)" required upper placeholder="General description of goods..." />
-        </div>
-        <TextField master={master} name="schemeDescription" label="Scheme Specific Description (Optional)" upper
-          placeholder="Specific description exactly as per Drawback / RoDTEP schedule..." />
+          <TextField master={master} name="description" label="Commodity Description (HSN Desc)" required upper placeholder="General description of goods..." className={gridSpan(2)} />
+          <TextField master={master} name="schemeDescription" label="Scheme Specific Description (Optional)" upper className={gridSpan(2)}
+            placeholder="Specific description exactly as per Drawback / RoDTEP schedule..." />
+        </FieldGrid>
 
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:lg:grid-cols-2">
+        <FieldGrid>
           <SchemeBlock title="Drawback (DBK)">
             <NumberField master={master} name="drawbackRate" label="Rate (%)" />
             <NumberField master={master} name="drawbackCap" label="Cap Limit (Rs)" />
           </SchemeBlock>
-          <SchemeBlock title="RoDTEP Scheme" columnsClassName="tw:sm:grid-cols-3">
+          <SchemeBlock title="RoDTEP Scheme" columns={3}>
             <NumberField master={master} name="rodtepRate" label="Rate (%)" />
             <NumberField master={master} name="rodtepCap" label="Cap (Rs)" />
             <TextField master={master} name="uqc" label="UQC" upper placeholder="E.G. KGS" />
@@ -97,11 +100,11 @@ export default function DrawbackRodtepMasterForm() {
             <NumberField master={master} name="rosctlRate" label="Rate (%)" />
             <NumberField master={master} name="rosctlCap" label="Cap (Rs)" />
           </SchemeBlock>
-          <SchemeBlock title="Export Tariff & Licence" icon={ShieldAlert}>
+          <SchemeBlock title="Export Tariff & Licence" icon={ShieldAlert} columns={3}>
             <NumberField master={master} name="exportDuty" label="Export Duty (%)" />
             <SelectField master={master} name="dgftPolicy" label="DGFT Licence Policy" options={DGFT_POLICIES} />
           </SchemeBlock>
-        </div>
+        </FieldGrid>
       </div>
     </MasterPage>
   );

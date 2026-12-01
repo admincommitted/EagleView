@@ -1,5 +1,3 @@
-export const SMALL_LABEL = 'tw:text-[10px] tw:font-bold tw:uppercase tw:text-slate-600 tw:whitespace-normal';
-
 export const SCHEDULE_OPTIONS = [
   { value: 'MANUAL', label: 'Manual Dispatch Only' },
   { value: 'DAILY', label: 'Daily' },
@@ -51,11 +49,11 @@ export const RECIPIENT_FIELDS = [
   { key: 'emailRecipients', label: '📧 Email Recipients (Comma separated)', placeholder: 'e.g. client1@example.com, client2@example.com' },
   {
     key: 'whatsappRecipients', label: '📱 WhatsApp Numbers (Comma separated)', placeholder: 'e.g. +919876543210, +919998887776',
-    labelClassName: 'tw:text-green-600', inputClassName: 'tw:border-green-300 tw:bg-green-50',
+    inputClassName: 'tw:border-green-300',
   },
   {
     key: 'sftpHost', label: '📂 SFTP / FTP Auto-Push (Corporate)', placeholder: 'e.g. sftp://client-erp.com/upload',
-    labelClassName: 'tw:text-amber-600', inputClassName: 'tw:border-amber-300 tw:bg-amber-50',
+    inputClassName: 'tw:border-amber-300',
   },
 ];
 

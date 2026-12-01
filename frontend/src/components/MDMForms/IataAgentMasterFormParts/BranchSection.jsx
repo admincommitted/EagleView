@@ -1,12 +1,12 @@
 import { Edit2, PlusCircle, Trash2 } from 'lucide-react';
-import { Badge, Button, Checkbox, DataTable, Field, Section } from '@/components/ui';
+import { Badge, Button, Checkbox, DataTable, Field, FieldGrid, Section } from '@/components/ui';
 import CasedTextField from './CasedTextField';
 
 const BRANCH_FIELDS = [
   { key: 'contactPerson', label: 'Contact Person', textCase: 'upper' },
   { key: 'branchName', label: 'Branch Name', required: true, textCase: 'upper' },
   { key: 'address1', label: 'Address 1', required: true, textCase: 'upper' },
-  { key: 'address2', label: 'Address 2', textCase: 'upper', className: 'tw:md:col-span-2' },
+  { key: 'address2', label: 'Address 2', textCase: 'upper' },
   { key: 'city', label: 'City', textCase: 'upper' },
   { key: 'state', label: 'State', textCase: 'upper' },
   { key: 'country', label: 'Country', textCase: 'upper' },
@@ -48,7 +48,7 @@ export default function BranchSection({ branch, setBranchField, editIndex, branc
   return (
     <Section title="Add / Edit Branch Address"
       actions={<Button variant="default" size="sm" onClick={onSave}><PlusCircle /> {editIndex >= 0 ? 'UPDATE BRANCH' : 'ADD BRANCH'}</Button>}>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:md:grid-cols-2 tw:xl:grid-cols-3">
+      <FieldGrid>
         <Field label="Default Address">
           <Checkbox checked={Boolean(branch.defaultAddress)} onCheckedChange={(checked) => setBranchField('defaultAddress')(checked === true)} />
         </Field>
@@ -58,7 +58,7 @@ export default function BranchSection({ branch, setBranchField, editIndex, branc
         <Field label="GST Exempted">
           <Checkbox checked={Boolean(branch.gstExempted)} onCheckedChange={(checked) => setBranchField('gstExempted')(checked === true)} />
         </Field>
-      </div>
+      </FieldGrid>
       <DataTable columns={columns} rows={branches} rowKey={(row, index) => index} emptyText="No branches added yet. Add a branch above."
         containerClassName="tw:rounded-md tw:border tw:border-border tw:bg-card" />
     </Section>

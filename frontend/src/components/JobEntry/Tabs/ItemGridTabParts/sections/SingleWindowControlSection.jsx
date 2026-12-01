@@ -99,7 +99,6 @@ function SwControlModal({ ctx }) {
       )}
       boxes={SW_CONTROL_BOXES} values={{ ...swCtrlForm, typeCode: withoutPlaceholder(swCtrlForm.typeCode) }}
       onChange={(key, value) => setSwCtrlForm({ ...swCtrlForm, [key]: value })}
-      boxesClassName="tw:grid-cols-2 tw:md:grid-cols-[repeat(6,1fr)_0.6fr]"
       actions={(
         <>
           <FileButton variant="success" accept=".xlsx,.xls,.csv" title={SW_CONTROL_EXCEL_HINT} onFiles={(files) => importSwCtrlExcel(files[0])}>
@@ -127,7 +126,6 @@ function SwStatementModal({ ctx }) {
       footer={<ModalFooter applyLabel="Apply to All in Invoice" onApply={applySwStatementToAll} onOk={saveSwStatementModal} onCancel={close} />}
       boxes={SW_STATEMENT_BOXES} values={{ ...swStmtForm, typeCode: shownTypeCode, stmtCode: withoutPlaceholder(swStmtForm.stmtCode) }}
       onChange={(key, value) => setSwStmtForm({ ...swStmtForm, [key]: value })}
-      boxesClassName="tw:sm:grid-cols-2 tw:md:grid-cols-[1fr_2fr_1fr_1fr]"
       actions={<AddButton variant="success" label="ADD" onClick={addSwStmtRow} />}
       columns={[removeColumn((index, row) => removeSwStmtRow(row.id)), ...SW_STATEMENT_COLUMNS]}
       rows={tempSwStmtData} emptyText="No Data Added"

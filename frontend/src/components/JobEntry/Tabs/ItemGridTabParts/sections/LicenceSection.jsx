@@ -1,5 +1,6 @@
 import { Pencil, Plus } from 'lucide-react';
-import { Button, DataTable, DateInput, Field, Input, Modal, NumberInput } from '@/components/ui';
+import { Button, DataTable, DateInput, Field, fieldGridClass, Input, Modal, NumberInput } from '@/components/ui';
+import { cn } from '@/lib/utils';
 import { editColumn, removeColumn } from '../../JobHeaderTabParts/sections/rowActionColumns';
 
 // Licence debit of the item (BE licenseModel)
@@ -16,6 +17,9 @@ const LICENCE_FIELDS = [
   { key: 'exemptionNotn', label: 'Exemption Notn (DEPB)', placeholder: 'e.g. RODTEP', upper: true },
   { key: 'exemptionSrNo', label: 'Exemption Sr No', placeholder: '1' },
 ];
+
+// renders one of the floating-label boxes, so its Field label floats
+LicenceControl.floatsLabel = true;
 
 function LicenceControl({ id, field, value, onChange, onEnter }) {
   const addOnEnter = (event) => {
@@ -40,14 +44,14 @@ export default function LicenceSection({ ctx }) {
   return (
     <Modal open={showLicenceModal} title="Licence Details (debit)" width={900} closeOnOutside={false}
       onClose={() => setShowLicenceModal(false)} onOk={saveLicenceModal} okLabel="Ok">
-      <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] tw:gap-2.5 tw:rounded-sm tw:border tw:border-border tw:p-2.5">
+      <div className={cn(fieldGridClass(), 'tw:rounded-sm tw:border tw:border-border tw:p-2.5')}>
         {LICENCE_FIELDS.map((field) => (
-          <Field key={field.key} label={field.label} required={field.required} layout="col">
+          <Field key={field.key} label={field.label} required={field.required}>
             <LicenceControl field={field} value={licenceForm[field.key] || ''} onEnter={addLicenceRow}
               onChange={(value) => setLicenceForm({ ...licenceForm, [field.key]: value })} />
           </Field>
         ))}
-        <div className="tw:flex tw:items-end">
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
           <Button variant="default" onClick={addLicenceRow}>{licenceEditId !== null ? <><Pencil /> Update</> : <><Plus /> Add</>}</Button>
         </div>
       </div>

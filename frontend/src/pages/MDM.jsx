@@ -89,7 +89,8 @@ export default function MDM() {
   const ActiveForm = MASTER_FORMS[activeTab] || PartyMasterForm;
 
   return (
-    <div className="tw:w-full tw:lg:h-[calc(100vh-120px)] tw:lg:overflow-hidden">
+    // master-screens: their field grids show at most 4 boxes per line (styles/tailwind.css)
+    <div className="master-screens tw:w-full tw:lg:h-[calc(100vh-120px)] tw:lg:overflow-hidden">
       <ActiveForm />
     </div>
   );

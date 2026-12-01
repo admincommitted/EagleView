@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Copy, Download, Edit, FileText, RefreshCw, Search, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Button, DataTable, FileButton, Input, Label } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, FileButton, Input } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import askConfirm from '../../../../common/askConfirm';
 import { computeItemDuty } from '../helpers';
@@ -158,21 +158,21 @@ export default function EditSection({ ctx }) {
 
   const selectedPosition = items.length > 0 ? (items.findIndex((item) => item.id === selectedRowId) + 1 || 1) : 0;
   const totals = [
-    { label: 'Terms', value: summary.terms, widthClass: 'tw:md:w-[60px]' },
-    { label: 'Currency', value: summary.currency, widthClass: 'tw:md:w-[60px]' },
+    { label: 'Terms', value: summary.terms },
+    { label: 'Currency', value: summary.currency },
     // an ex-bond (X) clears part of its warehouse BE, so its items are worth less than the WH invoice and the invoice
     // value is not sent in an X file - a "Mismatch / ICEGATE error 260" would be a false alarm there
     ...(isExBond ? [
-      { label: 'WH BE Invoice', value: summary.invTotal, widthClass: 'tw:md:w-[100px]', right: true },
-      { label: 'This Ex-Bond', value: summary.itemTotal, widthClass: 'tw:md:w-[100px]', right: true },
-      { label: 'Rest of WH Invoice', value: summary.mismatch, widthClass: 'tw:md:w-[100px]', right: true, title: REST_OF_WH_TITLE },
+      { label: 'WH BE Invoice', value: summary.invTotal, right: true },
+      { label: 'This Ex-Bond', value: summary.itemTotal, right: true },
+      { label: 'Rest of WH Invoice', value: summary.mismatch, right: true, title: REST_OF_WH_TITLE },
     ] : [
-      { label: 'Invoice Total', value: summary.invTotal, widthClass: 'tw:md:w-[90px]', right: true },
-      { label: 'Item Total', value: summary.itemTotal, widthClass: 'tw:md:w-[90px]', right: true },
-      { label: 'Mismatch', value: summary.mismatch, widthClass: 'tw:md:w-[80px]', right: true, tone: summary.mismatchBad ? 'bad' : 'ok', title: summary.mismatchBad ? MISMATCH_TITLE.bad : MISMATCH_TITLE.ok },
+      { label: 'Invoice Total', value: summary.invTotal, right: true },
+      { label: 'Item Total', value: summary.itemTotal, right: true },
+      { label: 'Mismatch', value: summary.mismatch, right: true, tone: summary.mismatchBad ? 'bad' : 'ok', title: summary.mismatchBad ? MISMATCH_TITLE.bad : MISMATCH_TITLE.ok },
     ]),
-    { label: 'CIF Total (INR)', value: summary.cif, widthClass: 'tw:md:w-[100px]', right: true },
-    { label: 'Total Duty (INR)', value: summary.duty, widthClass: 'tw:md:w-[100px]', right: true },
+    { label: 'CIF Total (INR)', value: summary.cif, right: true },
+    { label: 'Total Duty (INR)', value: summary.duty, right: true },
   ];
 
   return (
@@ -209,27 +209,26 @@ export default function EditSection({ ctx }) {
         <Button onClick={handleCopyFromOtherJob}><Copy /> Copy From Other Job</Button>
       </div>
 
-      <div className={cn('tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5 tw:font-bold tw:text-head', isExBond ? 'tw:gap-2' : 'tw:gap-2 tw:md:gap-4')}>
-        {totals.map(({ label, value, widthClass, right, tone, title }) => {
+      <FieldGrid className="tw:mb-2 tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5 tw:font-bold tw:text-head">
+        {totals.map(({ label, value, right, tone, title }) => {
           const bad = tone === 'bad';
           return (
-            <div key={label} className="tw:flex tw:items-center tw:gap-1 tw:whitespace-nowrap">
-              <Label className={cn('tw:font-bold', bad && 'tw:font-extrabold tw:text-destructive', tone === 'ok' && 'tw:text-success')}>{label}</Label>
+            <Field key={label} label={label} labelClassName={cn('tw:font-bold', bad && 'tw:font-extrabold tw:text-destructive', tone === 'ok' && 'tw:text-success')}
+              note={bad && <span className="tw:text-destructive">⚠ ICEGATE error 260</span>}>
               <Input
                 readOnly
                 value={value}
                 title={title || ''}
-                className={cn('tw:w-24', widthClass, right && 'tw:text-right', tone === 'ok' && 'tw:text-success', bad && 'tw:border-2 tw:border-destructive tw:bg-destructive/10 tw:font-extrabold tw:text-destructive')}
+                className={cn(right && 'tw:text-right', tone === 'ok' && 'tw:text-success', bad && 'tw:border-2 tw:border-destructive tw:bg-destructive/10 tw:font-extrabold tw:text-destructive')}
               />
-              {bad && <span className="tw:text-[11px] tw:text-destructive">⚠ ICEGATE error 260</span>}
-            </div>
+            </Field>
           );
         })}
-        <div className="tw:flex tw:items-center tw:gap-2 tw:md:ml-auto">
+        <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
           {isExBond && items.length > 0 && <Button onClick={openQuickQty} title="Type or paste the quantity of every item in one window">Quick Qty Entry</Button>}
           <Button variant="default" data-recalc onClick={handleRecalculate}><RefreshCw /> Re-Calculate</Button>
         </div>
-      </div>
+      </FieldGrid>
     </>
   );
 }

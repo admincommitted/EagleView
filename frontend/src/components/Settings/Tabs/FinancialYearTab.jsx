@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { AlertCircle, Calendar, ChevronDown, ChevronRight } from 'lucide-react';
 import { Badge, Button, DataTable, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
 import { settingsApi } from '../settingsApi';
-import { CheckboxField } from './SettingsParts/CheckboxField';
 import { announceContextChange } from './SettingsParts/contextEvents';
 import { RecordActions, RecordsPanel } from './SettingsParts/RecordsPanel';
 import { SettingsFields } from './SettingsParts/SettingsFields';
@@ -25,6 +24,7 @@ const YEAR_FIELDS = [
   },
   { name: 'name', label: 'YEAR NAME', required: true, placeholder: 'e.g. FY 2026-2027' },
   { name: 'status', label: 'STATUS', kind: 'select', options: [{ value: 'Active', label: 'Active (Unlocked)' }, { value: 'Inactive', label: 'Inactive (Locked)' }] },
+  { name: 'isDefault', label: 'Set as Default Year', note: 'Shows in Top Navigation', kind: 'checkbox' },
 ];
 
 // Picking a year type fills in the current year's period, code and name.
@@ -108,14 +108,11 @@ export default function FinancialYearTab() {
       )}
       form={(
         <>
-          <SettingsFields fields={YEAR_FIELDS} values={{ ...form, status: form.isActive ? 'Active' : 'Inactive' }} onChange={changeField}
-            className="tw:md:grid-cols-3" />
+          <SettingsFields fields={YEAR_FIELDS} values={{ ...form, status: form.isActive ? 'Active' : 'Inactive' }} onChange={changeField} />
           <div className="tw:rounded-md tw:bg-secondary tw:p-2.5 tw:text-entry tw:font-medium tw:text-muted-foreground">
             <span className="tw:font-bold tw:text-primary">Auto-Generated Period:</span>{' '}
             {form.startDate ? `${form.startDate} to ${form.endDate}` : 'Select Year Type to auto-fill periods'}
           </div>
-          <CheckboxField label="Set as Default Year (Shows in Top Navigation)" checked={Boolean(form.isDefault)}
-            onCheckedChange={(checked) => years.setField('isDefault', checked)} />
         </>
       )}>
       <Table containerClassName="tw:rounded-lg tw:border tw:border-border">

@@ -1,5 +1,5 @@
 import { Globe, Server } from 'lucide-react';
-import { Badge, Field, Input } from '@/components/ui';
+import { Badge, Field, FieldGrid, Input } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { DESCARTES_ERROR_CODES, DESCARTES_SESSION_LOGS } from '../helpers';
 import StepCard from './StepCard';
@@ -71,10 +71,11 @@ export default function DescartesSelfDiagnosticsSection({ ctx }) {
       </StepCard>
 
       <StepCard icon={Server} title="Step 5 — Company / Sender Info">
-        <Field layout="col" labelClassName="tw:whitespace-normal"
-          label={<>Company Name <span className="tw:text-muted-foreground tw:normal-case">(used in XFZB Consignment Security Declaration)</span></>}>
-          <Input name="company_name" data-allow-text value={form.company_name} onChange={handleChange} placeholder="e.g. COMMITTED CARGO CARE PVT LTD" className="tw:uppercase" />
-        </Field>
+        <FieldGrid>
+          <Field label="Company Name" note="Used in XFZB Consignment Security Declaration">
+            <Input name="company_name" data-allow-text value={form.company_name} onChange={handleChange} placeholder="e.g. COMMITTED CARGO CARE PVT LTD" className="tw:uppercase" />
+          </Field>
+        </FieldGrid>
       </StepCard>
 
       <div className="tw:flex tw:flex-col tw:gap-2.5 tw:rounded-lg tw:border tw:border-warning/40 tw:bg-warning/10 tw:p-3 tw:md:p-4">

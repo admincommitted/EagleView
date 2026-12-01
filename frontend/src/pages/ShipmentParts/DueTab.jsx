@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
-import { Button, DateInput, Input, SelectBox } from '@/components/ui';
+import { Button, DateInput, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { toDisplayDate } from '@/lib/dates';
-import { FormGrid, GridField, GridPanel, Panel, StatusMessage } from './layout';
+import { ActionCell, GridPanel, Panel, StatusMessage } from './layout';
 import DeleteButton from './DeleteButton';
 import { shipmentApi } from './shipmentApi';
 import useEvents, { removeEvent } from './useEvents';
@@ -81,8 +81,8 @@ export default function DueTab({ shipmentId, docketNo, division, branch, types }
     <>
       {shipmentId && (
         <Panel title={'Set Due Dates for Documents - ' + docketNo}>
-          <FormGrid columns={6}>
-            <GridField label="Select Document Type" required span={2}>
+          <FieldGrid>
+            <Field label="Select Document Type" required>
               <SelectBox
                 clearable
                 clearLabel="Select Document Type"
@@ -92,11 +92,11 @@ export default function DueTab({ shipmentId, docketNo, division, branch, types }
                 onValueChange={(title) => setDraft({ ...draft, title })}
                 options={types}
               />
-            </GridField>
-            <GridField label="Due Date"><DateInput value={draft.date} onValueChange={(date) => setDraft({ ...draft, date })} /></GridField>
-            <GridField label="Remarks" span={2}><Input value={draft.remarks} onChange={(event) => setDraft({ ...draft, remarks: event.target.value })} /></GridField>
-            <Button variant="success" onClick={add}><Save /> Set Due Date</Button>
-          </FormGrid>
+            </Field>
+            <Field label="Due Date"><DateInput value={draft.date} onValueChange={(date) => setDraft({ ...draft, date })} /></Field>
+            <Field label="Remarks" span={2}><Input value={draft.remarks} onChange={(event) => setDraft({ ...draft, remarks: event.target.value })} /></Field>
+            <ActionCell><Button variant="success" onClick={add}><Save /> Set Due Date</Button></ActionCell>
+          </FieldGrid>
           <StatusMessage message={message} />
         </Panel>
       )}

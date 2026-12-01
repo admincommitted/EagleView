@@ -1,4 +1,4 @@
-import { Button, DataTable, DateInput, Field, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
+import { Button, DataTable, DateInput, Field, FieldGrid, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
 
 const REIMPORT_TYPES = [{ value: 'Y', label: 'Y - Yes' }, { value: 'N', label: 'N - No' }];
 const RSP_DUTY_FLAGS = [
@@ -53,7 +53,7 @@ function PopupField({ field, value, onChange, placeholder }) {
   else if (kind === 'number') control = <NumberInput value={value} placeholder={placeholder} onValueChange={onChange} />;
   else if (kind === 'select') control = <SelectBox options={options} value={value} onValueChange={onChange} clearable clearLabel="Select..." className="tw:w-full" />;
   else control = <Input data-allow-text value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />;
-  return <Field label={field.label} layout="col">{control}</Field>;
+  return <Field label={field.label}>{control}</Field>;
 }
 
 const rspColumns = ({ editRspRow, removeRspRow }) => [
@@ -88,12 +88,12 @@ export default function SearchSection2({ ctx }) {
   return (
     <>
       <Modal open={showReimportModal} onClose={() => setShowReimportModal(false)} title="Re-Import Details" width={640} onOk={saveReimportModal} okLabel="Save" closeOnOutside={false}>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-2.5 tw:sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+        <FieldGrid>
           <PopupField field={{ label: 'Re-Import Type', kind: 'select', options: REIMPORT_TYPES }} value={tempReimportData?.type || ''} onChange={(value) => setTempReimportData({ ...tempReimportData, type: value })} />
           {REIMPORT_FIELDS.map((field) => (
             <PopupField key={field.key} field={field} value={reimportValue(field)} onChange={(value) => setTempReimportData({ ...tempReimportData, [field.key]: value })} />
           ))}
-        </div>
+        </FieldGrid>
       </Modal>
 
       <Modal
@@ -107,19 +107,21 @@ export default function SearchSection2({ ctx }) {
         closeOnOutside={false}
       >
         <div className="tw:flex tw:flex-col tw:gap-2.5">
-          <PopupField field={{ label: 'RSP Duty Flag', kind: 'select', options: RSP_DUTY_FLAGS }} value={tempRspData?.rspDutyFlag || ''} onChange={(value) => setTempRspData({ ...tempRspData, rspDutyFlag: value })} />
-          {RSP_FIELDS.map((field) => (
-            <PopupField
-              key={field.key}
-              field={field}
-              value={tempRspData?.[field.key] || ''}
-              placeholder={field.key === 'rspQty' ? (selectedItem?.qty ? 'blank = all ' + selectedItem.qty : 'blank = whole item quantity') : undefined}
-              onChange={(value) => setTempRspData({ ...tempRspData, [field.key]: value })}
-            />
-          ))}
-          <div className="tw:flex tw:justify-end">
-            <Button variant="default" onClick={addRspRow}>{rspEditIdx !== null ? 'Update line ' + (rspEditIdx + 1) : '+ Add line'}</Button>
-          </div>
+          <FieldGrid>
+            <PopupField field={{ label: 'RSP Duty Flag', kind: 'select', options: RSP_DUTY_FLAGS }} value={tempRspData?.rspDutyFlag || ''} onChange={(value) => setTempRspData({ ...tempRspData, rspDutyFlag: value })} />
+            {RSP_FIELDS.map((field) => (
+              <PopupField
+                key={field.key}
+                field={field}
+                value={tempRspData?.[field.key] || ''}
+                placeholder={field.key === 'rspQty' ? (selectedItem?.qty ? 'blank = all ' + selectedItem.qty : 'blank = whole item quantity') : undefined}
+                onChange={(value) => setTempRspData({ ...tempRspData, [field.key]: value })}
+              />
+            ))}
+            <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+              <Button variant="default" onClick={addRspRow}>{rspEditIdx !== null ? 'Update line ' + (rspEditIdx + 1) : '+ Add line'}</Button>
+            </div>
+          </FieldGrid>
           <DataTable
             columns={rspColumns({ editRspRow, removeRspRow })}
             rows={rspRows}
@@ -130,12 +132,12 @@ export default function SearchSection2({ ctx }) {
         </div>
       </Modal>
 
-      <Modal open={showNcdModal} onClose={() => setShowNcdModal(false)} title="NCD Custom Duty Details" width={400} onOk={saveNcdModal} okLabel="Save" closeOnOutside={false}>
-        <div className="tw:flex tw:flex-col tw:gap-2.5">
+      <Modal open={showNcdModal} onClose={() => setShowNcdModal(false)} title="NCD Custom Duty Details" width={700} onOk={saveNcdModal} okLabel="Save" closeOnOutside={false}>
+        <FieldGrid>
           {NCD_FIELDS.map((field) => (
             <PopupField key={field.key} field={field} value={tempNcdData?.[field.key] || ''} onChange={(value) => setTempNcdData({ ...tempNcdData, [field.key]: value })} />
           ))}
-        </div>
+        </FieldGrid>
       </Modal>
     </>
   );

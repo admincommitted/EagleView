@@ -72,3 +72,6 @@ export function PartyDetails({ party }) {
     </>
   );
 }
+
+// it renders a ComboInput at its root: inside a Field its label floats like the other boxes
+PartySearch.floatsLabel = true;

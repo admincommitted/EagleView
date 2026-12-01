@@ -1,4 +1,5 @@
 // Account group form
+import { FieldGrid } from '@/components/ui';
 import { groupOptions } from '../chartTabs';
 import { SelectField, TextField } from '../formFields';
 
@@ -14,10 +15,10 @@ export default function GroupNameSection({ chart }) {
     setGroupForm((form) => ({ ...form, parentId, nature: parent ? parent.nature : 'Assets' }));
   };
   return (
-    <>
+    <FieldGrid>
       <TextField label="Group Name" required value={groupForm.name} onChange={set('name')} placeholder="e.g. Indirect Expenses" />
       <SelectField label="Under (Parent Group)" value={groupForm.parentId} onChange={changeParent} options={groupOptions(flatGroups)} emptyLabel="-- Primary (Root) --" />
       <SelectField label="Nature" value={groupForm.nature} onChange={set('nature')} options={NATURES} disabled={Boolean(groupForm.parentId)} />
-    </>
+    </FieldGrid>
   );
 }

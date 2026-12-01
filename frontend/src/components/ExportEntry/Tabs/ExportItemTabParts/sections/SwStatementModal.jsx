@@ -1,6 +1,6 @@
 import { Edit2, Trash2 } from 'lucide-react';
 import { asList } from '@/utils/asList';
-import { Button, ComboInput, DataTable, Field, Input, Modal, SelectBox } from '@/components/ui';
+import { Button, ComboInput, DataTable, Field, FieldGrid, Input, Modal, SelectBox } from '@/components/ui';
 import { SB_STATEMENT_CODES, SB_STATEMENT_TYPES } from '../swCodes';
 
 const NOT_CHOSEN = 'Select';
@@ -45,22 +45,22 @@ export default function SwStatementModal({ ctx }) {
       open={isSwStatementModalOpen} title="Single Window Statement" width={700} onClose={close}
       footer={<><Button variant="default" onClick={close}>OK</Button><Button onClick={close}>CANCEL</Button></>}
     >
-      <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-[1fr_1fr_2fr_1fr]">
-        <Field label="Type Code" layout="col">
+      <FieldGrid>
+        <Field label="Type Code">
           <SelectBox options={TYPE_OPTIONS} value={draft.typeCode || NOT_CHOSEN} onValueChange={(type) => setDraft('typeCode', type)} />
         </Field>
-        <Field label="Statement Code" layout="col">
+        <Field label="Statement Code">
           <ComboInput upper maxLength={7} placeholder="e.g. RD001" options={CODE_OPTIONS}
             value={draft.statementCode && draft.statementCode !== NOT_CHOSEN ? draft.statementCode : ''}
             onValueChange={(code) => setDraft('statementCode', code.toUpperCase().replace(/\s/g, ''))} />
         </Field>
-        <Field label="Statement Text" layout="col">
+        <Field label="Statement Text" span={2}>
           <Input data-allow-text="" value={draft.text || ''} onChange={(event) => setDraft('text', event.target.value)} />
         </Field>
-        <Field label="Statement For" layout="col">
+        <Field label="Statement For">
           <SelectBox options={FOR_OPTIONS} value={draft.statementFor || NOT_CHOSEN} onValueChange={(choice) => setDraft('statementFor', choice)} />
         </Field>
-      </div>
+      </FieldGrid>
       <div>
         <Button variant="default" onClick={addStatement}>ADD</Button>
       </div>

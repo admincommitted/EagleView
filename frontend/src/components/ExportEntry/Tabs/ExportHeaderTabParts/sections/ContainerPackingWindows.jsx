@@ -57,7 +57,7 @@ const cleanTyped = (rule, value) => {
 
 const containerFieldRows = (isSea) => [
   [
-    { name: 'ContainerNumber', label: isSea ? 'Container No' : 'ULD No', required: true, placeholder: isSea ? 'CSQU3054383' : 'AKE12345AI', className: 'tw:md:flex-[2]' },
+    { name: 'ContainerNumber', label: isSea ? 'Container No' : 'ULD No', required: true, placeholder: isSea ? 'CSQU3054383' : 'AKE12345AI' },
     { name: 'ContainerSize', label: 'Size', kind: 'select', options: ['20', '40', '45'] },
     {
       name: 'ContainerType', label: 'Type', kind: 'select',
@@ -256,10 +256,10 @@ const packageCount = (row) => {
 };
 
 const packingFieldRows = (savedCode) => [[
-  { name: 'PackingNumberFrom', label: 'Package No From', required: true, className: 'tw:md:flex-1' },
-  { name: 'PackingNumberTo', label: 'To', required: true, className: 'tw:md:flex-1' },
+  { name: 'PackingNumberFrom', label: 'Package No From', required: true },
+  { name: 'PackingNumberTo', label: 'To', required: true },
   {
-    name: 'PackingCode', label: 'Type of packages', kind: 'select', required: true, className: 'tw:md:flex-[2]',
+    name: 'PackingCode', label: 'Type of packages', kind: 'select', required: true,
     // a code saved earlier that is not in the list stays visible
     options: [
       ...(savedCode && !packageName(savedCode) ? [savedCode] : []),

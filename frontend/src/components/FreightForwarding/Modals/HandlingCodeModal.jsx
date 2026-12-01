@@ -1,8 +1,8 @@
 // Handling (SPH) codes of the AWB, picked from the SPH master. An AWB has at most 9 SPH codes.
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { Button, DataTable, SelectBox } from '@/components/ui';
-import ModalFrame, { FormError, GRID_BOX } from './_ModalFrame';
+import { Button, DataTable, Field, FieldGrid, SelectBox } from '@/components/ui';
+import ModalFrame, { BUTTON_CELL, FormError, GRID_BOX } from './_ModalFrame';
 
 const MAX_CODES = 9;
 
@@ -33,11 +33,15 @@ const HandlingCodeModal = ({ isOpen, onClose, codes = [], setCodes, masterSph = 
 
   return (
     <ModalFrame title="Add Handling Code" width={520} onClose={onClose} footer={`${list.length} of 9 codes - saved with the AWB`}>
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:sm:flex-row tw:sm:items-center">
-        <SelectBox className="tw:flex-1" placeholder="Select" value={pick} onValueChange={setPick}
-          options={masterSph.map((sph) => ({ value: sph.code, label: `${sph.code} - ${sph.description}` }))} />
-        <Button variant="default" onClick={add}><Plus /> Add</Button>
-      </div>
+      <FieldGrid>
+        <Field label="Handling Code">
+          <SelectBox className="tw:w-full" placeholder="Select" value={pick} onValueChange={setPick}
+            options={masterSph.map((sph) => ({ value: sph.code, label: `${sph.code} - ${sph.description}` }))} />
+        </Field>
+        <div className={BUTTON_CELL}>
+          <Button variant="default" onClick={add}><Plus /> Add</Button>
+        </div>
+      </FieldGrid>
       <FormError>{error}</FormError>
       <DataTable columns={columns} rows={list} rowKey={(code) => code} emptyText="No handling codes" containerClassName={GRID_BOX} />
     </ModalFrame>

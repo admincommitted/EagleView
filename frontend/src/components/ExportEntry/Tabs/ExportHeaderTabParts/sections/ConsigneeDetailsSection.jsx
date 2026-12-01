@@ -1,6 +1,6 @@
-import { Field, Input, Section } from '@/components/ui';
+import { Field, fieldGridClass, Input, Section } from '@/components/ui';
 import { NameCodeField, PartySelect, TextField } from '../helpers';
-import { COUNTRY_LIST, PARTY_COLUMNS } from '../headerLists';
+import { COUNTRY_LIST } from '../headerLists';
 
 export default function ConsigneeDetailsSection({ ctx }) {
   const { exportData, setExportData, handleChange, setField, parties, countries } = ctx;
@@ -8,7 +8,7 @@ export default function ConsigneeDetailsSection({ ctx }) {
   const consigneeInIndia = String(countryCode).toUpperCase() === 'IN';
 
   return (
-    <Section title="Consignee Details" bodyClassName={PARTY_COLUMNS}>
+    <Section title="Consignee Details" bodyClassName={fieldGridClass(2)}>
       <Field label="Consignee Name" required>
         <PartySelect type="CONSIGNEE" parties={parties} exportData={exportData} setExportData={setExportData} />
       </Field>

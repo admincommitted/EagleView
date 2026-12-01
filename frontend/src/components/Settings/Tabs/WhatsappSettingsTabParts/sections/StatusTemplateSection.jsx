@@ -1,5 +1,5 @@
 import { CheckCircle, Loader2, MessageCircle, Users } from 'lucide-react';
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Textarea } from '@/components/ui';
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, FieldGrid, partSpan, Textarea } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { ChoiceButton } from '../ChoiceButton';
 import { SAMPLE_TEMPLATES, TEMPLATE_VARIABLES, previewHtml } from '../whatsappOptions';
@@ -61,16 +61,15 @@ export default function StatusTemplateSection({ ctx }) {
       <CardContent className="tw:gap-3.5">
         <SampleTemplates template={template} setTemplate={setTemplate} />
 
-        <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-4 tw:md:grid-cols-2">
-          <div className="tw:flex tw:flex-col tw:gap-1.5">
-            <div className={SUB_HEADING}>✏️ Edit Template</div>
+        <FieldGrid>
+          <Field label="✏️ Edit Template" className={partSpan(3)}>
             <Textarea value={template} onChange={(event) => setTemplate(event.target.value)} rows={10} className="tw:font-mono tw:leading-relaxed" />
-          </div>
-          <div className="tw:flex tw:flex-col tw:gap-1.5">
+          </Field>
+          <div className={cn('tw:flex tw:flex-col tw:gap-1.5 tw:pt-2', partSpan(2))}>
             <div className={SUB_HEADING}>💬 WhatsApp Preview</div>
             <WhatsappPreview template={template} />
           </div>
-        </div>
+        </FieldGrid>
 
         <Button variant="default" className="tw:self-start" onClick={handleSaveTemplate} disabled={savingTemplate}>
           {savingTemplate ? <Loader2 className="tw:animate-spin" /> : <CheckCircle />}

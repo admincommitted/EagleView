@@ -24,15 +24,17 @@ const PUBLIC_URL_RE = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i;
 const FIELD_TUNNEL_URL_RE = /^https:\/\/[a-z0-9.-]+$/i;
 const FIELD_PUBLIC_URL_FILE = path.join(BACKEND_ROOT, 'FIELD_PUBLIC_URL.txt');
 
-export function actionSignature(poId, action, expiresAt, signedBy) {
-  const signedText = expiresAt ? `po:${poId}:${action}:${expiresAt}:${signedBy || ''}` : `po:${poId}:${action}`;
+// round: the PO's approvalRound - a link of an earlier round (before the PO was modified) no longer matches
+export function actionSignature(poId, action, expiresAt, signedBy, round) {
+  const base = expiresAt ? `po:${poId}:${action}:${expiresAt}:${signedBy || ''}` : `po:${poId}:${action}`;
+  const signedText = round ? `${base}:r${round}` : base;
   return crypto.createHmac('sha256', JWT_SECRET).update(signedText).digest('hex').slice(0, SIGNATURE_LENGTH);
 }
 
-export function actionLink(base, poId, action, signedBy) {
+export function actionLink(base, poId, action, signedBy, round = 1) {
   const expiresAt = Math.floor(Date.now() / 1000) + LINK_VALID_DAYS * ONE_DAY_SECONDS;
-  const signature = actionSignature(poId, action, expiresAt, signedBy);
-  return `${base}/api/po/${poId}/action?action=${action}&by=${encodeURIComponent(signedBy)}&exp=${expiresAt}&sig=${signature}`;
+  const signature = actionSignature(poId, action, expiresAt, signedBy, round);
+  return `${base}/api/po/${poId}/action?action=${action}&by=${encodeURIComponent(signedBy)}&exp=${expiresAt}&r=${round}&sig=${signature}`;
 }
 
 export function signatureMatches(given, expected) {

@@ -1,12 +1,11 @@
 import { useNavigate } from 'react-router-dom';
-import { Download, FileText, Lock, RefreshCw, Unlock } from 'lucide-react';
-import { Input, SelectBox } from '@/components/ui';
+import { Download, FileText, Lock, RefreshCw, Search, Unlock } from 'lucide-react';
+import { Field, FieldGrid, Input, SelectBox, gridSpan } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { ActionBar, Badge, Btn, Grid, Money, fmtDate, inr } from '../../ui';
 import { saveCsvColumns } from '../../ReportsDeskParts/csvFile';
 import { useJobClosing } from '../hooks/useJobClosing';
 import { StatStrip } from './StatStrip';
-import { SearchInput, ToolbarDivider } from './ToolbarBits';
 import { tickColumn } from './tickColumn';
 
 const STATUS_OPTIONS = [{ value: 'OPEN', label: 'Open' }, { value: 'CLOSED', label: 'Closed' }];
@@ -34,17 +33,25 @@ export function JobClosingScreen() {
         ['Loss-making', summary.losses, 'danger'], ['Open and not billed', summary.openUnbilled, 'warning'],
       ]} />
       <ActionBar note={jobs.message}>
-        <SearchInput className="tw:sm:w-[170px]" value={jobs.query} onChange={jobs.setQuery} placeholder="Job no" />
-        <div className="tw:w-[120px]"><SelectBox options={STATUS_OPTIONS} value={jobs.status} onValueChange={jobs.setStatus} placeholder="All jobs" clearable clearLabel="All jobs" /></div>
-        <div className="tw:w-[160px]"><SelectBox options={FLAG_OPTIONS} value={jobs.flag} onValueChange={jobs.setFlag} placeholder="Any result" clearable clearLabel="Any result" /></div>
-        <Btn kind="primary" onClick={jobs.load} disabled={busy}><RefreshCw size={13} /> {busy ? 'Loading' : 'Refresh'}</Btn>
-        <ToolbarDivider />
-        <div className="tw:w-full tw:sm:w-[200px]">
-          <Input data-allow-text value={jobs.remarks} onChange={(event) => jobs.setRemarks(event.target.value)} placeholder="Closing remarks" />
-        </div>
-        <Btn kind="danger" onClick={() => jobs.act(jobs.selectedOpen, 'close')} disabled={!jobs.selectedOpen.length}><Lock size={13} /> Close selected ({jobs.selectedOpen.length})</Btn>
-        <Btn kind="clear" onClick={() => jobs.act(jobs.selectedClosed, 'reopen')} disabled={!jobs.selectedClosed.length}><Unlock size={13} /> Re-open</Btn>
-        <Btn kind="plain" onClick={() => saveCsvColumns('Jobs', JOB_CSV, shown)} disabled={!shown.length}><Download size={13} /> Excel</Btn>
+        <FieldGrid className="tw:w-full">
+          <Field label="Job No">
+            <Input data-allow-text leftIcon={Search} value={jobs.query} onChange={(event) => jobs.setQuery(event.target.value)} placeholder="Job no" />
+          </Field>
+          <Field label="Status"><SelectBox options={STATUS_OPTIONS} value={jobs.status} onValueChange={jobs.setStatus} placeholder="All jobs" clearable clearLabel="All jobs" /></Field>
+          <Field label="Result"><SelectBox options={FLAG_OPTIONS} value={jobs.flag} onValueChange={jobs.setFlag} placeholder="Any result" clearable clearLabel="Any result" /></Field>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Btn kind="primary" onClick={jobs.load} disabled={busy}><RefreshCw size={13} /> {busy ? 'Loading' : 'Refresh'}</Btn>
+          </div>
+          <Field label="Closing Remarks">
+            <Input data-allow-text value={jobs.remarks} onChange={(event) => jobs.setRemarks(event.target.value)} placeholder="Closing remarks" />
+          </Field>
+          {/* what to do with the ticked jobs */}
+          <div className={cn(gridSpan(5), 'tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2')}>
+            <Btn kind="danger" onClick={() => jobs.act(jobs.selectedOpen, 'close')} disabled={!jobs.selectedOpen.length}><Lock size={13} /> Close selected ({jobs.selectedOpen.length})</Btn>
+            <Btn kind="clear" onClick={() => jobs.act(jobs.selectedClosed, 'reopen')} disabled={!jobs.selectedClosed.length}><Unlock size={13} /> Re-open</Btn>
+            <Btn kind="plain" onClick={() => saveCsvColumns('Jobs', JOB_CSV, shown)} disabled={!shown.length}><Download size={13} /> Excel</Btn>
+          </div>
+        </FieldGrid>
       </ActionBar>
       <Grid title={'Jobs (' + shown.length + ')'} maxHeight="calc(100vh - 360px)" rows={shown} rowKey={(job) => job.jobNo}
         empty={busy ? 'Loading' : jobs.rows.length ? 'No job matches the filters' : 'No vouchers with a job no yet'}

@@ -1,5 +1,5 @@
 import { Loader2, RefreshCw, Send, Smartphone, Unplug, Wifi } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Textarea } from '@/components/ui';
+import { Button, Card, CardContent, CardHeader, CardTitle, Field, FieldGrid, Input, Textarea } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { QR_STATUS, STARTING_STATUSES } from '../whatsappOptions';
 
@@ -59,8 +59,14 @@ function QrTestMessage({ ctx }) {
     <Card>
       <CardHeader><CardTitle icon={<Send className="tw:text-success" />}>Send Test Message</CardTitle></CardHeader>
       <CardContent>
-        <Input value={testNumber} onChange={(event) => setTestNumber(event.target.value)} placeholder="Mobile number (e.g. 9876543210)" />
-        <Textarea value={testMessage} onChange={(event) => setTestMessage(event.target.value)} placeholder="Message (optional)" rows={2} />
+        <FieldGrid>
+          <Field label="Mobile number">
+            <Input value={testNumber} onChange={(event) => setTestNumber(event.target.value)} placeholder="e.g. 9876543210" />
+          </Field>
+          <Field label="Message (optional)" span={2}>
+            <Textarea value={testMessage} onChange={(event) => setTestMessage(event.target.value)} rows={2} />
+          </Field>
+        </FieldGrid>
         <Button variant="success" className="tw:self-start" onClick={handleQrTest} disabled={testingQr}>
           {testingQr ? <Loader2 className="tw:animate-spin" /> : <Send />}{testingQr ? 'Sending...' : 'Send WhatsApp'}
         </Button>

@@ -1,17 +1,17 @@
 import { Fragment } from 'react';
 import { CheckSquare, Pencil, Plus, RefreshCw, X } from 'lucide-react';
-import { Button, DataTable, Field, FlagInput, Input, Modal, Section, SelectBox } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, fieldGridClass, FlagInput, Input, Modal, Section, SelectBox } from '@/components/ui';
+import { cn } from '@/lib/utils';
 import { igstBaseFromForm } from '../helpers';
 import { editColumn, removeColumn } from '../../JobHeaderTabParts/sections/rowActionColumns';
 
-const IGST_HEADINGS = ['NOTN', 'SLNO', 'RATE %', 'FLAG', 'AMOUNT', 'UQC'];
 const IGST_BOXES = [
-  { name: 'notnNo', placeholder: '009/2025' },
-  { name: 'srNo', placeholder: 'II506' },
-  { name: 'rate' },
-  { name: 'flag' },
-  { name: 'amount' },
-  { name: 'uqc' },
+  { name: 'notnNo', label: 'IGST Notn', placeholder: '009/2025' },
+  { name: 'srNo', label: 'IGST Sl No', placeholder: 'II506' },
+  { name: 'rate', label: 'IGST Rate %' },
+  { name: 'flag', label: 'IGST Flag' },
+  { name: 'amount', label: 'IGST Amount' },
+  { name: 'uqc', label: 'IGST UQC' },
 ];
 
 // the duty notification rows go in the BE JSON as sbedutyModel
@@ -35,6 +35,8 @@ const DUTY_ROW_COLUMNS = [
   { key: 'exmpNotificationNo', header: 'Exem Notn no' },
   { key: 'exmpNotificationSrNo', header: 'Exem Notn Slno' },
 ];
+
+const CESS_TITLE = 'GST compensation cess (sin / auto goods etc.) - on the same base as IGST; the notification goes in the duty rows below as G / P';
 
 const SVB_LOADS = [
   { label: 'Ass. Value(%)', percent: 'loadValue', status: 'valueStatus' },
@@ -76,40 +78,35 @@ function IgstModal({ ctx }) {
   return (
     <Modal open={showIgstModal} title="IGST Duty / Duty Notifications" width={880} closeOnOutside={false}
       onClose={() => setShowIgstModal(false)} onOk={saveIgstModal} okLabel="Ok">
-      <div className="tw:overflow-x-auto tw:rounded-sm tw:border tw:border-border tw:p-2.5">
-        <div className="tw:grid tw:min-w-[560px] tw:grid-cols-[70px_repeat(6,minmax(0,1fr))] tw:items-center tw:gap-x-1 tw:gap-y-1.5">
-          <span />
-          {IGST_HEADINGS.map((heading) => <span key={heading} className="tw:text-[11px] tw:font-bold">{heading}</span>)}
-
-          <span>IGST</span>
-          {IGST_BOXES.map((box) => (
-            <Input key={box.name} name={box.name} placeholder={box.placeholder} value={tempIgstData[box.name] || ''}
+      <div className={cn(fieldGridClass(), 'tw:rounded-sm tw:border tw:border-border tw:p-2.5')}>
+        {IGST_BOXES.map((box) => (
+          <Field key={box.name} label={box.label}>
+            <Input name={box.name} placeholder={box.placeholder} value={tempIgstData[box.name] || ''}
               onChange={(event) => changeIgstBox(box.name, event.target.value)} />
-          ))}
-
-          <span title="GST compensation cess (sin / auto goods etc.) - on the same base as IGST; the notification goes in the duty rows below as G / P">Comp. Cess</span>
-          <span className="tw:col-span-2 tw:text-[10px] tw:text-muted-foreground">rate % on AV + customs duties (notification: duty row G / P below)</span>
+          </Field>
+        ))}
+        <Field label={<span title={CESS_TITLE}>Comp. Cess Rate %</span>} note="rate % on AV + customs duties (notification: duty row G / P below)">
           <Input name="cessRate" value={tempIgstData.cessRate || ''} onChange={(event) => changeCessRate(event.target.value)} />
-          <span />
+        </Field>
+        <Field label={<span title={CESS_TITLE}>Comp. Cess Amount</span>}>
           <Input name="cessAmount" value={tempIgstData.cessAmount || ''} onChange={(event) => setTempIgstData({ ...tempIgstData, cessAmount: event.target.value })} />
-          <span />
-        </div>
+        </Field>
       </div>
 
-      <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2.5 tw:rounded-sm tw:border tw:border-border tw:p-2.5">
+      <div className={cn(fieldGridClass(), 'tw:rounded-sm tw:border tw:border-border tw:p-2.5')}>
         {DUTY_ROW_SELECTS.map((select) => (
-          <Field key={select.key} label={select.label} layout="col">
-            <SelectBox className="tw:min-w-[120px]" options={select.options} value={dutyForm[select.key] || ''} onValueChange={setDutyField(select.key)}
+          <Field key={select.key} label={select.label}>
+            <SelectBox options={select.options} value={dutyForm[select.key] || ''} onValueChange={setDutyField(select.key)}
               clearable={Boolean(select.blankLabel)} clearLabel={select.blankLabel} placeholder={select.blankLabel} />
           </Field>
         ))}
         {DUTY_ROW_TEXTS.map((text) => (
-          <Field key={text.key} label={text.label} layout="col">
-            <Input placeholder={text.placeholder} value={dutyForm[text.key] || ''} className="tw:w-[100px]"
+          <Field key={text.key} label={text.label}>
+            <Input placeholder={text.placeholder} value={dutyForm[text.key] || ''}
               onChange={(event) => setDutyField(text.key)(event.target.value)} onKeyDown={addOnEnter} />
           </Field>
         ))}
-        <div className="tw:flex tw:flex-wrap tw:gap-2">
+        <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
           <Button variant="default" onClick={addDutyRow}>{dutyEditIdx !== null ? <><Pencil /> Update</> : <><Plus /> Add</>}</Button>
           <Button variant="secondary" onClick={clearDutyForm}><RefreshCw /> Clear</Button>
         </div>
@@ -135,29 +132,29 @@ function SvbModal({ ctx }) {
   // the window's X keeps what was typed (it saves), Cancel drops it
   return (
     <Modal open={showSvbModal} title="SVB Loading Item Wise" width={600} closeOnOutside={false} onClose={saveSvbModal} footer={footer}>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-x-4 tw:gap-y-2.5 tw:md:grid-cols-2">
-        <Field label="Ref No." required labelWidth="110px">
-          <Input name="refNo" required className="tw:w-[150px]" value={tempSvbData.refNo || ''} onChange={textChange('refNo')} />
+      <FieldGrid>
+        <Field label="Ref No." required>
+          <Input name="refNo" required value={tempSvbData.refNo || ''} onChange={textChange('refNo')} />
         </Field>
         {/* the BE carries one customHouseCodeWhichHasImposedLoad */}
-        <Field label="Custom House" required labelWidth="100px">
-          <Input name="customHouse1" required className="tw:w-[120px]" value={tempSvbData.customHouse1 || ''} onChange={textChange('customHouse1')} />
+        <Field label="Custom House" required>
+          <Input name="customHouse1" required value={tempSvbData.customHouse1 || ''} onChange={textChange('customHouse1')} />
         </Field>
-        <Field label="Date" required labelWidth="110px" className="tw:md:col-span-2">
-          <Input name="date" required className="tw:w-[150px]" value={tempSvbData.date || ''} onChange={textChange('date')} />
+        <Field label="Date" required>
+          <Input name="date" required value={tempSvbData.date || ''} onChange={textChange('date')} />
         </Field>
-        <Field label="SVB load on ass. value/duty/both[A/D/B]" required className="tw:md:col-span-2">
+        <Field label="SVB load on ass. value/duty/both[A/D/B]" required>
           <FlagInput name="loadType" allowed="ADB" required value={tempSvbData.loadType || ''} onValueChange={setSvbField('loadType')} />
         </Field>
-      </div>
+      </FieldGrid>
 
-      <Section title="SVB load On" bodyClassName="tw:grid tw:grid-cols-1 tw:gap-x-4 tw:gap-y-2 tw:md:grid-cols-2">
+      <Section title="SVB load On" bodyClassName={fieldGridClass()}>
         {SVB_LOADS.map((load) => (
           <Fragment key={load.percent}>
-            <Field label={load.label} labelWidth="110px">
-              <Input name={load.percent} className="tw:w-[100px]" value={tempSvbData[load.percent] || ''} onChange={textChange(load.percent)} />
+            <Field label={load.label}>
+              <Input name={load.percent} value={tempSvbData[load.percent] || ''} onChange={textChange(load.percent)} />
             </Field>
-            <Field label="SVB Load Status" labelWidth="100px">
+            <Field label="SVB Load Status">
               <FlagInput name={load.status} allowed="FP" value={tempSvbData[load.status] || ''} onValueChange={setSvbField(load.status)} />
             </Field>
           </Fragment>

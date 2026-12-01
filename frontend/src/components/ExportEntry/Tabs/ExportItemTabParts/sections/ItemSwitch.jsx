@@ -23,7 +23,7 @@ export default function ItemSwitch({ label, field, formData, handleFormChange, o
   };
 
   return (
-    <span className={cn('tw:inline-flex tw:h-[26px] tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:px-0.5', isOn ? 'tw:border-success/50 tw:bg-success/10' : 'tw:border-border tw:bg-background')}>
+    <span className={cn('tw:mt-2 tw:flex tw:h-[26px] tw:w-full tw:min-w-0 tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:px-0.5', isOn ? 'tw:border-success/50 tw:bg-success/10' : 'tw:border-border tw:bg-background')}>
       <Button
         size="sm"
         variant={isOn ? 'default' : 'secondary'}
@@ -35,7 +35,7 @@ export default function ItemSwitch({ label, field, formData, handleFormChange, o
         <span className="tw:size-1.5 tw:rounded-full tw:bg-current tw:opacity-70" />
         {isOn ? 'Y' : 'N'}
       </Button>
-      <span className="tw:whitespace-nowrap tw:pr-1 tw:text-[11px] tw:font-semibold tw:text-foreground" title={label}>{label}</span>
+      <span className="tw:min-w-0 tw:flex-1 tw:truncate tw:pr-1 tw:text-[11px] tw:font-semibold tw:text-foreground" title={label}>{label}</span>
       {onOpen && (
         <Button size="sm" variant="outline" tabIndex={-1} className="tw:h-5 tw:min-w-[22px] tw:rounded-full tw:px-1.5 tw:font-extrabold tw:text-primary" title={`${label} details`} onClick={onOpen}>
           {count || '…'}

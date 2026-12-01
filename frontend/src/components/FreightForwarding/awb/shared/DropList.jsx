@@ -54,3 +54,6 @@ export function DropItem({ active, disabled, title, onPick, onHover, onLeave, cl
 export function DropEmpty({ children }) {
   return <div className="tw:px-3 tw:py-2 tw:text-center tw:text-entry tw:italic tw:text-muted-foreground">{children}</div>;
 }
+
+// the box given as its anchor is the first thing inside, so a Field label floats on it like on the other boxes
+DropList.floatsLabel = true;

@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { BadgePercent, Calculator, Container, Download, Files, FileSpreadsheet, FileText, Landmark, ListChecks, Mail, Paperclip, Pill, Printer, Receipt, RefreshCw, Search, Send, Sheet, Ship, Stamp, Star, Tags, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Checkbox, Input, Label } from '@/components/ui';
+import { Badge, Button, Checkbox, Field, Input, Label } from '@/components/ui';
 import { getParties } from '../../../../../utils/partiesCache';
 import { jobEntryApi } from '../../../jobEntryApi';
 
@@ -164,8 +164,13 @@ function MailBox({ reportName, mail, onChange, onSend, onClose }) {
         <b className="tw:text-entry">Send "{reportName}" by mail</b>
         <Button variant="ghost" size="icon-sm" title="Close" onClick={onClose}><X className="tw:size-[13px]" /></Button>
       </div>
-      <Input placeholder="To (comma for more)" value={mail.to} onChange={(event) => onChange({ to: event.target.value })} />
-      <Input placeholder="Subject" value={mail.subject} onChange={(event) => onChange({ subject: event.target.value })} />
+      {/* the panel is one narrow column, so the two boxes take its full width */}
+      <Field label="To (comma for more)">
+        <Input value={mail.to} onChange={(event) => onChange({ to: event.target.value })} />
+      </Field>
+      <Field label="Subject">
+        <Input value={mail.subject} onChange={(event) => onChange({ subject: event.target.value })} />
+      </Field>
       <Button variant="default" disabled={mail.sending} onClick={onSend}><Send /> {mail.sending ? 'Sending...' : 'Send'}</Button>
     </div>
   );

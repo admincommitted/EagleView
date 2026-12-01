@@ -3,11 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Download, RefreshCw, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, DateInput, Input, SelectBox, Button } from '@/components/ui';
+import { Badge, Checkbox, DateInput, Field, FieldGrid, Input, SelectBox, Button } from '@/components/ui';
 import { ActionBar, Grid, Money, Sheet, fmtDate, inr, todayIso } from '../../ui';
 import { accountsApi } from '../../accountsApi';
-import { CheckField } from '../../GstInvoiceDeskParts/sections/formParts';
-import { toExcel } from '../controlUtils';
+import { BUTTON_CELL, toExcel } from '../controlUtils';
 import CreditPartyPanel from './CreditPartyPanel';
 import Tiles from './Tiles';
 
@@ -77,13 +76,22 @@ export function CreditControlScreen() {
   return (
     <Sheet tabs={[{ id: 'c', label: 'Credit Control' }]} tab="c" onTab={() => {}}>
       <ActionBar note={msg}>
-        <span className="tw:text-[11px] tw:text-muted-foreground">As on</span>
-        <DateInput value={asOn} onValueChange={setAsOn} wrapperClassName="tw:w-[140px]" />
-        <Input data-allow-text leftIcon={Search} className="tw:w-full tw:sm:w-[200px]" value={filter.q} onChange={(event) => setFilterField('q', event.target.value)} placeholder="Customer" />
-        <SelectBox className="tw:w-[130px]" value={filter.risk} onValueChange={(value) => setFilterField('risk', value)} options={['High', 'Medium', 'Low']} placeholder="All risk" clearable clearLabel="All risk" />
-        <CheckField label="Over limit" checked={filter.over} onCheckedChange={(value) => setFilterField('over', value)} />
-        <Button variant="default" size="lg" onClick={load}><RefreshCw /> Refresh</Button>
-        <Button variant="secondary" size="lg" onClick={() => toExcel('credit_control_' + asOn, EXCEL_COLUMNS, shown)}><Download /> Excel</Button>
+        <FieldGrid className="tw:w-full">
+          <Field label="As on"><DateInput value={asOn} onValueChange={setAsOn} /></Field>
+          <Field label="Customer">
+            <Input data-allow-text leftIcon={Search} value={filter.q} onChange={(event) => setFilterField('q', event.target.value)} placeholder="Customer" />
+          </Field>
+          <Field label="Risk">
+            <SelectBox value={filter.risk} onValueChange={(value) => setFilterField('risk', value)} options={['High', 'Medium', 'Low']} placeholder="All risk" clearable clearLabel="All risk" />
+          </Field>
+          <Field label="Over limit">
+            <Checkbox checked={!!filter.over} onCheckedChange={(value) => setFilterField('over', value === true)} />
+          </Field>
+          <div className={BUTTON_CELL}>
+            <Button variant="default" size="lg" onClick={load}><RefreshCw /> Refresh</Button>
+            <Button variant="secondary" size="lg" onClick={() => toExcel('credit_control_' + asOn, EXCEL_COLUMNS, shown)}><Download /> Excel</Button>
+          </div>
+        </FieldGrid>
       </ActionBar>
       {data && <Tiles items={kpiTiles(data.kpis || {}, clients.length)} />}
       {!data && !msg && <div className="tw:p-3 tw:text-entry tw:text-muted-foreground">Loading</div>}

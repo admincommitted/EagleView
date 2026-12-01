@@ -1,5 +1,5 @@
 import { Key } from 'lucide-react';
-import { Button, Input, Label, Modal } from '@/components/ui';
+import { Button, Field, FieldGrid, Input, Modal } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
 const CONFIRM_WORD = 'CONFIRM';
@@ -35,15 +35,14 @@ export default function GenerateKeyWarningModal({ ctx }) {
           <strong>Do NOT proceed</strong> if SFTP is already working — you will break the connection.
         </div>
 
-        <div className="tw:flex tw:flex-col tw:gap-1.5">
-          <Label htmlFor="ssh-key-confirm" className="tw:font-bold">
-            Type <code className="tw:rounded-sm tw:bg-secondary tw:px-1 tw:text-destructive">{CONFIRM_WORD}</code> to proceed:
-          </Label>
-          <Input id="ssh-key-confirm" autoFocus data-allow-text value={confirmText} placeholder="Type CONFIRM here"
-            onChange={(event) => setConfirmText(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter' && confirmed) handleGenerateKey(); }}
-            className={cn('tw:h-8 tw:border-2 tw:font-mono tw:text-[13px]', confirmed && 'tw:border-success tw:bg-success/10 tw:text-success')} />
-        </div>
+        <FieldGrid>
+          <Field htmlFor="ssh-key-confirm" label={`Type ${CONFIRM_WORD} to proceed`}>
+            <Input id="ssh-key-confirm" autoFocus data-allow-text value={confirmText} placeholder="Type CONFIRM here"
+              onChange={(event) => setConfirmText(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter' && confirmed) handleGenerateKey(); }}
+              className={cn('tw:border-2 tw:font-mono tw:text-[13px]', confirmed && 'tw:border-success tw:bg-success/10 tw:text-success')} />
+          </Field>
+        </FieldGrid>
       </div>
     </Modal>
   );

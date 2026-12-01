@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, Field, Input, Modal, SelectBox } from '@/components/ui';
+import { Badge, Button, Field, FieldGrid, Input, Modal, SelectBox } from '@/components/ui';
 import { askConfirm } from '../common/askConfirm';
 import { freightApi } from './freightApi';
 
@@ -137,29 +137,29 @@ export default function TrackTimelineModal({ awbNumber, hawbNumber, onClose, onC
 
         <div className="tw:self-start tw:rounded-md tw:border tw:border-border tw:bg-page tw:p-2.5">
           <div className="tw:mb-2 tw:flex tw:items-center tw:gap-1.5 tw:text-entry tw:font-extrabold tw:uppercase"><Plus className="tw:size-3.5" /> Add milestone by hand</div>
-          <div className="tw:grid tw:grid-cols-2 tw:gap-2">
-            <Field label="Milestone" layout="col" className="tw:col-span-2">
+          <FieldGrid>
+            <Field label="Milestone">
               <SelectBox className="tw:w-full" value={form.code} onValueChange={(code) => setField('code', code)} options={MILESTONE_OPTIONS} />
             </Field>
-            <Field label="Date & time" layout="col" className="tw:col-span-2">
+            <Field label="Date & time">
               <Input type="datetime-local" value={form.eventAt} max={nowLocal()} onChange={(event) => setField('eventAt', event.target.value)} />
             </Field>
-            <Field label="Station" layout="col">
+            <Field label="Station">
               <Input data-allow-text value={form.station} maxLength={3} placeholder="DEL" onChange={(event) => setField('station', event.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />
             </Field>
-            <Field label="Flight" layout="col">
+            <Field label="Flight">
               <Input data-allow-text value={form.flight} maxLength={10} placeholder="EK511" onChange={(event) => setField('flight', event.target.value.toUpperCase())} />
             </Field>
-            <Field label="Pieces" layout="col">
+            <Field label="Pieces">
               <Input value={form.pieces} inputMode="numeric" onChange={(event) => setField('pieces', event.target.value.replace(/\D/g, ''))} />
             </Field>
-            <Field label="Weight kg" layout="col">
+            <Field label="Weight kg">
               <Input value={form.weight} inputMode="decimal" onChange={(event) => setField('weight', event.target.value.replace(/[^\d.]/g, ''))} />
             </Field>
-            <Field label="Note" layout="col" className="tw:col-span-2">
+            <Field label="Note">
               <Input data-allow-text value={form.note} maxLength={300} placeholder="e.g. confirmed by airline on phone" onChange={(event) => setField('note', event.target.value)} />
             </Field>
-          </div>
+          </FieldGrid>
           <Button variant="default" className="tw:mt-2.5 tw:w-full" disabled={saving || !form.eventAt} onClick={add}><Save /> {saving ? 'Saving...' : 'Save milestone'}</Button>
           {message && <div className={cn('tw:mt-1.5 tw:text-[11px]', message.startsWith('Error') ? 'tw:text-destructive' : 'tw:text-success')}>{message}</div>}
           <div className="tw:mt-1.5 tw:text-[10px] tw:text-muted-foreground">Only milestones entered by hand can be removed. Airline FSUs stay.</div>

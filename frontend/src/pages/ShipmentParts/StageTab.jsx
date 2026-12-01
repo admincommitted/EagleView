@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Save, Search } from 'lucide-react';
-import { Badge, Button, DateInput, Input, SelectBox } from '@/components/ui';
+import { Badge, Button, DateInput, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { toDisplayDate } from '@/lib/dates';
-import { FormGrid, GridCell, GridField, GridPanel, Panel, StatusMessage } from './layout';
+import { ActionCell, GridPanel, Panel, StatusMessage } from './layout';
 import { shipmentApi } from './shipmentApi';
 import { fyStartIso, stageVariant, todayIso } from './shipmentForm';
 
@@ -72,37 +72,37 @@ export default function StageTab({ division, labels, branch, stages, onChanged }
 
   const setFilter = (key) => (value) => setFilters({ ...filters, [key]: value });
   const textFilter = (key, label) => (
-    <GridField label={label}><Input value={filters[key]} onChange={(event) => setFilter(key)(event.target.value)} /></GridField>
+    <Field label={label}><Input value={filters[key]} onChange={(event) => setFilter(key)(event.target.value)} /></Field>
   );
   const tooMany = rows.length >= LIST_LIMIT ? ' - only the latest 500; narrow the dates or filters' : '';
 
   return (
     <>
       <Panel title="Complete / Cancel">
-        <FormGrid columns={8}>
-          <GridField label="Operation Type" required>
+        <FieldGrid>
+          <Field label="Operation Type" required>
             <SelectBox clearable clearLabel="Select" placeholder="Select" required={!operation} value={operation} onValueChange={setOperation} options={stages} />
-          </GridField>
+          </Field>
           {operation === 'Cancelled' && (
-            <GridField label="Reason" required span={3}><Input value={reason} required={!reason} onChange={(event) => setReason(event.target.value)} /></GridField>
+            <Field label="Reason" required span={2}><Input value={reason} required={!reason} onChange={(event) => setReason(event.target.value)} /></Field>
           )}
-          <Button variant="success" onClick={apply} disabled={!ids.length}><Save /> Save ({ids.length})</Button>
-          <GridCell span={3}><StatusMessage message={message} /></GridCell>
-        </FormGrid>
+          <ActionCell><Button variant="success" onClick={apply} disabled={!ids.length}><Save /> Save ({ids.length})</Button></ActionCell>
+        </FieldGrid>
+        <StatusMessage message={message} />
       </Panel>
       <Panel title="Search Panel">
-        <FormGrid columns={8}>
-          <GridField label="From Date"><DateInput value={filters.from} onValueChange={setFilter('from')} /></GridField>
-          <GridField label="To Date"><DateInput value={filters.to} onValueChange={setFilter('to')} /></GridField>
-          <GridField label="Docket Stage">
+        <FieldGrid>
+          <Field label="From Date"><DateInput value={filters.from} onValueChange={setFilter('from')} /></Field>
+          <Field label="To Date"><DateInput value={filters.to} onValueChange={setFilter('to')} /></Field>
+          <Field label="Docket Stage">
             <SelectBox clearable clearLabel="All" placeholder="All" value={filters.stage} onValueChange={setFilter('stage')} options={stages} />
-          </GridField>
+          </Field>
           {textFilter('docketNo', 'Docket No')}
           {textFilter('party', labels.main)}
           {textFilter('originPort', 'Origin Port')}
           {textFilter('destinationPort', 'Dstn Port')}
-          <Button variant="default" onClick={run}><Search /> Search</Button>
-        </FormGrid>
+          <ActionCell><Button variant="default" onClick={run}><Search /> Search</Button></ActionCell>
+        </FieldGrid>
       </Panel>
       <GridPanel
         title={`Shipment Details (${rows.length})${tooMany}`}

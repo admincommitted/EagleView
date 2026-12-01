@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
-import { Badge, Button, DateInput, Input, SelectBox } from '@/components/ui';
+import { Badge, Button, DateInput, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { toDisplayDate } from '@/lib/dates';
-import { FormGrid, GridField, GridPanel, Panel, StatusMessage } from './layout';
+import { ActionCell, GridPanel, Panel, StatusMessage } from './layout';
 import { shipmentApi } from './shipmentApi';
 import { fyStartIso, OPTIONS, stageVariant, todayIso } from './shipmentForm';
 
@@ -92,20 +92,20 @@ export default function SearchTab({ division, divisionInfo, isImport, labels, br
   return (
     <>
       <Panel title="Search">
-        <FormGrid columns={8}>
-          <GridField label="From"><DateInput value={filters.from} onValueChange={setFilter('from')} /></GridField>
-          <GridField label="To"><DateInput value={filters.to} onValueChange={setFilter('to')} /></GridField>
-          <GridField label="Operation Type">
+        <FieldGrid>
+          <Field label="From"><DateInput value={filters.from} onValueChange={setFilter('from')} /></Field>
+          <Field label="To"><DateInput value={filters.to} onValueChange={setFilter('to')} /></Field>
+          <Field label="Operation Type">
             <SelectBox clearable clearLabel="Select" placeholder="Select" value={filters.stage} onValueChange={setFilter('stage')} options={OPTIONS.searchStage} />
-          </GridField>
-          <GridField label="EDI Job No"><Input value={filters.ediJobNo} onChange={(event) => setFilter('ediJobNo')(event.target.value)} /></GridField>
+          </Field>
+          <Field label="EDI Job No"><Input value={filters.ediJobNo} onChange={(event) => setFilter('ediJobNo')(event.target.value)} /></Field>
           {textFilters.map(([key, label]) => (
-            <GridField key={key} label={label}>
+            <Field key={key} label={label}>
               <Input value={filters[key]} onChange={(event) => setFilter(key)(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && run()} />
-            </GridField>
+            </Field>
           ))}
-          <Button variant="default" onClick={run}><Search /> Search</Button>
-        </FormGrid>
+          <ActionCell><Button variant="default" onClick={run}><Search /> Search</Button></ActionCell>
+        </FieldGrid>
         <div className="tw:flex tw:flex-wrap tw:gap-1.5">
           {STATUS_FILTERS.map((filter) => (
             <Button key={filter.value} size="sm" variant={statusFilter === filter.value ? 'default' : 'ghost'} onClick={() => setStatusFilter(filter.value)}>{filter.label}</Button>

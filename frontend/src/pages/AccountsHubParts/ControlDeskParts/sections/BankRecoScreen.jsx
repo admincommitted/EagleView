@@ -1,9 +1,10 @@
 import { Check, Download, RefreshCw, Save, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Checkbox, DateInput, Field, Input, SelectBox } from '@/components/ui';
+import { Button, Checkbox, DateInput, Field, FieldGrid, Input, SelectBox, fieldGridClass, gridSpan } from '@/components/ui';
 import { ActionBar, Box, Empty, Grid, Money, Sheet, fmtDate, inr } from '../../ui';
 import { ExcelButtons, sampleExcel } from '../../extras';
 import useBankReco, { STATEMENT_COLUMNS } from '../hooks/useBankReco';
+import { BUTTON_CELL } from '../controlUtils';
 import Tiles from './Tiles';
 
 const SHOW_OPTIONS = [{ value: 'open', label: 'Not cleared' }, { value: 'done', label: 'Cleared' }, { value: 'all', label: 'All lines' }];
@@ -11,7 +12,6 @@ const SHOW_TITLE = { open: 'Not cleared', done: 'Cleared', all: 'All lines' };
 const STATEMENT_SAMPLE = [['05/10/2026', 'CHQ PAID 000124 XYZ AIRLINES', '000124', 1500, '', 48500], ['08/10/2026', 'NEFT CR ABC EXPORTS', 'UTR123', '', 5000, 53500]];
 const drCr = (value) => inr(Math.abs(value)) + (value < 0 ? ' Cr' : ' Dr');
 
-const ColField = ({ label, required, children }) => <Field label={label} required={required} layout="col">{children}</Field>;
 
 function ClearedOnCell({ row, reco }) {
   const date = reco.clearedOn(row);
@@ -69,19 +69,17 @@ export function BankRecoScreen() {
   const openCount = (dc) => rows.filter((row) => row.dc === dc && reco.isOpen(row)).length;
   return (
     <Sheet tabs={[{ id: 'b', label: 'Bank Reconciliation' }]} tab="b" onTab={() => {}}>
-      <Box>
-        <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2.5 tw:sm:grid-cols-2 tw:lg:grid-cols-[minmax(220px,2fr)_repeat(3,minmax(130px,1fr))_auto]">
-          <ColField label="Bank / Cash Book" required>
-            <SelectBox value={filter.ledgerId} onValueChange={(value) => setFilter((old) => ({ ...old, ledgerId: value, stmt: '' }))} options={banks.map((bank) => ({ value: bank.id, label: bank.name }))}
-              placeholder={banks.length ? 'Select' : 'No bank ledger yet'} />
-          </ColField>
-          <ColField label="From"><DateInput value={filter.from} onValueChange={(value) => setFilterField('from', value)} /></ColField>
-          <ColField label="To (statement date)"><DateInput value={filter.to} onValueChange={(value) => setFilterField('to', value)} /></ColField>
-          <ColField label="Balance as per statement">
-            <Input className="tw:text-right" inputMode="decimal" value={filter.stmt} onChange={(event) => setFilterField('stmt', event.target.value)} placeholder="Closing on the bank statement" />
-          </ColField>
-          <Button variant="default" size="lg" onClick={reco.load}><RefreshCw /> Load</Button>
-        </div>
+      <Box bodyClassName={fieldGridClass()}>
+        <Field label="Bank / Cash Book" required>
+          <SelectBox value={filter.ledgerId} onValueChange={(value) => setFilter((old) => ({ ...old, ledgerId: value, stmt: '' }))} options={banks.map((bank) => ({ value: bank.id, label: bank.name }))}
+            placeholder={banks.length ? 'Select' : 'No bank ledger yet'} />
+        </Field>
+        <Field label="From"><DateInput value={filter.from} onValueChange={(value) => setFilterField('from', value)} /></Field>
+        <Field label="To (statement date)"><DateInput value={filter.to} onValueChange={(value) => setFilterField('to', value)} /></Field>
+        <Field label="Balance as per statement">
+          <Input className="tw:text-right" inputMode="decimal" value={filter.stmt} onChange={(event) => setFilterField('stmt', event.target.value)} placeholder="Closing on the bank statement" />
+        </Field>
+        <div className={BUTTON_CELL}><Button variant="default" size="lg" onClick={reco.load}><RefreshCw /> Load</Button></div>
       </Box>
       {!banks.length && <Empty title="No bank account yet">Create the bank ledgers under Bank Accounts (Masters, Ledger Account), then reconcile here.</Empty>}
       {data && (
@@ -96,13 +94,16 @@ export function BankRecoScreen() {
             <RecoStatement data={data} live={live} difference={difference} />
           </div>
           <ActionBar note={msg}>
-            <SelectBox className="tw:w-[150px]" value={filter.show} onValueChange={(value) => setFilterField('show', value)} options={SHOW_OPTIONS} />
-            <span className="tw:text-[11px] tw:text-muted-foreground">Clear ticked on</span>
-            <DateInput value={reco.bulkDate} onValueChange={reco.setBulkDate} wrapperClassName="tw:w-[140px]" />
-            <Button variant="secondary" size="lg" onClick={reco.clearTicked}><Check /> Clear ticked</Button>
-            <ExcelButtons label="Read bank statement" onFile={reco.readStatement} onSample={() => sampleExcel('bank_statement_sample', STATEMENT_COLUMNS, STATEMENT_SAMPLE)} />
-            <Button variant="success" size="lg" onClick={reco.save} disabled={saving}><Save /> {saving ? 'Saving' : 'Save' + (dirty.length ? ' (' + dirty.length + ')' : '')}</Button>
-            <Button variant="secondary" size="lg" onClick={reco.exportLines}><Download /> Excel</Button>
+            <FieldGrid className="tw:w-full">
+              <Field label="Show"><SelectBox value={filter.show} onValueChange={(value) => setFilterField('show', value)} options={SHOW_OPTIONS} /></Field>
+              <Field label="Clear ticked on"><DateInput value={reco.bulkDate} onValueChange={reco.setBulkDate} /></Field>
+              <div className={BUTTON_CELL}><Button variant="secondary" size="lg" onClick={reco.clearTicked}><Check /> Clear ticked</Button></div>
+              <div className={cn(BUTTON_CELL, gridSpan(2))}>
+                <ExcelButtons label="Read bank statement" onFile={reco.readStatement} onSample={() => sampleExcel('bank_statement_sample', STATEMENT_COLUMNS, STATEMENT_SAMPLE)} />
+                <Button variant="success" size="lg" onClick={reco.save} disabled={saving}><Save /> {saving ? 'Saving' : 'Save' + (dirty.length ? ' (' + dirty.length + ')' : '')}</Button>
+                <Button variant="secondary" size="lg" onClick={reco.exportLines}><Download /> Excel</Button>
+              </div>
+            </FieldGrid>
           </ActionBar>
           <Grid title={SHOW_TITLE[filter.show] + ' (' + shown.length + ')'} maxHeight="calc(100vh - 470px)" rows={shown} rowKey={(row) => row.id}
             empty={rows.length ? 'Nothing here - change the filter' : 'No entries in this bank for the period'} cols={lineColumns(reco)} />

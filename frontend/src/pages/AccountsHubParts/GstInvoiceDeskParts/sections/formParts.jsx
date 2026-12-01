@@ -1,35 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { Button, Checkbox, ComboInput, Field, Input, Label, SelectBox } from '@/components/ui';
+import { Button, Checkbox, ComboInput, Input, Label, SelectBox } from '@/components/ui';
 
 const ROUND_OFF_OPTIONS = [{ value: '1', label: 'Round Off' }, { value: '0', label: 'No round off' }];
-export function RoundOffSelect({ head, setField }) {
-  return <SelectBox options={ROUND_OFF_OPTIONS} value={String(head.roundOff)} onValueChange={(value) => setField('roundOff', Number(value))} />;
+export function RoundOffSelect({ head, setField, id }) {
+  return <SelectBox id={id} options={ROUND_OFF_OPTIONS} value={String(head.roundOff)} onValueChange={(value) => setField('roundOff', Number(value))} />;
 }
+// as the first box of a Field these wrappers float its label like a plain box
+RoundOffSelect.floatsLabel = true;
 
-// spans on the 8 / 12 column grids of the invoice screen (one column on a phone, two on a tablet)
-const SPAN = {
-  2: 'tw:sm:col-span-2 tw:lg:col-span-2',
-  3: 'tw:sm:col-span-2 tw:lg:col-span-3',
-  5: 'tw:sm:col-span-2 tw:lg:col-span-5',
-  6: 'tw:sm:col-span-2 tw:lg:col-span-6',
-};
-export const GRID_8 = 'tw:grid tw:grid-cols-1 tw:gap-x-2 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:lg:grid-cols-8';
-export const GRID_12 = 'tw:grid tw:grid-cols-1 tw:items-end tw:gap-x-2 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:lg:grid-cols-12';
-export const GRID_6 = 'tw:grid tw:grid-cols-1 tw:items-end tw:gap-2 tw:sm:grid-cols-2 tw:lg:grid-cols-6';
+// the line of buttons after a line of fields; it lines up with the floating boxes beside it
+export const BUTTON_CELL = 'tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2';
 
-export function GridField({ label, required, span, className, children }) {
-  return (
-    <Field label={label} required={required} layout="col" className={cn(SPAN[span], className)}
-      labelClassName="tw:overflow-hidden tw:text-[10.5px] tw:font-bold tw:text-ellipsis tw:text-muted-foreground">
-      {children}
-    </Field>
-  );
+export function ReadOnlyBox({ value, title, placeholder, className, id }) {
+  return <Input id={id} readOnly value={value} title={title} placeholder={placeholder} className={className} />;
 }
-
-export function ReadOnlyBox({ value, title, placeholder, className }) {
-  return <Input readOnly value={value} title={title} placeholder={placeholder} className={className} />;
-}
+ReadOnlyBox.floatsLabel = true;
 
 export function CheckField({ label, checked, onCheckedChange, disabled, className }) {
   return (
@@ -60,7 +46,7 @@ export function StatusText({ msg, className }) {
 const SEARCH_DELAY_MS = 250;
 
 // type-ahead whose list comes from the server: searches once minChars are typed, Enter / click picks
-export function RemoteCombo({ value, onText, onPick, search, getValue, renderOption, minChars = 2, placeholder, required, disabled, className }) {
+export function RemoteCombo({ value, onText, onPick, search, getValue, renderOption, minChars = 2, placeholder, required, disabled, className, id }) {
   const [options, setOptions] = useState([]);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -72,8 +58,9 @@ export function RemoteCombo({ value, onText, onPick, search, getValue, renderOpt
     }, SEARCH_DELAY_MS);
   };
   return (
-    <ComboInput value={value} options={options} filter={() => true} getValue={getValue} renderOption={renderOption} limit={500}
+    <ComboInput id={id} value={value} options={options} filter={() => true} getValue={getValue} renderOption={renderOption} limit={500}
       onValueChange={(text) => { onText(text); ask(text); }} onSelect={onPick}
       placeholder={placeholder} required={required && !value} disabled={disabled} className={className} listClassName="tw:min-w-[280px]" />
   );
 }
+RemoteCombo.floatsLabel = true;

@@ -1,9 +1,9 @@
-import { ComboInput, Field, Input, NumberInput } from '@/components/ui';
+import { ComboInput, Field, FieldGrid, Input, NumberInput, partSpan } from '@/components/ui';
 import FormPanel from './FormPanel';
 import SegmentedChoice from './SegmentedChoice';
 import { FREIGHT_CONTRACTS, INSURANCE_CONTRACTS } from '../invoiceRules';
 
-const THIRD_PARTY_LABEL_WIDTH = '62px';
+// Charges on 3 of the 5 columns, Third Party on the other 2 (on a tablet each takes a full line)
 const CHARGE_GRID = 'tw:grid tw:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,1fr)] tw:items-center tw:gap-x-1.5 tw:gap-y-1';
 
 const nameMatches = (field) => (row, query) => String(row[field] || '').toLowerCase().includes(query.toLowerCase());
@@ -43,7 +43,7 @@ function ChargesPanel({ ctx }) {
     ['Packing & Misc', 'packing'], ['Discount on FOB', 'discount'], ['Other Deductions', 'other'],
   ];
   return (
-    <FormPanel title="Charges" note="rate (%) or amount; freight / insurance show for CF / CI / CIF">
+    <FormPanel className={partSpan(3)} title="Charges" note="rate (%) or amount; freight / insurance show for CF / CI / CIF">
       <div className={CHARGE_GRID}>
         {['Charge', 'Rate %', 'Currency', 'Amount'].map((heading) => (
           <span key={heading} className="tw:border-b tw:border-border tw:pb-0.5 tw:text-[10.5px] tw:font-bold tw:text-muted-foreground">{heading}</span>
@@ -89,6 +89,7 @@ function ThirdPartyPanel({ ctx }) {
 
   return (
     <FormPanel
+      className={partSpan(2)}
       title="Third Party"
       actions={(
         <SegmentedChoice title="Y = payment from a third party (its country must be FATF compliant)" value={hasThirdParty ? 'Y' : 'N'}
@@ -97,26 +98,26 @@ function ThirdPartyPanel({ ctx }) {
     >
       {!hasThirdParty && <p className="tw:m-0 tw:py-0.5 tw:text-[11px] tw:text-muted-foreground tw:normal-case">No third party - payment comes from the buyer.</p>}
       {hasThirdParty && (
-        <div className="tw:grid tw:grid-cols-1 tw:gap-x-3 tw:gap-y-1.5 tw:md:grid-cols-2">
-          <Field label="Name" labelWidth={THIRD_PARTY_LABEL_WIDTH} className="tw:md:col-span-2">
+        <FieldGrid columns={2}>
+          <Field label="Name">
             <ComboInput placeholder="THIRD PARTY NAME" options={parties} getValue={(party) => party.name} filter={nameMatches('name')} renderOption={partyOption}
               value={formData.tpName} onValueChange={(name) => setField('tpName', name)} onSelect={pickParty} />
           </Field>
-          <Field label="Address 1" labelWidth={THIRD_PARTY_LABEL_WIDTH}>{textBox('tpAddress1')}</Field>
-          <Field label="Address 2" labelWidth={THIRD_PARTY_LABEL_WIDTH}>{textBox('tpAddress2')}</Field>
-          <Field label="City" labelWidth={THIRD_PARTY_LABEL_WIDTH}>{textBox('tpCity')}</Field>
-          <Field label="Pin" labelWidth={THIRD_PARTY_LABEL_WIDTH}>{textBox('tpPin')}</Field>
-          <Field label="Country" labelWidth={THIRD_PARTY_LABEL_WIDTH}>
+          <Field label="Address 1">{textBox('tpAddress1')}</Field>
+          <Field label="Address 2">{textBox('tpAddress2')}</Field>
+          <Field label="City">{textBox('tpCity')}</Field>
+          <Field label="Pin">{textBox('tpPin')}</Field>
+          <Field label="Country">
             <ComboInput placeholder="COUNTRY" options={countries} getValue={(country) => country.name} filter={countryMatches} renderOption={countryOption}
               value={formData.tpCntry} onValueChange={(name) => setField('tpCntry', name)}
               onSelect={(country) => setFormData((previous) => ({ ...previous, tpCntry: country.name, tpCntr2: country.code }))} />
             {textBox('tpCntr2', { placeholder: 'CC', title: 'Country code sent to ICEGATE', className: 'tw:w-10 tw:flex-none tw:text-center' })}
           </Field>
-          <Field label={<span title="Country subdivision (state / province)">Subdivision</span>} labelWidth={THIRD_PARTY_LABEL_WIDTH}>
+          <Field label={<span title="Country subdivision (state / province)">Subdivision</span>}>
             {textBox('tpCntryDiv')}
             {textBox('tpCntr1', { placeholder: 'CC', className: 'tw:w-10 tw:flex-none tw:text-center' })}
           </Field>
-        </div>
+        </FieldGrid>
       )}
     </FormPanel>
   );
@@ -124,9 +125,9 @@ function ThirdPartyPanel({ ctx }) {
 
 export default function ChargesSection({ ctx }) {
   return (
-    <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-1.5 tw:lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+    <FieldGrid>
       <ChargesPanel ctx={ctx} />
       <ThirdPartyPanel ctx={ctx} />
-    </div>
+    </FieldGrid>
   );
 }

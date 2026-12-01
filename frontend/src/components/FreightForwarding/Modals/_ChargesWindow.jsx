@@ -2,8 +2,8 @@
 // charge list from the Airway Bill Charges master.
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { Button, DataTable, Field, Input, SelectBox } from '@/components/ui';
-import ModalFrame, { ENTRY_ROW, FormError, GRID_BOX } from './_ModalFrame';
+import { Button, DataTable, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
+import ModalFrame, { BUTTON_CELL, ENTRY_BOX, FormError, GRID_BOX } from './_ModalFrame';
 
 const EMPTY_CHARGE = { code: '', rate: '', amount: '', ppcc: 'PP' };
 const PREPAID_COLLECT = [{ value: 'PP', label: 'P' }, { value: 'CC', label: 'C' }];
@@ -54,23 +54,25 @@ export default function ChargesWindow({ isOpen, onClose, title, entitlement, cha
 
   return (
     <ModalFrame title={title} width={640} onClose={onClose} footer={`${rows.length} charge(s), total ${total.toFixed(2)} ${currency || ''} - saved with the AWB (Other Charges)`}>
-      <div className={ENTRY_ROW}>
-        <Field label="Charge Name" layout="col" className="tw:md:flex-[2]"
+      <FieldGrid className={ENTRY_BOX}>
+        <Field label="Charge Name"
           note={activeCharges.length === 0 ? <span className="tw:text-warning">No charges in Master &gt; Airway Bill Charges Master</span> : undefined}>
           <SelectBox className="tw:w-full" placeholder="Select" value={charge.code} onValueChange={(code) => setField('code', code)}
             options={activeCharges.map((item) => ({ value: item.awbChargeCode, label: `${item.awbChargeCode} - ${item.awbChargeName}` }))} />
         </Field>
-        <Field label="Rate" layout="col" className="tw:md:flex-1">
+        <Field label="Rate">
           <Input value={charge.rate} onChange={(event) => setField('rate', decimalText(event.target.value))} />
         </Field>
-        <Field label="Amount" layout="col" className="tw:md:flex-1">
+        <Field label="Amount">
           <Input value={charge.amount} onChange={(event) => setField('amount', decimalText(event.target.value))} />
         </Field>
-        <Field label="P/C" layout="col" className="tw:md:w-[70px]">
+        <Field label="P/C">
           <SelectBox className="tw:w-full" value={charge.ppcc} onValueChange={(ppcc) => setField('ppcc', ppcc)} options={PREPAID_COLLECT} />
         </Field>
-        <Button variant="default" onClick={add}><Plus /> Add</Button>
-      </div>
+        <div className={BUTTON_CELL}>
+          <Button variant="default" onClick={add}><Plus /> Add</Button>
+        </div>
+      </FieldGrid>
       <FormError>{error}</FormError>
       <DataTable columns={columns} rows={rows} rowKey="position" emptyText={`No ${entitlement} charges`} containerClassName={GRID_BOX} />
     </ModalFrame>

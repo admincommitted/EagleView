@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { Button, Checkbox, DataTable, DateInput, Field, Input, NumberInput, Section, SelectBox } from '@/components/ui';
+import { Button, Checkbox, DataTable, DateInput, Field, FieldGrid, Input, NumberInput, Section, SelectBox } from '@/components/ui';
 import FieldAutocomplete from '@/components/FieldAutocomplete';
 import { LinkButton } from '../awbFormParts';
 
@@ -59,16 +59,16 @@ function CollectSummary({ ctx, destCurrencyPlaceholder }) {
   return (
     <div className="tw:flex tw:flex-col tw:gap-1">
       <span className="tw:text-[11px] tw:normal-case tw:text-muted-foreground">For carrier&apos;s use only at destination</span>
-      <div className="tw:grid tw:grid-cols-2 tw:gap-2 tw:sm:grid-cols-3 tw:lg:grid-cols-5">
-        <Field label="Dest. Currency" layout="col">
+      <FieldGrid>
+        <Field label="Dest. Currency">
           <FieldAutocomplete listType="currency" maxLength={3} placeholder={destCurrencyPlaceholder} value={destinationCurrency}
             onChange={(event) => setDestinationCurrency(event.target.value.toUpperCase())} />
         </Field>
-        <Field label="Conv. Rate" layout="col"><Input name="conversionRate" autoComplete="off" title="Currency conversion rates" /></Field>
-        <Field label="CC Charges" layout="col"><NumberInput value={ccChargesDest} onValueChange={setCcChargesDest} title="CC charges in destination currency" /></Field>
-        <Field label="At Destination" layout="col"><Input autoComplete="off" title="Charges at destination" /></Field>
-        <Field label="Total Collect" layout="col"><Input autoComplete="off" disabled defaultValue="" title="Total collect charges" /></Field>
-      </div>
+        <Field label="Conv. Rate"><Input name="conversionRate" autoComplete="off" title="Currency conversion rates" /></Field>
+        <Field label="CC Charges"><NumberInput value={ccChargesDest} onValueChange={setCcChargesDest} title="CC charges in destination currency" /></Field>
+        <Field label="At Destination"><Input autoComplete="off" title="Charges at destination" /></Field>
+        <Field label="Total Collect"><Input autoComplete="off" disabled defaultValue="" title="Total collect charges" /></Field>
+      </FieldGrid>
     </div>
   );
 }
@@ -125,20 +125,20 @@ function ShipperCertification({ ctx, upperCaseSignatures }) {
         <Checkbox defaultChecked className="tw:mt-0.5" aria-label="Shipper certification" />
         <span className="tw:text-[11px] tw:leading-snug tw:normal-case tw:text-muted-foreground">{SHIPPER_CERTIFICATION}</span>
       </div>
-      <Field label="Shipper's Name or his Agent" required layout="col">
-        <Input autoComplete="off" maxLength={20} required value={signatureShipper} onChange={typed(setSignatureShipper)} />
-      </Field>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-[130px_150px_minmax(0,1fr)]">
-        <Field label="Executed on (Date)" required layout="col">
+      <FieldGrid>
+        <Field label="Shipper's Name or his Agent" required>
+          <Input autoComplete="off" maxLength={20} required value={signatureShipper} onChange={typed(setSignatureShipper)} />
+        </Field>
+        <Field label="Executed on (Date)" required>
           <DateInput id="awb-executed-date" value={executedDate} onValueChange={setExecutedDate} />
         </Field>
-        <Field label="Executed at (Place)" required layout="col">
+        <Field label="Executed at (Place)" required>
           <Input id="awb-executed-place" autoComplete="off" maxLength={17} required value={executedPlace} onChange={typed(setExecutedPlace)} className="awb-place" />
         </Field>
-        <Field label="Name of Issuing Carrier or its Agent" required layout="col">
+        <Field label="Name of Issuing Carrier or its Agent" required>
           <Input autoComplete="off" maxLength={20} required value={signatureCarrier} onChange={typed(setSignatureCarrier)} />
         </Field>
-      </div>
+      </FieldGrid>
     </div>
   );
 }

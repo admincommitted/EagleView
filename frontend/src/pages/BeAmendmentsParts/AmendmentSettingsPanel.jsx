@@ -1,4 +1,4 @@
-import { Button, DataTable, Input } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, Input } from '@/components/ui';
 import { dmy } from '@/components/BeAmendment/beAmendApi';
 
 const SERIES_COLUMNS = [
@@ -15,10 +15,14 @@ export default function AmendmentSettingsPanel({ settings, mailTo, onMailToChang
       <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5">
         <b>Direct to ICEGATE (mail)</b>
         <span className="tw:text-muted-foreground">The signed file is mailed to this address from {settings.smtpUser || 'the Settings > Email account'}.</span>
-        <div className="tw:flex tw:gap-1.5">
-          <Input type="email" placeholder="ICEGATE mail address" value={mailTo} onChange={(event) => onMailToChange(event.target.value)} />
-          <Button onClick={onSaveMailTo}>Save</Button>
-        </div>
+        <FieldGrid>
+          <Field label="ICEGATE mail address">
+            <Input type="email" placeholder="ICEGATE mail address" value={mailTo} onChange={(event) => onMailToChange(event.target.value)} />
+          </Field>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button onClick={onSaveMailTo}>Save</Button>
+          </div>
+        </FieldGrid>
       </div>
       <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5">
         <b>Amendment numbers</b>

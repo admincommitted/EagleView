@@ -13,8 +13,9 @@ export default function Gstr2bUploadCard({ tolerance, onToleranceChange, analyzi
           with your Vendor Bills.
         </p>
       </div>
-      <Field label="Match tolerance (₹)">
-        <NumberInput className="tw:w-20" value={tolerance} onValueChange={onToleranceChange} />
+      {/* one box of the usual field width (220px), centred in the upload card */}
+      <Field label="Match tolerance (₹)" className="tw:w-full tw:max-w-[220px]">
+        <NumberInput value={tolerance} onValueChange={onToleranceChange} />
       </Field>
       <FileButton variant="default" size="lg" accept=".json,application/json" disabled={analyzing}
         onFiles={([file]) => file && onFile(file)}>

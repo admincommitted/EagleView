@@ -5,7 +5,7 @@ import { Download, FileText, PlusCircle, RefreshCw, Save, Search, Settings, Uplo
 import { cn } from '@/lib/utils';
 import { downloadBlob } from '@/lib/download';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, FileButton, Input, Separator } from '@/components/ui';
+import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, FieldGrid, FileButton, gridSpan, Input, Separator } from '@/components/ui';
 import switchRow, { askDelete } from './switchRow';
 import { masterRecordsApi, mastersFormApi } from './masterKit/masterRecordsApi';
 import { CheckField, DateField, NumberField, SelectField, TextField } from './masterKit/masterFields';
@@ -288,7 +288,7 @@ export default function DutyNotifMasterForm() {
 
   return (
     <div className="tw:flex tw:flex-col tw:gap-4 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row">
-      <Card className="tw:flex tw:max-h-[40vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[280px] tw:lg:shrink-0">
+      <Card className="tw:flex tw:max-h-[40vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[300px] tw:lg:shrink-0">
         <div className="tw:flex tw:flex-col tw:gap-2 tw:border-b tw:border-border tw:p-3">
           <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[13px] tw:font-bold tw:tracking-[0.5px] tw:text-head tw:uppercase">
             <Search className="tw:size-4 tw:text-primary" /> Search Notification ({shownNotifications.length})
@@ -314,12 +314,12 @@ export default function DutyNotifMasterForm() {
             </div>
           </CardHeader>
           <CardContent className="tw:pt-3">
-            <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-[1.5fr_1fr_1fr_0.5fr]">
+            <FieldGrid>
               <TextField master={header} name="notifNo" label="Notification No" required upper placeholder="E.G. 050/2017" />
               <SelectField master={header} name="type" label="Type" required options={NOTIFICATION_TYPES} />
               <DateField master={header} name="effectiveDate" label="Effective Date" required />
               <CheckField master={header} label="Active" />
-            </div>
+            </FieldGrid>
           </CardContent>
         </Card>
 
@@ -328,24 +328,22 @@ export default function DutyNotifMasterForm() {
             <CardTitle icon={<Settings />} className="tw:text-muted-foreground">NOTIFICATION SERIAL NUMBERS</CardTitle>
           </CardHeader>
           <CardContent className="tw:gap-3 tw:pt-3">
-            <div className="tw:flex tw:flex-col tw:gap-4 tw:rounded-md tw:border tw:border-dashed tw:border-border tw:bg-secondary tw:p-4">
-              <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-5">
-                <TextField master={detailForm} name="serialNo" label="Serial No" required upper placeholder="E.G. 1, 2A" />
-                <TextField master={detailForm} name="tariffHead" label="Tariff Head" placeholder="HSN CODE" />
-                <TextField master={detailForm} name="specificSeries" label="Series" placeholder="OPTIONAL" />
-                <NumberField master={detailForm} name="dutyRate" label="Rate (%)" placeholder="0.00" />
-                <DateField master={detailForm} name="effectiveDate" label="Effective Date" />
-              </div>
-              <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:md:grid-cols-[3fr_1fr_auto]">
-                <TextField master={detailForm} name="itemDescription" label="Item Description (Goods)" placeholder="Description of goods exempted..." />
-                <TextField master={detailForm} name="conditionNo" label="Condition No." placeholder="E.g., 9" />
+            <FieldGrid className="tw:rounded-md tw:border tw:border-dashed tw:border-border tw:bg-secondary tw:p-4">
+              <TextField master={detailForm} name="serialNo" label="Serial No" required upper placeholder="E.G. 1, 2A" />
+              <TextField master={detailForm} name="tariffHead" label="Tariff Head" placeholder="HSN CODE" />
+              <TextField master={detailForm} name="specificSeries" label="Series" placeholder="OPTIONAL" />
+              <NumberField master={detailForm} name="dutyRate" label="Rate (%)" placeholder="0.00" />
+              <DateField master={detailForm} name="effectiveDate" label="Effective Date" />
+              <TextField master={detailForm} name="itemDescription" label="Item Description (Goods)" placeholder="Description of goods exempted..." className={gridSpan(2)} />
+              <TextField master={detailForm} name="conditionNo" label="Condition No." placeholder="E.g., 9" />
+              <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
                 <Button variant={detailRow.id ? 'success' : 'outline'} onClick={saveDetail}>{detailRow.id ? '✓ UPDATE' : '+ ADD SERIAL'}</Button>
               </div>
-            </div>
+            </FieldGrid>
 
             <div className="tw:flex tw:flex-col tw:gap-2.5 tw:sm:flex-row tw:sm:items-center">
               <div className="tw:w-full tw:sm:max-w-[320px]">
-                <Input data-allow-text="" placeholder="SEARCH SERIAL / HSN / DESCRIPTION" value={detailQuery} onChange={(event) => setDetailQuery(event.target.value)} />
+                <Input leftIcon={Search} data-allow-text="" placeholder="SEARCH SERIAL / HSN / DESCRIPTION" value={detailQuery} onChange={(event) => setDetailQuery(event.target.value)} />
               </div>
               <span className="tw:text-[11px] tw:font-semibold tw:text-muted-foreground">
                 {matchedDetails.length > shownDetails.length

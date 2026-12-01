@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { cn } from '@/lib/utils';
-import { DateInput, Field, Input, Section, SelectBox } from '@/components/ui';
+import { DateInput, Field, FieldGrid, Input, Section, SelectBox } from '@/components/ui';
 import FieldAutocomplete from '@/components/FieldAutocomplete';
 import { LinkButton, RequiredBox } from '../awbFormParts';
 
@@ -21,7 +20,7 @@ const isFilled = (...values) => values.some((value) => String(value ?? '').trim(
 function AirportBox({ label, required, value, onChange, onSelect, listType = 'airport', placeholder = 'airport', maxLength }) {
   return (
     <RequiredBox required={required}>
-      <Field label={label} required={required} layout="col" className="tw:w-full">
+      <Field label={label} required={required}>
         <FieldAutocomplete listType={listType} value={value} onChange={(event) => onChange(event.target.value.toUpperCase())}
           onSelect={onSelect || ((option) => onChange(option.title))} placeholder={placeholder} maxLength={maxLength} />
       </Field>
@@ -57,7 +56,6 @@ export default function RoutingSection({
   const showThird = thirdOpen || (thirdFlightDetails ? isFilled(to3, by3, flight3, flightDate3) : isFilled(to3, by3));
   const typed = (value) => (upperCase ? value.toUpperCase() : value);
   const declaredRequired = (value) => (declaredValuesRequiredWhenEmpty ? !value : true);
-  const flightGrid = cn('tw:grid tw:grid-cols-2 tw:gap-2 tw:sm:grid-cols-4', showCto ? 'tw:lg:grid-cols-8' : 'tw:lg:grid-cols-7');
 
   const pickDestination = (option) => {
     setDestAirport(option.title);
@@ -82,23 +80,23 @@ export default function RoutingSection({
     setThirdOpen(false);
   };
   const flightNumberBox = (label, value, setValue) => (
-    <Field label={label} layout="col">
+    <Field label={label}>
       <Input autoComplete="off" maxLength={7} placeholder="e.g. BA123" value={value} onChange={(event) => setValue(typed(event.target.value))} />
     </Field>
   );
   const dateBox = (label, value, setValue) => (
-    <Field label={label} layout="col"><DateInput value={value} onValueChange={setValue} /></Field>
+    <Field label={label}><DateInput value={value} onValueChange={setValue} /></Field>
   );
   const timeBox = (label, value, setValue) => (
-    <Field label={label} layout="col"><Input type="time" autoComplete="off" value={value} onChange={(event) => setValue(event.target.value)} /></Field>
+    <Field label={label}><Input type="time" autoComplete="off" value={value} onChange={(event) => setValue(event.target.value)} /></Field>
   );
   const removeLink = (label, title, onClick) => (
-    <div className="tw:flex tw:items-end tw:pb-1"><LinkButton tabIndex={-1} title={title} onClick={onClick}>{label}</LinkButton></div>
+    <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2"><LinkButton tabIndex={-1} title={title} onClick={onClick}>{label}</LinkButton></div>
   );
 
   return (
     <Section title="Flight Bookings / Routing and Charge Declarations" className="tw:px-2 tw:pt-1">
-      <div className={flightGrid}>
+      <FieldGrid>
         <AirportBox label="Airport of Departure" required value={depAirport} onChange={setDepAirport} />
         <AirportBox label="Airport of Destination" required value={destAirport} onChange={setDestAirport} onSelect={pickDestination} />
         <AirportBox label="To" required value={to1} onChange={setTo1} />
@@ -106,34 +104,34 @@ export default function RoutingSection({
         {flightNumberBox('Flt No 1', flightNumber1, setFlightNumber1)}
         {dateBox('Flt Dt 1', flightDate1, setFlightDate1)}
         {timeBox(`${flightTimeLabel} 1`, flightTime1, setFlightTime1)}
-        {showCto && <Field label="CTO" layout="col"><SelectBox options={[]} placeholder="Select" /></Field>}
-      </div>
+        {showCto && <Field label="CTO"><SelectBox options={[]} placeholder="Select" /></Field>}
+      </FieldGrid>
 
       {showSecond && (
-        <div className={flightGrid}>
+        <FieldGrid>
           <AirportBox label="To" value={to2} onChange={setTo2} />
           <CarrierBox label="By" value={by2} onChange={setBy2} />
           {flightNumberBox('Flt No 2', flightNumber2, setFlightNumber2)}
           {dateBox('Flt Dt 2', flightDate2, setFlightDate2)}
           {timeBox(`${flightTimeLabel} 2`, flightTime2, setFlightTime2)}
           {removeLink('Remove flight 2', 'Clears flight 2 and hides this line', removeSecond)}
-        </div>
+        </FieldGrid>
       )}
 
       {showThird && (
-        <div className={flightGrid}>
+        <FieldGrid>
           <AirportBox label="To" value={to3} onChange={setTo3} />
           <CarrierBox label="By" value={by3} onChange={setBy3} />
           {thirdFlightDetails && (
             <>
-              <Field label="Flt 3" layout="col">
+              <Field label="Flt 3">
                 <Input autoComplete="off" maxLength={7} placeholder="e.g. AI101" value={flight3} onChange={(event) => setFlight3(event.target.value.toUpperCase())} />
               </Field>
               {dateBox('Flt Dt 3', flightDate3, setFlightDate3)}
             </>
           )}
           {removeLink('Remove flight 3', 'Clears flight 3 and hides this line', removeThird)}
-        </div>
+        </FieldGrid>
       )}
 
       {(!showSecond || !showThird) && (
@@ -143,33 +141,33 @@ export default function RoutingSection({
         </div>
       )}
 
-      <div className="tw:grid tw:grid-cols-2 tw:gap-2 tw:py-1 tw:sm:grid-cols-4 tw:lg:grid-cols-[80px_100px_100px_100px_1.5fr_1.5fr_1fr]">
-        <Field label="Currency" layout="col">
+      <FieldGrid className="tw:pb-1">
+        <Field label="Currency">
           <FieldAutocomplete listType="currency" maxLength={3} value={currencyCode} onChange={(event) => setCurrencyCode(event.target.value.toUpperCase())} />
         </Field>
-        <Field label="CHGS CODE" layout="col">
+        <Field label="CHGS CODE">
           <SelectBox options={CHARGE_CODES} value={chargeCode} onValueChange={changeChargeCode} className="tw:font-bold tw:text-primary" />
         </Field>
-        <Field label="Wt/Val(P/C)" layout="col">
+        <Field label="Wt/Val(P/C)">
           <SelectBox options={PREPAID_COLLECT} value={wtValPC} onValueChange={setWtValPC} className="tw:font-bold tw:text-primary" />
         </Field>
-        <Field label="Other(P/C)" layout="col">
+        <Field label="Other(P/C)">
           <SelectBox options={PREPAID_COLLECT} value={otherPC} className="tw:font-bold tw:text-primary"
             onValueChange={(prepaidOrCollect) => { setOtherPC(prepaidOrCollect); setOtherChargesPrepaidCollect(prepaidOrCollect); }} />
         </Field>
-        <Field label="Declared Value for Carriage" layout="col">
+        <Field label="Declared Value for Carriage">
           <Input name="carriageValue" autoComplete="off" maxLength={12} value={carriageValue} required={declaredRequired(carriageValue)} className="tw:font-bold"
             onChange={(event) => setCarriageValue(typed(event.target.value))} />
         </Field>
-        <Field label="Declared Value for Customs" layout="col">
+        <Field label="Declared Value for Customs">
           <Input name="customsValue" autoComplete="off" maxLength={12} value={customsValue} required={declaredRequired(customsValue)} className="tw:font-bold"
             onChange={(event) => setCustomsValue(typed(event.target.value))} />
         </Field>
-        <Field label="Amount of Insurance" hint={INSURANCE_HINT} layout="col">
+        <Field label="Amount of Insurance" hint={INSURANCE_HINT}>
           <Input name="insuranceValue" title={INSURANCE_HINT} autoComplete="off" maxLength={12} value={insuranceValue} className="tw:font-bold"
             onChange={(event) => setInsuranceValue(typed(event.target.value))} />
         </Field>
-      </div>
+      </FieldGrid>
     </Section>
   );
 }

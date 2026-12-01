@@ -1,8 +1,8 @@
 // Ledger form: General, Mailing & Contact, Tax & Compliance, Bank & Credit
 import { FileText, IndianRupee, Landmark, ShieldCheck, User } from 'lucide-react';
-import { Separator, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
+import { FieldGrid, Separator, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 import { groupOptions } from '../chartTabs';
-import { CheckField, FieldRow, NumberField, OptionPanel, SelectField, TextField } from '../formFields';
+import { CheckField, NumberField, SelectField, TextField } from '../formFields';
 
 const LEDGER_TABS = [
   { id: 'general', label: 'General', icon: FileText },
@@ -32,81 +32,73 @@ export default function GeneralSection({ chart }) {
       </TabsList>
 
       <TabsContent value="general" className={TAB_BODY}>
-        <TextField label="Ledger Name" required value={ledgerForm.name} onChange={set('name')} placeholder="e.g. Reliance Industries" />
-        <SelectField label="Under (Group)" required value={ledgerForm.groupId} onChange={set('groupId')} options={groupOptions(flatGroups)} emptyLabel="-- Select Parent Group --" />
-        <FieldRow>
+        <FieldGrid>
+          <TextField label="Ledger Name" required value={ledgerForm.name} onChange={set('name')} placeholder="e.g. Reliance Industries" />
+          <SelectField label="Under (Group)" required value={ledgerForm.groupId} onChange={set('groupId')} options={groupOptions(flatGroups)} emptyLabel="-- Select Parent Group --" />
           <NumberField label="Opening Balance" value={ledgerForm.openingBalance} onChange={set('openingBalance')} leftIcon={IndianRupee} />
-          <SelectField label="Type" value={ledgerForm.balanceType} onChange={set('balanceType')} options={BALANCE_TYPES} className="tw:md:max-w-[100px]" />
-        </FieldRow>
-        <OptionPanel className="tw:mt-2">
+          <SelectField label="Type" value={ledgerForm.balanceType} onChange={set('balanceType')} options={BALANCE_TYPES} />
           <CheckField label="Maintain balances bill-by-bill" checked={ledgerForm.maintainBillByBill} onChange={set('maintainBillByBill')} />
           <CheckField label="Cost Centres are applicable" checked={ledgerForm.costCentresApplicable} onChange={set('costCentresApplicable')} />
-        </OptionPanel>
+        </FieldGrid>
       </TabsContent>
 
       <TabsContent value="mailing" className={TAB_BODY}>
-        <TextField label="Address" multiline value={ledgerForm.address} onChange={set('address')} placeholder="Full address..." />
-        <FieldRow>
+        <FieldGrid>
+          <TextField label="Address" multiline span={2} value={ledgerForm.address} onChange={set('address')} placeholder="Full address..." />
           <TextField label="State" value={ledgerForm.state} onChange={set('state')} />
           <TextField label="PIN Code" value={ledgerForm.pinCode} onChange={set('pinCode')} />
           <TextField label="Country" value={ledgerForm.country} onChange={set('country')} />
-        </FieldRow>
-        <FieldRow className="tw:mt-4">
           <TextField label="Contact Person" value={ledgerForm.contactPerson} onChange={set('contactPerson')} />
           <TextField label="Email" type="email" value={ledgerForm.email} onChange={set('email')} />
           <TextField label="Phone" value={ledgerForm.phone} onChange={set('phone')} />
-        </FieldRow>
+        </FieldGrid>
       </TabsContent>
 
       <TabsContent value="tax" className="tw:flex tw:flex-col tw:gap-5 tw:pt-2">
         <div>
           <SubHeading>Core Tax Details</SubHeading>
-          <FieldRow>
+          <FieldGrid>
             <TextField label="GSTIN Number" upper value={ledgerForm.gstin} onChange={set('gstin')} />
             <TextField label="PAN Number" upper value={ledgerForm.pan} onChange={set('pan')} />
-          </FieldRow>
+          </FieldGrid>
         </div>
         <Separator />
         <div>
           <SubHeading>GST Setup (For Goods/Services)</SubHeading>
-          <div className="tw:mb-3"><CheckField label="Is GST Applicable?" checked={ledgerForm.isGstApplicable} onChange={set('isGstApplicable')} /></div>
-          {ledgerForm.isGstApplicable && (
-            <OptionPanel>
-              <FieldRow className="tw:w-full">
+          <FieldGrid>
+            <CheckField label="Is GST Applicable?" checked={ledgerForm.isGstApplicable} onChange={set('isGstApplicable')} />
+            {ledgerForm.isGstApplicable && (
+              <>
                 <TextField label="HSN/SAC" value={ledgerForm.hsnSac} onChange={set('hsnSac')} />
                 <SelectField label="Taxability" value={ledgerForm.taxability} onChange={set('taxability')} options={TAXABILITY} />
                 <NumberField label="GST Rate (%)" value={ledgerForm.gstRate} onChange={set('gstRate')} />
-              </FieldRow>
-            </OptionPanel>
-          )}
+              </>
+            )}
+          </FieldGrid>
         </div>
         <Separator />
         <div>
           <SubHeading>TDS Compliance</SubHeading>
-          <FieldRow className="tw:md:gap-6">
-            <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-1">
-              <CheckField label="Is TDS Applicable? (For Expenses)" checked={ledgerForm.isTdsApplicable} onChange={set('isTdsApplicable')} />
-              {ledgerForm.isTdsApplicable && <SelectField value={ledgerForm.tdsNatureId} onChange={set('tdsNatureId')} options={tdsNatureOptions} emptyLabel="-- Select TDS Nature --" />}
-            </div>
-            <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-1">
-              <CheckField label="Is TDS Deductible? (For Parties)" checked={ledgerForm.isTdsDeductible} onChange={set('isTdsDeductible')} />
-              {ledgerForm.isTdsDeductible && <SelectField value={ledgerForm.deducteeType} onChange={set('deducteeType')} options={DEDUCTEE_TYPES} />}
-            </div>
-          </FieldRow>
+          <FieldGrid>
+            <CheckField label="Is TDS Applicable? (For Expenses)" checked={ledgerForm.isTdsApplicable} onChange={set('isTdsApplicable')} />
+            {ledgerForm.isTdsApplicable && <SelectField label="TDS Nature" value={ledgerForm.tdsNatureId} onChange={set('tdsNatureId')} options={tdsNatureOptions} emptyLabel="-- Select TDS Nature --" />}
+            <CheckField label="Is TDS Deductible? (For Parties)" checked={ledgerForm.isTdsDeductible} onChange={set('isTdsDeductible')} />
+            {ledgerForm.isTdsDeductible && <SelectField label="Deductee Type" value={ledgerForm.deducteeType} onChange={set('deducteeType')} options={DEDUCTEE_TYPES} />}
+          </FieldGrid>
         </div>
       </TabsContent>
 
       <TabsContent value="bank" className={TAB_BODY}>
-        <FieldRow>
+        <FieldGrid>
           <TextField label="Bank Name" value={ledgerForm.bankName} onChange={set('bankName')} />
           <TextField label="Account Number" value={ledgerForm.bankAccount} onChange={set('bankAccount')} />
           <TextField label="IFSC Code" upper value={ledgerForm.bankIfsc} onChange={set('bankIfsc')} />
-        </FieldRow>
+        </FieldGrid>
         <Separator className="tw:my-2" />
-        <FieldRow>
+        <FieldGrid>
           <NumberField label="Credit Limit (₹)" value={ledgerForm.creditLimit} onChange={set('creditLimit')} />
           <NumberField label="Credit Days" decimals={0} value={ledgerForm.creditDays} onChange={set('creditDays')} />
-        </FieldRow>
+        </FieldGrid>
       </TabsContent>
     </Tabs>
   );

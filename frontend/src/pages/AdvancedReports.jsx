@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BarChart2, Download, Filter } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
-import { Button, Card, DateInput, SelectBox } from '@/components/ui';
+import { Button, Card, DateInput, Field, FieldGrid, SelectBox } from '@/components/ui';
 import TonnageReport from '../components/FreightForwarding/TonnageReport';
 import PageHeader from './PurchaseParts/PageHeader';
 import { reportById } from './AdvancedReportsParts/reports';
@@ -65,22 +65,20 @@ export default function AdvancedReports() {
 
   return (
     <div className="tw:mx-auto tw:flex tw:max-w-[1400px] tw:flex-col tw:gap-6 tw:p-3 tw:md:p-6">
-      <PageHeader
-        icon={BarChart2}
-        title="Advanced Reports & Analytics"
-        subtitle="Tonnage, Profitability, Sales, and Collections"
-        actions={(
-          <>
-            <SelectBox className="tw:w-full tw:sm:w-52" options={PERIOD_OPTIONS} value={period} onValueChange={choosePeriod} />
-            <DateInput wrapperClassName="tw:w-32" value={from} onValueChange={setFrom} />
-            <DateInput wrapperClassName="tw:w-32" value={to} onValueChange={setTo} />
-            <Button variant={showFilters ? 'default' : 'outline'} size="lg" onClick={() => setShowFilters((current) => !current)}>
+      <div className="tw:flex tw:flex-col tw:gap-2">
+        <PageHeader icon={BarChart2} title="Advanced Reports & Analytics" subtitle="Tonnage, Profitability, Sales, and Collections" />
+        <FieldGrid>
+          <Field label="Period"><SelectBox options={PERIOD_OPTIONS} value={period} onValueChange={choosePeriod} /></Field>
+          <Field label="From"><DateInput value={from} onValueChange={setFrom} /></Field>
+          <Field label="To"><DateInput value={to} onValueChange={setTo} /></Field>
+          <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
+            <Button variant={showFilters ? 'default' : 'outline'} onClick={() => setShowFilters((current) => !current)}>
               <Filter /> Filters{textFilter || minAmount ? ' (on)' : ''}
             </Button>
-            <Button variant="success" size="lg" onClick={exportExcel}><Download /> Export Excel</Button>
-          </>
-        )}
-      />
+            <Button variant="success" onClick={exportExcel}><Download /> Export Excel</Button>
+          </div>
+        </FieldGrid>
+      </div>
 
       <div className="tw:grid tw:grid-cols-1 tw:gap-6 tw:lg:grid-cols-[260px_1fr]">
         <ReportSidebar activeId={report.id} onSelect={setActiveId} />

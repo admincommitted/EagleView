@@ -1,5 +1,5 @@
 import { Pencil, Printer, Search, Trash2, X } from 'lucide-react';
-import { Button, DateInput, Field, Input } from '@/components/ui';
+import { Button, DateInput, Field, FieldGrid, Input } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { Badge, Box, Btn, Grid, Money, fmtDate, statusTone } from '../../ui';
 import { FIND_LIMIT, useFindVoucher } from '../hooks/useFindVoucher';
@@ -21,15 +21,17 @@ export function FindVoucher({ cfg, action, onClose, onModify }) {
 
   return (
     <Box title={title} right={<Button variant="ghost" size="icon-sm" title="Close" onClick={onClose}><X /></Button>}>
-      <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2.5 tw:sm:grid-cols-3 tw:xl:grid-cols-[repeat(3,minmax(130px,1fr))_minmax(200px,2fr)_auto]">
-        <Field label="Voucher No" layout="col"><Input data-allow-text autoFocus value={filters.vno} onChange={(event) => setFilter('vno')(event.target.value)} onKeyDown={runOnEnter} /></Field>
-        <Field label="From" layout="col"><DateInput value={filters.from} onValueChange={setFilter('from')} /></Field>
-        <Field label="To" layout="col"><DateInput value={filters.to} onValueChange={setFilter('to')} /></Field>
-        <Field label="Account / ref / narration" layout="col" className="tw:sm:col-span-2 tw:xl:col-span-1">
+      <FieldGrid>
+        <Field label="Voucher No"><Input data-allow-text autoFocus value={filters.vno} onChange={(event) => setFilter('vno')(event.target.value)} onKeyDown={runOnEnter} /></Field>
+        <Field label="From"><DateInput value={filters.from} onValueChange={setFilter('from')} /></Field>
+        <Field label="To"><DateInput value={filters.to} onValueChange={setFilter('to')} /></Field>
+        <Field label="Account / ref / narration">
           <Input data-allow-text value={filters.q} onChange={(event) => setFilter('q')(event.target.value)} onKeyDown={runOnEnter} />
         </Field>
-        <Btn kind="primary" onClick={run}><Search size={13} /> Find</Btn>
-      </div>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Btn kind="primary" onClick={run}><Search size={13} /> Find</Btn>
+        </div>
+      </FieldGrid>
       {message && <div className={cn('tw:mt-2 tw:text-[11.5px] tw:font-bold', /^Not|Could/.test(message) ? 'tw:text-destructive' : 'tw:text-success')}>{message}</div>}
       <div className="tw:mt-2.5">
         <Grid title={gridTitle} maxHeight={280} rows={rows || []} rowKey={(voucher) => voucher.id} empty={rows ? 'No voucher for this search' : 'Finding'}

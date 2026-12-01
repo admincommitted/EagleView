@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Briefcase, Building, CheckCircle, FileText, Plus, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, DataTable, DateInput, Field, Input, Textarea } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { Button, DataTable, DateInput, Field, FieldGrid, gridSpan, Input, Textarea } from '@/components/ui';
 import { accountsApi } from '@/pages/AccountsHubParts/accountsApi';
 import PageHeader from '@/pages/PurchaseParts/PageHeader';
 import Notice from '@/pages/PurchaseParts/Notice';
@@ -140,16 +141,16 @@ export default function VendorBillEntry() {
       {loadError && <Notice tone="warning">{loadError}</Notice>}
 
       <Panel bodyClassName="tw:gap-4">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
-          <Field layout="col" label="Select Vendor (Supplier) *">
+        <FieldGrid>
+          <Field label="Select Vendor (Supplier)" required>
             <LedgerPicker ledgers={vendors} value={header.vendorId} placeholder="-- Choose Vendor --" onChange={(value) => setHeaderField('vendorId', value)} />
           </Field>
-          <Field layout="col" label="Vendor Invoice No. *">
+          <Field label="Vendor Invoice No." required>
             <Input data-allow-text="" placeholder="e.g. INV-2026-99" value={header.vendorInvoiceNo} onChange={(event) => setHeaderField('vendorInvoiceNo', event.target.value)} />
           </Field>
-          <Field layout="col" label="Invoice Date"><DateInput value={header.invoiceDate} onValueChange={(value) => setHeaderField('invoiceDate', value)} /></Field>
-          <Field layout="col" label="Due Date"><DateInput value={header.dueDate} onValueChange={(value) => setHeaderField('dueDate', value)} /></Field>
-        </div>
+          <Field label="Invoice Date"><DateInput value={header.invoiceDate} onValueChange={(value) => setHeaderField('invoiceDate', value)} /></Field>
+          <Field label="Due Date"><DateInput value={header.dueDate} onValueChange={(value) => setHeaderField('dueDate', value)} /></Field>
+        </FieldGrid>
 
         {billType === 'Trade'
           ? <Notice icon={CheckCircle}>Trade Mode: You must link a Job Number. This cost will hit the Job Profitability Sheet.</Notice>
@@ -160,12 +161,12 @@ export default function VendorBillEntry() {
           <Button onClick={addItem}><Plus /> Add New Row</Button>
         </div>
 
-        <div className="tw:flex tw:flex-col tw:gap-4 tw:border-t tw:border-border tw:pt-4 tw:md:flex-row tw:md:justify-between">
-          <Field layout="col" label="Internal Remarks (Optional)" className="tw:w-full tw:md:max-w-[400px]">
+        <FieldGrid className="tw:border-t tw:border-border tw:pt-2">
+          <Field label="Internal Remarks (Optional)" span={3}>
             <Textarea data-allow-text="" rows={3} placeholder="Enter narrative or justification..." value={header.remarks}
               onChange={(event) => setHeaderField('remarks', event.target.value)} />
           </Field>
-          <TotalsPanel className="tw:w-full tw:md:w-[350px]" rows={[
+          <TotalsPanel className={cn('tw:w-full tw:pt-2', gridSpan(2))} rows={[
             { label: 'Base Taxable Value', value: inr(subTotal) },
             { label: 'Add: GST Input', value: inr(taxTotal), tone: 'muted' },
             { label: 'Less: TDS Deducted', value: '- ' + inr(tdsTotal), tone: 'danger' },
@@ -173,7 +174,7 @@ export default function VendorBillEntry() {
           ]}>
             <Button size="lg" variant="default" className="tw:mt-3" onClick={save} disabled={saving}><Save /> {saving ? 'Wait...' : 'Post Vendor Bill'}</Button>
           </TotalsPanel>
-        </div>
+        </FieldGrid>
       </Panel>
     </BillingPage>
   );

@@ -3,12 +3,11 @@ import { Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { asList } from '@/utils/asList';
-import { Button, DataTable, DateInput, Field, Input, Modal, NumberInput, SelectBox, Textarea } from '@/components/ui';
+import { Button, DataTable, DateInput, Field, fieldGridClass, Input, Modal, NumberInput, SelectBox, Textarea } from '@/components/ui';
 import { DETAIL_WINDOWS, detailCount, fieldError, isBlank } from '../itemDetailWindows';
 
 const YES_NO_OPTIONS = [{ value: 'N', label: 'N - No' }, { value: 'Y', label: 'Y - Yes' }];
 const MAX_ERRORS_SHOWN = 4;
-const SPAN_CLASSES = { 2: 'tw:sm:col-span-2', 4: 'tw:sm:col-span-2 tw:lg:col-span-4' };
 
 const cleaned = (field, value) => {
   if (field.upper) return String(value).toUpperCase();
@@ -16,27 +15,30 @@ const cleaned = (field, value) => {
   return value;
 };
 
-function DetailControl({ field, value, onChange }) {
+function DetailControl({ field, value, onChange, id }) {
   const invalid = !!fieldError(field, value) && (field.required || !isBlank(value));
-  if (field.yesNo) return <SelectBox options={YES_NO_OPTIONS} value={value || 'N'} onValueChange={onChange} />;
+  if (field.yesNo) return <SelectBox id={id} options={YES_NO_OPTIONS} value={value || 'N'} onValueChange={onChange} />;
   if (field.options) {
-    return <SelectBox clearable clearLabel="Select" placeholder="Select" options={field.options.map(([code, label]) => ({ value: code, label }))} value={value || ''} onValueChange={onChange} />;
+    return <SelectBox id={id} clearable clearLabel="Select" placeholder="Select" options={field.options.map(([code, label]) => ({ value: code, label }))} value={value || ''} onValueChange={onChange} />;
   }
-  if (field.date) return <DateInput value={value || ''} onValueChange={onChange} />;
+  if (field.date) return <DateInput id={id} value={value || ''} onValueChange={onChange} />;
   if (field.area) {
-    return <Textarea aria-invalid={invalid} className="tw:h-16" maxLength={field.max} value={value || ''} onChange={(event) => onChange(cleaned(field, event.target.value))} />;
+    return <Textarea id={id} aria-invalid={invalid} className="tw:h-16" maxLength={field.max} value={value || ''} onChange={(event) => onChange(cleaned(field, event.target.value))} />;
   }
   if (field.number || field.digits) {
     return (
-      <NumberInput aria-invalid={invalid} align={field.number ? 'right' : 'left'} decimals={field.digits ? 0 : undefined} maxLength={field.max}
+      <NumberInput id={id} aria-invalid={invalid} align={field.number ? 'right' : 'left'} decimals={field.digits ? 0 : undefined} maxLength={field.max}
         placeholder={field.placeholder} title={field.title} value={value ?? ''} onValueChange={onChange} />
     );
   }
   return (
-    <Input aria-invalid={invalid} data-allow-text="" maxLength={field.max} placeholder={field.placeholder} title={field.title}
+    <Input id={id} aria-invalid={invalid} data-allow-text="" maxLength={field.max} placeholder={field.placeholder} title={field.title}
       value={value ?? ''} onChange={(event) => onChange(cleaned(field, event.target.value))} />
   );
 }
+
+// renders one of the floating boxes, so its Field label sits on the box border (short code boxes too)
+DetailControl.floatsLabel = true;
 
 const newRowId = () => String(Date.now() + Math.random());
 
@@ -107,9 +109,9 @@ export default function ItemDetailWindow({ which, onClose, formData, setFormData
       )}
     >
       {detail.kind === 'form' ? (
-        <div className="tw:grid tw:grid-cols-1 tw:gap-x-3 tw:gap-y-2.5 tw:rounded-md tw:border tw:border-border tw:p-3 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
+        <div className={cn(fieldGridClass(), 'tw:rounded-md tw:border tw:border-border tw:p-3')}>
           {detail.fields.map((field) => (
-            <Field key={field.key} label={<span title={field.label}>{field.label}</span>} layout="col" className={cn(SPAN_CLASSES[field.span])}>
+            <Field key={field.key} label={<span title={field.label}>{field.label}</span>} span={field.span}>
               <DetailControl field={field} value={values[field.key]} onChange={(value) => setValues((previous) => ({ ...previous, [field.key]: value }))} />
             </Field>
           ))}

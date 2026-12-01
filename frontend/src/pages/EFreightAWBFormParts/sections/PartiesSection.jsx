@@ -1,5 +1,5 @@
 import { Bell, ChevronDown, Edit2, Trash2, Users } from 'lucide-react';
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui';
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Field } from '@/components/ui';
 import { AwbCard } from '../awbParts';
 import { PartyDetails, PartySearch } from '../parties';
 
@@ -28,17 +28,19 @@ function EditRemoveButtons({ label, onEdit, onRemove }) {
 function PartyColumn({ label, party, onSelect, onRemove, onOpen }) {
   return (
     <div className="tw:min-w-0">
-      <ColumnTitle>{label}</ColumnTitle>
       {party ? (
-        <div className="tw:mb-4 tw:flex tw:items-start tw:justify-between tw:gap-3">
-          <div className="tw:min-w-0 tw:text-xs tw:leading-[1.4] tw:text-foreground"><PartyDetails party={party} /></div>
-          <EditRemoveButtons label={label} onEdit={onOpen} onRemove={onRemove} />
-        </div>
+        <>
+          <ColumnTitle>{label}</ColumnTitle>
+          <div className="tw:mb-4 tw:flex tw:items-start tw:justify-between tw:gap-3">
+            <div className="tw:min-w-0 tw:text-xs tw:leading-[1.4] tw:text-foreground"><PartyDetails party={party} /></div>
+            <EditRemoveButtons label={label} onEdit={onOpen} onRemove={onRemove} />
+          </div>
+        </>
       ) : (
-        <div className="tw:flex tw:items-start tw:gap-4">
+        <Field label={label}>
           <PartySearch placeholder={`Search ${label} by name...`} onSelect={onSelect} />
           <NewLink onClick={onOpen} />
-        </div>
+        </Field>
       )}
     </div>
   );

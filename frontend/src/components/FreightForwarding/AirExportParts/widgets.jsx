@@ -93,15 +93,21 @@ export function Pager({ page, pageCount, onPageChange, summary, className }) {
   );
 }
 
-export function ReportHeader({ title, ready, onShow, onPrint, onExcel }) {
+export function ReportHeader({ title }) {
   return (
     <CardHeader className="tw:flex-wrap tw:border-b tw:border-border tw:py-1.5">
       <CardTitle className="tw:mr-auto tw:text-sm tw:text-foreground">{title}</CardTitle>
-      <div className="tw:flex tw:flex-wrap tw:gap-2">
-        <Button variant="default" onClick={onShow}><Search /> SHOW</Button>
-        <Button disabled={!ready} onClick={onPrint}><Printer /> PRINT</Button>
-        <Button variant="success" disabled={!ready} onClick={onExcel}><FileSpreadsheet /> EXCEL</Button>
-      </div>
     </CardHeader>
+  );
+}
+
+// the Show / Print / Excel buttons of a report, as the last cell of its filter line (lines up with the floating boxes)
+export function ReportButtons({ ready, onShow, onPrint, onExcel }) {
+  return (
+    <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
+      <Button variant="default" onClick={onShow}><Search /> SHOW</Button>
+      <Button disabled={!ready} onClick={onPrint}><Printer /> PRINT</Button>
+      <Button variant="success" disabled={!ready} onClick={onExcel}><FileSpreadsheet /> EXCEL</Button>
+    </div>
   );
 }

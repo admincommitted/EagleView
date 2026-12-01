@@ -12,10 +12,10 @@ export function LinkButton({ className, tone, ...props }) {
   );
 }
 
-/** Red "must fill" line round a box that has no `required` prop of its own (FieldAutocomplete / CustomAutocomplete). */
+/** Red "must fill" line round a box that has no `required` prop of its own (FieldAutocomplete / CustomAutocomplete); the Field inside fills it. */
 export function RequiredBox({ required, className, children }) {
   return (
-    <div data-required={required ? 'true' : undefined} className={cn('tw:flex tw:w-full tw:min-w-0', required && 'tw:[&_input]:border-required-line', className)}>
+    <div data-required={required ? 'true' : undefined} className={cn('tw:flex tw:w-full tw:min-w-0 tw:flex-col', required && 'tw:[&_input]:border-required-line', className)}>
       {children}
     </div>
   );

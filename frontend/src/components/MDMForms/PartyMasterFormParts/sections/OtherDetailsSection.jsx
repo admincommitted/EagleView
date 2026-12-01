@@ -1,8 +1,8 @@
 import { PlusCircle } from 'lucide-react';
-import { Button, DataTable } from '@/components/ui';
-import { PanelCard, RecordTextField } from './formBits';
+import { Button, DataTable, Section, fieldGridClass } from '@/components/ui';
+import { ButtonCell, FormBox, RecordTextField } from './formBits';
 
-// listed row by row: left column, right column
+// in reading order, line by line
 const AD_CODE_FIELDS = [
   { field: 'adCode', label: 'AD Code', placeholder: 'AD CODE', required: true },
   { field: 'forexCode', label: 'Forex Code', placeholder: 'FOREX CODE' },
@@ -37,6 +37,7 @@ const DRAWBACK_COLUMNS = [
   { key: 'bankAddress', header: 'Bank Address' },
 ];
 
+// the boxes of one bank account, its Add button, and the accounts added so far below the box
 function AccountPanel({ title, fields, record, onChange, onAdd, columns, rows, onRemove }) {
   const gridColumns = [
     { key: 'edit', header: 'Edit', cell: () => <span className="tw:text-primary">Edit</span> },
@@ -44,18 +45,20 @@ function AccountPanel({ title, fields, record, onChange, onAdd, columns, rows, o
     ...columns,
   ];
   return (
-    <PanelCard title={title} bodyClassName="tw:gap-2 tw:px-4">
-      <div className="tw:grid tw:grid-cols-1 tw:gap-x-2 tw:gap-y-2 tw:md:grid-cols-2">
-        {fields.map(({ field, label, placeholder, required, optional }) => (
-          <RecordTextField key={field} field={field} label={label} placeholder={placeholder} required={required} record={record} onChange={onChange}
-            labelWidth="120px" inputClassName={optional ? 'tw:bg-success/5 tw:uppercase' : 'tw:uppercase'} />
-        ))}
-        <div className="tw:flex tw:md:pl-[128px]">
-          <Button variant="default" size="sm" onClick={onAdd}><PlusCircle /> Add</Button>
-        </div>
-      </div>
-      <DataTable columns={gridColumns} rows={rows} rowKey={(_, index) => index} emptyText="" containerClassName="tw:rounded-sm tw:border tw:border-border" />
-    </PanelCard>
+    <>
+      <FormBox>
+        <Section title={title} bodyClassName={fieldGridClass()}>
+          {fields.map(({ field, label, placeholder, required, optional }) => (
+            <RecordTextField key={field} field={field} label={label} placeholder={placeholder} required={required} record={record} onChange={onChange}
+              inputClassName={optional ? 'tw:bg-success/5 tw:uppercase' : 'tw:uppercase'} />
+          ))}
+          <ButtonCell>
+            <Button variant="default" size="sm" onClick={onAdd}><PlusCircle /> Add</Button>
+          </ButtonCell>
+        </Section>
+      </FormBox>
+      <DataTable columns={gridColumns} rows={rows} rowKey={(_, index) => index} emptyText="" containerClassName="tw:rounded-lg tw:border tw:border-border" />
+    </>
   );
 }
 

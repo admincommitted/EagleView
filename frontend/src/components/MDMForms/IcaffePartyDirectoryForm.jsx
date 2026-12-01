@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Database, Search, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, Card, DataTable, Input, SelectBox } from '@/components/ui';
+import { Badge, Button, Card, DataTable, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { mastersFormApi } from './masterKit/masterRecordsApi';
 
 const TYPES = [
@@ -139,22 +139,24 @@ export default function IcaffePartyDirectoryForm() {
           <Database className="tw:size-[18px] tw:text-primary" /> iCAFFE Party Directory
         </h3>
         <DirectoryStats stats={stats} />
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <div className="tw:min-w-0 tw:flex-[1_1_260px]">
+        <FieldGrid>
+          <Field label="Search">
             <Input leftIcon={Search} data-allow-text="" placeholder="Name, iCAFFE code, IEC, PAN or GSTIN" value={query} onChange={(event) => setQuery(event.target.value)} />
-          </div>
-          <SelectBox options={TYPES} value={type} onValueChange={setType} placeholder="All types" clearable clearLabel="All types" className="tw:w-full tw:sm:w-[180px]" />
-          {busy && <span className="tw:text-[11px] tw:text-muted-foreground">Searching...</span>}
-        </div>
+          </Field>
+          <Field label="Party Type">
+            <SelectBox options={TYPES} value={type} onValueChange={setType} placeholder="All types" clearable clearLabel="All types" className="tw:w-full" />
+          </Field>
+          {busy && <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2 tw:text-[11px] tw:text-muted-foreground">Searching...</div>}
+        </FieldGrid>
         {message && <div className={cn('tw:text-entry tw:font-semibold', message.startsWith('Not') ? 'tw:text-destructive' : 'tw:text-success')}>{message}</div>}
       </Card>
 
       <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:gap-4 tw:lg:flex-row">
-        <Card className="tw:min-w-0 tw:overflow-hidden tw:p-0 tw:lg:flex-[2_1_480px]">
+        <Card className="tw:min-w-0 tw:overflow-hidden tw:p-0 tw:lg:flex-2 tw:lg:basis-[480px]">
           <DataTable columns={columns} rows={rows} selectedKey={selected?.id} onRowClick={setSelected}
             emptyText={busy ? '' : (query ? 'No match.' : 'Type a name to search.')} containerClassName="tw:h-full" />
         </Card>
-        <Card className="tw:min-w-0 tw:overflow-auto tw:p-4 tw:text-entry tw:lg:flex-[1_1_300px]">
+        <Card className="tw:min-w-0 tw:overflow-auto tw:p-4 tw:text-entry tw:lg:flex-1 tw:lg:basis-[300px]">
           <PartyAddresses party={selected} />
         </Card>
       </div>

@@ -1,5 +1,5 @@
 import { CheckCircle } from 'lucide-react';
-import { Button, DataTable, Field, Input, Modal } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, Input, Modal } from '@/components/ui';
 
 const MAX_RITC_ROWS = 100;
 const DEFAULT_UNIT = 'KGS';
@@ -9,9 +9,11 @@ const pickColumn = { key: 'pick', header: '', align: 'center', width: 40, cell: 
 function CodeSearchModal({ open, title, width, filter, onFilterChange, rows, rowKey, columns, onPick, onClose }) {
   return (
     <Modal open={open} title={title} width={width} onClose={onClose} footer={<Button onClick={onClose}>CANCEL</Button>}>
-      <Field label="Find" labelWidth="40px">
-        <Input data-allow-text="" placeholder="ENTER FILTER" value={filter} onChange={(event) => onFilterChange(event.target.value)} />
-      </Field>
+      <FieldGrid>
+        <Field label="Find">
+          <Input data-allow-text="" placeholder="ENTER FILTER" value={filter} onChange={(event) => onFilterChange(event.target.value)} />
+        </Field>
+      </FieldGrid>
       <DataTable columns={columns} rows={rows} rowKey={rowKey} onRowClick={onPick} containerClassName="tw:max-h-[320px] tw:rounded-sm tw:border tw:border-border" />
     </Modal>
   );

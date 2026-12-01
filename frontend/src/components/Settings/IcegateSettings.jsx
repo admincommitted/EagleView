@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Shield } from 'lucide-react';
-import { Badge, Button, Field, Input, Textarea } from '@/components/ui';
+import { Badge, Button, Field, FieldGrid, Input, Textarea } from '@/components/ui';
 import { replyOf, settingsApi } from './settingsApi';
 import SettingsNotice from './SettingsNotice';
 
@@ -119,32 +119,34 @@ export default function IcegateSettings() {
       </div>
 
       <form onSubmit={handleSave} className="tw:flex tw:flex-col tw:gap-4">
-        <Field label="ICEGATE Login ID" layout="col" note="Your registered ICEGATE user ID">
-          <Input className="tw:font-mono" data-allow-text="" autoComplete="off" value={form.icegate_login_id} placeholder="e.g. CCCPL1998" onChange={setField('icegate_login_id')} />
-        </Field>
+        <FieldGrid>
+          <Field label="ICEGATE Login ID" note="Your registered ICEGATE user ID">
+            <Input className="tw:font-mono" data-allow-text="" autoComplete="off" value={form.icegate_login_id} placeholder="e.g. CCCPL1998" onChange={setField('icegate_login_id')} />
+          </Field>
 
-        <Field
-          label={<>ICEGATE Password {passwordSaved && <Badge variant="success" className="tw:ml-2">✓ Saved</Badge>}</>}
-          layout="col"
-          note={passwordSaved && !form.icegate_password && <span className="tw:text-emerald-600">Password is already saved. Enter new password only if you want to change it.</span>}
-        >
-          <Input
-            type="password"
-            className="tw:font-mono"
-            autoComplete="new-password"
-            value={form.icegate_password}
-            placeholder={passwordSaved ? 'Leave blank to keep existing password' : 'Enter your ICEGATE portal password'}
-            onChange={(event) => { setField('icegate_password')(event); setPasswordSaved(false); }}
-          />
-        </Field>
+          <Field
+            label="ICEGATE Password"
+            note={passwordSaved && !form.icegate_password && <span className="tw:text-emerald-600">Password is already saved. Enter new password only if you want to change it.</span>}
+          >
+            <Input
+              type="password"
+              className="tw:font-mono"
+              autoComplete="new-password"
+              value={form.icegate_password}
+              placeholder={passwordSaved ? 'Leave blank to keep existing password' : 'Enter your ICEGATE portal password'}
+              onChange={(event) => { setField('icegate_password')(event); setPasswordSaved(false); }}
+            />
+            {passwordSaved && <Badge variant="success" className="tw:shrink-0">✓ Saved</Badge>}
+          </Field>
 
-        <Field label="API Key (X-Api-Key Header)" layout="col" note="Provided by ICEGATE after registration. Sent as X-Api-Key header.">
-          <Textarea className="tw:h-20 tw:resize-none tw:font-mono tw:text-[11px]" value={form.icegate_api_key} placeholder="Paste your ICEGATE API Key here..." onChange={setField('icegate_api_key')} />
-        </Field>
+          <Field span={2} label="API Key (X-Api-Key Header)" note="Provided by ICEGATE after registration. Sent as X-Api-Key header.">
+            <Textarea className="tw:h-20 tw:resize-none tw:font-mono tw:text-[11px]" value={form.icegate_api_key} placeholder="Paste your ICEGATE API Key here..." onChange={setField('icegate_api_key')} />
+          </Field>
 
-        <Field label="Base URL" layout="col" note={`Production: ${DEFAULT_BASE_URL}`}>
-          <Input className="tw:font-mono" data-allow-text="" value={form.icegate_base_url} placeholder={DEFAULT_BASE_URL} onChange={setField('icegate_base_url')} />
-        </Field>
+          <Field label="Base URL" note={`Production: ${DEFAULT_BASE_URL}`}>
+            <Input className="tw:font-mono" data-allow-text="" value={form.icegate_base_url} placeholder={DEFAULT_BASE_URL} onChange={setField('icegate_base_url')} />
+          </Field>
+        </FieldGrid>
 
         {message.text && <SettingsNotice tone={message.type}>{message.text}</SettingsNotice>}
 

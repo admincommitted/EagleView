@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
 import {
-  Card, CardHeader, CardTitle, DataTable, Field, SelectBox, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow,
+  Card, CardHeader, CardTitle, DataTable, Field, fieldGridClass, SelectBox, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow,
 } from '@/components/ui';
 import { freightApi } from './freightApi';
 import { exportRowsToExcel } from './awbExcel';
 import { oneDecimal, twoDecimals } from './AirExportParts/airExport';
-import { AirExportPage, ReportHeader } from './AirExportParts/widgets';
+import { AirExportPage, ReportButtons, ReportHeader } from './AirExportParts/widgets';
 import { useReportPickLists } from './AirExportParts/useReportPickLists';
 import {
   commissionOf, CSR_COLUMNS, CSR_EXCEL_COLUMNS, itemValue, owesAirline, printCsr, statementKey, statementsOf, TOTAL_MONEY_KEYS,
@@ -152,17 +152,18 @@ export default function CsrStatement() {
   return (
     <AirExportPage activeTab="">
       <Card>
-        <ReportHeader title="CSR STATEMENT (CARGO SALES REPORT)" ready={Boolean(report)} onShow={() => run()} onPrint={print} onExcel={excel} />
-        <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] tw:gap-x-2.5 tw:gap-y-1.5 tw:px-3 tw:py-2">
-          <Field label="CASS period" layout="col">
+        <ReportHeader title="CSR STATEMENT (CARGO SALES REPORT)" />
+        <div className={cn(fieldGridClass(), 'tw:px-3 tw:pt-1 tw:pb-2')}>
+          <Field label="CASS period">
             <SelectBox value={filters.period} onValueChange={setPeriod} options={periods.map((period) => ({ value: period.period, label: period.label }))} />
           </Field>
-          <Field label="Airline" layout="col">
+          <Field label="Airline">
             <SelectBox value={filters.airline} onValueChange={changeAndRun('airline')} options={[{ value: 'ALL', label: 'All airlines' }, ...airlineOptions]} />
           </Field>
-          <Field label="IATA agent (forwarder)" layout="col">
+          <Field label="IATA agent (forwarder)">
             <SelectBox value={filters.agent} onValueChange={changeAndRun('agent')} options={[{ value: 'ALL', label: 'All agents' }, ...agentOptions]} />
           </Field>
+          <ReportButtons ready={Boolean(report)} onShow={() => run()} onPrint={print} onExcel={excel} />
         </div>
       </Card>
 

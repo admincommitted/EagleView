@@ -1,13 +1,16 @@
 import { ArrowLeft, Copy, History, Pencil, Plus, Printer, Trash2, X } from 'lucide-react';
-import { Button, Field, Input } from '@/components/ui';
+import { Button, Field, FieldGrid, Input } from '@/components/ui';
 import { ActionBar, Badge, Box, Btn, Empty, Grid, Money, PostingTable, fmtDate, inr, statusTone } from '../../ui';
 import { AttachDocs } from '../../extras';
 import { PurchaseInfoBox } from '../../PurchaseDeskParts/sections/PurchaseInfoBox';
 import { useVoucherView } from '../hooks/useVoucherView';
 
-const ReadOnlyRow = ({ label, value }) => (
-  <Field label={label} labelWidth="104px"><Input readOnly value={value || ''} /></Field>
+const ReadOnlyRow = ({ label, value, span, className }) => (
+  <Field label={label} span={span}><Input readOnly className={className} value={value || ''} /></Field>
 );
+
+// the status box shows its text in the colour of the status badge
+const STATUS_TEXT = { ok: 'tw:font-bold tw:text-success', bad: 'tw:font-bold tw:text-destructive', warn: 'tw:font-bold tw:text-warning' };
 
 const TRAIL_TONES = { DELETED: 'bad', MODIFIED: 'warn' };
 
@@ -42,23 +45,19 @@ export function VoucherView({ id, onNew, onSearch, onModify, onCopy, onDeleted }
 
   return (
     <>
-      <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(260px,1fr))] tw:gap-2.5">
-        <Box>
+      <Box>
+        <FieldGrid>
           <ReadOnlyRow label="Voucher No" value={voucher.voucherNumber} />
           <ReadOnlyRow label="Date" value={fmtDate(voucher.date)} />
           <ReadOnlyRow label="Type" value={voucher.typeName} />
-        </Box>
-        <Box>
           <ReadOnlyRow label="Ref / Chq No" value={voucher.refNo} />
           <ReadOnlyRow label="Job No" value={voucher.jobNo} />
           <ReadOnlyRow label="Branch" value={voucher.branchCode} />
-        </Box>
-        <Box>
-          <Field label="Status" labelWidth="104px"><Badge tone={statusTone(voucher.status)}>{voucher.status || 'Pending'}</Badge></Field>
+          <ReadOnlyRow label="Status" value={voucher.status || 'Pending'} className={STATUS_TEXT[statusTone(voucher.status)]} />
           <ReadOnlyRow label="Amount" value={inr(voucher.totalAmount)} />
           <ReadOnlyRow label="Entered by" value={voucher.createdByName} />
-        </Box>
-      </div>
+        </FieldGrid>
+      </Box>
       <PurchaseInfoBox v={voucher} onChanged={view.load} />
       <AttachDocs voucherId={voucher.id} compact />
       <PostingTable title="Accounts Information" lines={voucher.lines || []} />
@@ -71,7 +70,9 @@ export function VoucherView({ id, onNew, onSearch, onModify, onCopy, onDeleted }
           ]} />
       )}
       <Box>
-        <ReadOnlyRow label="Narration" value={voucher.narration} />
+        <FieldGrid>
+          <ReadOnlyRow label="Narration" value={voucher.narration} span={5} />
+        </FieldGrid>
         {voucher.rejectionReason && <div className="tw:mt-1.5 tw:text-entry tw:text-destructive">Returned: {voucher.rejectionReason}</div>}
       </Box>
       <ActionBar note={view.message}>

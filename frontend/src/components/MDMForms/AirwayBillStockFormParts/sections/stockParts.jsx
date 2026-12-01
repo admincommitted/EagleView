@@ -1,23 +1,5 @@
 import { RefreshCw, Save, Trash2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button, Field, Input, Label } from '@/components/ui';
-
-export function StockField({ label, required, className, children }) {
-  return (
-    <Field label={label} required={required} labelWidth="120px" className={className} labelClassName="tw:font-bold tw:uppercase tw:md:justify-end">
-      {children}
-    </Field>
-  );
-}
-
-// the digit boxes of one stock number, in a row that wraps on a phone
-export function NumberRow({ children }) {
-  return <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-wrap tw:items-center tw:gap-1">{children}</div>;
-}
-
-export function InlineLabel({ children, className }) {
-  return <Label className={cn('tw:font-bold tw:uppercase tw:md:ml-3', className)}>{children}</Label>;
-}
+import { Button, Field, FieldGrid, Input } from '@/components/ui';
 
 export function StockPanel({ title, children }) {
   return (
@@ -42,10 +24,10 @@ export function StockButtons({ onSave, onClear, changeStock, enteredBy, enteredD
         <Button variant="default" size="lg" onClick={onClear}><RefreshCw /> Clear</Button>
         <Button variant="destructive" size="lg" title="Voids the selected rows in Query Detail" onClick={() => changeStock('void', 'Void')}>Void</Button>
       </ButtonBar>
-      <div className="tw:mt-1 tw:flex tw:flex-wrap tw:justify-center tw:gap-4">
-        <Field label="Entered By" labelClassName="tw:font-bold tw:uppercase"><Input readOnly className="tw:md:w-[120px]" value={enteredBy} /></Field>
-        <Field label="Entered Date" labelClassName="tw:font-bold tw:uppercase"><Input readOnly className="tw:md:w-[120px]" value={enteredDate} /></Field>
-      </div>
+      <FieldGrid>
+        <Field label="Entered By"><Input readOnly value={enteredBy} /></Field>
+        <Field label="Entered Date"><Input readOnly value={enteredDate} /></Field>
+      </FieldGrid>
     </>
   );
 }

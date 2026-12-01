@@ -98,7 +98,7 @@ export default function UlipSettingsTab() {
             <Button variant="default" size="lg" onClick={save} disabled={loading}><Save /> {loading ? 'Saving...' : 'Save Login'}</Button>
           </div>
         )}>
-        <SettingsFields fields={LOGIN_FIELDS} values={settings} onChange={changeField} className="tw:md:grid-cols-3" />
+        <SettingsFields fields={LOGIN_FIELDS} values={settings} onChange={changeField} />
         {testResult && <StatusBanner tone={testResult.success ? 'success' : 'error'} className="tw:font-normal">{testResult.message}</StatusBanner>}
       </SettingsCard>
 

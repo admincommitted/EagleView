@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Tag } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Badge, Checkbox, Field, Input, SelectBox, StatCard } from '@/components/ui';
+import { Badge, Checkbox, Field, FieldGrid, Input, SelectBox, StatCard } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, isActiveRecord, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -68,32 +68,34 @@ export default function SphMasterForm() {
           <StatCard label="Active" value={activeCount} tone="success" />
           <StatCard label="Inactive" value={records.length - activeCount} tone="danger" />
         </div>
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:md:ml-auto">
-          <Field label="Category" className="tw:md:w-[260px]">
+        <FieldGrid className="tw:flex-1">
+          <Field label="Category">
             <SelectBox options={CATEGORY_FILTERS} value={category} onValueChange={setCategory} />
           </Field>
-          <Badge variant="info">{shown.length} result{shown.length !== 1 ? 's' : ''}</Badge>
-        </div>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Badge variant="info">{shown.length} result{shown.length !== 1 ? 's' : ''}</Badge>
+          </div>
+        </FieldGrid>
       </div>
 
       <MasterPage master={{ ...master, filtered: shown, save: saveSph }} list={LIST} icon={Tag} className="tw:lg:h-auto tw:lg:flex-1"
         formTitle={form.id ? `Editing: ${form.code}` : 'Add new SPH code'} columns={columns} emptyText="No SPH codes found">
-        <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:md:grid-cols-[1fr_2fr_1.5fr_auto]">
-          <Field label="Code" required layout="col" note="3–4 letters, e.g. AVI">
+        <FieldGrid>
+          <Field label="Code" required note="3–4 letters, e.g. AVI">
             <Input required maxLength={4} placeholder="E.G. AVI" data-allow-text="" className="tw:font-mono tw:font-extrabold tw:tracking-[1px] tw:uppercase"
               value={form.code} onChange={(event) => setField('code')(event.target.value.toUpperCase())} />
           </Field>
-          <Field label="Description" required layout="col">
+          <Field label="Description" required>
             <Input required placeholder="E.G. LIVE ANIMALS" data-allow-text="" className="tw:uppercase"
               value={form.description} onChange={(event) => setField('description')(event.target.value.toUpperCase())} />
           </Field>
-          <Field label="Category" layout="col">
+          <Field label="Category">
             <SelectBox options={CATEGORIES} value={form.category} onValueChange={setField('category')} placeholder="SELECT CATEGORY" clearable clearLabel="SELECT CATEGORY" />
           </Field>
-          <Field label="Active (visible in dropdowns)" className="tw:pb-1">
+          <Field label="Active (visible in dropdowns)">
             <Checkbox checked={form.isActive !== false} onCheckedChange={(checked) => setField('isActive')(checked === true)} />
           </Field>
-        </div>
+        </FieldGrid>
       </MasterPage>
     </div>
   );

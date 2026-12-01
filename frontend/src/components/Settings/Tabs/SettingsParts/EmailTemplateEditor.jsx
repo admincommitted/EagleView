@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Clock, Eye, Loader2, Save, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Card, Field, HtmlPreview, Input, Label, Switch, Textarea } from '@/components/ui';
+import { Button, Card, Field, FieldGrid, gridSpan, HtmlPreview, Input, partSpan, Switch, Textarea } from '@/components/ui';
 import { EMAIL_TYPES, fillWithSample, PREVIEW_FOOTER, PREVIEW_HEADER, SUBJECT_VARIABLES } from './emailTemplates';
 
 const NOTIFY_MODES = [
@@ -66,19 +66,18 @@ export function EmailTemplateEditor({ type, config, onChange, onSave, saving }) 
             <div className="tw:text-[11px] tw:text-muted-foreground">{type.desc}</div>
           </div>
         </div>
-        <Label className="tw:cursor-pointer tw:gap-2 tw:font-semibold tw:text-muted-foreground">
-          Enabled
+        <Field label="Enabled">
           <Switch checked={Boolean(config.enabled)} onCheckedChange={(checked) => onChange('enabled', checked)} />
-        </Label>
+        </Field>
       </Card>
 
       <Card className={panelClass}>
-        <Field layout="col" label="Email Subject" labelClassName={captionClass}>
-          <Input data-allow-text="" value={config.subject || ''} onChange={(event) => onChange('subject', event.target.value)} placeholder="Email subject..." />
-        </Field>
-        <p className="tw:m-0 tw:flex tw:flex-wrap tw:items-center tw:gap-1 tw:text-[11px] tw:text-muted-foreground">
-          Variables: {SUBJECT_VARIABLES.map((variable) => <code key={variable} className="tw:rounded-sm tw:bg-secondary tw:px-1 tw:text-[10px]">{variable}</code>)}
-        </p>
+        <FieldGrid>
+          <Field span={2} label="Email Subject"
+            note={<>Variables: {SUBJECT_VARIABLES.map((variable) => <code key={variable} className="tw:mr-1 tw:rounded-sm tw:bg-secondary tw:px-1 tw:text-[10px]">{variable}</code>)}</>}>
+            <Input data-allow-text="" value={config.subject || ''} onChange={(event) => onChange('subject', event.target.value)} placeholder="Email subject..." />
+          </Field>
+        </FieldGrid>
       </Card>
 
       <Card className={panelClass}>
@@ -95,14 +94,14 @@ export function EmailTemplateEditor({ type, config, onChange, onSave, saving }) 
               </Button>
             );
           })}
-          {config.notifyMode === 'scheduled' && (
-            <div className="tw:flex tw:items-center tw:gap-2 tw:rounded-lg tw:border tw:border-warning/40 tw:bg-warning/10 tw:px-3 tw:py-2 tw:text-warning">
-              <Clock className="tw:size-3.5" />
-              <Input type="time" className="tw:w-[120px] tw:font-bold" value={config.notifyTime || '09:00'} onChange={(event) => onChange('notifyTime', event.target.value)} />
-              <span className="tw:text-[11px]">IST</span>
-            </div>
-          )}
         </div>
+        {config.notifyMode === 'scheduled' && (
+          <FieldGrid>
+            <Field label="Send at (IST)">
+              <Input type="time" leftIcon={Clock} className="tw:font-bold" value={config.notifyTime || '09:00'} onChange={(event) => onChange('notifyTime', event.target.value)} />
+            </Field>
+          </FieldGrid>
+        )}
       </Card>
 
       <Card className={panelClass}>
@@ -110,18 +109,18 @@ export function EmailTemplateEditor({ type, config, onChange, onSave, saving }) 
           <span className={captionClass}>Email Body (HTML)</span>
           <Button size="sm" onClick={() => setShowPreview(!showPreview)}><Eye /> {showPreview ? 'Hide' : 'Show'} Preview</Button>
         </div>
-        <div className={cn('tw:grid tw:grid-cols-1 tw:gap-3', showPreview && 'tw:md:grid-cols-2')}>
-          <Field layout="col" label="✏️ HTML Editor" labelClassName={captionClass}>
+        <FieldGrid>
+          <Field label="✏️ HTML Editor" className={showPreview ? partSpan(3) : gridSpan(5)}>
             <Textarea data-allow-text="" rows={14} className="tw:font-mono tw:text-[11px] tw:leading-relaxed tw:normal-case"
               value={config.body || ''} onChange={(event) => onChange('body', event.target.value)} />
           </Field>
           {showPreview && (
-            <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-1">
+            <div className={cn('tw:flex tw:min-w-0 tw:flex-col tw:gap-1 tw:pt-2', partSpan(2))}>
               <span className={captionClass}>📧 Email Preview</span>
               <EmailPreview config={config} />
             </div>
           )}
-        </div>
+        </FieldGrid>
         <div className="tw:mt-1 tw:flex tw:flex-wrap tw:gap-2">
           <Button variant="default" size="lg" onClick={onSave} disabled={saving}>
             {saving ? <Loader2 className="tw:animate-spin" /> : <Save />}{saving ? 'Saving...' : 'Save This Template'}

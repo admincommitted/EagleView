@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Save } from 'lucide-react';
-import { Button, DataTable, DateInput, Input, SelectBox } from '@/components/ui';
-import { Panel, StatusMessage } from './layout';
+import { Button, DataTable, DateInput, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
+import { ActionCell, Panel, StatusMessage } from './layout';
 import { shipmentApi } from './shipmentApi';
 import { OPTIONS, todayIso } from './shipmentForm';
 
@@ -70,10 +70,12 @@ export default function DocListTab({ shipmentId, list, docs, onSaved }) {
         rowClassName={(name) => (docStates[name]?.status === 'Received' ? 'tw:bg-success/10 tw:even:bg-success/10' : '')}
         emptyText="No document in the list"
       />
-      <div className="tw:flex tw:gap-1.5 tw:p-1.5">
-        <Input className="tw:w-full tw:md:w-[260px]" value={extraName} onChange={(event) => setExtraName(event.target.value.toUpperCase())} placeholder="Add another document" />
-        <Button size="sm" variant="ghost" onClick={addExtra}><Plus className="tw:size-3" /> Add</Button>
-      </div>
+      <FieldGrid className="tw:p-1.5">
+        <Field label="Add another document">
+          <Input value={extraName} onChange={(event) => setExtraName(event.target.value.toUpperCase())} />
+        </Field>
+        <ActionCell><Button size="sm" variant="ghost" onClick={addExtra}><Plus className="tw:size-3" /> Add</Button></ActionCell>
+      </FieldGrid>
     </Panel>
   );
 }

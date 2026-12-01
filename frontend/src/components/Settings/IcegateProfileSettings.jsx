@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle, Edit2, Plus, Save, Server, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, Checkbox, Field, Input, Label, SelectBox, Textarea } from '@/components/ui';
+import { Badge, Button, Checkbox, Field, FieldGrid, fieldGridClass, Input, SelectBox, Section, Textarea } from '@/components/ui';
 import { askConfirm } from '@/components/common/askConfirm';
 import { replyOf, settingsApi } from './settingsApi';
 import SettingsNotice from './SettingsNotice';
@@ -28,8 +28,6 @@ const IMAP_LOGIN_FIELDS = [
   { name: 'imapEmail', label: 'Registered Email ID', placeholder: 'e.g. docs@company.com' },
   { name: 'imapAppPassword', label: 'Email App Password', placeholder: '16-digit App Password', type: 'password' },
 ];
-
-const twoColumns = 'tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-2';
 
 // { text, type, time } for the result line next to a Test button
 async function timedTest(request, describe) {
@@ -243,64 +241,51 @@ export default function IcegateProfileSettings() {
         <div className="tw:rounded-lg tw:border tw:border-border tw:bg-(--bg-app) tw:p-4 tw:md:p-5">
           <h3 className="tw:mt-0 tw:mb-4 tw:text-sm tw:text-foreground">{isNew ? 'Create New Profile' : 'Edit Profile'}</h3>
           <form onSubmit={handleSave} className="tw:flex tw:flex-col tw:gap-4">
-            <div className={twoColumns}>
-              <Field label="Profile Name *" layout="col">
+            <FieldGrid>
+              <Field label="Profile Name" required>
                 <Input required data-allow-text="" value={form.profileName} placeholder="e.g. Delhi Branch CHA" onChange={(event) => setField('profileName', event.target.value)} />
               </Field>
-              <Field label="Linked CHA Code (Optional)" layout="col" note="Auto-selects this profile for this CHA">
+              <Field label="Linked CHA Code (Optional)" note="Auto-selects this profile for this CHA">
                 <SelectBox className="tw:w-full" options={chaOptions} value={form.linkedChaCode} clearable clearLabel="-- Select CHA --"
                   placeholder="-- Select CHA --" onValueChange={(code) => setField('linkedChaCode', code)} />
               </Field>
-            </div>
-
-            <div className={twoColumns}>
-              <Field label="ICEGATE Login ID *" layout="col">
+              <Field label="ICEGATE Login ID" required>
                 <Input required data-allow-text="" value={form.loginId} placeholder="e.g. CCCPL1998" onChange={(event) => setField('loginId', event.target.value)} />
               </Field>
-              <Field label="ICEGATE Password *" layout="col">
+              <Field label="ICEGATE Password" required>
                 <Input type="password" required={isNew} value={form.password} placeholder={isNew ? 'Password' : 'Leave blank to keep unchanged'}
                   onChange={(event) => setField('password', event.target.value)} />
               </Field>
-            </div>
-
-            <Field
-              label={`ICEGATE API Key *${savedKeyShown ? ` (saved key ${form.apiKeyHint} - paste a new key to change it)` : ''}`}
-              layout="col"
-              labelClassName="tw:whitespace-normal"
-            >
-              <Textarea required className="tw:h-20 tw:font-mono" value={form.apiKey} placeholder="Paste your API key here..." onChange={(event) => setField('apiKey', event.target.value)} />
-            </Field>
-
-            <div className="tw:flex tw:items-center tw:gap-2">
-              <Checkbox id="icegate-profile-default" checked={Boolean(form.isDefault)} onCheckedChange={(checked) => setField('isDefault', checked === true)} />
-              <Label htmlFor="icegate-profile-default" className="tw:cursor-pointer tw:text-[13px] tw:text-muted-foreground">Set as Default Profile</Label>
-            </div>
+              <Field span={5} label="ICEGATE API Key" required
+                note={savedKeyShown && `Saved key ${form.apiKeyHint} - paste a new key to change it`}>
+                <Textarea required className="tw:h-20 tw:font-mono" value={form.apiKey} placeholder="Paste your API key here..." onChange={(event) => setField('apiKey', event.target.value)} />
+              </Field>
+              <Field label="Set as Default Profile" htmlFor="icegate-profile-default">
+                <Checkbox id="icegate-profile-default" checked={Boolean(form.isDefault)} onCheckedChange={(checked) => setField('isDefault', checked === true)} />
+              </Field>
+            </FieldGrid>
 
             <TestRow label="Test ICEGATE API" busy={testingAuth} onTest={handleTestAuth} result={icegateResult} />
 
-            <h4 className="tw:mt-4 tw:mb-0 tw:border-b tw:border-slate-700 tw:pb-2 tw:text-slate-200">Automatic Document Fetch (Email/IMAP)</h4>
-            <div className={twoColumns}>
+            <Section title="Automatic Document Fetch (Email/IMAP)" className="tw:mt-4" bodyClassName={fieldGridClass()}>
               {IMAP_LOGIN_FIELDS.map((field) => (
-                <Field key={field.name} label={field.label} layout="col">
+                <Field key={field.name} label={field.label}>
                   <Input type={field.type} data-allow-text="" value={form[field.name] ?? ''} placeholder={field.placeholder} onChange={(event) => setField(field.name, event.target.value)} />
                 </Field>
               ))}
-            </div>
-            <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-3">
-              <Field label="IMAP Server" layout="col">
+              <Field label="IMAP Server">
                 <Input data-allow-text="" value={form.imapHost ?? ''} placeholder="e.g. imap.gmail.com" onChange={(event) => setField('imapHost', event.target.value)} />
               </Field>
-              <Field label="IMAP Port" layout="col">
+              <Field label="IMAP Port">
                 <Input type="number" value={form.imapPort ?? ''} onChange={(event) => setField('imapPort', parseInt(event.target.value) || 993)} />
               </Field>
               <Field
                 label="Scan Folder/Label"
-                layout="col"
                 note={<>Tip: Type <b>ALL</b> to scan every label, or use commas for multiple (e.g. <b>INBOX, Customs</b>).</>}
               >
                 <Input data-allow-text="" value={form.imapFolder ?? ''} placeholder="e.g. INBOX or ICEGATE_DOCS" onChange={(event) => setField('imapFolder', event.target.value)} />
               </Field>
-            </div>
+            </Section>
             <TestRow label="Test IMAP Connection" busy={testingImap} onTest={handleTestImap} result={imapResult} />
 
             <div className="tw:mt-2.5 tw:flex tw:flex-wrap tw:gap-3">

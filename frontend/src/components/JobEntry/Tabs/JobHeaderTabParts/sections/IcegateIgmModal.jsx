@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Checkbox, DataTable, Field, Input, Modal } from '@/components/ui';
+import { Button, Checkbox, DataTable, Field, fieldGridClass, Input, Modal } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { jobEntryApi } from '../../../jobEntryApi';
 import { dateColumn } from './igmDisplay';
@@ -136,18 +136,20 @@ export default function IcegateIgmModal({ open, onClose, mode, location, mawb, h
         <Button variant="default" disabled={!selectedRow} onClick={() => onFill(selectedRow)}><Download /> Fill IGM details</Button>
         <Button onClick={onClose}>Close</Button>
       </>}>
-      <form className="tw:flex tw:flex-wrap tw:items-end tw:gap-3 tw:border-b tw:border-border tw:pb-3"
+      <form className={cn(fieldGridClass(), 'tw:border-b tw:border-border tw:pb-3')}
         onSubmit={(event) => { event.preventDefault(); setEnquiry({ portCode: upper(port), master: lettersAndDigits(masterNo), house: upper(houseNo) }); }}>
-        <Field label="Port (custom site)" layout="col">
-          <Input className="tw:w-[100px]" value={port} onChange={(event) => setPort(event.target.value.toUpperCase())} maxLength={6} placeholder={sea ? 'INNSA1' : 'INDEL4'} />
+        <Field label="Port (custom site)">
+          <Input value={port} onChange={(event) => setPort(event.target.value.toUpperCase())} maxLength={6} placeholder={sea ? 'INNSA1' : 'INDEL4'} />
         </Field>
-        <Field label={`${masterName} No`} layout="col">
-          <Input className="tw:w-[170px]" value={masterNo} onChange={(event) => setMasterNo(event.target.value.toUpperCase())} maxLength={20} placeholder="MAWB NO" />
+        <Field label={`${masterName} No`}>
+          <Input value={masterNo} onChange={(event) => setMasterNo(event.target.value.toUpperCase())} maxLength={20} placeholder="MAWB NO" />
         </Field>
-        <Field label={`${houseName} No (optional)`} layout="col">
-          <Input className="tw:w-[170px]" value={houseNo} onChange={(event) => setHouseNo(event.target.value.toUpperCase())} maxLength={20} placeholder="HAWB NO" />
+        <Field label={`${houseName} No (optional)`}>
+          <Input value={houseNo} onChange={(event) => setHouseNo(event.target.value.toUpperCase())} maxLength={20} placeholder="HAWB NO" />
         </Field>
-        <Button type="submit" variant="default" disabled={busy}>{busy ? 'Fetching...' : 'Fetch'}</Button>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button type="submit" variant="default" disabled={busy}>{busy ? 'Fetching...' : 'Fetch'}</Button>
+        </div>
       </form>
 
       {error && <Notice tone="error" role="alert">{error}</Notice>}

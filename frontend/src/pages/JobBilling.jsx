@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Briefcase, CheckCircle, FileText, Globe, Plus, QrCode, RefreshCcw, Save, User } from 'lucide-react';
+import { CheckCircle, FileText, Globe, Plus, QrCode, RefreshCcw, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, DataTable, DateInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Button, Checkbox, DataTable, DateInput, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { accountsApi } from '@/pages/AccountsHubParts/accountsApi';
 import PageHeader from '@/pages/PurchaseParts/PageHeader';
 import Notice from '@/pages/PurchaseParts/Notice';
 import { BillingPage, Panel } from './BillingParts/layout';
 import ModeSwitch from './BillingParts/ModeSwitch';
-import CheckOption from './BillingParts/CheckOption';
 import TotalsPanel from './BillingParts/TotalsPanel';
 import LedgerPicker from './BillingParts/LedgerPicker';
 import { amountColumn, choiceColumn, hsnColumn, ledgerColumn, moneyColumn, removeColumn } from './BillingParts/lineColumns';
@@ -154,35 +153,37 @@ export default function JobBilling() {
         actions={<ModeSwitch options={BILLING_MODES} value={billingMode} onChange={changeBillingMode} />} />
 
       <Panel bodyClassName="tw:gap-4">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-5">
-          <Field layout="col" label={<><User className="tw:size-3.5" /> Bill To (Party)</>}>
+        <FieldGrid>
+          <Field label="Bill To (Party)">
             <LedgerPicker ledgers={[...SAMPLE_PARTIES, ...ledgers]} value={partyId} placeholder="-- Select Customer Ledger --" onChange={setPartyId} />
           </Field>
-          <Field layout="col" label={<><Briefcase className="tw:size-3.5" /> Link to Job</>}>
-            <div className="tw:flex tw:w-full">
-              <SelectBox className="tw:w-[90px] tw:shrink-0 tw:rounded-r-none" options={JOB_TYPES} value={jobType} onValueChange={setJobType} />
-              <Input data-allow-text="" className="tw:rounded-l-none" placeholder="Job No." value={jobId} onChange={(event) => setJobId(event.target.value)} />
-            </div>
+          <Field label="Job Type">
+            <SelectBox className="tw:w-full" options={JOB_TYPES} value={jobType} onValueChange={setJobType} />
           </Field>
-          <Field layout="col" label="Invoice Type (Split Rule)">
+          <Field label="Link to Job No.">
+            <Input data-allow-text="" value={jobId} onChange={(event) => setJobId(event.target.value)} />
+          </Field>
+          <Field label="Invoice Type (Split Rule)">
             <SelectBox options={INVOICE_TYPES} value={invoiceType} onValueChange={setInvoiceType}
               className={cn('tw:w-full', isSplitInvoice && 'tw:border-warning tw:bg-warning/10 tw:text-warning')} />
           </Field>
 
           {isOverseas ? (
             <>
-              <Field layout="col" label="Currency & ROE">
-                <div className="tw:flex tw:w-full">
-                  <SelectBox className="tw:w-[70px] tw:shrink-0 tw:rounded-r-none" options={OVERSEAS_CURRENCIES} value={currency} onValueChange={setCurrency} />
-                  <NumberInput className="tw:rounded-l-none" title="Rate of Exchange" value={roe} onValueChange={changeRoe} />
-                </div>
+              <Field label="Currency">
+                <SelectBox className="tw:w-full" options={OVERSEAS_CURRENCIES} value={currency} onValueChange={setCurrency} />
               </Field>
-              <CheckOption className="tw:self-center tw:lg:mt-4" checked={lutEnabled} onCheckedChange={setLutEnabled} label="Apply LUT (0% GST)" />
+              <Field label="ROE (Rate of Exchange)">
+                <NumberInput value={roe} onValueChange={changeRoe} />
+              </Field>
+              <Field label="Apply LUT (0% GST)">
+                <Checkbox checked={lutEnabled} onCheckedChange={(checked) => setLutEnabled(checked === true)} />
+              </Field>
             </>
           ) : (
-            <Field layout="col" label="Invoice Date"><DateInput value={date} onValueChange={setDate} /></Field>
+            <Field label="Invoice Date"><DateInput value={date} onValueChange={setDate} /></Field>
           )}
-        </div>
+        </FieldGrid>
 
         <Notice tone={isOverseas ? 'success' : 'info'} icon={isOverseas ? Globe : undefined}>
           <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center tw:md:justify-between">

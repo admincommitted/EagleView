@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { CheckSquare } from 'lucide-react';
-import { Button, Checkbox, ComboInput, DataTable, Field, Input, Label, Modal, SelectBox } from '@/components/ui';
+import { Button, Checkbox, ComboInput, DataTable, Field, fieldGridClass, Input, Label, Modal, SelectBox } from '@/components/ui';
+import { cn } from '@/lib/utils';
 import { jobEntryApi } from '../../../jobEntryApi';
 import EsanchitDocsPanel from '../../../EsanchitDocsPanel';
 
@@ -112,37 +113,36 @@ function AntiDumpingModal({ ctx }) {
     });
   };
 
-  const control = (field) => {
+  // the box first, so the Field label floats on it; the currency Field also holds the small exchange-rate box
+  const controls = (field) => {
     const value = tempAddData[field.name] || '';
     if (field.kind === 'uqc') {
-      return (
-        <ComboInput name="uqc" options={masters?.uqcs || []} getValue={(uqc) => uqc.uqcCode} getLabel={(uqc) => uqc.description}
-          value={value} onValueChange={setField('uqc')} />
-      );
+      return [
+        <ComboInput key="uqc" name="uqc" options={masters?.uqcs || []} getValue={(uqc) => uqc.uqcCode} getLabel={(uqc) => uqc.description}
+          value={value} onValueChange={setField('uqc')} />,
+      ];
     }
     if (field.kind === 'currency') {
-      return (
-        <>
-          <ComboInput name="currency" required className="tw:w-[70px] tw:flex-none" options={masters?.currencies || []}
-            getValue={(currency) => currency.currencyCode} getLabel={(currency) => currency.currencyName} value={value} onValueChange={setField('currency')} />
-          <Input name="currencyRate" required className="tw:w-[70px]" value={tempAddData.currencyRate || ''} onChange={(event) => setField('currencyRate')(event.target.value)} />
-        </>
-      );
+      return [
+        <ComboInput key="currency" name="currency" required options={masters?.currencies || []}
+          getValue={(currency) => currency.currencyCode} getLabel={(currency) => currency.currencyName} value={value} onValueChange={setField('currency')} />,
+        <Input key="currencyRate" name="currencyRate" required className="tw:w-[70px] tw:flex-none" value={tempAddData.currencyRate || ''} onChange={(event) => setField('currencyRate')(event.target.value)} />,
+      ];
     }
-    return <Input name={field.name} required={field.required} value={value} onChange={(event) => setField(field.name)(event.target.value)} />;
+    return [<Input key={field.name} name={field.name} required={field.required} value={value} onChange={(event) => setField(field.name)(event.target.value)} />];
   };
 
   return (
     <Modal open={showAntiDumpingModal} title="Antidumping Custom Duty" width={820} closeOnOutside={false}
       onClose={() => setShowAntiDumpingModal(false)} onOk={saveAntiDumpingModal}>
       <AntiDumpingMasterLookup ritc={selectedItem?.ritc} origin={origin} onUse={useMasterRow} />
-      <div className="tw:grid tw:grid-cols-1 tw:gap-x-6 tw:gap-y-3 tw:md:grid-cols-2 tw:rounded-sm tw:border tw:border-border tw:p-3">
-        <Field label="Antidumping Type" labelWidth="130px" className="tw:md:col-span-2 tw:md:w-1/2">
+      <div className={cn(fieldGridClass(), 'tw:rounded-sm tw:border tw:border-border tw:p-3')}>
+        <Field label="Antidumping Type">
           <SelectBox name="type" placeholder="Select" options={ANTIDUMPING_TYPES} value={tempAddData.type || ''} onValueChange={setField('type')} />
         </Field>
-        {ADD_FIELDS.map((field, index) => (
-          <Field key={field.name} label={field.label} required={field.required} labelWidth={index % 2 === 0 ? '130px' : '120px'}>
-            {control(field)}
+        {ADD_FIELDS.map((field) => (
+          <Field key={field.name} label={field.label} required={field.required}>
+            {controls(field)}
             {field.withDifference && (
               <div className="tw:flex tw:items-center tw:gap-1">
                 <Checkbox id="add-difference" checked={tempAddData.difference !== false}

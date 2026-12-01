@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
 import {
-  Badge, Button, Field, Input, Section, SelectBox, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Badge, Button, Field, FieldGrid, fieldGridClass, Input, Section, SelectBox, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui';
 import { askDelete } from './switchRow';
 import { MasterPage } from './masterKit/MasterPage';
@@ -20,14 +20,14 @@ const EMPTY_CITY = {
 };
 
 const STATE_FIELDS = [
-  { key: 'stateName', label: 'State Name', className: 'tw:md:flex-[2_1_200px]' },
-  { key: 'stateCode', label: 'State Code', className: 'tw:md:flex-[1_1_100px]' },
-  { key: 'taxCode', label: 'Tax Code', className: 'tw:md:flex-[1_1_100px]' },
+  { key: 'stateName', label: 'State Name' },
+  { key: 'stateCode', label: 'State Code' },
+  { key: 'taxCode', label: 'Tax Code' },
 ];
 const CITY_FIELDS = [
-  { key: 'cityName', label: 'City Name', required: true, className: 'tw:md:flex-[1.5_1_120px]' },
-  { key: 'airportName', label: 'Full Airport Name', className: 'tw:md:flex-[2_1_150px]' },
-  { key: 'iataCode', label: 'IATA Code', maxLength: 3, className: 'tw:md:flex-[1_1_60px]' },
+  { key: 'cityName', label: 'City Name', required: true },
+  { key: 'airportName', label: 'Full Airport Name' },
+  { key: 'iataCode', label: 'IATA Code', maxLength: 3 },
 ];
 const GRID_HEADERS = ['Action', 'State Name', 'Tax Code', 'City Name', 'Full Airport Name', 'IATA Code'];
 
@@ -205,16 +205,16 @@ export default function CountryMasterForm() {
           </div>
         )}
 
-        <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-end">
-          <Field label="Country Code" required layout="col" className="tw:md:w-[150px]">
+        <FieldGrid>
+          <Field label="Country Code" required>
             <Input required placeholder="E.G. IN" maxLength={2} className="tw:uppercase" data-allow-text="" value={countryForm.code}
               onChange={(event) => setCountryForm({ ...countryForm, code: event.target.value.toUpperCase() })} />
           </Field>
-          <Field label="Country Name" required layout="col" className="tw:flex-1">
+          <Field label="Country Name" required>
             <Input required placeholder="ENTER FULL COUNTRY NAME" className="tw:uppercase" data-allow-text="" value={countryForm.name}
               onChange={(event) => setCountryForm({ ...countryForm, name: event.target.value.toUpperCase() })} />
           </Field>
-        </div>
+        </FieldGrid>
 
         {selectedCountry && (
           <Section
@@ -225,30 +225,30 @@ export default function CountryMasterForm() {
             )}
             bodyClassName="tw:gap-4"
           >
-            <Section title="1. State Registration" className="tw:rounded-md tw:border tw:border-border tw:bg-background tw:p-3">
-              <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:flex-wrap tw:md:items-end">
-                {STATE_FIELDS.map((field) => (
-                  <Field key={field.key} label={field.label} required layout="col" className={field.className}>
-                    <Input required placeholder={`${field.label.toUpperCase()} *`} data-allow-text="" value={stateForm[field.key] || ''}
-                      onChange={(event) => setStateField(field.key)(event.target.value.toUpperCase())} />
-                  </Field>
-                ))}
+            <Section title="1. State Registration" className="tw:rounded-md tw:border tw:border-border tw:bg-background tw:p-3" bodyClassName={fieldGridClass()}>
+              {STATE_FIELDS.map((field) => (
+                <Field key={field.key} label={field.label} required>
+                  <Input required placeholder={`${field.label.toUpperCase()} *`} data-allow-text="" value={stateForm[field.key] || ''}
+                    onChange={(event) => setStateField(field.key)(event.target.value.toUpperCase())} />
+                </Field>
+              ))}
+              <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
                 <Button variant="secondary" onClick={saveState}>{stateForm.id ? 'Update State' : '+ Add State'}</Button>
               </div>
             </Section>
 
-            <Section title="2. Location Registration" className="tw:rounded-md tw:border tw:border-border tw:bg-background tw:p-3">
-              <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:flex-wrap tw:md:items-end">
-                <Field label="Select State" required layout="col" className="tw:md:flex-[1.5_1_120px]">
-                  <SelectBox required placeholder="-- SELECT STATE --" value={cityForm.stateId} onValueChange={setCityField('stateId')}
-                    options={(selectedCountry.states || []).map((state) => ({ value: String(state.id), label: state.stateName }))} />
+            <Section title="2. Location Registration" className="tw:rounded-md tw:border tw:border-border tw:bg-background tw:p-3" bodyClassName={fieldGridClass()}>
+              <Field label="Select State" required>
+                <SelectBox required placeholder="-- SELECT STATE --" value={cityForm.stateId} onValueChange={setCityField('stateId')}
+                  options={(selectedCountry.states || []).map((state) => ({ value: String(state.id), label: state.stateName }))} />
+              </Field>
+              {CITY_FIELDS.map((field) => (
+                <Field key={field.key} label={field.label} required={field.required}>
+                  <Input required={field.required} placeholder={field.label.toUpperCase()} maxLength={field.maxLength} data-allow-text="" value={cityForm[field.key] || ''}
+                    onChange={(event) => setCityField(field.key)(event.target.value.toUpperCase())} />
                 </Field>
-                {CITY_FIELDS.map((field) => (
-                  <Field key={field.key} label={field.label} required={field.required} layout="col" className={field.className}>
-                    <Input required={field.required} placeholder={field.label.toUpperCase()} maxLength={field.maxLength} data-allow-text="" value={cityForm[field.key] || ''}
-                      onChange={(event) => setCityField(field.key)(event.target.value.toUpperCase())} />
-                  </Field>
-                ))}
+              ))}
+              <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
                 <Button onClick={saveCity}>{cityForm.id ? 'Update Location' : '+ Add Location'}</Button>
               </div>
             </Section>

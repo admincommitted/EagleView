@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router-dom';
 import { BookUser, Download, Printer, RefreshCw } from 'lucide-react';
-import { Field, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui';
+import { Field, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow, fieldGridClass } from '@/components/ui';
 import { ActionBar, Box, Btn, Empty, LedgerPicker, Money, fmtDate, inr } from '../../ui';
 import VoucherDrawer from '../../VoucherDrawer';
 import { CheckLabel } from '../../VoucherDeskParts/sections/CheckLabel';
 import { Stat, StatStrip } from '../../OtherDeskParts/sections/StatStrip';
-import { SearchInput, ToolbarDivider } from '../../OtherDeskParts/sections/ToolbarBits';
+import { SearchInput } from '../../OtherDeskParts/sections/ToolbarBits';
 import { useLedgerReport } from '../hooks/useLedgerReport';
 import { PeriodPicker } from './PeriodPicker';
 
@@ -108,28 +108,30 @@ export function LedgerReport() {
   const { data, busy, params } = ledger;
   return (
     <div className="tw:flex tw:flex-col tw:gap-2.5">
-      <Box title="Ledger" right={<span className="tw:text-[10.5px] tw:font-semibold tw:text-muted-foreground tw:normal-case">Statement of one account with running balance</span>}>
-        <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2.5 tw:sm:grid-cols-3 tw:lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-          <Field label="Account Name" required layout="col" className="tw:sm:col-span-3 tw:lg:col-span-1">
-            <LedgerPicker id="ledrep" list={ledger.ledgers} value={params.ledgerId} onChange={ledger.pickLedger} mandatory />
-          </Field>
-          <PeriodPicker from={params.from} to={params.to} onChange={ledger.setPeriod} />
+      <Box title="Ledger" right={<span className="tw:text-[10.5px] tw:font-semibold tw:text-muted-foreground tw:normal-case">Statement of one account with running balance</span>}
+        bodyClassName={fieldGridClass()}>
+        <Field label="Account Name" required>
+          <LedgerPicker id="ledrep" list={ledger.ledgers} value={params.ledgerId} onChange={ledger.pickLedger} mandatory />
+        </Field>
+        <PeriodPicker from={params.from} to={params.to} onChange={ledger.setPeriod} />
+        <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
+          <Btn kind="primary" onClick={() => ledger.run()} disabled={busy}><RefreshCw size={13} /> {busy ? 'Loading' : 'Show'}</Btn>
+          <Btn kind="save" onClick={ledger.exportCsv} disabled={!data}><Download size={13} /> Excel</Btn>
+          <Btn kind="plain" onClick={() => window.print()} disabled={!data}><Printer size={13} /> Print</Btn>
         </div>
       </Box>
-      <ActionBar note={ledger.error}>
-        <Btn kind="primary" onClick={() => ledger.run()} disabled={busy}><RefreshCw size={13} /> {busy ? 'Loading' : 'Show'}</Btn>
-        <Btn kind="save" onClick={ledger.exportCsv} disabled={!data}><Download size={13} /> Excel</Btn>
-        <Btn kind="plain" onClick={() => window.print()} disabled={!data}><Printer size={13} /> Print</Btn>
-        {data && (
-          <>
-            <ToolbarDivider />
-            <SearchInput className="tw:sm:w-[200px]" value={ledger.query} onChange={ledger.setQuery} placeholder="Voucher, party, ref, job" />
-            <CheckLabel checked={ledger.monthly} onChange={ledger.setMonthly}>Month totals</CheckLabel>
-            <CheckLabel checked={ledger.showNarration} onChange={ledger.setShowNarration}>Narration</CheckLabel>
-            <Btn kind="ghost" onClick={() => navigate('/accounts-hub?item=ledgers&ledger=' + data.ledger.id)}><BookUser size={12} /> Account master</Btn>
-          </>
-        )}
-      </ActionBar>
+      {(data || ledger.error) && (
+        <ActionBar note={ledger.error}>
+          {data && (
+            <>
+              <SearchInput className="tw:sm:w-[200px]" value={ledger.query} onChange={ledger.setQuery} placeholder="Voucher, party, ref, job" />
+              <CheckLabel checked={ledger.monthly} onChange={ledger.setMonthly}>Month totals</CheckLabel>
+              <CheckLabel checked={ledger.showNarration} onChange={ledger.setShowNarration}>Narration</CheckLabel>
+              <Btn kind="ghost" onClick={() => navigate('/accounts-hub?item=ledgers&ledger=' + data.ledger.id)}><BookUser size={12} /> Account master</Btn>
+            </>
+          )}
+        </ActionBar>
+      )}
       {!data && !busy && <Empty title="Choose an account to see its ledger">Type the name in Account Name; the statement opens for the period chosen.</Empty>}
       {data && (
         <>

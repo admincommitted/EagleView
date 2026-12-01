@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { AlertTriangle, Info, Plane, RotateCcw, Save, Settings2, Ship, Truck } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, DataTable, Input, SelectBox } from '@/components/ui';
+import { Badge, Button, DataTable, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import askConfirm from '@/components/common/askConfirm';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import { settingsApi } from '../settingsApi';
@@ -186,14 +186,14 @@ export default function SequenceConfigTab() {
   return (
     <div className="tw:flex tw:min-h-[500px] tw:flex-col tw:gap-4 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-4 tw:md:p-6">
       <SettingsHeading icon={Settings2} title="Branch-Wise Sequence Config"
-        description="Job number = prefix + next number. The next number moves on by one with every new job."
-        actions={(
-          <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:rounded-lg tw:border tw:border-border tw:bg-page tw:px-4 tw:py-2">
-            <span className="tw:text-entry tw:font-bold tw:text-muted-foreground">SELECT BRANCH</span>
-            <SelectBox className="tw:w-full tw:font-bold tw:sm:w-auto" value={selectedBranch} onValueChange={changeBranch}
-              options={branches.map((branch) => ({ value: branch.branchCode, label: `${branch.branchCode} - ${branch.branchName}` }))} />
-          </div>
-        )} />
+        description="Job number = prefix + next number. The next number moves on by one with every new job." />
+
+      <FieldGrid>
+        <Field label="Select branch">
+          <SelectBox className="tw:w-full tw:font-bold" value={selectedBranch} onValueChange={changeBranch}
+            options={branches.map((branch) => ({ value: branch.branchCode, label: `${branch.branchCode} - ${branch.branchName}` }))} />
+        </Field>
+      </FieldGrid>
 
       <StatusBanner tone="neutral" icon={Info} className="tw:font-normal">
         Prefix tokens: <b>{'{BR}'}</b> branch ({selectedBranch || '-'}), <b>{'{FY}'}</b> financial year ({fyCode || '-'}), <b>{'{YY}'}</b> year ({yearDigits}).

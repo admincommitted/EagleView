@@ -2,9 +2,9 @@
 // The volumetric weight is worked out by weightCalc.js, the same as the rate lines.
 import { useEffect, useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { Button, DataTable, Field, Input, Modal, SelectBox } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, Input, Modal, SelectBox } from '@/components/ui';
 import { volWtFromDims, cbmFromDims, divisorOf, chargeableOf } from '../awb/weightCalc';
-import { FormError, GRID_BOX } from './_ModalFrame';
+import { BUTTON_CELL, FormError, GRID_BOX } from './_ModalFrame';
 
 const toNumber = (value) => { const number = parseFloat(value); return isNaN(number) ? 0 : number; };
 const toRow = (dimension, index) => ({
@@ -68,18 +68,20 @@ const DimensionModal = ({ isOpen, onClose, onSave, initialDims, densityGroup }) 
       <div className="tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1 tw:text-[11px] tw:font-bold tw:text-head tw:normal-case">
         Volumetric weight = L x W x H x pieces / {divisor} (cm, ratio {densityGroup && /^1:/.test(densityGroup) ? densityGroup : '1:6'}); inches are converted to cm. Chargeable weight is rounded up to the next 0.5 kg.
       </div>
-      <div className="tw:grid tw:grid-cols-2 tw:items-end tw:gap-2 tw:sm:grid-cols-[repeat(5,1fr)_auto]">
+      <FieldGrid>
         {SIZE_FIELDS.map((field) => (
-          <Field key={field.key} label={field.label} layout="col">
+          <Field key={field.key} label={field.label}>
             <Input type="number" min={field.min} value={entry[field.key]} onKeyDown={addOnEnter}
               onChange={(event) => setEntry((current) => ({ ...current, [field.key]: event.target.value }))} />
           </Field>
         ))}
-        <Field label="Unit" layout="col">
+        <Field label="Unit">
           <SelectBox className="tw:w-full" value={unit} onValueChange={setUnit} options={UNITS} />
         </Field>
-        <Button variant="default" onClick={handleAdd}><Plus /> Add</Button>
-      </div>
+        <div className={BUTTON_CELL}>
+          <Button variant="default" onClick={handleAdd}><Plus /> Add</Button>
+        </div>
+      </FieldGrid>
       <FormError>{error}</FormError>
       <DataTable columns={columns} rows={dims} emptyText="No dimension line yet" containerClassName={GRID_BOX} />
       <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-4 tw:rounded-sm tw:border tw:border-border tw:bg-background tw:p-2 tw:text-entry">

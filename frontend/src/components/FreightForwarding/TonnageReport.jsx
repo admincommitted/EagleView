@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
+import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
 import {
-  Button, Card, DataTable, DateInput, Field, SelectBox, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow,
+  Button, Card, DataTable, DateInput, Field, fieldGridClass, gridSpan, SelectBox, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader,
+  TableRow,
 } from '@/components/ui';
 import { freightApi } from './freightApi';
 import { exportRowsToExcel } from './awbExcel';
 import { oneDecimal } from './AirExportParts/airExport';
-import { AirExportPage, ReportHeader } from './AirExportParts/widgets';
+import { AirExportPage, ReportButtons, ReportHeader } from './AirExportParts/widgets';
 import { useReportPickLists } from './AirExportParts/useReportPickLists';
 import {
   AWB_TYPE_OPTIONS, DATE_BASIS_OPTIONS, detailExcelColumns, docsLabel, groupLabel, GROUPS, initialFilters, printTonnage, quickRanges,
@@ -150,20 +152,21 @@ export default function TonnageReport({ embedded = false }) {
   return (
     <AirExportPage activeTab="" showTabs={!embedded} className={embedded ? 'tw:py-0' : undefined}>
       <Card>
-        <ReportHeader title="TONNAGE REPORT - AIR EXPORT" ready={Boolean(report)} onShow={() => run()} onPrint={print} onExcel={excel} />
-        <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(140px,100%),1fr))] tw:items-end tw:gap-x-2.5 tw:gap-y-1.5 tw:px-3 tw:py-2">
-          <Field label="From" layout="col"><DateInput value={filters.from} onValueChange={setFilter('from')} /></Field>
-          <Field label="To" layout="col"><DateInput value={filters.to} onValueChange={setFilter('to')} /></Field>
-          <Field label="Date is" layout="col"><SelectBox value={filters.dateBasis} onValueChange={setFilter('dateBasis')} options={DATE_BASIS_OPTIONS} /></Field>
-          <Field label="Group by" layout="col"><SelectBox value={filters.groupBy} onValueChange={(groupBy) => changeAndRun({ groupBy })} options={GROUPS} /></Field>
-          <Field label="Airline" layout="col">
+        <ReportHeader title="TONNAGE REPORT - AIR EXPORT" />
+        <div className={cn(fieldGridClass(), 'tw:px-3 tw:pt-1 tw:pb-2')}>
+          <Field label="From"><DateInput value={filters.from} onValueChange={setFilter('from')} /></Field>
+          <Field label="To"><DateInput value={filters.to} onValueChange={setFilter('to')} /></Field>
+          <Field label="Date is"><SelectBox value={filters.dateBasis} onValueChange={setFilter('dateBasis')} options={DATE_BASIS_OPTIONS} /></Field>
+          <Field label="Group by"><SelectBox value={filters.groupBy} onValueChange={(groupBy) => changeAndRun({ groupBy })} options={GROUPS} /></Field>
+          <Field label="Airline">
             <SelectBox value={filters.airline} onValueChange={setFilter('airline')} placeholder="All airlines" clearable clearLabel="All airlines" options={airlineOptions} />
           </Field>
-          <Field label="IATA agent" layout="col">
+          <Field label="IATA agent">
             <SelectBox value={filters.agent} onValueChange={setFilter('agent')} placeholder="All agents" clearable clearLabel="All agents" options={agentOptions} />
           </Field>
-          <Field label="AWB type" layout="col"><SelectBox value={filters.type} onValueChange={setFilter('type')} options={AWB_TYPE_OPTIONS} /></Field>
-          <div className="tw:col-span-full tw:flex tw:flex-wrap tw:gap-1.5 tw:sm:col-span-2">
+          <Field label="AWB type"><SelectBox value={filters.type} onValueChange={setFilter('type')} options={AWB_TYPE_OPTIONS} /></Field>
+          <ReportButtons ready={Boolean(report)} onShow={() => run()} onPrint={print} onExcel={excel} />
+          <div className={cn('tw:flex tw:flex-wrap tw:gap-1.5 tw:pt-1', gridSpan(5))}>
             {quickRanges().map((range) => (
               <Button key={range.label} size="sm" variant="secondary" className="tw:rounded-full" onClick={() => changeAndRun({ from: toYmd(range.from), to: toYmd(range.to) })}>
                 {range.label}

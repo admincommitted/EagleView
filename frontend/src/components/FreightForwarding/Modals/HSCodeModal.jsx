@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Plus, X } from 'lucide-react';
-import { Button, DataTable, Field, Input, Section } from '@/components/ui';
-import ModalFrame, { FormError, GRID_BOX } from './_ModalFrame';
+import { Button, DataTable, Field, FieldGrid, Input, Section } from '@/components/ui';
+import ModalFrame, { BUTTON_CELL, FormError, GRID_BOX } from './_ModalFrame';
 
 /** HS / harmonised code picker: onSelect(code) gets the code chosen for the selected rate line. */
 const HSCodeModal = ({ isOpen, onClose, onSelect }) => {
@@ -42,13 +42,15 @@ const HSCodeModal = ({ isOpen, onClose, onSelect }) => {
 
   return (
     <ModalFrame title="HS / Harmonised Code" width={450} onClose={onClose}>
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:sm:flex-row tw:sm:items-center">
-        <Field label="Enter HS Code" className="tw:flex-1">
+      <FieldGrid>
+        <Field label="Enter HS Code">
           <Input autoFocus maxLength={10} placeholder="e.g. 84713000" value={inputCode} onKeyDown={handleKeyDown}
             onChange={(event) => { setInputCode(event.target.value.replace(/\D/g, '')); setError(''); }} />
         </Field>
-        <Button variant="default" onClick={handleAdd}><Plus /> Add</Button>
-      </div>
+        <div className={BUTTON_CELL}>
+          <Button variant="default" onClick={handleAdd}><Plus /> Add</Button>
+        </div>
+      </FieldGrid>
       <FormError>{error}</FormError>
       <Section title="HS Codes Added">
         <DataTable columns={columns} rows={codeList} rowKey={(code) => code} emptyText="No codes added yet. Enter a code above and click + Add." containerClassName={GRID_BOX} />

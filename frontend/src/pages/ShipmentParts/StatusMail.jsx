@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Mail, X } from 'lucide-react';
-import { Button, HtmlPreview, Input, Textarea } from '@/components/ui';
+import { Button, Field, FieldGrid, HtmlPreview, Input, Textarea } from '@/components/ui';
 import { toDisplayDate } from '@/lib/dates';
-import { FormGrid, GridField, Panel, StatusMessage } from './layout';
+import { Panel, StatusMessage } from './layout';
 import { shipmentApi } from './shipmentApi';
 
 // the status mail to the customer: the server fills To / Subject and draws the status table
@@ -42,16 +42,16 @@ export default function StatusMail({ shipmentId, docketNo, onClose }) {
         <span className="tw:text-muted-foreground">{message ? message.text : 'Loading'}</span>
       ) : (
         <>
-          <FormGrid columns={6}>
-            <GridField label="To" required span={3}>
+          <FieldGrid>
+            <Field label="To" required span={2}>
               <Input value={mail.to} required={!mail.to} onChange={setPart('to')} placeholder="from the party master e-mail; comma between two" />
-            </GridField>
-            <GridField label="CC" span={3}><Input value={mail.cc} onChange={setPart('cc')} /></GridField>
-            <GridField label="Subject" span={6}><Input value={mail.subject} onChange={setPart('subject')} /></GridField>
-            <GridField label="Message (on top of the status table)" span={6}>
+            </Field>
+            <Field label="CC" span={2}><Input value={mail.cc} onChange={setPart('cc')} /></Field>
+            <Field label="Subject" span={5}><Input value={mail.subject} onChange={setPart('subject')} /></Field>
+            <Field label="Message (on top of the status table)" span={5}>
               <Textarea className="tw:h-[50px]" value={mail.message} onChange={setPart('message')} />
-            </GridField>
-          </FormGrid>
+            </Field>
+          </FieldGrid>
           <HtmlPreview title="Status mail preview" html={mail.html} className="tw:h-[260px] tw:border tw:border-primary/25" />
           <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
             <Button variant="success" onClick={send} disabled={busy}><Mail /> {busy ? 'Sending' : 'Send Mail'}</Button>

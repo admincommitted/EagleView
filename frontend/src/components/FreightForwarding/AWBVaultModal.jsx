@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { FolderOpen, Trash2, X, Zap } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, DataTable, Field, FileButton, Modal, SelectBox } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { Badge, Button, DataTable, Field, FieldGrid, FileButton, Modal, SelectBox, gridSpan } from '@/components/ui';
 import { askConfirm } from '../common/askConfirm';
 import { freightApi } from './freightApi';
 import ExtractedPreview from './AWBVaultModalParts/ExtractedPreview';
@@ -139,9 +140,9 @@ export default function AWBVaultModal({ awbId, awbType, tempAwbId, awbNumber, on
           </div>
         )}
 
-        <div className="tw:flex tw:flex-col tw:gap-4 tw:rounded-lg tw:border tw:border-border tw:bg-card tw:p-4 tw:md:flex-row">
-          <Field label="Select Document Type" layout="col" className="tw:flex-1">
-            <SelectBox value={docType} onValueChange={setDocType} options={DOCUMENT_TYPES} />
+        <FieldGrid className="tw:rounded-lg tw:border tw:border-border tw:bg-card tw:p-4">
+          <Field label="Select Document Type">
+            <SelectBox className="tw:w-full" value={docType} onValueChange={setDocType} options={DOCUMENT_TYPES} />
           </Field>
           <FileButton
             accept={ACCEPTED_FILES}
@@ -149,12 +150,12 @@ export default function AWBVaultModal({ awbId, awbType, tempAwbId, awbNumber, on
             onFiles={upload}
             disabled={uploading}
             size="block"
-            className="tw:flex-[2] tw:flex-col tw:items-center tw:justify-center tw:gap-1 tw:border-2 tw:border-dashed tw:border-muted-foreground/50 tw:bg-page tw:text-center"
+            className={cn(gridSpan(5), 'tw:flex-col tw:items-center tw:justify-center tw:gap-1 tw:border-2 tw:border-dashed tw:border-muted-foreground/50 tw:bg-page tw:text-center')}
           >
             <span className="tw:text-sm tw:font-bold tw:text-foreground">{uploading ? 'Uploading...' : 'Click to Browse & Upload Files'}</span>
             <span className="tw:text-[11px] tw:text-muted-foreground">Uploading as: {docType} · PDF, pictures, Word, Excel, CSV, text, e-mail · up to 15 MB, 10 files</span>
           </FileButton>
-        </div>
+        </FieldGrid>
 
         <DataTable
           columns={documentColumns({ extractingId, onExtract: extract, onDelete: remove })}

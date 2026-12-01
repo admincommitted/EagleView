@@ -4,18 +4,18 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Field, Input } from '@/components/ui';
+import { Button, Field, FieldGrid, Input, gridSpan } from '@/components/ui';
 import { getParties } from '../../../utils/partiesCache';
 import { freightApi } from '../freightApi';
 import ModalFrame from './_ModalFrame';
 
 const EMPTY_AGENT = { id: null, name: '', marketingPerson1: '', panNumber: '', street: '', address2: '', city: '', state: '', country: 'IN', zip: '', email: '', mobile: '', phone: '', gstin: '' };
 const AGENT_FIELDS = [
-  { key: 'name', label: 'Name', required: true, wide: true },
+  { key: 'name', label: 'Name', required: true },
   { key: 'marketingPerson1', label: 'Marketing Person' },
   { key: 'panNumber', label: 'PAN Number', maxLength: 10 },
-  { key: 'street', label: 'Address Line 1', required: true, wide: true },
-  { key: 'address2', label: 'Address Line 2', wide: true },
+  { key: 'street', label: 'Address Line 1', required: true },
+  { key: 'address2', label: 'Address Line 2' },
   { key: 'city', label: 'City', required: true },
   { key: 'state', label: 'State' },
   { key: 'country', label: 'Country (2 letters)', required: true, maxLength: 2 },
@@ -143,17 +143,17 @@ export default function AgentMasterWindow({ isOpen, onClose, kind, setParties })
             {shown.length === 0 && <div className="tw:p-2 tw:text-[11px] tw:text-muted-foreground">No {label.toLowerCase()} in Party Master yet</div>}
           </div>
         </div>
-        <div className="tw:grid tw:flex-1 tw:grid-cols-1 tw:content-start tw:gap-2 tw:sm:grid-cols-2">
+        <FieldGrid className="tw:min-w-0 tw:flex-1 tw:content-start">
           {AGENT_FIELDS.map((field) => (
-            <Field key={field.key} label={field.label} required={field.required} layout="col" className={cn(field.wide && 'tw:sm:col-span-2')}>
+            <Field key={field.key} label={field.label} required={field.required}>
               <Input value={agent[field.key]} maxLength={field.maxLength} onChange={(event) => setField(field.key, event.target.value)} />
             </Field>
           ))}
-          <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2 tw:sm:col-span-2">
+          <div className={cn(gridSpan(5), 'tw:flex tw:flex-wrap tw:justify-end tw:gap-2 tw:pt-2')}>
             <Button variant="default" disabled={busy} onClick={save}>{busy ? 'Saving...' : (agent.id ? 'Update' : 'Save')}</Button>
             <Button variant="success" onClick={useOnAwb}>Use on this AWB</Button>
           </div>
-        </div>
+        </FieldGrid>
       </div>
     </ModalFrame>
   );

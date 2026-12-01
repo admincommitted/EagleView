@@ -1,6 +1,6 @@
 import { Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Field, Input } from '@/components/ui';
+import { Field, FieldGrid, Input } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -47,20 +47,20 @@ export default function TransporterMasterForm() {
 
   return (
     <MasterPage master={master} list={LIST} icon={Truck} formTitle={`${form.id ? 'Edit' : 'Add'} Transporter (e-Way Bill)`} columns={columns}>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-[2fr_1fr_1fr]">
-        <Field label="Transporter Name" layout="col">
+      <FieldGrid>
+        <Field label="Transporter Name">
           <Input placeholder="Full registered name" data-allow-text="" value={form.transporterName}
             onChange={(event) => setField('transporterName')(event.target.value)} />
         </Field>
-        <Field label="GSTIN" layout="col">
+        <Field label="GSTIN">
           <Input placeholder="15-digit GSTIN" maxLength={15} data-allow-text="" value={form.gstin}
             onChange={(event) => setField('gstin')(event.target.value)} />
         </Field>
-        <Field label="Vehicle Type" layout="col">
+        <Field label="Vehicle Type">
           <Input placeholder="Trailer, LCV, etc." data-allow-text="" value={form.vehicleType || ''}
             onChange={(event) => setField('vehicleType')(event.target.value)} />
         </Field>
-      </div>
+      </FieldGrid>
     </MasterPage>
   );
 }

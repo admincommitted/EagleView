@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Checkbox, Input, Label } from '@/components/ui';
+import { Badge, Button, Checkbox, Field, Input, Label } from '@/components/ui';
 import { asList } from '../../../../../utils/asList';
 import { getParties } from '../../../../../utils/partiesCache';
 import { exportEntryApi } from '../../../exportEntryApi';
@@ -175,8 +175,12 @@ function MailBox({ reportName, mail, onChange, onSend, onClose }) {
         <b className="tw:text-entry">Send "{reportName}" by mail</b>
         <Button variant="ghost" size="icon-sm" title="Close" onClick={onClose}><X className="tw:size-[13px]" /></Button>
       </div>
-      <Input data-allow-text="" placeholder="To (comma for more)" value={mail.to} onChange={(event) => onChange({ to: event.target.value })} />
-      <Input data-allow-text="" placeholder="Subject" value={mail.subject} onChange={(event) => onChange({ subject: event.target.value })} />
+      <Field label="To (comma for more)">
+        <Input data-allow-text="" value={mail.to} onChange={(event) => onChange({ to: event.target.value })} />
+      </Field>
+      <Field label="Subject">
+        <Input data-allow-text="" value={mail.subject} onChange={(event) => onChange({ subject: event.target.value })} />
+      </Field>
       <Button variant="default" disabled={mail.sending} onClick={onSend}><Send /> {mail.sending ? 'Sending...' : 'Send'}</Button>
     </div>
   );

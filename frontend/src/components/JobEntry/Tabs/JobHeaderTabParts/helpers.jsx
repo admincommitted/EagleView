@@ -65,3 +65,6 @@ export function RichPortSelect({ ports, jobData, setJobData, id }) {
     </>
   );
 }
+
+// starts with a ComboInput, so its Field label can float inside the code box
+RichPortSelect.floatsLabel = true;

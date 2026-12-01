@@ -68,3 +68,6 @@ export default function FWBTextArea({ maxLines = 3, maxCharsPerLine = 65, totalM
     </div>
   );
 }
+
+// a Textarea in a wrapper div: inside a Field its label floats like on a plain Textarea (top of the box, styles/tailwind.css)
+FWBTextArea.floatsLabel = true;

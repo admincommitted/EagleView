@@ -1,5 +1,6 @@
 import { ListChecks, Plus, Wand2 } from 'lucide-react';
-import { Field, Input, NumberInput } from '@/components/ui';
+import { Field, FieldGrid, Input, NumberInput, gridSpan } from '@/components/ui';
+import { cn } from '@/lib/utils';
 import { Badge, Box, Btn, Grid, LedgerPicker, Money, fmtDate, inr } from '../../ui';
 import { ExcelButtons } from '../../extras';
 import { num } from '../amounts';
@@ -36,26 +37,26 @@ function DueBills({ form }) {
 export function CashEntryStrip({ form, cfg }) {
   const { entry, setEntryField, look, pay } = form;
   const ledgerField = (key, label, placeholder, id) => (
-    <Field label={label} layout="col" className="tw:sm:col-span-2">
+    <Field label={label}>
       <LedgerPicker id={id} list={look.all} value={entry[key]} onChange={setEntryField(key)} placeholder={placeholder} />
     </Field>
   );
   return (
     <Box>
-      <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] tw:items-end tw:gap-2.5">
-        <Field label="Docket / Job No" layout="col"><Input data-allow-text value={entry.jobNo} onChange={(event) => setEntryField('jobNo')(event.target.value)} placeholder="Optional" /></Field>
+      <FieldGrid>
+        <Field label="Docket / Job No"><Input data-allow-text value={entry.jobNo} onChange={(event) => setEntryField('jobNo')(event.target.value)} placeholder="Optional" /></Field>
         {ledgerField('tdsLedger', 'TDS Account', pay ? 'TDS payable' : 'TDS receivable', 'tds')}
-        <Field label="TDS Amt" layout="col"><NumberInput align="right" value={entry.tdsAmt} onValueChange={setEntryField('tdsAmt')} /></Field>
+        <Field label="TDS Amt"><NumberInput align="right" value={entry.tdsAmt} onValueChange={setEntryField('tdsAmt')} /></Field>
         {ledgerField('chgLedger', 'Bank Chg. A/c', 'Bank charges', 'chg')}
-        <Field label="Bank Charge" layout="col"><NumberInput align="right" value={entry.chgAmt} onValueChange={setEntryField('chgAmt')} /></Field>
-        <Field label="Bank Name (drawee)" layout="col"><Input data-allow-text value={form.header.drawee} onChange={(event) => form.setHeaderField('drawee')(event.target.value)} /></Field>
-        <Field label="Remarks" layout="col" className="tw:sm:col-span-2"><Input data-allow-text value={entry.remarks} onChange={(event) => setEntryField('remarks')(event.target.value)} /></Field>
-        <div className="tw:flex tw:min-w-0 tw:flex-wrap tw:justify-end tw:gap-2 tw:md:col-span-3">
+        <Field label="Bank Charge"><NumberInput align="right" value={entry.chgAmt} onValueChange={setEntryField('chgAmt')} /></Field>
+        <Field label="Bank Name (drawee)"><Input data-allow-text value={form.header.drawee} onChange={(event) => form.setHeaderField('drawee')(event.target.value)} /></Field>
+        <Field label="Remarks" span={2}><Input data-allow-text value={entry.remarks} onChange={(event) => setEntryField('remarks')(event.target.value)} /></Field>
+        <div className={cn('tw:flex tw:min-w-0 tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2', gridSpan(2))}>
           <ExcelButtons onFile={form.readXl} onSample={form.downloadSample} />
           {!cfg.onAccount && <Btn kind="primary" onClick={form.fetchBills}><ListChecks size={13} /> Fetch Due Bills</Btn>}
           <Btn kind="primary" onClick={form.add}><Plus size={13} /> {form.editAt >= 0 ? 'Update' : 'Add'}</Btn>
         </div>
-      </div>
+      </FieldGrid>
       {form.bills && <DueBills form={form} />}
     </Box>
   );

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Badge, Button, Checkbox, Field, NumberInput, Section, SelectBox } from '@/components/ui';
+import { Badge, Button, Checkbox, Field, NumberInput, Section, SelectBox, fieldGridClass } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -158,21 +158,19 @@ export default function IataAgentMasterForm() {
     <MasterPage master={{ ...master, filtered: rows, editRecord: editAgent, clearForm: clearAgent, save: saveAgent }} list={LIST} icon={Building2}
       formTitle="IATA Agent & Branches" columns={columns} actions={switchButton} emptyText="No IATA agents found.">
       <div className="tw:flex tw:flex-col tw:gap-4">
-        <Section title="IATA Details">
-          <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:md:grid-cols-2">
-            {AGENT_FIELDS.map((field) => (
-              <CasedTextField key={field.key} field={field} value={form[field.key]} onValueChange={setField(field.key)} />
-            ))}
-            <Field label="Commission %" labelWidth="110px">
-              <NumberInput decimals={2} placeholder="E.G. 5.00" value={form.commission} onValueChange={setField('commission')} />
-            </Field>
-            <Field label="Comm. Type" labelWidth="110px">
-              <SelectBox options={COMMISSION_TYPES} value={form.commissionType || 'PERCENT'} onValueChange={setField('commissionType')} />
-            </Field>
-            <Field label="Set as default IATA agent" labelClassName="tw:font-bold">
-              <Checkbox checked={Boolean(form.isDefault)} onCheckedChange={(checked) => setField('isDefault')(checked === true)} />
-            </Field>
-          </div>
+        <Section title="IATA Details" bodyClassName={fieldGridClass()}>
+          {AGENT_FIELDS.map((field) => (
+            <CasedTextField key={field.key} field={field} value={form[field.key]} onValueChange={setField(field.key)} />
+          ))}
+          <Field label="Commission %">
+            <NumberInput decimals={2} placeholder="E.G. 5.00" value={form.commission} onValueChange={setField('commission')} />
+          </Field>
+          <Field label="Comm. Type">
+            <SelectBox options={COMMISSION_TYPES} value={form.commissionType || 'PERCENT'} onValueChange={setField('commissionType')} />
+          </Field>
+          <Field label="Set as default IATA agent">
+            <Checkbox checked={Boolean(form.isDefault)} onCheckedChange={(checked) => setField('isDefault')(checked === true)} />
+          </Field>
         </Section>
 
         <BranchSection branch={branch} setBranchField={setBranchField} editIndex={editBranchIndex} branches={form.branches || []}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AlertCircle, FileText, FileUp, Search, Send } from 'lucide-react';
-import { Badge, Button, Checkbox, DataTable, Field, FileButton, Input, NumberInput, SelectBox, Textarea } from '@/components/ui';
+import { Badge, Button, Checkbox, DataTable, Field, FieldGrid, FileButton, Input, NumberInput, SelectBox, Textarea } from '@/components/ui';
 import useExpenseRequest from './FreightOpsParts/useExpenseRequest';
 
 const CURRENCIES = ['INR', 'USD'];
@@ -62,11 +62,11 @@ export default function JobExpenseRequest() {
         <div className="tw:min-w-0 tw:lg:flex-[1.5]">
           <Card title="New Payment Requisition" icon={FileText}>
             <form onSubmit={handleSubmit} className="tw:flex tw:flex-col tw:gap-5 tw:p-5">
-              <div className="tw:grid tw:grid-cols-1 tw:gap-5 tw:md:grid-cols-2">
-                <Field layout="col" label="Link to Job / Shipment No *" note="Cost will be allocated to this job's P&L">
+              <FieldGrid>
+                <Field label="Link to Job / Shipment No *" note="Cost will be allocated to this job's P&L">
                   <Input data-allow-text leftIcon={Search} className="tw:bg-primary/5" placeholder="Search Job No. or AWB..." value={requestData.jobNo} onChange={(event) => setField('jobNo')(event.target.value)} />
                 </Field>
-                <Field layout="col" label="Vendor / Payee Name *">
+                <Field label="Vendor / Payee Name *">
                   <SelectBox
                     clearable
                     clearLabel={payees.length ? '-- Select Vendor --' : '-- No creditor ledgers yet --'}
@@ -76,10 +76,7 @@ export default function JobExpenseRequest() {
                     options={ledgerOptions(payees)}
                   />
                 </Field>
-              </div>
-
-              <div className="tw:grid tw:grid-cols-1 tw:gap-5 tw:md:grid-cols-3">
-                <Field layout="col" label="Expense Head">
+                <Field label="Expense Head">
                   <SelectBox
                     clearable
                     clearLabel={heads.length ? '-- Select Charge --' : '-- No expense ledgers yet --'}
@@ -89,40 +86,26 @@ export default function JobExpenseRequest() {
                     options={ledgerOptions(heads)}
                   />
                 </Field>
-                <Field layout="col" label="Amount *">
-                  <div className="tw:flex tw:min-w-0 tw:flex-1">
-                    <SelectBox className="tw:w-20 tw:shrink-0 tw:rounded-r-none tw:bg-page" value={requestData.currency} onValueChange={setField('currency')} options={CURRENCIES} />
-                    <NumberInput className="tw:rounded-l-none tw:font-bold" placeholder="0.00" value={requestData.amount} onValueChange={setField('amount')} />
-                  </div>
+                <Field label="Currency">
+                  <SelectBox value={requestData.currency} onValueChange={setField('currency')} options={CURRENCIES} />
                 </Field>
-                <Field layout="col" label="Urgency">
+                <Field label="Amount *">
+                  <NumberInput className="tw:font-bold" placeholder="0.00" value={requestData.amount} onValueChange={setField('amount')} />
+                </Field>
+                <Field label="Urgency">
                   <SelectBox value={requestData.urgency} onValueChange={setField('urgency')} options={URGENCIES} />
                 </Field>
-              </div>
-
-              <div className="tw:flex tw:items-start tw:gap-2.5 tw:rounded-md tw:border tw:border-dashed tw:border-success/60 tw:bg-success/10 tw:p-3">
-                <AlertCircle className="tw:mt-0.5 tw:size-[18px] tw:shrink-0 tw:text-success" />
-                <div>
-                  <label className="tw:m-0 tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:text-[13px] tw:font-semibold tw:text-success">
-                    <Checkbox checked={requestData.reimbursable} onCheckedChange={(checked) => setField('reimbursable')(checked === true)} />
-                    Bill this to Customer (Reimbursable)
-                  </label>
-                  <p className="tw:mt-1 tw:mb-0 tw:text-[11px] tw:text-success">
-                    If checked, system will warn Accounts to include this amount in the final Job Invoice to the client.
-                  </p>
-                </div>
-              </div>
-
-              <Field layout="col" label="Upload Vendor Bill / Receipt">
-                <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-2.5">
+                <Field label="Bill this to Customer (Reimbursable)" note="If checked, system will warn Accounts to include this amount in the final Job Invoice to the client.">
+                  <Checkbox checked={requestData.reimbursable} onCheckedChange={(checked) => setField('reimbursable')(checked === true)} />
+                </Field>
+                <Field label="Upload Vendor Bill / Receipt">
+                  <Input data-allow-text readOnly tabIndex={-1} value={file?.name || ''} />
                   <FileButton variant="secondary" onFiles={(files) => setFile(files[0] || null)}><FileUp /> Choose File</FileButton>
-                  {file && <span className="tw:truncate tw:text-entry tw:text-primary">{file.name}</span>}
-                </div>
-              </Field>
-
-              <Field layout="col" label="Remarks / Narration">
-                <Textarea rows={3} placeholder="Why is this payment needed?" value={requestData.narration} onChange={(event) => setField('narration')(event.target.value)} />
-              </Field>
+                </Field>
+                <Field label="Remarks / Narration" span={5}>
+                  <Textarea rows={3} placeholder="Why is this payment needed?" value={requestData.narration} onChange={(event) => setField('narration')(event.target.value)} />
+                </Field>
+              </FieldGrid>
 
               <Button type="submit" variant="default" size="lg" disabled={busy} className="tw:w-full">
                 <Send /> Submit to Accounts for Approval

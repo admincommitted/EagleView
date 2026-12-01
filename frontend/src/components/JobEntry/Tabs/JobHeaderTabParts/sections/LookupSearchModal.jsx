@@ -19,7 +19,7 @@ function LookupSearchModal({ open, onClose, filter, onFilterChange, placeholder 
     <Modal open={open} title="Search" width={500} onClose={onClose}
       footer={<Button variant="destructive" onClick={onClose}><X /> Cancel</Button>}>
       <p className="tw:m-0 tw:text-entry tw:text-muted-foreground">Search by code or description</p>
-      <Field label="Filter" labelWidth="55px">
+      <Field label="Filter">
         <Input name="enterFilter" placeholder={placeholder} autoFocus value={filter} onChange={(event) => onFilterChange(event.target.value)} onKeyDown={pickOnEnter} />
       </Field>
       <DataTable columns={columns} rows={rows} rowKey="code" onRowClick={onPick} rowTitle="Click to select" emptyText={emptyText}

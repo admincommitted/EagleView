@@ -153,3 +153,6 @@ export default function CustomAutocomplete({
     />
   );
 }
+
+// it renders a ComboInput at its root: inside a Field its label floats like the other boxes
+CustomAutocomplete.floatsLabel = true;

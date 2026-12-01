@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Field, Input, Modal, Section, Textarea } from '@/components/ui';
+import { Button, Field, Input, Modal, Section, Textarea, fieldGridClass, gridSpan } from '@/components/ui';
 import { freightApi } from '../freightApi';
 
 const COUNTRY_CODES = {
@@ -29,13 +29,13 @@ const EMPTY_FORM = { name: '', accountNumber: '', streetAddress: '', country: ''
 
 const SECTIONS = [
   {
-    title: 'Name Details', gridClassName: 'tw:sm:grid-cols-[2fr_1fr]',
+    title: 'Name Details',
     fields: [{ name: 'name', label: 'Name', required: true, maxLength: 35 }, { name: 'accountNumber', label: 'Account Number', maxLength: 15 }],
   },
   {
-    title: 'Address Details', gridClassName: 'tw:sm:grid-cols-[1fr_1.5fr_1.5fr]',
+    title: 'Address Details',
     fields: [
-      { name: 'streetAddress', label: 'Street Address', required: true, maxLength: 70, lines: 2, className: 'tw:sm:col-span-3' },
+      { name: 'streetAddress', label: 'Street Address', required: true, maxLength: 70, lines: 2, span: 5 },
       { name: 'country', label: 'Country', required: true, maxLength: 2, placeholder: 'e.g. IN' },
       { name: 'city', label: 'City', required: true, maxLength: 17 },
       { name: 'state', label: 'State', maxLength: 9 },
@@ -44,7 +44,7 @@ const SECTIONS = [
     note: 'Note: State & Zip are mandatory for local Customs in several regions.',
   },
   {
-    title: 'Contact Details', gridClassName: 'tw:sm:grid-cols-3',
+    title: 'Contact Details',
     fields: [
       { name: 'phoneNumber', label: 'Phone Number', maxLength: 25 },
       { name: 'faxNumber', label: 'Fax Number', maxLength: 25 },
@@ -166,19 +166,17 @@ const AddPartyModal = ({ isOpen, onClose, title, onSaved, prefillData }) => {
   return (
     <Modal open={isOpen} onClose={onClose} title={title} width={600} closeOnOutside={false} footer={footer}>
       {SECTIONS.map((section) => (
-        <Section key={section.title} title={section.title}>
-          <div className={cn('tw:grid tw:grid-cols-1 tw:items-end tw:gap-3', section.gridClassName)}>
-            {section.fields.map((field) => (
-              <Field key={field.name} label={field.label} required={field.required} layout="col" className={field.className}>
-                {field.lines
-                  ? <Textarea name={field.name} value={form[field.name]} onChange={handleChange} maxLength={field.maxLength} rows={field.lines} className="tw:resize-none" />
-                  : <Input name={field.name} type={field.type} value={form[field.name]} onChange={handleChange} maxLength={field.maxLength} placeholder={field.placeholder} />}
-              </Field>
-            ))}
-            {section.note && (
-              <div className="tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5 tw:text-[10px] tw:text-head tw:italic tw:normal-case tw:sm:col-span-2">{section.note}</div>
-            )}
-          </div>
+        <Section key={section.title} title={section.title} bodyClassName={fieldGridClass()}>
+          {section.fields.map((field) => (
+            <Field key={field.name} label={field.label} required={field.required} span={field.span}>
+              {field.lines
+                ? <Textarea name={field.name} value={form[field.name]} onChange={handleChange} maxLength={field.maxLength} rows={field.lines} className="tw:resize-none" />
+                : <Input name={field.name} type={field.type} value={form[field.name]} onChange={handleChange} maxLength={field.maxLength} placeholder={field.placeholder} />}
+            </Field>
+          ))}
+          {section.note && (
+            <div className={cn(gridSpan(5), 'tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5 tw:text-[10px] tw:text-head tw:italic tw:normal-case')}>{section.note}</div>
+          )}
         </Section>
       ))}
     </Modal>

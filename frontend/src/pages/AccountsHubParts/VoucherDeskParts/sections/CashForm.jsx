@@ -1,4 +1,4 @@
-import { Field, Input } from '@/components/ui';
+import { Field, FieldGrid, Input } from '@/components/ui';
 import { BalanceStrip, Box, Grid, Money, PostingTable, inr } from '../../ui';
 import { num } from '../amounts';
 import { useCashForm } from '../hooks/useCashForm';
@@ -29,18 +29,18 @@ function CashEntriesGrid({ form, cfg }) {
 
 function CashTotals({ form }) {
   const readOnlyTotal = (label, value, className) => (
-    <Field label={label} layout="col"><Input readOnly className={className} value={value} /></Field>
+    <Field label={label}><Input readOnly className={className} value={value} /></Field>
   );
   return (
     <Box>
-      <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2.5 tw:sm:grid-cols-3 tw:lg:grid-cols-[minmax(0,3fr)_repeat(3,minmax(120px,1fr))]">
-        <Field label="Narration" layout="col" className="tw:sm:col-span-3 tw:lg:col-span-1">
+      <FieldGrid>
+        <Field label="Narration" span={2}>
           <Input data-allow-text value={form.header.narration} onChange={(event) => form.setHeaderField('narration')(event.target.value)} placeholder="Leave blank to write it from the accounts and cheque" />
         </Field>
         {readOnlyTotal('Book Total', inr(form.bookTotal), 'tw:text-right tw:font-extrabold')}
         {readOnlyTotal('Total TDS', inr(form.totalTds), 'tw:text-right')}
         {readOnlyTotal('Accounts', form.entries.length, 'tw:text-right')}
-      </div>
+      </FieldGrid>
     </Box>
   );
 }

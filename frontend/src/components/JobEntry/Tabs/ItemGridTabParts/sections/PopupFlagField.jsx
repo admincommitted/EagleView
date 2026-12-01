@@ -13,7 +13,7 @@ export function OpenPopupButton({ onClick, title = 'Open the details window' }) 
  * A flag box of the item form. It is uncontrolled on purpose: SAVE / MODIFY read it from the form by its name and
  * the popups write 'Y' straight into it. Typing Y opens the popup.
  */
-export default function PopupFlagField({ label, note, name, defaultValue, onOpen, required, labelWidth, className }) {
+export default function PopupFlagField({ label, note, name, defaultValue, onOpen, required, className }) {
   const openOnY = (event) => {
     if (event.target.value.toUpperCase() === 'Y') onOpen();
   };
@@ -21,11 +21,10 @@ export default function PopupFlagField({ label, note, name, defaultValue, onOpen
     <Field
       label={note ? <>{label} <span className="tw:text-muted-foreground">{note}</span></> : label}
       required={required}
-      labelWidth={labelWidth}
       className={className}
     >
       <Input name={name} defaultValue={defaultValue} required={required} data-allow-text=""
-        className="tw:w-10 tw:flex-none tw:px-0 tw:text-center" onChange={onOpen ? openOnY : undefined} />
+        onChange={onOpen ? openOnY : undefined} />
       {onOpen && <OpenPopupButton onClick={onOpen} />}
     </Field>
   );

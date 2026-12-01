@@ -1,3 +1,5 @@
+import { gridSpan } from '@/components/ui';
+
 export const BLANK_VENDOR = { vendorName: '', gstNumber: '', contactEmail: '', phone: '', address: '' };
 
 export const VENDOR_FIELDS = [
@@ -5,7 +7,7 @@ export const VENDOR_FIELDS = [
   { name: 'gstNumber', label: 'GST Number', maxLength: 15, placeholder: '15 characters', clean: (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '') },
   { name: 'contactEmail', label: 'Email Address', kind: 'email', maxLength: 120, controlClassName: 'tw:normal-case' },
   { name: 'phone', label: 'Phone Number', maxLength: 30 },
-  { name: 'address', label: 'Address', kind: 'textarea', maxLength: 400, rows: 3 },
+  { name: 'address', label: 'Address', kind: 'textarea', maxLength: 400, rows: 3, className: gridSpan(4) },
 ];
 
 export const vendorForm = (vendor) => Object.fromEntries(Object.keys(BLANK_VENDOR).map((key) => [key, vendor[key] || '']));

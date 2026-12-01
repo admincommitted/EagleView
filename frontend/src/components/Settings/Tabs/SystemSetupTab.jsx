@@ -12,13 +12,12 @@ import { SettingsHeading } from './SettingsParts/SettingsCard';
 import { SettingsFields } from './SettingsParts/SettingsFields';
 
 const upper = (text) => text.toUpperCase();
-const wide = 'tw:sm:col-span-2';
 
 const PROFILE_FIELDS = [
-  { name: 'companyName', label: 'Company name', required: true, className: wide },
-  { name: 'legalName', label: 'Legal name (as in GST / IEC)', className: wide },
-  { name: 'address1', label: 'Address line 1', className: wide },
-  { name: 'address2', label: 'Address line 2', className: wide },
+  { name: 'companyName', label: 'Company name', required: true },
+  { name: 'legalName', label: 'Legal name (as in GST / IEC)' },
+  { name: 'address1', label: 'Address line 1' },
+  { name: 'address2', label: 'Address line 2' },
   { name: 'city', label: 'City' },
   { name: 'state', label: 'State', clean: upper },
   { name: 'pincode', label: 'PIN code', maxLength: 6 },
@@ -29,11 +28,11 @@ const PROFILE_FIELDS = [
   { name: 'cin', label: 'CIN', maxLength: 21, clean: upper },
   { name: 'phone', label: 'Phone' },
   { name: 'email', label: 'Email' },
-  { name: 'website', label: 'Website', className: wide },
+  { name: 'website', label: 'Website' },
   { name: 'defaultCurrency', label: 'Default currency', maxLength: 3, clean: upper },
   { name: 'timezone', label: 'Time zone', kind: 'select', options: ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'America/New_York', 'UTC'] },
   { name: 'dateFormat', label: 'Date format', kind: 'select', options: ['DD/MM/YYYY', 'DD-MM-YYYY', 'DD-MMM-YYYY', 'YYYY-MM-DD'] },
-].map((field) => ({ maxLength: 255, labelClassName: 'tw:text-[11px] tw:font-bold tw:uppercase tw:text-muted-foreground', ...field }));
+].map((field) => ({ maxLength: 255, ...field }));
 
 // A select shows its first choice until the company picks one.
 const withSelectDefaults = (form) => Object.fromEntries(PROFILE_FIELDS.map((field) => [field.name, form[field.name] || (field.options ? field.options[0] : '')]));
@@ -84,8 +83,7 @@ function CompanyProfileCard() {
   return (
     <div className="tw:flex tw:flex-col tw:gap-4">
       <SettingsHeading icon={Building2} title="Company Profile" description="Your company details, used on reports and documents." />
-      <SettingsFields fields={PROFILE_FIELDS} values={withSelectDefaults(form)} onChange={changeField}
-        className="tw:sm:grid-cols-2 tw:lg:grid-cols-4 tw:xl:grid-cols-6" />
+      <SettingsFields fields={PROFILE_FIELDS} values={withSelectDefaults(form)} onChange={changeField} />
       <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2.5">
         <span className="tw:text-entry tw:text-muted-foreground">{dirty ? 'Changes not saved' : 'Saved'}</span>
         <Button size="lg" onClick={() => setForm(base)} disabled={!dirty || saving}><RotateCcw /> RESET</Button>

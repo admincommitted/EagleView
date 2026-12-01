@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Edit2, Globe, Map as MapIcon, MapPin, Save, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Card, DataTable, Field, Input, Section, SelectBox } from '@/components/ui';
+import { Badge, Button, Card, DataTable, Field, FieldGrid, Input, Section, SelectBox, fieldGridClass } from '@/components/ui';
 import { mastersFormApi } from './masterKit/masterRecordsApi';
 import { RowIconButton } from './masterFormExtras';
 
@@ -10,27 +10,29 @@ const EMPTY_STATE = { id: '', stateName: '', stateCode: '', taxCode: '' };
 const EMPTY_CITY = { id: '', cityName: '', unlocCode: '' };
 
 const STATE_FIELDS = [
-  { key: 'stateName', label: 'State Name', required: true, placeholder: 'e.g. MAHARASHTRA', className: 'tw:md:flex-[2]' },
-  { key: 'stateCode', label: 'State Code', required: true, placeholder: 'e.g. MH', className: 'tw:md:flex-1' },
-  { key: 'taxCode', label: 'Tax Code', required: true, placeholder: 'e.g. 27', className: 'tw:md:flex-1' },
+  { key: 'stateName', label: 'State Name', required: true, placeholder: 'e.g. MAHARASHTRA' },
+  { key: 'stateCode', label: 'State Code', required: true, placeholder: 'e.g. MH' },
+  { key: 'taxCode', label: 'Tax Code', required: true, placeholder: 'e.g. 27' },
 ];
 const CITY_FIELDS = [
-  { key: 'cityName', label: 'City Name', required: true, placeholder: 'e.g. MUMBAI', className: 'tw:md:flex-[2]' },
-  { key: 'unlocCode', label: 'UNLOC Code', placeholder: 'e.g. IN BOM', className: 'tw:md:flex-1' },
+  { key: 'cityName', label: 'City Name', required: true, placeholder: 'e.g. MUMBAI' },
+  { key: 'unlocCode', label: 'UNLOC Code', placeholder: 'e.g. IN BOM' },
 ];
 
 function EntryRow({ fields, values, onChange, editing, onSave, onCancel }) {
   return (
-    <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-end">
+    <FieldGrid>
       {fields.map((field) => (
-        <Field key={field.key} label={field.label} required={field.required} layout="col" className={field.className}>
+        <Field key={field.key} label={field.label} required={field.required}>
           <Input required={field.required} placeholder={field.placeholder} data-allow-text="" value={values[field.key] || ''}
             onChange={(event) => onChange(field.key, event.target.value.toUpperCase())} />
         </Field>
       ))}
-      <Button onClick={onSave}><Save /> {editing ? 'Update' : 'Add'}</Button>
-      {editing && <Button variant="secondary" onClick={onCancel}>Cancel</Button>}
-    </div>
+      <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+        <Button onClick={onSave}><Save /> {editing ? 'Update' : 'Add'}</Button>
+        {editing && <Button variant="secondary" onClick={onCancel}>Cancel</Button>}
+      </div>
+    </FieldGrid>
   );
 }
 
@@ -162,11 +164,12 @@ export default function LocationMasterForm() {
       </h2>
 
       <Card className="tw:gap-0 tw:p-4">
-        <Section title="1. Select Country">
-          <SelectBox className="tw:w-full tw:md:w-[300px]" placeholder="-- SELECT COUNTRY --" value={selectedCountryId}
-            options={locations.map((country) => ({ value: String(country.id), label: `${country.name} (${country.code})` }))}
-            onValueChange={(value) => { setSelectedCountryId(value); setSelectedState(null); }} />
-          {!selectedCountryId && <p className="tw:m-0 tw:text-entry tw:text-muted-foreground">Select a country to manage its states and cities.</p>}
+        <Section title="1. Select Country" bodyClassName={fieldGridClass()}>
+          <Field label="Country" note={!selectedCountryId && 'Select a country to manage its states and cities.'}>
+            <SelectBox className="tw:w-full" placeholder="-- SELECT COUNTRY --" value={selectedCountryId}
+              options={locations.map((country) => ({ value: String(country.id), label: `${country.name} (${country.code})` }))}
+              onValueChange={(value) => { setSelectedCountryId(value); setSelectedState(null); }} />
+          </Field>
         </Section>
       </Card>
 

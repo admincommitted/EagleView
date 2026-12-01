@@ -21,7 +21,7 @@ export default function OtherDetailsModal({ ctx }) {
     >
       <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2">
         {OTHER_DETAILS.map(({ label, key, date }) => (
-          <Field key={key} label={label} labelWidth="140px">
+          <Field key={key} label={label}>
             {date
               ? <DateInput value={formData[key] || ''} onValueChange={(value) => setField(key, value)} />
               : <Input data-allow-text="" maxLength={30} value={formData[key] || ''} onChange={(event) => setField(key, event.target.value.toUpperCase())} />}

@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { Button, DataTable, DateInput, Field, SelectBox } from '@/components/ui';
+import { Button, DataTable, DateInput, Field, FieldGrid, SelectBox } from '@/components/ui';
 
 const STATUS_FILTERS = ['ALL', 'AVAILABLE', 'ALLOCATED', 'USED', 'VOID'];
 
@@ -29,23 +29,23 @@ export default function QueryDetailSection({ stock }) {
     <div className="tw:mt-4 tw:overflow-hidden tw:rounded-sm tw:border tw:border-border tw:bg-card">
       <div className="tw:border-b tw:border-border tw:bg-page tw:px-4 tw:py-2 tw:text-[13px] tw:font-bold">QUERY DETAIL</div>
       <div className="tw:flex tw:flex-col tw:gap-3 tw:px-4 tw:py-3">
-        <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-end tw:md:gap-4">
-          <Field label="From Date" layout="col" labelClassName="tw:font-bold tw:uppercase">
+        <FieldGrid>
+          <Field label="From Date">
             <DateInput value={query.fromDate} onValueChange={query.setFromDate} />
           </Field>
-          <Field label="To Date" layout="col" labelClassName="tw:font-bold tw:uppercase">
+          <Field label="To Date">
             <DateInput value={query.toDate} onValueChange={query.setToDate} />
           </Field>
-          <Field label="Status" layout="col" labelClassName="tw:font-bold tw:uppercase" className="tw:md:w-[130px]">
+          <Field label="Status">
             <SelectBox options={STATUS_FILTERS} value={query.filterStatus} onValueChange={query.setFilterStatus} />
           </Field>
-          <div className="tw:flex tw:flex-wrap tw:gap-2 tw:md:ml-auto">
+          <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
             <Button variant="warning" size="lg" onClick={() => stock.changeStock('unallocate', 'unallocate')}>
               Unallocate{query.selectedIds.length ? ` (${query.selectedIds.length})` : ''}
             </Button>
             <Button variant="default" size="lg" onClick={query.load}>Query</Button>
           </div>
-        </div>
+        </FieldGrid>
 
         <DataTable columns={columns} rows={query.rows} emptyText="No data found" containerClassName="tw:rounded-sm tw:border tw:border-border"
           selection={{ keys: query.selectedIds, onToggle: query.toggleId, onToggleAll: (checked) => query.toggleAllIds(checked === true) }} />

@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, DataTable, DateInput, Field, FileButton, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
+import { Button, DataTable, DateInput, Field, FieldGrid, fieldGridClass, FileButton, gridSpan, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
 import { exportEntryApi } from '../../../exportEntryApi';
 import { answerOf } from '../answerOf';
 
@@ -56,7 +56,7 @@ const BE_FIELDS = [
   { label: 'BE INV SR NO', key: F.inv, max: 5, digits: true, required: true },
   { label: 'BE ITEM SR NO', key: F.item, max: 4, digits: true, required: true },
   { label: 'MANUAL BE', key: F.manual, yesNo: true },
-  { label: 'DESCRIPTION (AS IN BE)', key: F.desc, max: 120, span: 6 },
+  { label: 'DESCRIPTION (AS IN BE)', key: F.desc, max: 120, span: 4 },
 ];
 const VALUE_FIELDS = [
   { label: 'BE QTY', key: F.qty, numeric: true },
@@ -66,16 +66,11 @@ const VALUE_FIELDS = [
   { label: 'ASS. VALUE CLAIMED ₹', key: F.claim, numeric: true },
   { label: 'BE DUTY PAID ₹', key: F.duty, numeric: true },
   { label: 'DUTY PAYMENT DATE', key: F.dutyDate, date: true },
-  { label: 'OTHER IDENTIFIABLE PARAMETER', key: F.para, max: 120, span: 5 },
+  { label: 'OTHER IDENTIFIABLE PARAMETER', key: F.para, max: 120, span: 3 },
 ];
 const DECLARATION_FIELDS = DECLARATIONS.map(([key, label]) => ({ label: label.toUpperCase(), key, yesNo: true }));
-const SPAN_CLASSES = {
-  5: 'tw:col-span-2 tw:md:col-span-3 tw:lg:col-span-5',
-  6: 'tw:col-span-2 tw:md:col-span-3 tw:lg:col-span-6',
-};
 const CARD = 'tw:rounded-lg tw:border tw:border-border tw:bg-background tw:px-3 tw:py-2.5';
 const CARD_TITLE = 'tw:mb-2 tw:text-[11px] tw:font-extrabold tw:tracking-wide tw:text-head';
-const FIELD_GRID = 'tw:grid tw:grid-cols-2 tw:gap-x-2.5 tw:gap-y-2 tw:md:grid-cols-3 tw:lg:grid-cols-6';
 
 const blankRow = () => ({ [F.manual]: 'N' });
 
@@ -132,7 +127,7 @@ function ReExportField({ field, row, onChange }) {
         onChange={(event) => onChange(field.upper ? event.target.value.toUpperCase() : event.target.value)} />
     );
   }
-  return <Field label={field.label} required={field.required} layout="col" className={cn(SPAN_CLASSES[field.span])}>{control}</Field>;
+  return <Field label={field.label} required={field.required} span={field.span}>{control}</Field>;
 }
 
 /**
@@ -286,9 +281,9 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
     },
   ];
   const fieldGrid = (fields) => (
-    <div className={FIELD_GRID}>
+    <FieldGrid>
       {fields.map((field) => <ReExportField key={field.key} field={field} row={form} onChange={(value) => setValue(field.key, value)} />)}
-    </div>
+    </FieldGrid>
   );
 
   return (
@@ -310,21 +305,23 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
         </>
       )}
     >
-      <div className={cn(CARD, 'tw:flex tw:flex-wrap tw:items-end tw:gap-2.5 tw:bg-accent/40')}>
-        <Field label="FIND BE - BE NO" layout="col" className="tw:w-[150px]">
+      <div className={cn(CARD, fieldGridClass(), 'tw:bg-accent/40')}>
+        <Field label="FIND BE - BE NO">
           <NumberInput decimals={0} maxLength={10} value={find.beNo} onValueChange={(beNo) => setFind((previous) => ({ ...previous, beNo }))}
             onKeyDown={(event) => { if (event.key === 'Enter') findBe(); }} />
         </Field>
-        <Field label="BE DATE (optional)" layout="col" className="tw:w-[150px]">
+        <Field label="BE DATE (optional)">
           <DateInput value={find.beDate} onValueChange={(beDate) => setFind((previous) => ({ ...previous, beDate }))} />
         </Field>
-        <Button variant="success" disabled={busy} onClick={findBe}><Search /> {busy ? 'Searching…' : 'Find in import jobs'}</Button>
-        <span className="tw:min-w-[200px] tw:flex-1 tw:text-[11px] tw:text-muted-foreground">
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="success" disabled={busy} onClick={findBe}><Search /> {busy ? 'Searching…' : 'Find in import jobs'}</Button>
+        </div>
+        <span className={cn(gridSpan(2), 'tw:self-center tw:pt-2 tw:text-[11px] tw:text-muted-foreground')}>
           Fills the form from our own import job of that BE. If the BE was not filed through this software, type the details below.
         </span>
         {found && (
           <DataTable columns={foundColumns} rows={foundRows} rowKey={({ job, item }) => `${job.jobId}-${item.invSr}-${item.itemSr}`} onRowClick={pick}
-            containerClassName="tw:max-h-[170px] tw:w-full tw:rounded-md tw:border tw:border-border" />
+            containerClassName={cn(gridSpan(5), 'tw:max-h-[170px] tw:w-full tw:rounded-md tw:border tw:border-border')} />
         )}
       </div>
 

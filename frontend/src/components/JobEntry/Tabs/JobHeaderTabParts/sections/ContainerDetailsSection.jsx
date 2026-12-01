@@ -19,13 +19,13 @@ const CONTAINER_TYPES = [
 
 const CONTAINER_FIELD_ROWS = [
   [
-    { name: 'srNo', label: 'Sr No', required: true, placeholder: 'Sr No', className: 'tw:md:w-24' },
-    { name: 'igmNumber', label: 'IGM No', required: true, className: 'tw:md:w-36' },
-    { name: 'igmDate', label: 'IGM Date', kind: 'date', className: 'tw:md:w-32' },
+    { name: 'srNo', label: 'Sr No', required: true, placeholder: 'Sr No' },
+    { name: 'igmNumber', label: 'IGM No', required: true },
+    { name: 'igmDate', label: 'IGM Date', kind: 'date' },
   ],
   [
-    { name: 'contNo', label: 'Container No', required: true, className: 'tw:md:flex-[1.5]' },
-    { name: 'sealNo', label: 'Seal No', required: true, className: 'tw:md:flex-[1.5]' },
+    { name: 'contNo', label: 'Container No', required: true },
+    { name: 'sealNo', label: 'Seal No', required: true },
     { name: 'lclFcl', label: 'LCL/FCL', kind: 'select', required: true, options: ['LCL', 'FCL'] },
     { name: 'contSize', label: 'Container Size', kind: 'select', options: [{ value: '20', label: '20 FT' }, { value: '40', label: '40 FT' }, { value: '45', label: '45 FT' }] },
     { name: 'contType', label: 'Container Type', kind: 'combo', upper: true, placeholder: 'GP / HC / RF ...', options: CONTAINER_TYPES },
@@ -87,7 +87,7 @@ function BondModal({ ctx, onSearchCode, onSearchPort }) {
     { name: 'autoField_25', label: 'Bond Amount', kind: 'number' },
     { name: 'autoField_26', label: 'Bond Code', required: true, onSearch: onSearchCode },
     {
-      name: 'autoField_27', label: 'Bond Port', kind: 'combo', required: true, className: 'tw:md:flex-[1.2]', onSearch: onSearchPort,
+      name: 'autoField_27', label: 'Bond Port', kind: 'combo', required: true, onSearch: onSearchPort,
       options: ports, getOptionValue: (port) => port.portCode, getOptionLabel: (port) => port.portName,
     },
   ]];

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { ChevronDown, Download, FileText, FolderOpen, Plus, Search, Table } from 'lucide-react';
-import { ActionMenu, Button, DateInput, Field, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { ActionMenu, Button, DateInput, Field, FieldGrid, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { BE_TYPE_OPTIONS, MODE_OPTIONS, SEARCH_FIELD_OPTIONS } from './jobList';
 import { downloadSampleFile, SAMPLE_FILES } from './sampleFiles';
 
@@ -19,24 +19,25 @@ export default function QueryToolbar({ draft, onDraftChange, onSearch, viewMode,
 
   return (
     <div className="tw:flex tw:flex-col tw:gap-2 tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-3 tw:py-2">
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
-        <Field label="Mode"><SelectBox className="tw:w-20" value={draft.mode} onValueChange={setDraft('mode')} options={MODE_OPTIONS} /></Field>
-        <Field label="BE Type"><SelectBox className="tw:w-28" value={draft.beType} onValueChange={setDraft('beType')} options={BE_TYPE_OPTIONS} /></Field>
-        <div className="tw:flex tw:w-full tw:min-w-0 tw:items-center tw:gap-1 tw:md:w-auto">
-          <SelectBox className="tw:w-28 tw:shrink-0" value={draft.searchType} onValueChange={setDraft('searchType')} options={SEARCH_FIELD_OPTIONS} />
+      <FieldGrid>
+        <Field label="Mode"><SelectBox className="tw:w-full" value={draft.mode} onValueChange={setDraft('mode')} options={MODE_OPTIONS} /></Field>
+        <Field label="BE Type"><SelectBox className="tw:w-full" value={draft.beType} onValueChange={setDraft('beType')} options={BE_TYPE_OPTIONS} /></Field>
+        <Field label="Search In"><SelectBox className="tw:w-full" value={draft.searchType} onValueChange={setDraft('searchType')} options={SEARCH_FIELD_OPTIONS} /></Field>
+        <Field label="Search Term">
           <Input
             leftIcon={Search}
-            className="tw:w-full tw:md:w-44"
             placeholder="Enter search term..."
             defaultValue={draft.searchTerm}
             onChange={(event) => { searchTerm.current = event.target.value; }}
             onKeyDown={(event) => event.key === 'Enter' && search()}
           />
+        </Field>
+        <Field label="From"><DateInput value={draft.fromDate} onValueChange={setDraft('fromDate')} /></Field>
+        <Field label="To"><DateInput value={draft.toDate} onValueChange={setDraft('toDate')} /></Field>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="default" onClick={search}><Search /> Search</Button>
         </div>
-        <Field label="From"><DateInput wrapperClassName="tw:w-32" value={draft.fromDate} onValueChange={setDraft('fromDate')} /></Field>
-        <Field label="To"><DateInput wrapperClassName="tw:w-32" value={draft.toDate} onValueChange={setDraft('toDate')} /></Field>
-        <Button variant="default" onClick={search}><Search /> Search</Button>
-      </div>
+      </FieldGrid>
 
       <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         <Tabs value={viewMode} onValueChange={onViewModeChange}>

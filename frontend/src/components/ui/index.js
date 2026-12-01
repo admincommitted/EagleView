@@ -19,6 +19,7 @@ export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableC
 export { DataTable } from './data-table'
 
 export { Field } from './field'
+export { FieldGrid, fieldGridClass, gridSpan, partSpan } from './field-grid'
 export { InfoTip } from './info-tip'
 export { FlagInput } from './flag-input'
 export { NumberInput } from './number-input'

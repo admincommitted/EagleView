@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Activity } from 'lucide-react';
+import { FieldGrid, gridSpan } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -45,21 +46,17 @@ export default function DrawbackMasterForm() {
   return (
     <MasterPage master={{ ...master, filtered: sorted }} list={SCHEDULE_LIST} icon={Activity} formTitle="Drawback Master" columns={columns}
       emptyText="NO SCHEDULE DATA FOUND" actions={<SwitchFormButton master={master} />}>
-      <div className="tw:flex tw:flex-col tw:gap-4">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-[1fr_1.5fr_2fr]">
-          <TextField master={master} name="tariffItem" label="Header" placeholder="e.g. 6109" inputClassName="tw:font-bold" />
-          <TextField master={master} name="schemeCode" label="DBK Sr No" required upper placeholder="e.g. 610901A" inputClassName="tw:font-bold" />
-          <TextField master={master} name="description" label="Commodity Description" required upper placeholder="General description of goods..." />
-        </div>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-3 tw:lg:grid-cols-[1fr_1fr_1fr_100px_100px]">
-          <NumberField master={master} name="drawbackRate" label="Rate Adv (%)" />
-          <NumberField master={master} name="drawbackRateSpec" label="Rate Spec (Rs)" />
-          <NumberField master={master} name="drawbackCap" label="Cap Limit (Rs)" />
-          <TextField master={master} name="uqc" label="Unit (UQC)" upper placeholder="e.g. SQM" />
-          <TextField master={master} name="drawbackFlag" label="Drawback Flag" upper placeholder="e.g. 5" />
-        </div>
+      <FieldGrid>
+        <TextField master={master} name="tariffItem" label="Header" placeholder="e.g. 6109" inputClassName="tw:font-bold" />
+        <TextField master={master} name="schemeCode" label="DBK Sr No" required upper placeholder="e.g. 610901A" inputClassName="tw:font-bold" />
+        <TextField master={master} name="description" label="Commodity Description" required upper placeholder="General description of goods..." className={gridSpan(2)} />
+        <NumberField master={master} name="drawbackRate" label="Rate Adv (%)" />
+        <NumberField master={master} name="drawbackRateSpec" label="Rate Spec (Rs)" />
+        <NumberField master={master} name="drawbackCap" label="Cap Limit (Rs)" />
+        <TextField master={master} name="uqc" label="Unit (UQC)" upper placeholder="e.g. SQM" />
+        <TextField master={master} name="drawbackFlag" label="Drawback Flag" upper placeholder="e.g. 5" />
         <CheckField master={master} label="Schedule Active?" />
-      </div>
+      </FieldGrid>
     </MasterPage>
   );
 }

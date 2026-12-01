@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { ClipboardList, Plus, Save, Search, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, Checkbox, Field, Input, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui';
+import { Badge, Button, Checkbox, Field, Input, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow, fieldGridClass } from '@/components/ui';
 import { Box, Sheet, fmtDate, inr } from '../../ui';
 import { num } from '../gstMath';
+import { BUTTON_CELL } from './formParts';
 import useProvisionalSheet from '../hooks/useProvisionalSheet';
 
 const EDIT_COLUMNS = [
@@ -118,13 +119,11 @@ export function ProvisionalSheetScreen() {
   const show = () => setOpenDocket(docketNo.trim());
   return (
     <Sheet tabs={[{ id: 'p', label: 'Provisional Sheet' }]} tab="p" onTab={() => {}} right={<span className="tw:text-[11px] tw:text-muted-foreground">What each docket should be billed - used by GST Invoice</span>}>
-      <Box title="Docket">
-        <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-end">
-          <Field label="Docket No" layout="col" className="tw:w-full tw:md:w-[260px]">
-            <Input data-allow-text value={docketNo} onChange={(event) => setDocketNo(event.target.value.toUpperCase())} onKeyDown={(event) => event.key === 'Enter' && show()} placeholder="DOCKET NO." />
-          </Field>
-          <Button variant="default" size="lg" onClick={show} disabled={!docketNo.trim()}><Search /> Show</Button>
-        </div>
+      <Box title="Docket" bodyClassName={fieldGridClass()}>
+        <Field label="Docket No">
+          <Input data-allow-text value={docketNo} onChange={(event) => setDocketNo(event.target.value.toUpperCase())} onKeyDown={(event) => event.key === 'Enter' && show()} placeholder="DOCKET NO." />
+        </Field>
+        <div className={BUTTON_CELL}><Button variant="default" size="lg" onClick={show} disabled={!docketNo.trim()}><Search /> Show</Button></div>
       </Box>
       {openDocket && <ProvisionalSheet key={openDocket} jobNo={openDocket} embedded />}
     </Sheet>

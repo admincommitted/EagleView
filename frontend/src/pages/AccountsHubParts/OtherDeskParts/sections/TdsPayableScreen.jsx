@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Download, RefreshCw, Save, Trash2 } from 'lucide-react';
-import { Button, DateInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Button, DateInput, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { ActionBar, Badge, Box, Btn, Grid, Money, fmtDate, inr } from '../../ui';
 import { deskOf } from '../../CommandSearch';
@@ -19,18 +19,18 @@ function ChallanForm({ tds }) {
   const { challan, setChallanField, selected } = tds;
   return (
     <Box title={'Deposit challan - balance ₹ ' + inr(Math.max(0, selected.balance))}>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-2.5 tw:sm:grid-cols-3">
-        <Field label="Challan No (CIN)" required layout="col">
+      <FieldGrid>
+        <Field label="Challan No (CIN)" required>
           <Input data-allow-text required={!challan.challanNo} value={challan.challanNo} onChange={(event) => setChallanField('challanNo')(event.target.value)} />
         </Field>
-        <Field label="BSR Code" layout="col"><Input data-allow-text maxLength={7} value={challan.bsrCode} onChange={(event) => setChallanField('bsrCode')(event.target.value)} /></Field>
-        <Field label="Paid On" required layout="col"><DateInput value={challan.paidOn} onValueChange={setChallanField('paidOn')} /></Field>
-        <Field label="Tax Amount" required layout="col"><NumberInput align="right" value={challan.amount} onValueChange={setChallanField('amount')} /></Field>
-        <Field label="Interest" layout="col" note={selected.status === 'OVERDUE' ? 'Worked out at 1.5% a month' : undefined}>
+        <Field label="BSR Code"><Input data-allow-text maxLength={7} value={challan.bsrCode} onChange={(event) => setChallanField('bsrCode')(event.target.value)} /></Field>
+        <Field label="Paid On" required><DateInput value={challan.paidOn} onValueChange={setChallanField('paidOn')} /></Field>
+        <Field label="Tax Amount" required><NumberInput align="right" value={challan.amount} onValueChange={setChallanField('amount')} /></Field>
+        <Field label="Interest" note={selected.status === 'OVERDUE' ? 'Worked out at 1.5% a month' : undefined}>
           <NumberInput align="right" value={challan.interest} onValueChange={setChallanField('interest')} />
         </Field>
-        <Field label="Remarks" layout="col"><Input data-allow-text value={challan.remarks} onChange={(event) => setChallanField('remarks')(event.target.value)} /></Field>
-      </div>
+        <Field label="Remarks"><Input data-allow-text value={challan.remarks} onChange={(event) => setChallanField('remarks')(event.target.value)} /></Field>
+      </FieldGrid>
     </Box>
   );
 }
@@ -82,13 +82,17 @@ export function TdsPayableScreen() {
         ['To deposit', '₹ ' + inr(totals.balance, 0), totals.balance ? 'danger' : null], ['Overdue months', totals.overdue, totals.overdue ? 'danger' : null],
       ]} />
       <ActionBar note={!selected ? tds.message : ''}>
-        <div className="tw:w-[150px]">
-          <SelectBox options={tds.years.map((year) => ({ value: year.id, label: 'FY ' + (year.name || year.code) }))} value={tds.fyId} onValueChange={tds.pickYear}
-            placeholder="Current year" clearable clearLabel="Current year" />
-        </div>
-        <div className="tw:w-[140px]"><SelectBox options={STATUS_OPTIONS} value={tds.statusFilter} onValueChange={tds.setStatusFilter} placeholder="All" clearable clearLabel="All" /></div>
-        <Btn kind="primary" onClick={tds.load}><RefreshCw size={13} /> Refresh</Btn>
-        <Btn kind="plain" onClick={() => saveCsvColumns('TDS_Payable_' + data.fy.name, TDS_CSV, rows)} disabled={!rows.length}><Download size={13} /> Excel</Btn>
+        <FieldGrid className="tw:w-full">
+          <Field label="Financial Year">
+            <SelectBox options={tds.years.map((year) => ({ value: year.id, label: 'FY ' + (year.name || year.code) }))} value={tds.fyId} onValueChange={tds.pickYear}
+              placeholder="Current year" clearable clearLabel="Current year" />
+          </Field>
+          <Field label="Status"><SelectBox options={STATUS_OPTIONS} value={tds.statusFilter} onValueChange={tds.setStatusFilter} placeholder="All" clearable clearLabel="All" /></Field>
+          <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
+            <Btn kind="primary" onClick={tds.load}><RefreshCw size={13} /> Refresh</Btn>
+            <Btn kind="plain" onClick={() => saveCsvColumns('TDS_Payable_' + data.fy.name, TDS_CSV, rows)} disabled={!rows.length}><Download size={13} /> Excel</Btn>
+          </div>
+        </FieldGrid>
         <span className="tw:ml-auto tw:text-[11px] tw:text-muted-foreground tw:normal-case">Due by the 7th of next month (30 April for March). Interest 1.5% a month when late.</span>
       </ActionBar>
       <Grid title="TDS by month and section" maxHeight={selected ? 260 : 'calc(100vh - 360px)'} rows={rows} rowKey={(row) => row.month + row.section}

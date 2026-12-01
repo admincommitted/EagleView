@@ -1,13 +1,10 @@
 import { useState } from 'react';
 import { Download, Edit, PlusSquare, RefreshCw, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Button, ComboInput, DataTable, DateInput, Field, Input, NumberInput, Section } from '@/components/ui';
+import { Button, ComboInput, DataTable, DateInput, Field, FieldGrid, fieldGridClass, Input, NumberInput, Section } from '@/components/ui';
 import IcegateIgmModal from './IcegateIgmModal';
 import { dateColumn } from './igmDisplay';
 import { editColumn, removeColumn } from './rowActionColumns';
-
-const LABEL_WIDTH = '75px';
-const FIELD_ROW = 'tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2 tw:lg:flex tw:lg:items-center tw:lg:gap-4';
 
 const PACKAGE_CODES = [
   ['BDL', 'BUNDLE'], ['BLO', 'STEEL BLOCKS'], ['BLS', 'BAILS'], ['BOU', 'BILLIONS OF UNIT'], ['BOX', 'BOXES'], ['BRL', 'BARREL'],
@@ -45,10 +42,10 @@ const IGM_GRID_COLUMNS = [
   { key: 'lineNo', header: 'Line No.' },
 ];
 
-function JobField({ jobData, onChange, name, fallback, label, title, date, placeholder, required, labelWidth = LABEL_WIDTH, className = 'tw:flex-1' }) {
+function JobField({ jobData, onChange, name, fallback, label, title, date, placeholder, required }) {
   const box = { name, required, value: jobData[name] || jobData[fallback] || '', onChange };
   return (
-    <Field label={title ? <span title={title}>{label}</span> : label} required={required} labelWidth={labelWidth} className={className}>
+    <Field label={title ? <span title={title}>{label}</span> : label} required={required}>
       {date ? <DateInput {...box} /> : <Input {...box} placeholder={placeholder} />}
     </Field>
   );
@@ -107,51 +104,44 @@ export default function IgmDetailsSection({ ctx }) {
   return (
     <>
       <Section title="IGM Details" className="tw:rounded-sm tw:border tw:border-border tw:p-2">
-        <div className={FIELD_ROW}>
+        <FieldGrid>
           {REFERENCE_FIELDS.map((field) => (
             <JobField key={field.name} {...fieldProps} {...field} label={air ? field.label : field.nonAirLabel || field.label} required={igmRequired} />
           ))}
-        </div>
 
-        <div className={FIELD_ROW}>
           <JobField {...fieldProps} name="inwardDate" fallback="autoField_17" label="Inward Date" date required={igmRequired} />
-          <Field label={<span title={isExBond ? 'Packages released from the warehouse by this Ex-Bond' : undefined}>{isExBond ? 'Pkg Released' : 'Total Pkg'}</span>} required labelWidth={LABEL_WIDTH} className="tw:flex-1">
+          <Field label={<span title={isExBond ? 'Packages released from the warehouse by this Ex-Bond' : undefined}>{isExBond ? 'Pkg Released' : 'Total Pkg'}</span>} required>
             <NumberInput name="totalPkg" required placeholder="TOTAL PKG" value={jobData.totalPkg || ''} onValueChange={setJobKey('totalPkg')} />
           </Field>
-          <Field label="Pkg Code" required labelWidth={LABEL_WIDTH} className="tw:flex-1">
+          <Field label="Pkg Code" required>
             <ComboInput name="pkg" required placeholder="PKG" options={PACKAGE_CODES} value={jobData.pkg || ''} onValueChange={setJobKey('pkg')} />
           </Field>
-          <Field label={<span title={isExBond ? 'Gross weight released from the warehouse by this Ex-Bond' : undefined}>{isExBond ? 'Wt Released' : 'Gross Wt.'}</span>} required labelWidth={LABEL_WIDTH} className="tw:flex-1">
+          <Field label={<span title={isExBond ? 'Gross weight released from the warehouse by this Ex-Bond' : undefined}>{isExBond ? 'Wt Released' : 'Gross Wt.'}</span>} required>
             <NumberInput name="grossWt" required placeholder="GROSS WT" value={jobData.grossWt || ''} onValueChange={setJobKey('grossWt')} />
           </Field>
-          <Field label="Wt. Unit" required labelWidth={LABEL_WIDTH} className="tw:flex-1">
+          <Field label="Wt. Unit" required>
             <ComboInput name="grossWtUnit" required placeholder="KGS" options={masters?.uqcs || []} getValue={(uqc) => uqc.uqcCode} getLabel={(uqc) => uqc.description}
               value={jobData.grossWtUnit || ''} onValueChange={setJobKey('grossWtUnit')} />
           </Field>
-          <JobField {...fieldProps} name="autoField_18" label="Bulk shipment" labelWidth="90px" />
-        </div>
+          <JobField {...fieldProps} name="autoField_18" label="Bulk shipment" />
 
-        <div className={FIELD_ROW}>
-          <JobField {...fieldProps} name="marksAndNumbers1" fallback="marks1" label="Marks & No." placeholder="MARKS & NO" required={igmRequired} className="tw:lg:flex-[2]" />
+          <JobField {...fieldProps} name="marksAndNumbers1" fallback="marks1" label="Marks & No." placeholder="MARKS & NO" required={igmRequired} />
           <JobField {...fieldProps} name="lineNo" label="Line No" placeholder="LINE NO" />
-          <span className="tw:hidden tw:lg:block tw:lg:flex-[3]" />
-        </div>
+        </FieldGrid>
 
         {transportMode === 'S' && (
-          <Section title="ICD Specification" className="tw:my-1 tw:rounded-sm tw:border tw:border-border tw:p-2">
-            <div className={FIELD_ROW}>
-              <JobField {...fieldProps} name="gatewayIgmNo" label="Gateway IGM No." placeholder="NO." labelWidth="110px" />
-              <JobField {...fieldProps} name="gatewayIgmDate" fallback="autoField_19" label="Gateway IGM Date" date labelWidth="120px" />
-              <Field label="Reporting Port" required labelWidth="90px" className="tw:lg:flex-[1.5]">
-                <ComboInput name="portName" required placeholder="PORT NAME" className="tw:flex-[2]" options={ports}
-                  getValue={(port) => port.portName} getLabel={(port) => port.portCode}
-                  value={jobData.gatewayPortName || jobData.portName || ''} onValueChange={(value) => handlePortSelect({ target: { name: 'portName', value } })} />
-                <ComboInput name="gatewayPortCode" placeholder="CODE" options={ports} getValue={(port) => port.portCode} getLabel={(port) => port.portName}
-                  value={jobData.gatewayPortCode || jobData.code || ''} onValueChange={(value) => handleChange({ target: { name: 'gatewayPortCode', value } })} />
-              </Field>
-              <div className="tw:flex tw:items-center tw:lg:flex-[0.5]">
-                <Button size="sm" onClick={() => setIsContainerModalOpen(true)}>Container</Button>
-              </div>
+          <Section title="ICD Specification" className="tw:my-1 tw:rounded-sm tw:border tw:border-border tw:p-2" bodyClassName={fieldGridClass()}>
+            <JobField {...fieldProps} name="gatewayIgmNo" label="Gateway IGM No." placeholder="NO." />
+            <JobField {...fieldProps} name="gatewayIgmDate" fallback="autoField_19" label="Gateway IGM Date" date />
+            <Field label="Reporting Port" required>
+              <ComboInput name="portName" required placeholder="PORT NAME" options={ports}
+                getValue={(port) => port.portName} getLabel={(port) => port.portCode}
+                value={jobData.gatewayPortName || jobData.portName || ''} onValueChange={(value) => handlePortSelect({ target: { name: 'portName', value } })} />
+              <ComboInput name="gatewayPortCode" placeholder="CODE" className="tw:w-[70px] tw:flex-none" options={ports} getValue={(port) => port.portCode} getLabel={(port) => port.portName}
+                value={jobData.gatewayPortCode || jobData.code || ''} onValueChange={(value) => handleChange({ target: { name: 'gatewayPortCode', value } })} />
+            </Field>
+            <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+              <Button size="sm" onClick={() => setIsContainerModalOpen(true)}>Container</Button>
             </div>
           </Section>
         )}

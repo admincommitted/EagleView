@@ -1,12 +1,13 @@
 import { FileJson, Printer, RefreshCw, Search, Send } from 'lucide-react';
-import { Badge, Button, Checkbox, DateInput, Input, SelectBox } from '@/components/ui';
+import { Badge, Button, Checkbox, DateInput, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { Box, Grid, fmtDate, inr } from '../../ui';
 import { PARTY_TYPES, partyTypeOptions } from '../gstMath';
 import { printInvoice } from '../invoicePrint';
 import useInvoiceSearch from '../hooks/useInvoiceSearch';
-import { CheckField, ChoiceButtons, GRID_6, GridField } from './formParts';
+import { BUTTON_CELL, ChoiceButtons } from './formParts';
 
 const SEARCH_BY = [['docket', 'Docket No'], ['invoice', 'Invoice No'], ['hawb', 'H/AWB No']];
+const searchByLabel = (by) => (SEARCH_BY.find(([value]) => value === by) || SEARCH_BY[0])[1];
 const NO_PLACEHOLDER = { docket: 'DOCKET NO.', hawb: 'H/AWB NO', invoice: 'INVOICE NO.' };
 const STATUS_OPTIONS = ['Approved', 'Void'];
 
@@ -65,24 +66,26 @@ export default function InvoiceSearch({ kindId, onOpen }) {
   return (
     <>
       <Box title="Search">
-        <div className={GRID_6}>
-          <GridField label="From Date"><DateInput value={filter.from} onValueChange={(value) => setFilterField('from', value)} /></GridField>
-          <GridField label="To Date"><DateInput value={filter.to} onValueChange={(value) => setFilterField('to', value)} /></GridField>
-          <GridField label="Party Type">
+        <FieldGrid>
+          <Field label="From Date"><DateInput value={filter.from} onValueChange={(value) => setFilterField('from', value)} /></Field>
+          <Field label="To Date"><DateInput value={filter.to} onValueChange={(value) => setFilterField('to', value)} /></Field>
+          <Field label="Party Type">
             <SelectBox value={filter.partyType} onValueChange={(value) => setFilterField('partyType', value)} options={partyTypeOptions(PARTY_TYPES.other)} placeholder="Select Party" clearable clearLabel="Select Party" />
-          </GridField>
-          <GridField label="Party Name" span={2}><Input data-allow-text value={filter.party} onChange={(event) => setFilterField('party', event.target.value)} placeholder="PARTY NAME" /></GridField>
-          <GridField label="Status"><SelectBox value={filter.status} onValueChange={(value) => setFilterField('status', value)} options={STATUS_OPTIONS} placeholder="All" clearable clearLabel="All" /></GridField>
-          <GridField label={<ChoiceButtons options={SEARCH_BY} value={filter.by} onChange={(value) => setFilterField('by', value)} />} span={2}>
+          </Field>
+          <Field label="Party Name"><Input data-allow-text value={filter.party} onChange={(event) => setFilterField('party', event.target.value)} placeholder="PARTY NAME" /></Field>
+          <Field label="Status"><SelectBox value={filter.status} onValueChange={(value) => setFilterField('status', value)} options={STATUS_OPTIONS} placeholder="All" clearable clearLabel="All" /></Field>
+          <Field label={searchByLabel(filter.by)} note={<ChoiceButtons options={SEARCH_BY} value={filter.by} onChange={(value) => setFilterField('by', value)} />}>
             <Input data-allow-text value={filter.no} onChange={(event) => setFilterField('no', event.target.value)} onKeyDown={runOnEnter} placeholder={NO_PLACEHOLDER[filter.by]} />
-          </GridField>
-          <GridField label="Remark" span={2}><Input data-allow-text value={filter.remarks} onChange={(event) => setFilterField('remarks', event.target.value)} onKeyDown={runOnEnter} /></GridField>
-          <GridField label="Scope"><CheckField label="All invoice types" checked={filter.all} onCheckedChange={(value) => setFilterField('all', value)} /></GridField>
-          <div className="tw:flex tw:gap-1.5">
+          </Field>
+          <Field label="Remark"><Input data-allow-text value={filter.remarks} onChange={(event) => setFilterField('remarks', event.target.value)} onKeyDown={runOnEnter} /></Field>
+          <Field label="All invoice types">
+            <Checkbox checked={!!filter.all} onCheckedChange={(value) => setFilterField('all', value === true)} />
+          </Field>
+          <div className={BUTTON_CELL}>
             <Button variant="default" size="lg" onClick={search.run}><Search /> Search</Button>
             <Button size="lg" onClick={search.resetFilter}><RefreshCw /> Clear</Button>
           </div>
-        </div>
+        </FieldGrid>
         {error && <div className="tw:mt-1.5 tw:font-bold tw:text-destructive">{error}</div>}
       </Box>
       <Grid title={title} maxHeight={460} onRow={onOpen} empty="No invoice for this search" right={tools} cols={searchColumns(search, filter.all)} rows={rows || []} />

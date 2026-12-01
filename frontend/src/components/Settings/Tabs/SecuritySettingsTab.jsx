@@ -12,19 +12,19 @@ const IP_PATTERN = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 const ADDRESS_FIELDS = [
   {
-    name: 'app_public_url', label: 'EagleView public address', placeholder: 'https://eagleview.committedgroup.com', controlClassName: 'tw:md:max-w-[520px]',
+    name: 'app_public_url', label: 'EagleView public address', placeholder: 'https://eagleview.committedgroup.com',
     note: 'The internet address of EagleView (with https). Password reset links use only this address, and only this site may call EagleView from a browser.',
   },
   {
-    name: 'office_ips', label: 'Office IP addresses', placeholder: 'e.g. 203.0.113.10, 203.0.113.11', controlClassName: 'tw:md:max-w-[520px]',
+    name: 'office_ips', label: 'Office IP addresses', placeholder: 'e.g. 203.0.113.10, 203.0.113.11',
     note: 'Public IPs of the office / branches. Logins from these and from the office LAN need no e-mailed code. Separate with commas.',
   },
 ];
 
 const OTP_FIELDS = [
   {
-    name: 'loginOtp', kind: 'checkbox', label: 'Ask for an e-mailed code when someone logs in from outside the office',
-    note: "After the password, a 6-digit code goes to the user's e-mail (valid 10 minutes). Users without an e-mail cannot log in from outside. Needs Settings > Email to work.",
+    name: 'loginOtp', kind: 'checkbox', label: 'E-mailed login code outside office',
+    note: "Asks for an e-mailed code when someone logs in from outside the office. After the password, a 6-digit code goes to the user's e-mail (valid 10 minutes). Users without an e-mail cannot log in from outside. Needs Settings > Email to work.",
   },
 ];
 
@@ -94,7 +94,7 @@ export default function SecuritySettingsTab() {
         description="For EagleView opened from the internet (public IP / domain). Only an admin can save." />
       {connection && <ConnectionBanner connection={connection} />}
       <SettingsCard>
-        <SettingsFields fields={ADDRESS_FIELDS} values={values} onChange={changeField} className="tw:gap-4 tw:pt-3" />
+        <SettingsFields fields={ADDRESS_FIELDS} values={values} onChange={changeField} className="tw:pt-3" />
       </SettingsCard>
       <SettingsCard>
         <SettingsFields fields={OTP_FIELDS} values={{ loginOtp: values.login_otp_outside !== 'off' }} onChange={changeField} className="tw:pt-3" />

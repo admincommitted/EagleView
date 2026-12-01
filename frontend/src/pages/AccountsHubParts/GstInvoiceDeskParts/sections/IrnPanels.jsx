@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { FileJson, Save, Settings, X, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, DateInput, Input, SelectBox, Textarea } from '@/components/ui';
+import { Badge, Button, Checkbox, DateInput, Field, FieldGrid, Input, SelectBox, Textarea } from '@/components/ui';
 import { Box, fmtDate, todayIso } from '../../ui';
 import { accountsApi } from '../../accountsApi';
 import { pdfFileName } from '../gstMath';
 import { downloadEInvoice } from '../invoicePrint';
-import { CheckField, GRID_6, GridField, StatusText } from './formParts';
+import { BUTTON_CELL, StatusText } from './formParts';
 
 const CANCEL_REASONS = [{ value: '1', label: 'Duplicate' }, { value: '2', label: 'Data entry mistake' }, { value: '3', label: 'Order cancelled' }, { value: '4', label: 'Others' }];
 const IRP_CANCEL_HOURS = 24;
@@ -41,12 +41,12 @@ export function IrnPanel({ inv: invoice, onClose, onDone }) {
         Step 1: Download the JSON (IRP schema 1.1). Step 2: upload it on the IRP. Step 3: enter the IRN, Ack No / Date and paste the Signed QR Code from the IRP reply.
         {invoice.irnStatus ? ' Status now: ' + invoice.irnStatus + (invoice.irnCancelReason ? ' (' + invoice.irnCancelReason + ')' : '') : ''}
       </div>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:md:grid-cols-[3fr_1.2fr_1fr]">
-        <GridField label="IRN (64 characters)"><Input data-allow-text value={irn.irn} onChange={(event) => setIrnField('irn', event.target.value.trim())} /></GridField>
-        <GridField label="Ack No"><Input data-allow-text value={irn.ackNo} onChange={(event) => setIrnField('ackNo', event.target.value.trim())} /></GridField>
-        <GridField label="Ack Date"><DateInput value={String(irn.ackDate).slice(0, 10)} onValueChange={(value) => setIrnField('ackDate', value)} /></GridField>
-        <GridField label="Signed QR Code (from the IRP reply)" className="tw:md:col-span-3"><Textarea className="tw:h-[60px]" value={irn.signedQr} onChange={(event) => setIrnField('signedQr', event.target.value)} /></GridField>
-      </div>
+      <FieldGrid>
+        <Field label="IRN (64 characters)"><Input data-allow-text value={irn.irn} onChange={(event) => setIrnField('irn', event.target.value.trim())} /></Field>
+        <Field label="Ack No"><Input data-allow-text value={irn.ackNo} onChange={(event) => setIrnField('ackNo', event.target.value.trim())} /></Field>
+        <Field label="Ack Date"><DateInput value={String(irn.ackDate).slice(0, 10)} onValueChange={(value) => setIrnField('ackDate', value)} /></Field>
+        <Field label="Signed QR Code (from the IRP reply)" span={5}><Textarea className="tw:h-[60px]" value={irn.signedQr} onChange={(event) => setIrnField('signedQr', event.target.value)} /></Field>
+      </FieldGrid>
       <div className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         <Button variant="secondary" size="lg" onClick={downloadJson}><FileJson /> Download JSON</Button>
         <Button variant="success" size="lg" onClick={save} disabled={!irn.irn || !irn.ackNo}><Save /> Save IRN</Button>
@@ -91,12 +91,14 @@ export function CancelIrnPanel({ inv: invoice, onClose, onDone }) {
       <div className={cn('tw:mb-1.5 tw:text-[11px]', tooLate ? 'tw:text-destructive' : 'tw:text-muted-foreground')}>
         IRN {String(invoice.irn).slice(0, 18)}... Ack {invoice.ackNo} of {fmtDate(invoice.ackDate)}. {tooLate ? 'More than 24 hours since the IRN - the IRP will not cancel it; issue a credit note instead.' : 'The IRP allows cancelling within 24 hours of generation.'}
       </div>
-      <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2 tw:md:grid-cols-[1fr_3fr_1.4fr_auto]">
-        <GridField label="Reason" required><SelectBox value={code} onValueChange={setCode} options={CANCEL_REASONS} /></GridField>
-        <GridField label="Remark" required><Input data-allow-text required={!remark} value={remark} maxLength={100} onChange={(event) => setRemark(event.target.value)} placeholder="Why it is cancelled" /></GridField>
-        <CheckField label={ready ? 'Cancel on the IRP (API)' : 'API not set up - mark here only'} checked={viaApi} disabled={!ready} onCheckedChange={setViaApi} />
-        <Button variant="destructive" size="lg" onClick={cancel} disabled={busy}><XCircle /> {busy ? 'Cancelling' : 'Cancel IRN'}</Button>
-      </div>
+      <FieldGrid>
+        <Field label="Reason" required><SelectBox value={code} onValueChange={setCode} options={CANCEL_REASONS} /></Field>
+        <Field label="Remark" required span={2}><Input data-allow-text required={!remark} value={remark} maxLength={100} onChange={(event) => setRemark(event.target.value)} placeholder="Why it is cancelled" /></Field>
+        <Field label={ready ? 'Cancel on the IRP (API)' : 'API not set up - mark here only'}>
+          <Checkbox checked={!!viaApi} disabled={!ready} onCheckedChange={(value) => setViaApi(value === true)} />
+        </Field>
+        <div className={BUTTON_CELL}><Button variant="destructive" size="lg" onClick={cancel} disabled={busy}><XCircle /> {busy ? 'Cancelling' : 'Cancel IRN'}</Button></div>
+      </FieldGrid>
       {msg && <div className="tw:mt-1.5"><StatusText msg={msg} /></div>}
     </Box>
   );
@@ -129,21 +131,21 @@ export function EinvSettings() {
   return (
     <Box title={title}>
       <div className="tw:mb-1.5 tw:text-[11px] tw:text-muted-foreground">From the NIC e-invoice API registration (or your GSP, if it gives the same API). Sandbox: https://einv-apisandbox.nic.in - for live, the production URL NIC / GSP gives you.</div>
-      <div className={GRID_6}>
-        <GridField label="API Base URL" span={2}><Input data-allow-text value={settings.baseUrl} onChange={setSetting('baseUrl')} /></GridField>
-        <GridField label="GSTIN (blank = ours)"><Input data-allow-text value={settings.gstin} onChange={setSetting('gstin')} /></GridField>
-        <GridField label="Client ID"><Input data-allow-text value={settings.clientId} onChange={setSetting('clientId')} /></GridField>
-        <GridField label={'Client Secret' + (settings.clientSecretSet ? ' (saved)' : '')}>
+      <FieldGrid>
+        <Field label="API Base URL"><Input data-allow-text value={settings.baseUrl} onChange={setSetting('baseUrl')} /></Field>
+        <Field label="GSTIN (blank = ours)"><Input data-allow-text value={settings.gstin} onChange={setSetting('gstin')} /></Field>
+        <Field label="Client ID"><Input data-allow-text value={settings.clientId} onChange={setSetting('clientId')} /></Field>
+        <Field label={'Client Secret' + (settings.clientSecretSet ? ' (saved)' : '')}>
           <Input type="password" autoComplete="new-password" value={settings.clientSecret} onChange={setSetting('clientSecret')} placeholder={settings.clientSecretSet ? 'leave blank to keep' : ''} />
-        </GridField>
-        <GridField label="API User Name"><Input data-allow-text value={settings.username} onChange={setSetting('username')} /></GridField>
-        <GridField label={'API Password' + (settings.passwordSet ? ' (saved)' : '')}>
+        </Field>
+        <Field label="API User Name"><Input data-allow-text value={settings.username} onChange={setSetting('username')} /></Field>
+        <Field label={'API Password' + (settings.passwordSet ? ' (saved)' : '')}>
           <Input type="password" autoComplete="new-password" value={settings.password} onChange={setSetting('password')} placeholder={settings.passwordSet ? 'leave blank to keep' : ''} />
-        </GridField>
-        <GridField label={'NIC Public Key (PEM)' + (settings.publicKeySet ? ' (saved)' : '')} span={5}>
+        </Field>
+        <Field label={'NIC Public Key (PEM)' + (settings.publicKeySet ? ' (saved)' : '')} span={5}>
           <Textarea className="tw:h-12 tw:font-mono tw:text-[10px]" value={settings.publicKey} onChange={setSetting('publicKey')} placeholder={settings.publicKeySet ? 'saved - paste only to replace' : '-----BEGIN PUBLIC KEY----- ...'} />
-        </GridField>
-      </div>
+        </Field>
+      </FieldGrid>
       <div className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         <Button variant="success" size="lg" onClick={save}><Save /> Save settings</Button>
         <StatusText msg={msg} />

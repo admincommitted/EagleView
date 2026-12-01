@@ -1,6 +1,5 @@
 import { Loader2, MessageCircle, Save, Shield, TestTube2 } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Field, Input, Label, PasswordInput, SelectBox } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Field, FieldGrid, Input, PasswordInput, SelectBox } from '@/components/ui';
 import { PROVIDERS } from '../whatsappOptions';
 
 const templateNameOnly = (text) => text.toLowerCase().replace(/[^a-z0-9_]/g, '');
@@ -13,19 +12,19 @@ function ApprovedTemplateBox({ apiSettings, setApi }) {
       <div className="tw:text-[11px] tw:text-head">
         WhatsApp delivers a plain text only if the customer messaged you in the last 24 hours. For status updates, create a template with 3 values and get it approved: {'{{1}}'} = party name, {'{{2}}'} = AWB / job / BE no, {'{{3}}'} = status. Leave the name empty to send plain text.
       </div>
-      <div className={cn('tw:grid tw:grid-cols-1 tw:gap-2.5', isMsg91 ? 'tw:md:grid-cols-[2fr_1fr_2fr]' : 'tw:md:grid-cols-[2fr_1fr]')}>
-        <Field label="Template name" layout="col">
+      <FieldGrid>
+        <Field label="Template name">
           <Input data-allow-text value={apiSettings.whatsapp_template_name} onChange={(event) => setApi('whatsapp_template_name')(templateNameOnly(event.target.value))} placeholder="shipment_status" />
         </Field>
-        <Field label="Language" layout="col">
+        <Field label="Language">
           <Input data-allow-text value={apiSettings.whatsapp_template_lang} onChange={(event) => setApi('whatsapp_template_lang')(event.target.value.trim())} placeholder="en" />
         </Field>
         {isMsg91 && (
-          <Field label="Namespace (from MSG91)" layout="col">
+          <Field label="Namespace (from MSG91)">
             <Input data-allow-text value={apiSettings.whatsapp_template_namespace} onChange={(event) => setApi('whatsapp_template_namespace')(event.target.value.trim())} placeholder="optional" />
           </Field>
         )}
-      </div>
+      </FieldGrid>
     </div>
   );
 }
@@ -37,32 +36,31 @@ function ApiConfiguration({ ctx }) {
     <Card>
       <CardHeader><CardTitle icon={<Shield />}>API Configuration</CardTitle></CardHeader>
       <CardContent className="tw:gap-3.5">
-        <Field label="API Provider" layout="col" note={PROVIDERS.find((option) => option.value === provider)?.desc}>
-          <SelectBox options={PROVIDERS} value={provider} onValueChange={setApi('whatsapp_provider')} className="tw:w-full" />
-        </Field>
-        <Field label="API Key" layout="col">
-          <PasswordInput value={apiSettings.whatsapp_api_key} onChange={(event) => setApi('whatsapp_api_key')(event.target.value)} placeholder="Enter API key..." />
-        </Field>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:md:grid-cols-2">
+        <FieldGrid>
+          <Field label="API Provider" note={PROVIDERS.find((option) => option.value === provider)?.desc}>
+            <SelectBox options={PROVIDERS} value={provider} onValueChange={setApi('whatsapp_provider')} className="tw:w-full" />
+          </Field>
+          <Field label="API Key">
+            <PasswordInput value={apiSettings.whatsapp_api_key} onChange={(event) => setApi('whatsapp_api_key')(event.target.value)} placeholder="Enter API key..." />
+          </Field>
           {provider === '2factor' ? (
-            <Field label="Sender ID" layout="col">
+            <Field label="Sender ID">
               <Input data-allow-text value={apiSettings.whatsapp_sender_id} onChange={(event) => setApi('whatsapp_sender_id')(event.target.value.toUpperCase())} placeholder="EAGLEV" maxLength={6} />
             </Field>
           ) : (
-            <Field label={provider === 'meta' ? 'Phone Number ID' : 'From Number'} layout="col">
+            <Field label={provider === 'meta' ? 'Phone Number ID' : 'From Number'}>
               <Input data-allow-text value={apiSettings.whatsapp_from_number} onChange={(event) => setApi('whatsapp_from_number')(event.target.value.trim())} placeholder={provider === 'meta' ? 'e.g. 106540352242922' : '+91XXXXXXXXXX'} />
             </Field>
           )}
           {provider === 'meta' && (
-            <Field label="Graph API version" layout="col">
+            <Field label="Graph API version">
               <Input data-allow-text value={apiSettings.whatsapp_api_version} onChange={(event) => setApi('whatsapp_api_version')(event.target.value.trim())} placeholder="v21.0" />
             </Field>
           )}
-          <div className="tw:flex tw:items-center tw:gap-2 tw:md:self-end">
+          <Field label="Sending switched on" htmlFor="whatsapp-enabled">
             <Checkbox id="whatsapp-enabled" checked={String(apiSettings.whatsapp_enabled) !== 'false'} onCheckedChange={(checked) => setApi('whatsapp_enabled')(checked ? 'true' : 'false')} />
-            <Label htmlFor="whatsapp-enabled" className="tw:font-semibold">Sending switched on</Label>
-          </div>
-        </div>
+          </Field>
+        </FieldGrid>
         {(provider === 'msg91' || provider === 'meta') && <ApprovedTemplateBox apiSettings={apiSettings} setApi={setApi} />}
         <Button variant="default" className="tw:self-start" onClick={handleSaveApi} disabled={savingApi}>
           {savingApi ? <Loader2 className="tw:animate-spin" /> : <Save />}{savingApi ? 'Saving...' : 'Save API Settings'}
@@ -77,11 +75,17 @@ function ApiTestMessage({ ctx }) {
   return (
     <Card className="tw:border-warning/30 tw:bg-warning/5">
       <CardHeader><CardTitle icon={<TestTube2 />} className="tw:text-warning">Test API Message</CardTitle></CardHeader>
-      <CardContent className="tw:flex-col tw:sm:flex-row">
-        <Input value={apiTestNumber} onChange={(event) => setApiTestNumber(event.target.value)} placeholder="Mobile number (e.g. 9876543210)" className="tw:flex-1" />
-        <Button variant="success" onClick={handleApiTest} disabled={testingApi}>
-          {testingApi ? <Loader2 className="tw:animate-spin" /> : <MessageCircle />}{testingApi ? 'Testing...' : 'Send Test'}
-        </Button>
+      <CardContent>
+        <FieldGrid>
+          <Field label="Mobile number">
+            <Input value={apiTestNumber} onChange={(event) => setApiTestNumber(event.target.value)} placeholder="e.g. 9876543210" />
+          </Field>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button variant="success" onClick={handleApiTest} disabled={testingApi}>
+              {testingApi ? <Loader2 className="tw:animate-spin" /> : <MessageCircle />}{testingApi ? 'Testing...' : 'Send Test'}
+            </Button>
+          </div>
+        </FieldGrid>
       </CardContent>
     </Card>
   );

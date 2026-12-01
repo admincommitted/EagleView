@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { Button, DateInput, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Button, DateInput, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { toDisplayDate } from '@/lib/dates';
-import { FormGrid, GridField, GridPanel, Panel, StatusMessage } from './layout';
+import { ActionCell, GridPanel, Panel, StatusMessage } from './layout';
 import { MasterLookup } from './MasterLookup';
 import DeleteButton from './DeleteButton';
 import { shipmentApi } from './shipmentApi';
@@ -51,14 +51,14 @@ function ReceivedSection({ title, fields, initialDraft, clearedKeys, toEventData
   return (
     <>
       <Panel title={title}>
-        <FormGrid columns={9}>
+        <FieldGrid>
           {[...fields, ...RECEIVED_FIELDS].map((field) => (
-            <GridField key={field.key} label={field.label} required={field.required} span={field.span}>
+            <Field key={field.key} label={field.label} required={field.required}>
               <DraftBox field={field} draft={draft} setDraft={setDraft} />
-            </GridField>
+            </Field>
           ))}
-          <Button variant="default" onClick={add}><Plus className="tw:size-3" /> Add</Button>
-        </FormGrid>
+          <ActionCell><Button variant="default" onClick={add}><Plus className="tw:size-3" /> Add</Button></ActionCell>
+        </FieldGrid>
       </Panel>
       <GridPanel heightClassName="tw:max-h-[150px]" emptyText={emptyText} rows={rows} columns={[...columns, ...RECEIVED_COLUMNS, deleteColumn]} />
     </>
@@ -118,7 +118,7 @@ export default function ReceivingTab({ shipmentId, isImport }) {
         title="Document Details"
         kind="recv_doc"
         fields={[
-          { key: 'title', label: 'Doc. Name', required: true, span: 2 },
+          { key: 'title', label: 'Doc. Name', required: true },
           { key: 'no', label: 'Document No' },
         ]}
         initialDraft={{ title: '', no: '', ...received }}

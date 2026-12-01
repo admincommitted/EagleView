@@ -9,7 +9,7 @@ import { downloadBlob } from '@/lib/download';
 import { askConfirm } from '@/components/common/askConfirm';
 import {
   Button, Checkbox, DateInput, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-  Input, Label, NumberInput, SelectBox,
+  FieldGrid, Input, NumberInput, SelectBox,
 } from '@/components/ui';
 import { useHoverOpen } from '@/components/AppHeader/useHoverOpen';
 import { canOpen } from '../utils/permissions';
@@ -165,26 +165,21 @@ function NewMenu({ items, onPick }) {
 // ------------------------------------------------------------------ master field input
 const LOOKUP_TYPES = ['ledger', 'tdsnature', 'costcentre'];
 
-function FieldInput({ field, value, onChange, look }) {
-  if (field.type === 'bool') {
-    return (
-      <Label className="tw:h-7 tw:cursor-pointer">
-        <Checkbox checked={Boolean(Number(value))} onCheckedChange={(checked) => onChange(checked === true ? 1 : 0)} /> Yes
-      </Label>
-    );
-  }
-  if (field.type === 'select') return <SelectBox options={field.options} value={value || ''} onValueChange={onChange} placeholder="Select" clearable clearLabel="Select" />;
-  if (field.type === 'date') return <DateInput value={value ? String(value).slice(0, 10) : ''} onValueChange={onChange} />;
-  if (field.type === 'number') return <NumberInput negative align="right" value={value ?? ''} onValueChange={onChange} />;
+// the box of one master field (a 0 / 1 field is a tick box, drawn in MasterCrud); id comes from its Field so the label belongs to the box
+function FieldInput({ id, field, value, onChange, look }) {
+  if (field.type === 'select') return <SelectBox id={id} options={field.options} value={value || ''} onValueChange={onChange} placeholder="Select" clearable clearLabel="Select" />;
+  if (field.type === 'date') return <DateInput id={id} value={value ? String(value).slice(0, 10) : ''} onValueChange={onChange} />;
+  if (field.type === 'number') return <NumberInput id={id} negative align="right" value={value ?? ''} onValueChange={onChange} />;
   if (LOOKUP_TYPES.includes(field.type)) {
     const list = look[field.type] || [];
     const labelOf = (entry) => entry.name + (field.type === 'tdsnature' && entry.section ? ' (' + entry.section + ')' : '');
     const items = list.map((entry) => ({ id: entry.id, name: labelOf(entry), groupName: entry.groupName || '' }));
-    return <LedgerPicker id={'fi-' + field.key} list={items} value={value || ''} onChange={(id) => onChange(id || '')} placeholder={list.length ? 'Type to search' : 'No entries yet'} />;
+    return <LedgerPicker id={id} list={items} value={value || ''} onChange={(pickedId) => onChange(pickedId || '')} placeholder={list.length ? 'Type to search' : 'No entries yet'} />;
   }
   if (field.type === 'sac') {
     return (
       <SuggestBox
+        id={id}
         text={value || ''}
         onText={onChange}
         onPick={(sac) => onChange(sac.code)}
@@ -196,8 +191,10 @@ function FieldInput({ field, value, onChange, look }) {
       />
     );
   }
-  return <Input data-allow-text="" value={value || ''} onChange={(event) => onChange(event.target.value)} />;
+  return <Input id={id} data-allow-text="" value={value || ''} onChange={(event) => onChange(event.target.value)} />;
 }
+// every branch renders a floating box at its root, so a Field floats its label onto the border
+FieldInput.floatsLabel = true;
 
 const displayValue = (field, value, look) => {
   if (value === null || value === undefined || value === '') return '';
@@ -342,7 +339,7 @@ function MasterCrud({ kind }) {
   };
 
   return (
-    <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-3 tw:lg:grid-cols-[minmax(260px,330px)_minmax(0,1fr)]">
+    <div className="master-screens tw:grid tw:grid-cols-1 tw:items-start tw:gap-3 tw:lg:grid-cols-[300px_minmax(0,1fr)]">
       <MasterList
         meta={meta} rows={rows} shown={shown} look={look} selectedId={form.id}
         query={query} onQuery={setQuery} status={status} onStatus={setStatus} onPick={pick}
@@ -351,19 +348,22 @@ function MasterCrud({ kind }) {
         <Box
           className="tw:bg-card"
           title={form.id ? meta.title + ' - ' + (displayValue(titleField, form[titleField.key], look) || '') : meta.title + ' - new entry'}
-          right={(
-            <Label className="tw:cursor-pointer tw:text-foreground/80">
-              <Checkbox checked={form.isActive === undefined || Boolean(Number(form.isActive))} onCheckedChange={(checked) => setForm((current) => ({ ...current, isActive: checked === true ? 1 : 0 }))} /> Active
-            </Label>
-          )}
         >
-          <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] tw:gap-3">
-            {meta.fields.map((field) => (
-              <Field key={field.key} label={field.label} required={field.required}>
-                <FieldInput field={field} value={form[field.key]} look={look} onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))} />
-              </Field>
-            ))}
-          </div>
+          <FieldGrid>
+            {meta.fields.map((field) => {
+              const changeField = (value) => setForm((current) => ({ ...current, [field.key]: value }));
+              return (
+                <Field key={field.key} label={field.label} required={field.required}>
+                  {field.type === 'bool'
+                    ? <Checkbox checked={Boolean(Number(form[field.key]))} onCheckedChange={(checked) => changeField(checked === true ? 1 : 0)} />
+                    : <FieldInput field={field} value={form[field.key]} look={look} onChange={changeField} />}
+                </Field>
+              );
+            })}
+            <Field label="Active">
+              <Checkbox checked={form.isActive === undefined || Boolean(Number(form.isActive))} onCheckedChange={(checked) => setForm((current) => ({ ...current, isActive: checked === true ? 1 : 0 }))} />
+            </Field>
+          </FieldGrid>
         </Box>
         <ActionBar note={message}>
           <Btn kind="save" onClick={save} disabled={Boolean(form.id)}><Save /> Save</Btn>
@@ -484,15 +484,14 @@ function MergeAccount() {
         <div className="tw:mb-2.5 tw:text-entry tw:text-muted-foreground">
           Moves every voucher line of the first ledger to the second, adds its opening balance, then deletes the first ledger. Use it for duplicate accounts.
         </div>
-        <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2.5 tw:md:grid-cols-[1fr_auto_1fr]">
-          <Field label="Merge (will be deleted)" hint={fromLedger ? fromLedger.groupName : ' '}>
+        <FieldGrid>
+          <Field label="Merge (will be deleted)" hint={fromLedger ? fromLedger.groupName : undefined}>
             <LedgerPicker id="mergeA" list={ledgers} value={fromId} onChange={(id) => setFromId(id || '')} />
           </Field>
-          <ArrowRightLeft className="tw:mb-6 tw:hidden tw:size-4.5 tw:text-head tw:md:block" />
-          <Field label="Into (stays)" hint={intoLedger ? intoLedger.groupName : ' '}>
+          <Field label="Into (stays)" hint={intoLedger ? intoLedger.groupName : undefined}>
             <LedgerPicker id="mergeB" list={ledgers} value={intoId} onChange={(id) => setIntoId(id || '')} />
           </Field>
-        </div>
+        </FieldGrid>
       </Box>
       <ActionBar note={message}><Btn kind="danger" onClick={merge} disabled={!fromId || !intoId}><ArrowRightLeft /> Merge</Btn></ActionBar>
     </div>

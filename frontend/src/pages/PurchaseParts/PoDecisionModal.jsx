@@ -52,7 +52,7 @@ export default function PoDecisionModal({ po, status, onClose, onDecided }) {
     >
       <div className="tw:flex tw:flex-col tw:gap-3">
         <DetailList items={poSummary(po)} />
-        <Field label={`Remarks ${status === 'Approved' ? '(optional)' : '(required)'}`} layout="col" required={status !== 'Approved'}>
+        <Field label={`Remarks ${status === 'Approved' ? '(optional)' : '(required)'}`} required={status !== 'Approved'}>
           <Textarea autoFocus rows={3} maxLength={500} data-allow-text="" className="tw:normal-case" value={remarks} onChange={(event) => setRemarks(event.target.value)} />
         </Field>
         {saveError && <Notice tone="danger">{saveError}</Notice>}

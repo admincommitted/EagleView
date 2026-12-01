@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { PauseCircle } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Input } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { Field, FieldGrid, Input, fieldGridClass, gridSpan } from '@/components/ui';
 import { accountsApi } from '../../accountsApi';
 import { Badge, Box, Btn, fmtDate, inr } from '../../ui';
 
@@ -51,16 +52,18 @@ export function PurchaseInfoBox({ v: voucher, onChanged }) {
 
   return (
     <Box title={info?.kind === 'cn' ? 'Credit Note Details' : 'Bill Details'} right={isBill ? holdControls : null}>
-      <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(130px,1fr))] tw:gap-2.5">
+      <div className={fieldGridClass()}>
         {cells.map(([label, value]) => <InfoCell key={label} label={label} value={value} />)}
-        {!info && <div className="tw:text-[11.5px] tw:text-muted-foreground">No bill details were saved with this voucher.</div>}
+        {!info && <div className={cn(gridSpan(5), 'tw:text-[11.5px] tw:text-muted-foreground')}>No bill details were saved with this voucher.</div>}
       </div>
       {open && !held && (
-        <div className="tw:mt-2.5 tw:flex tw:items-center tw:gap-2">
-          <Input data-allow-text autoFocus className="tw:flex-1" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Why is the payment held?"
-            onKeyDown={(event) => event.key === 'Enter' && setHold(true)} />
-          <Btn small kind="primary" onClick={() => setHold(true)}>Hold</Btn>
-        </div>
+        <FieldGrid className="tw:mt-2.5">
+          <Field label="Hold Reason">
+            <Input data-allow-text autoFocus value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Why is the payment held?"
+              onKeyDown={(event) => event.key === 'Enter' && setHold(true)} />
+          </Field>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2"><Btn small kind="primary" onClick={() => setHold(true)}>Hold</Btn></div>
+        </FieldGrid>
       )}
       {message && <div className="tw:mt-1.5 tw:text-[11.5px] tw:text-destructive">{message}</div>}
       {voucher.creditNotes?.length > 0 && (

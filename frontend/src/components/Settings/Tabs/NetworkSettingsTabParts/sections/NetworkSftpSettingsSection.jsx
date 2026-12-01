@@ -1,5 +1,5 @@
 import { Globe, Network, Save, Server, ToggleRight, Wifi, X } from 'lucide-react';
-import { Badge, Button, Field, Input, SelectBox } from '@/components/ui';
+import { Badge, Button, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { CHARGE_CODES, NETWORK_PRESETS } from '../helpers';
 import StepCard from './StepCard';
@@ -90,17 +90,17 @@ export default function NetworkSftpSettingsSection({ ctx }) {
       </StepCard>
 
       <StepCard icon={Server} title="Step 2 — VAN Recipient GLN ID + Defaults">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-4 tw:lg:gap-6">
-          <Field label="VAN Recipient ID (GLN)" required layout="col" note="Used in XFWB / XFHL / XFZB XML RecipientParty header">
+        <FieldGrid>
+          <Field label="VAN Recipient ID (GLN)" required note="Used in XFWB / XFHL / XFZB XML RecipientParty header">
             <Input name="van_recipient_id" data-allow-text value={form.van_recipient_id} onChange={handleChange} placeholder="e.g. TDVAIR01GLNDTCR" className="tw:font-mono tw:uppercase" />
           </Field>
-          <Field label="Default AWB Currency" layout="col">
+          <Field label="Default AWB Currency">
             <Input name="default_currency" data-allow-text value={form.default_currency} onChange={handleChange} placeholder="USD" maxLength={3} className="tw:uppercase" />
           </Field>
-          <Field label="Default Charge Code" layout="col">
+          <Field label="Default Charge Code">
             <SelectBox name="default_charge_code" options={CHARGE_CODES} value={form.default_charge_code} onValueChange={setField('default_charge_code')} className="tw:w-full" />
           </Field>
-        </div>
+        </FieldGrid>
       </StepCard>
 
       <StepCard icon={ToggleRight} title="Step 3 — Active Environment" aside={<span className="tw:text-[10px] tw:text-muted-foreground">Select which server is currently in use</span>}>

@@ -1,5 +1,5 @@
 import { Copy, FileText, Printer, RotateCcw, Search } from 'lucide-react';
-import { Button, DateInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Button, DateInput, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { ActionBar, Badge, Box, Btn, Grid, LedgerPicker, Money, fmtDate, statusTone } from '../../ui';
 import { useVoucherSearch } from '../hooks/useVoucherSearch';
@@ -17,7 +17,7 @@ export function SearchTab({ cfg, onOpen, activeId, onCopy }) {
   const { filters, setFilter, rows, busy } = search;
   const runOnEnter = (event) => event.key === 'Enter' && search.run();
   const textFilter = (key, label, extra) => (
-    <Field label={label} layout="col" className={extra?.className}>
+    <Field label={label}>
       <Input data-allow-text value={filters[key]} onChange={(event) => setFilter(key)(event.target.value)} onKeyDown={runOnEnter} placeholder={extra?.placeholder} />
     </Field>
   );
@@ -26,18 +26,18 @@ export function SearchTab({ cfg, onOpen, activeId, onCopy }) {
   return (
     <>
       <Box>
-        <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] tw:items-end tw:gap-2.5">
-          <Field label="Financial Year" layout="col">
+        <FieldGrid>
+          <Field label="Financial Year">
             <SelectBox placeholder="Custom dates" value={search.pickedYear?.id ?? ''} onValueChange={search.pickYear}
               options={search.years.map((year) => ({ value: year.id, label: year.name || year.code }))} />
           </Field>
-          <Field label="From" layout="col"><DateInput value={filters.from} onValueChange={setFilter('from')} /></Field>
-          <Field label="To" layout="col"><DateInput value={filters.to} onValueChange={setFilter('to')} /></Field>
-          <Field label="Account Name" layout="col" className="tw:sm:col-span-2">
+          <Field label="From"><DateInput value={filters.from} onValueChange={setFilter('from')} /></Field>
+          <Field label="To"><DateInput value={filters.to} onValueChange={setFilter('to')} /></Field>
+          <Field label="Account Name">
             <LedgerPicker id="srchacc" list={search.ledgers} value={filters.ledgerId} onChange={setFilter('ledgerId')} placeholder="Any account" />
           </Field>
           {textFilter('vno', 'Voucher No')}
-          <Field label="Status" layout="col">
+          <Field label="Status">
             <SelectBox options={STATUSES} value={filters.status} onValueChange={setFilter('status')} placeholder="All" clearable clearLabel="All" />
           </Field>
           {search.moreFilters && (
@@ -45,14 +45,14 @@ export function SearchTab({ cfg, onOpen, activeId, onCopy }) {
               {textFilter('refNo', 'Chq / Ref / Bill No')}
               {textFilter('jobNo', 'Job / Docket No')}
               {textFilter('branch', 'Branch')}
-              <Field label="Amount" layout="col">
+              <Field label="Amount">
                 <NumberInput align="right" value={filters.amount} onValueChange={setFilter('amount')} onKeyDown={runOnEnter} />
               </Field>
-              {textFilter('narration', 'Narration', { className: 'tw:sm:col-span-2' })}
-              {textFilter('q', 'Any text', { className: 'tw:sm:col-span-2', placeholder: 'Account, voucher, ref, job or narration' })}
+              {textFilter('narration', 'Narration')}
+              {textFilter('q', 'Any text', { placeholder: 'Account, voucher, ref, job or narration' })}
             </>
           )}
-        </div>
+        </FieldGrid>
       </Box>
       <ActionBar note={search.message}>
         <Btn kind="primary" onClick={() => search.run()} disabled={busy}><Search size={13} /> {busy ? 'Searching' : 'Search'}</Btn>

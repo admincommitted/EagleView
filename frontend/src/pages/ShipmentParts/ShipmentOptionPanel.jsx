@@ -1,5 +1,5 @@
-import { Badge, DateInput, Input, SelectBox } from '@/components/ui';
-import { CheckField, FormGrid, GridCell, GridField, Panel } from './layout';
+import { Badge, DateInput, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
+import { CheckField, Panel } from './layout';
 import { MasterLookup } from './MasterLookup';
 import { blankable, valueProps } from './formBindings';
 import { OPTIONS, stageVariant } from './shipmentForm';
@@ -17,27 +17,25 @@ export default function ShipmentOptionPanel({ form }) {
 
   return (
     <Panel title={title}>
-      <FormGrid columns={9}>
-        <GridField label="Docket No"><Input readOnly value={shipmentId ? shipment.docketNo : nextNo ? nextNo + ' (on Save)' : ''} /></GridField>
-        <GridField label="Docket Date" required><DateInput {...valueProps(form, 'docketDate')} /></GridField>
-        <GridField label="Clearance Date"><DateInput {...valueProps(form, 'clearanceDate')} /></GridField>
-        <GridField label="Job Type" required><SelectBox {...blankable} required={!shipment.jobType} {...valueProps(form, 'jobType')} options={OPTIONS.jobType} /></GridField>
-        <GridField label="Shipment Type"><SelectBox {...valueProps(form, 'shipmentType')} options={OPTIONS.shipmentType} /></GridField>
-        <GridField label="Type"><SelectBox {...valueProps(form, 'houseType')} options={OPTIONS.houseType} /></GridField>
-        <GridField label="Cargo Type"><SelectBox {...valueProps(form, 'cargoType')} options={OPTIONS.cargoType} /></GridField>
-        <GridField label={(isAir ? 'HAWB' : 'HBL') + ' Nature'}><SelectBox {...valueProps(form, 'freightTerm')} options={OPTIONS.freightTerm} /></GridField>
-        <GridField label="Branch">
+      <FieldGrid>
+        <Field label="Docket No"><Input readOnly value={shipmentId ? shipment.docketNo : nextNo ? nextNo + ' (on Save)' : ''} /></Field>
+        <Field label="Docket Date" required><DateInput {...valueProps(form, 'docketDate')} /></Field>
+        <Field label="Clearance Date"><DateInput {...valueProps(form, 'clearanceDate')} /></Field>
+        <Field label="Job Type" required><SelectBox {...blankable} required={!shipment.jobType} {...valueProps(form, 'jobType')} options={OPTIONS.jobType} /></Field>
+        <Field label="Shipment Type"><SelectBox {...valueProps(form, 'shipmentType')} options={OPTIONS.shipmentType} /></Field>
+        <Field label="Type"><SelectBox {...valueProps(form, 'houseType')} options={OPTIONS.houseType} /></Field>
+        <Field label="Cargo Type"><SelectBox {...valueProps(form, 'cargoType')} options={OPTIONS.cargoType} /></Field>
+        <Field label={(isAir ? 'HAWB' : 'HBL') + ' Nature'}><SelectBox {...valueProps(form, 'freightTerm')} options={OPTIONS.freightTerm} /></Field>
+        <Field label="Branch">
           <SelectBox value={branch} onValueChange={(value) => setValue('branchCode', value)} disabled={Boolean(shipmentId)} options={branchOptions} />
-        </GridField>
-        <GridField label="Mode"><SelectBox {...blankable} {...valueProps(form, 'nomination')} options={OPTIONS.nomination} /></GridField>
-        <GridField label="Shipment Term"><SelectBox {...blankable} {...valueProps(form, 'shipmentTerm')} options={OPTIONS.shipmentTerm} /></GridField>
-        <GridField label="EDI Job No (customs)" span={2}>
+        </Field>
+        <Field label="Mode"><SelectBox {...blankable} {...valueProps(form, 'nomination')} options={OPTIONS.nomination} /></Field>
+        <Field label="Shipment Term"><SelectBox {...blankable} {...valueProps(form, 'shipmentTerm')} options={OPTIONS.shipmentTerm} /></Field>
+        <Field label="EDI Job No (customs)">
           <MasterLookup what="edijob" value={shipment.ediJobNo} onText={(text) => setValue('ediJobNo', text)} onPick={(job) => setValue('ediJobNo', job.code)} placeholder="map to the BE / SB job" />
-        </GridField>
-        <GridCell span={2}>
-          <CheckField label="Customs Clearance Only" checked={shipment.customsOnly} onCheckedChange={(checked) => setValue('customsOnly', checked)} />
-        </GridCell>
-      </FormGrid>
+        </Field>
+        <CheckField label="Customs Clearance Only" checked={shipment.customsOnly} onCheckedChange={(checked) => setValue('customsOnly', checked)} />
+      </FieldGrid>
     </Panel>
   );
 }

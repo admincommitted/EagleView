@@ -5,8 +5,8 @@ import { firstBranchOf } from '../awbFormat';
 const NOTIFY_FIELDS = [
   { label: 'Notify Name', required: true, placeholder: 'Enter the Notify Name' },
   { label: 'Notify Code', required: true, className: 'tw:bg-muted' },
-  { label: 'Address Line One', required: true, wide: true },
-  { label: 'Account Number', wide: true },
+  { label: 'Address Line One', required: true },
+  { label: 'Account Number' },
   { label: 'Country', required: true, kind: 'select', placeholder: 'Select the Country' },
   { label: 'State' },
   { label: 'City', required: true, kind: 'select', placeholder: 'Select the City' },
@@ -19,26 +19,26 @@ const NOTIFY_FIELDS = [
 ];
 
 const AWB_DETAIL_FIELDS = [
-  { label: 'Execution Date', kind: 'date', wide: true },
-  { label: 'Execution Place', defaultValue: 'DELHI', wide: true },
-  { label: 'Signature of Shipper', wide: true },
-  { label: 'Signature of Issuing Carrier', wide: true },
-  { label: 'Reference Number', wide: true },
+  { label: 'Execution Date', kind: 'date' },
+  { label: 'Execution Place', defaultValue: 'DELHI' },
+  { label: 'Signature of Shipper' },
+  { label: 'Signature of Issuing Carrier' },
+  { label: 'Reference Number' },
   { label: 'Optional Shipping Info', kind: 'textarea', wide: true, className: 'tw:h-20' },
 ];
 
 const IATA_AGENT_FIELDS = [
-  { label: 'CASS Address', wide: true },
-  { label: 'Agent Account No.', wide: true },
-  { label: 'Customs Code', wide: true },
-  { label: 'Commission %', wide: true },
-  { label: 'TDS %', wide: true },
+  { label: 'CASS Address' },
+  { label: 'Agent Account No.' },
+  { label: 'Customs Code' },
+  { label: 'Commission %' },
+  { label: 'TDS %' },
   { label: 'Remarks', kind: 'textarea', wide: true, className: 'tw:h-20' },
 ];
 
 const REMARK_FIELDS = [
   { label: 'Shipment Remarks', kind: 'textarea', wide: true, className: 'tw:h-[100px]' },
-  { label: 'Handling Instructions', kind: 'select', wide: true, placeholder: 'Select the pre-defined instructions' },
+  { label: 'Handling Instructions', kind: 'select', placeholder: 'Select the pre-defined instructions' },
   { label: null, kind: 'textarea', wide: true, className: 'tw:h-[100px]', placeholder: 'Enter the Handling Instructions' },
 ];
 
@@ -53,8 +53,8 @@ const INFO_DRAWERS = [
 function partyFields(party) {
   const branch = firstBranchOf(party);
   return [
-    { label: 'Address Line One', required: true, wide: true, defaultValue: branch.address1 || party.street || '' },
-    { label: 'Address Line Two', wide: true, defaultValue: branch.address2 || '' },
+    { label: 'Address Line One', required: true, defaultValue: branch.address1 || party.street || '' },
+    { label: 'Address Line Two', defaultValue: branch.address2 || '' },
     { label: 'Country', required: true, defaultValue: branch.country || party.countryCode || '' },
     { label: 'State', defaultValue: branch.state || party.stateProvince || '' },
     { label: 'City', required: true, defaultValue: branch.city || party.city || '' },
@@ -63,7 +63,7 @@ function partyFields(party) {
     { label: 'Mobile Number', defaultValue: branch.mobile || '' },
     { label: 'Fax Number', defaultValue: branch.fax || '' },
     { label: 'Email ID', defaultValue: branch.email1 || party.email || '' },
-    { label: 'GSTIN Number', wide: true, defaultValue: branch.gstin || party.taxId || '' },
+    { label: 'GSTIN Number', defaultValue: branch.gstin || party.taxId || '' },
   ];
 }
 

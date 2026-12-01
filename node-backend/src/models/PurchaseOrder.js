@@ -13,6 +13,8 @@ const PurchaseOrder = sequelize.define('PurchaseOrder', {
   priority: { type: DataTypes.STRING },
   submittedAt: { type: DataTypes.DATE }, // set by the routes
   actionAt: { type: DataTypes.DATE },
+  // 1 for the first approval request, +1 each time the PO is modified: older e-mail links stop working
+  approvalRound: { type: DataTypes.INTEGER, defaultValue: 1 },
 });
 
 export default PurchaseOrder;

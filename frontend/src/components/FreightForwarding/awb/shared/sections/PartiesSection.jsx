@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Plane } from 'lucide-react';
-import { Badge, Button, Field, Input, NumberInput, Section, SelectBox, Textarea } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { Badge, Button, Field, FieldGrid, Input, NumberInput, Section, SelectBox, Textarea, gridSpan } from '@/components/ui';
 import FieldAutocomplete from '@/components/FieldAutocomplete';
 import { showSuccessToast } from '../../../printLogic';
 import { loadStockSuggest } from '../../awbStockSuggest';
@@ -25,7 +26,8 @@ function AirlineName({ code, name }) {
   );
 }
 
-function AwbNumberBoxes({ ctx, onSuffixBlur }) {
+/** The AWB number as two cells: the 3-digit airline prefix and the 8-digit serial with the stock list. */
+function AwbNumberBoxes({ ctx, label, airline, onSuffixBlur }) {
   const { awbDropList, awbFocusedIndex, awbPrefix, awbSuffix, setAwbDropList, setAwbFocusedIndex, setAwbPrefix, setAwbSuffix, setShowAwbDrop, showAwbDrop } = ctx;
   const refuse = (message) => showSuccessToast('Error', message, true);
   const takeStockNumber = (awb) => {
@@ -52,88 +54,93 @@ function AwbNumberBoxes({ ctx, onSuffixBlur }) {
   };
 
   return (
-    <div className="tw:flex tw:items-center tw:gap-2">
-      <NumberInput decimals={0} maxLength={3} value={awbPrefix} onValueChange={setAwbPrefix} placeholder="prefix" required={!awbPrefix}
-        className="tw:w-[52px] tw:text-center tw:font-semibold tw:tracking-wider" />
-      <span className="tw:font-bold">-</span>
-      <DropList
-        open={showAwbDrop && awbDropList.length > 0}
-        onClose={() => setShowAwbDrop(false)}
-        className="tw:w-[max(var(--radix-popover-trigger-width),320px)] tw:max-w-[calc(100vw-16px)]"
-        anchor={(
-          <NumberInput
-            decimals={0}
-            maxLength={8}
-            value={awbSuffix}
-            placeholder="8-digit no."
-            required={!awbSuffix}
-            className="tw:w-[104px] tw:font-semibold tw:tracking-wider"
-            onValueChange={(serial) => {
-              setAwbSuffix(serial);
-              setAwbFocusedIndex(-1);
-              loadStockSuggest(awbPrefix, serial, setAwbDropList, setShowAwbDrop);
-            }}
-            onKeyDown={handleKeys}
-            onFocus={() => {
-              if (/^\d{3}$/.test(awbPrefix || '')) loadStockSuggest(awbPrefix, awbSuffix, setAwbDropList, setShowAwbDrop);
-              else setShowAwbDrop(false);
-            }}
-            onBlur={() => { setTimeout(() => setShowAwbDrop(false), 200); onSuffixBlur?.(awbPrefix, awbSuffix); }}
-          />
-        )}
-      >
-        {awbDropList.map((awb, index) => (
-          <DropItem
-            key={`${awb.awbNumber}-${index}`}
-            active={awbFocusedIndex === index}
-            disabled={isTransmitted(awb)}
-            className="tw:truncate tw:whitespace-nowrap"
-            onHover={() => setAwbFocusedIndex(index)}
-            onLeave={() => setAwbFocusedIndex(-1)}
-            onPick={() => { if (isTransmitted(awb)) refuse('AWB is already TRANSMITTED!'); else takeStockNumber(awb); }}
-          >
-            {stockLine(awb)}
-          </DropItem>
-        ))}
-      </DropList>
-    </div>
+    <>
+      <Field label={`${label} Prefix`} required>
+        <NumberInput decimals={0} maxLength={3} value={awbPrefix} onValueChange={setAwbPrefix} placeholder="prefix" required={!awbPrefix}
+          className="tw:font-semibold tw:tracking-wider" />
+      </Field>
+      <Field label={label} required note={airline}>
+        <DropList
+          open={showAwbDrop && awbDropList.length > 0}
+          onClose={() => setShowAwbDrop(false)}
+          className="tw:w-[max(var(--radix-popover-trigger-width),320px)] tw:max-w-[calc(100vw-16px)]"
+          anchor={(
+            <NumberInput
+              decimals={0}
+              maxLength={8}
+              value={awbSuffix}
+              placeholder="8-digit no."
+              required={!awbSuffix}
+              className="tw:font-semibold tw:tracking-wider"
+              onValueChange={(serial) => {
+                setAwbSuffix(serial);
+                setAwbFocusedIndex(-1);
+                loadStockSuggest(awbPrefix, serial, setAwbDropList, setShowAwbDrop);
+              }}
+              onKeyDown={handleKeys}
+              onFocus={() => {
+                if (/^\d{3}$/.test(awbPrefix || '')) loadStockSuggest(awbPrefix, awbSuffix, setAwbDropList, setShowAwbDrop);
+                else setShowAwbDrop(false);
+              }}
+              onBlur={() => { setTimeout(() => setShowAwbDrop(false), 200); onSuffixBlur?.(awbPrefix, awbSuffix); }}
+            />
+          )}
+        >
+          {awbDropList.map((awb, index) => (
+            <DropItem
+              key={`${awb.awbNumber}-${index}`}
+              active={awbFocusedIndex === index}
+              disabled={isTransmitted(awb)}
+              className="tw:truncate tw:whitespace-nowrap"
+              onHover={() => setAwbFocusedIndex(index)}
+              onLeave={() => setAwbFocusedIndex(-1)}
+              onPick={() => { if (isTransmitted(awb)) refuse('AWB is already TRANSMITTED!'); else takeStockNumber(awb); }}
+            >
+              {stockLine(awb)}
+            </DropItem>
+          ))}
+        </DropList>
+      </Field>
+    </>
   );
 }
 
 function HawbStockBox({ ctx }) {
   const { hawbNumber, hawbStockFiltered, openHawbStockDrop, setHawbNumber, setShowHawbDrop, showHawbDrop } = ctx;
   return (
-    <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-      <Field label="HAWB NO*">
-        <Input value={hawbNumber ?? ''} onChange={(event) => setHawbNumber(event.target.value)} placeholder="e.g. DEL001" required className="tw:w-full tw:md:w-[120px]" />
+    <>
+      <Field label="HAWB NO" required>
+        <Input value={hawbNumber ?? ''} onChange={(event) => setHawbNumber(event.target.value)} placeholder="e.g. DEL001" required />
       </Field>
-      <DropList
-        open={Boolean(showHawbDrop)}
-        onClose={() => setShowHawbDrop(false)}
-        className="tw:w-[280px] tw:max-h-[200px]"
-        anchor={(
-          <Button variant="default" size="sm" title="Show available House AWB numbers from stock" onClick={openHawbStockDrop}>
-            GET HAWB NO {showHawbDrop ? <ChevronUp /> : <ChevronDown />}
-          </Button>
-        )}
-      >
-        {hawbStockFiltered.length > 0 ? hawbStockFiltered.map((hawb, index) => (
-          <DropItem
-            key={`${hawb.fullHawbNumber}-${index}`}
-            className="tw:flex tw:items-center tw:justify-between tw:gap-2"
-            onPick={() => { setHawbNumber(hawb.fullHawbNumber || ''); setShowHawbDrop(false); }}
-          >
-            <span className="tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5">
-              <span className="tw:text-[13px] tw:font-extrabold tw:tracking-wide tw:text-primary">{hawb.fullHawbNumber}</span>
-              {hawb.agentName
-                ? <span className="tw:truncate tw:text-[10px] tw:font-semibold tw:text-success">{hawb.agentName}</span>
-                : <span className="tw:text-[10px] tw:font-semibold tw:italic">No Agent Assigned</span>}
-            </span>
-            <Badge variant="success">AVAILABLE</Badge>
-          </DropItem>
-        )) : <DropEmpty>No HAWB available</DropEmpty>}
-      </DropList>
-    </div>
+      <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+        <DropList
+          open={Boolean(showHawbDrop)}
+          onClose={() => setShowHawbDrop(false)}
+          className="tw:w-[280px] tw:max-h-[200px]"
+          anchor={(
+            <Button variant="default" size="sm" title="Show available House AWB numbers from stock" onClick={openHawbStockDrop}>
+              GET HAWB NO {showHawbDrop ? <ChevronUp /> : <ChevronDown />}
+            </Button>
+          )}
+        >
+          {hawbStockFiltered.length > 0 ? hawbStockFiltered.map((hawb, index) => (
+            <DropItem
+              key={`${hawb.fullHawbNumber}-${index}`}
+              className="tw:flex tw:items-center tw:justify-between tw:gap-2"
+              onPick={() => { setHawbNumber(hawb.fullHawbNumber || ''); setShowHawbDrop(false); }}
+            >
+              <span className="tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5">
+                <span className="tw:text-[13px] tw:font-extrabold tw:tracking-wide tw:text-primary">{hawb.fullHawbNumber}</span>
+                {hawb.agentName
+                  ? <span className="tw:truncate tw:text-[10px] tw:font-semibold tw:text-success">{hawb.agentName}</span>
+                  : <span className="tw:text-[10px] tw:font-semibold tw:italic">No Agent Assigned</span>}
+              </span>
+              <Badge variant="success">AVAILABLE</Badge>
+            </DropItem>
+          )) : <DropEmpty>No HAWB available</DropEmpty>}
+        </DropList>
+      </div>
+    </>
   );
 }
 
@@ -173,10 +180,10 @@ function IataAgentCard({ ctx, fillAgentOci }) {
         <span className="tw:text-entry tw:font-semibold tw:text-head">IATA Agent Details</span>
         {agentHasName && <LinkButton tabIndex={-1} onClick={() => setAgentEdit((editing) => !editing)}>{showForm ? 'Done' : 'Edit'}</LinkButton>}
       </div>
-      <div className="tw:flex tw:flex-col tw:gap-1.5 tw:p-2">
+      <FieldGrid className="tw:px-2 tw:pb-2">
         {showForm ? (
-          <div className="tw:flex tw:flex-col tw:gap-1.5" onFocus={() => setAgentEdit(true)}>
-            <Field label="Name" labelWidth="96px">
+          <div className="tw:contents" onFocus={() => setAgentEdit(true)}>
+            <Field label="Name">
               <FieldAutocomplete
                 listType="iata-agent"
                 value={agentDetails.name}
@@ -185,37 +192,35 @@ function IataAgentCard({ ctx, fillAgentOci }) {
                 placeholder="IATA AGENT NAME..."
               />
             </Field>
-            <div className="tw:grid tw:grid-cols-1 tw:gap-1.5 tw:md:grid-cols-[minmax(0,1fr)_auto]">
-              <Field label="Code" labelWidth="96px">
-                <Input autoComplete="off" value={agentDetails.code ?? ''} onChange={setAgentField('code')} className="tw:uppercase" />
-              </Field>
-              <Field label="Place">
-                <Input autoComplete="off" value={agentDetails.place ?? ''} onChange={setAgentField('place')} className="tw:w-full tw:uppercase tw:md:w-20" />
-              </Field>
-            </div>
-            <Field label="Account" labelWidth="96px">
+            <Field label="Code">
+              <Input autoComplete="off" value={agentDetails.code ?? ''} onChange={setAgentField('code')} className="tw:uppercase" />
+            </Field>
+            <Field label="Place">
+              <Input autoComplete="off" value={agentDetails.place ?? ''} onChange={setAgentField('place')} className="tw:uppercase" />
+            </Field>
+            <Field label="Account">
               <Input autoComplete="off" value={agentDetails.account ?? ''} onChange={setAgentField('account')} className="tw:uppercase" />
             </Field>
           </div>
         ) : (
-          <div className="tw:text-entry tw:leading-relaxed">
+          <div className={cn(gridSpan(5), 'tw:pt-1.5 tw:text-entry tw:leading-relaxed')}>
             <div className="tw:font-bold">{agentDetails.name}</div>
             <div className="tw:text-muted-foreground">{summary}</div>
           </div>
         )}
-        <Field label="Docs" labelWidth="96px">
-          <SelectBox options={DOCS_OPTIONS} value={agentDetails.docs || DOCS_OPTIONS[0]} onValueChange={(docs) => setAgentDetails({ ...agentDetails, docs })} className="tw:md:max-w-[280px]" />
+        <Field label="Docs">
+          <SelectBox options={DOCS_OPTIONS} value={agentDetails.docs || DOCS_OPTIONS[0]} onValueChange={(docs) => setAgentDetails({ ...agentDetails, docs })} className="tw:w-full" />
         </Field>
-        <Field label="Accounting Info" labelWidth="96px" note="0/6 LINES (MAX 34 CHARS/LINE)" className="tw:md:items-start">
+        <Field label="Accounting Info" note="0/6 LINES (MAX 34 CHARS/LINE)">
           <Textarea
             rows={2}
             value={accountingInfo}
             onChange={(event) => setAccountingInfo(event.target.value.toUpperCase())}
             placeholder="E.G. FREIGHT PREPAID"
-            className="tw:h-6 tw:min-h-6 tw:resize-none tw:font-mono tw:uppercase tw:md:max-w-[280px]"
+            className="tw:h-6 tw:min-h-6 tw:resize-none tw:font-mono tw:uppercase"
           />
         </Field>
-      </div>
+      </FieldGrid>
     </div>
   );
 }
@@ -247,21 +252,23 @@ export default function PartiesSection({ ctx, awbNoLabel = 'AWB NO', hawbBox, on
 
   return (
     <Section title="Party Details" className="tw:px-2 tw:pt-1" bodyClassName="tw:gap-0">
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:border-b tw:border-border tw:py-1 tw:md:flex-row tw:md:flex-wrap tw:md:items-center tw:md:gap-x-4">
-        <Field label={awbNoLabel} required>
-          <AwbNumberBoxes ctx={ctx} onSuffixBlur={onAwbSuffixBlur} />
-          {airlineName && <AirlineName key={airlineCode || ''} code={airlineCode} name={airlineName} />}
-        </Field>
+      <FieldGrid className="tw:border-b tw:border-border tw:pb-1.5">
+        <AwbNumberBoxes
+          ctx={ctx}
+          label={awbNoLabel}
+          airline={airlineName && <AirlineName key={airlineCode || ''} code={airlineCode} name={airlineName} />}
+          onSuffixBlur={onAwbSuffixBlur}
+        />
         {hawbBox === 'stock' && <HawbStockBox ctx={ctx} />}
         {hawbBox === 'link' && (
-          <Field label="HAWB NO">
-            <Button variant="default" size="sm" onClick={() => setShowLinkHawb(true)}>View / Link HAWBs ({linkedHawbs.length})</Button>
-          </Field>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button variant="default" size="sm" title="HAWB NO" onClick={() => setShowLinkHawb(true)}>View / Link HAWBs ({linkedHawbs.length})</Button>
+          </div>
         )}
-        <Field label="Reference Number:" className="tw:md:ml-auto">
-          <Input autoComplete="off" placeholder="Optional Info" className="tw:w-full tw:uppercase tw:md:w-[150px]" />
+        <Field label="Reference Number">
+          <Input autoComplete="off" placeholder="Optional Info" className="tw:uppercase" />
         </Field>
-      </div>
+      </FieldGrid>
 
       <div className="tw:grid tw:grid-cols-1 tw:items-stretch tw:gap-x-4 tw:gap-y-3 tw:py-2 tw:lg:grid-cols-2">
         <PartyRow {...partyProps('Shipper')} isMandatory hasSelf onAddClick={addParty('Shipper')} />

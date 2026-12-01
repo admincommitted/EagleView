@@ -1,7 +1,7 @@
 import { Eye, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
-  Button, Checkbox, Field, Input, Label, NumberInput, Section, SelectBox, Table, TableBody, TableCell, TableFooter, TableHead,
+  Button, Checkbox, Field, FieldGrid, Input, Label, NumberInput, Section, SelectBox, Table, TableBody, TableCell, TableFooter, TableHead,
   TableHeader, TableRow,
 } from '@/components/ui';
 import { LinkButton } from '../awbFormParts';
@@ -140,21 +140,20 @@ export default function RateLinesSection({ ctx, noDimensionsEditable = false }) 
         </TableFooter>
       </Table>
 
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:border-t tw:border-border tw:py-1 tw:md:flex-row tw:md:flex-wrap tw:md:items-end tw:md:gap-4">
-        <Field label="Density Group / Ratio" layout="col" className="tw:md:w-[150px]">
+      <FieldGrid className="tw:border-t tw:border-border tw:pb-1">
+        <Field label="Density Group / Ratio">
           <SelectBox options={DENSITY_GROUPS} value={densityGroup} onValueChange={setDensityGroup} />
         </Field>
-        <Field label="Volume" layout="col" className="tw:md:w-[120px]">
+        <Field label="Volume">
           <NumberInput value={volume} onValueChange={setVolume} readOnly={volumeFromDims} placeholder={!noDimensions && dimRows.length === 0 ? 'Enter Dims above' : ''} />
         </Field>
-        <Field label="MC" layout="col" className="tw:md:w-[100px]">
+        <Field label="MC">
           <SelectBox options={VOLUME_UNITS} value={mcUnit} onValueChange={setMcUnit} />
         </Field>
-        <Label className="tw:cursor-pointer tw:gap-1.5 tw:pb-1 tw:md:pb-0.5">
+        <Field label="No Dimensions Available">
           <Checkbox checked={Boolean(noDimensions)} disabled={!noDimensionsEditable} onCheckedChange={(checked) => setNoDimensions(checked === true)} />
-          No Dimensions Available
-        </Label>
-      </div>
+        </Field>
+      </FieldGrid>
     </Section>
   );
 }

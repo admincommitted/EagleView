@@ -1,8 +1,8 @@
 // Commodity-wise break-up of the shipment. The rows are kept with the AWB (extra document COMMODITY).
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { Button, ComboInput, DataTable, Field, Input } from '@/components/ui';
-import ModalFrame, { ENTRY_ROW, FormError, GRID_BOX } from './_ModalFrame';
+import { Button, ComboInput, DataTable, Field, FieldGrid, Input } from '@/components/ui';
+import ModalFrame, { BUTTON_CELL, ENTRY_BOX, FormError, GRID_BOX } from './_ModalFrame';
 
 const COMMODITIES = ['GENERAL CARGO', 'GARMENTS', 'TEXTILES', 'PHARMACEUTICALS', 'ELECTRONICS', 'MACHINERY PARTS', 'AIRCRAFT PARTS', 'AUTOMOBILE PARTS', 'LEATHER GOODS', 'HANDICRAFTS', 'GEMS & JEWELLERY', 'PERISHABLES', 'DOCUMENTS', 'CHEMICALS (NON-DG)', 'OTHERS'];
 const EMPTY_LINE = { commodity: '', pkgs: '', grossWt: '', chgWt: '' };
@@ -41,21 +41,23 @@ const CommodityModal = ({ isOpen, onClose, rows = [], setRows }) => {
   return (
     <ModalFrame title="Commodity" width={620} onClose={onClose}
       footer={`Total: ${total('pkgs')} pkgs, Gr.Wt ${total('grossWt').toFixed(2)}, Chg.Wt ${total('chgWt').toFixed(2)} - saved with the AWB`}>
-      <div className={ENTRY_ROW}>
-        <Field label="Commodity" layout="col" className="tw:md:flex-[2]">
+      <FieldGrid className={ENTRY_BOX}>
+        <Field label="Commodity">
           <ComboInput options={COMMODITIES} value={line.commodity} onValueChange={(text) => setField('commodity', text)} placeholder="Select or type" />
         </Field>
-        <Field label="Pkgs" layout="col" className="tw:md:flex-1">
+        <Field label="Pkgs">
           <Input value={line.pkgs} onChange={(event) => setField('pkgs', decimalText(event.target.value).replace('.', ''))} />
         </Field>
-        <Field label="Gr.Wt" layout="col" className="tw:md:flex-1">
+        <Field label="Gr.Wt">
           <Input value={line.grossWt} onChange={(event) => setField('grossWt', decimalText(event.target.value))} />
         </Field>
-        <Field label="Chg.Wt" layout="col" className="tw:md:flex-1">
+        <Field label="Chg.Wt">
           <Input value={line.chgWt} onChange={(event) => setField('chgWt', decimalText(event.target.value))} />
         </Field>
-        <Button variant="default" onClick={add}><Plus /> Add</Button>
-      </div>
+        <div className={BUTTON_CELL}>
+          <Button variant="default" onClick={add}><Plus /> Add</Button>
+        </div>
+      </FieldGrid>
       <FormError>{error}</FormError>
       <DataTable columns={columns} rows={lines} rowKey={(row, index) => row.id || index} emptyText="No commodity lines" containerClassName={GRID_BOX} />
     </ModalFrame>

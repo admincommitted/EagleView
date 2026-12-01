@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Download, Pencil, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, Input, SelectBox } from '@/components/ui';
+import { Badge, Button, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { ActionBar, Box, Empty, Grid, Money, inr } from '../../ui';
 import { NATURES, downloadCsvFile } from '../mastersData';
 import useGroups from '../hooks/useGroups';
-import { FormField, GRID_3, ListPanel, Stat, TWO_PANE, listRowClass } from './masterParts';
+import { FormField, ListPanel, Stat, TWO_PANE, listRowClass } from './masterParts';
 
 const INDENT_PX = 16;
 const BASE_INDENT_PX = 8;
@@ -37,15 +37,15 @@ function GroupForm({ tree }) {
   const balance = selected && selected.balance;
   return (
     <Box title={form.id ? 'Group - ' + form.name : 'New group'} right={builtIn ? <Badge variant="info">Built-in</Badge> : null} className="tw:bg-card">
-      <div className={GRID_3}>
+      <FieldGrid>
         <FormField label="Group Name" required><Input data-allow-text required={!form.name} value={form.name} onChange={(event) => setForm((old) => ({ ...old, name: event.target.value }))} autoFocus /></FormField>
         <FormField label="Under Group" hint="Leave blank for a primary group">
           <SelectBox value={form.parentId || ''} disabled={builtIn} onValueChange={tree.changeParent} options={parentOptions} placeholder="Primary (no parent)" clearable clearLabel="Primary (no parent)" />
         </FormField>
-        <FormField label="Nature" hint={form.parentId ? 'Same as the under group' : ' '}>
+        <FormField label="Nature" hint={form.parentId ? 'Same as the under group' : undefined}>
           <SelectBox disabled={!!form.parentId} value={form.nature} onValueChange={(value) => setForm((old) => ({ ...old, nature: value }))} options={NATURES} />
         </FormField>
-      </div>
+      </FieldGrid>
       {selected && (
         <div className="tw:mt-3.5 tw:grid tw:grid-cols-2 tw:gap-3 tw:border-t tw:border-border tw:pt-3 tw:lg:grid-cols-4">
           <Stat label="Path">{pathOf(selected)}</Stat>

@@ -33,8 +33,8 @@ const gstinNote = ({ gstin }) => {
 
 const BRANCH_FIELDS = [
   { name: 'branchCode', label: 'BRANCH CODE', required: true, upper: true, placeholder: 'e.g. MUM' },
-  { name: 'branchName', label: 'BRANCH NAME', required: true, upper: true, placeholder: 'e.g. MUMBAI (HEAD OFFICE)', className: 'tw:md:col-span-2' },
-  { name: 'address', label: 'ADDRESS', placeholder: 'Branch Address', className: 'tw:md:col-span-2' },
+  { name: 'branchName', label: 'BRANCH NAME', required: true, upper: true, placeholder: 'e.g. MUMBAI (HEAD OFFICE)' },
+  { name: 'address', label: 'ADDRESS', placeholder: 'Branch Address' },
   { name: 'status', label: 'STATUS', kind: 'select', options: ['Active', 'Inactive'] },
 ];
 
@@ -46,8 +46,10 @@ const CONTACT_FIELDS = [
   { name: 'phone', label: 'TELEPHONE', placeholder: 'e.g. +91 11 4567 8900', note: 'Several numbers: comma separated' },
   { name: 'email', label: 'E-MAIL', placeholder: 'e.g. delhi@company.com', note: 'Several addresses: comma separated' },
   { name: 'website', label: 'WEBSITE', placeholder: 'e.g. www.company.com', clean: (text) => text.trim(), controlClassName: 'tw:normal-case', note: 'Printed with the branch address' },
-  { name: 'isDefault', label: 'Set as Default Branch (Shows in Top Navigation)', kind: 'checkbox', className: 'tw:sm:col-span-2 tw:lg:col-span-4' },
+  { name: 'isDefault', label: 'Set as Default Branch', note: 'Shows in Top Navigation', kind: 'checkbox' },
 ];
+
+const BRANCH_FORM_FIELDS = [...BRANCH_FIELDS, ...CONTACT_FIELDS];
 
 const CONTACT_LINES = [['phone', Phone], ['email', Mail], ['website', Globe]];
 
@@ -96,12 +98,7 @@ export default function BranchMasterTab() {
   return (
     <RecordsPanel records={branches} icon={Building2} title="Branch Master Configuration" description="Create and manage company branches."
       addLabel="ADD NEW BRANCH" formTitle={branches.editingId ? 'Edit Branch' : 'Create New Branch'} saveLabel="BRANCH"
-      form={(
-        <>
-          <SettingsFields fields={BRANCH_FIELDS} values={branches.form} onChange={branches.setField} className="tw:md:grid-cols-3" />
-          <SettingsFields fields={CONTACT_FIELDS} values={branches.form} onChange={branches.setField} className="tw:sm:grid-cols-2 tw:lg:grid-cols-4" />
-        </>
-      )}>
+      form={<SettingsFields fields={BRANCH_FORM_FIELDS} values={branches.form} onChange={branches.setField} />}>
       <DataTable columns={columns} rows={branches.records} emptyText="No branches found." containerClassName="tw:rounded-lg tw:border tw:border-border" />
     </RecordsPanel>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Card, CardContent, CardFooter, CardTitle, DataTable, DateInput, Field, SelectBox, Table, TableBody, TableCell, TableRow } from '@/components/ui';
+import { Button, Card, CardContent, CardTitle, DataTable, DateInput, Field, fieldGridClass, SelectBox, Table, TableBody, TableCell, TableRow } from '@/components/ui';
 import { freightApi } from './freightApi';
 import { pageCountOf, pageSlice, showingText } from './AirExportParts/airExport';
 import { AirExportPage, PageSizeSelect, Pager } from './AirExportParts/widgets';
@@ -112,24 +112,24 @@ export default function ForwarderTransactionsReport() {
       <h2 className="tw:m-0 tw:text-xl tw:font-bold tw:tracking-tight tw:text-foreground">Forwarder Transactions Report</h2>
 
       <Card>
-        <CardContent className="tw:grid tw:grid-cols-1 tw:gap-4 tw:p-4 tw:sm:grid-cols-2 tw:lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_1fr]">
-          <Field label="Company Name" layout="col">
+        <CardContent className={cn(fieldGridClass(), 'tw:px-4 tw:pt-2 tw:pb-4')}>
+          <Field label="Company Name">
             <SelectBox value={filters.companyId} onValueChange={setFilter('companyId')} placeholder="ALL COMPANIES" clearable clearLabel="ALL COMPANIES"
               options={parties.map((party) => ({ value: party.id, label: party.name }))} />
           </Field>
-          <Field label="Report Type" layout="col"><SelectBox value={filters.reportType} onValueChange={setFilter('reportType')} options={REPORT_TYPES} /></Field>
-          <Field label="From Date" layout="col"><DateInput value={filters.fromDate} onValueChange={setFilter('fromDate')} /></Field>
-          <Field label="To Date" layout="col"><DateInput value={filters.toDate} onValueChange={setFilter('toDate')} /></Field>
-          <Field label="Document Type" layout="col"><SelectBox value={filters.docType} onValueChange={setFilter('docType')} options={DOC_TYPES} /></Field>
-          <Field label="Airline Name" layout="col">
+          <Field label="Report Type"><SelectBox value={filters.reportType} onValueChange={setFilter('reportType')} options={REPORT_TYPES} /></Field>
+          <Field label="From Date"><DateInput value={filters.fromDate} onValueChange={setFilter('fromDate')} /></Field>
+          <Field label="To Date"><DateInput value={filters.toDate} onValueChange={setFilter('toDate')} /></Field>
+          <Field label="Document Type"><SelectBox value={filters.docType} onValueChange={setFilter('docType')} options={DOC_TYPES} /></Field>
+          <Field label="Airline Name">
             <SelectBox value={filters.airline} onValueChange={setFilter('airline')} placeholder="All Airlines" clearable clearLabel="All Airlines"
               options={airlines.map((airline) => ({ value: airline.code2, label: `${airline.name} (${airline.code2})` }))} />
           </Field>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button variant="ghost" onClick={clear}>Clear</Button>
+            <Button variant="default" onClick={() => load()}><Search /> Search</Button>
+          </div>
         </CardContent>
-        <CardFooter className="tw:justify-end tw:gap-4 tw:bg-secondary tw:px-4 tw:py-3">
-          <Button variant="ghost" onClick={clear}>Clear</Button>
-          <Button variant="default" onClick={() => load()}><Search /> Search</Button>
-        </CardFooter>
       </Card>
 
       <Card>

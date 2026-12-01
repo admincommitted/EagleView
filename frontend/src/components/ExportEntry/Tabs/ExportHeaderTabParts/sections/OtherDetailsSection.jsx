@@ -1,9 +1,7 @@
 import { Fragment } from 'react';
-import { Field, Input, Section, SelectBox } from '@/components/ui';
+import { Field, fieldGridClass, Input, Section, SelectBox } from '@/components/ui';
 import { TextField } from '../helpers';
-import { FIVE_COLUMNS } from '../headerLists';
 
-const LABEL_WIDTH = '100px';
 const SHIPMENT_TYPES = [
   { value: 'FCL', label: 'FCL - Full Container Load' },
   { value: 'LCL', label: 'LCL - Less than Container Load' },
@@ -38,26 +36,26 @@ export default function OtherDetailsSection({ ctx }) {
 
   const specialFields = {
     drawback: (
-      <TextField label="Drawback A/C No" name="drawbackAcNo" placeholder="DRAWBACK A/C NO" required={hasDrawback} labelWidth={LABEL_WIDTH}
+      <TextField label="Drawback A/C No" name="drawbackAcNo" placeholder="DRAWBACK A/C NO" required={hasDrawback}
         title={hasDrawback ? 'Needed: the job has drawback items' : 'Needed only when an item claims drawback'} exportData={exportData} onChange={handleChange} />
     ),
     pan: (
-      <Field label="PAN No" labelWidth={LABEL_WIDTH}>
+      <Field label="PAN No">
         <Input name="autoField_12" maxLength={10} value={exportData.autoField_12 || exportData.panNo || ''} onChange={changePan} />
       </Field>
     ),
     shipmentType: (
-      <Field label="Shipment Type" labelWidth={LABEL_WIDTH}>
+      <Field label="Shipment Type">
         <SelectBox clearable clearLabel="Select" placeholder="Select" className="tw:w-full" options={SHIPMENT_TYPES} value={exportData.shipmentType || ''} onValueChange={setField('shipmentType')} />
       </Field>
     ),
   };
 
   return (
-    <Section title="Other Details" bodyClassName={FIVE_COLUMNS}>
+    <Section title="Other Details" bodyClassName={fieldGridClass()}>
       {OTHER_FIELDS.map(({ special, fromItems, ...field }) => (
         <Fragment key={field.name}>
-          {special ? specialFields[special] : <TextField {...field} {...totalProps(fromItems)} labelWidth={LABEL_WIDTH} exportData={exportData} onChange={handleChange} />}
+          {special ? specialFields[special] : <TextField {...field} {...totalProps(fromItems)} exportData={exportData} onChange={handleChange} />}
         </Fragment>
       ))}
     </Section>

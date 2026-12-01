@@ -80,7 +80,7 @@ function AddressPicker({ partyName, onPick }) {
  * Type-ahead on a master (party, airport, port, airline, vessel, user, UQC, state, currency ...): type 2 letters, or F2
  * for the whole list. onText gets what is typed, onPick the master record picked; onAddress adds the address picker.
  */
-export function MasterLookup({ what, type, value, onText, onPick, onAddress, placeholder, mandatory, disabled, upper, noAdd }) {
+export function MasterLookup({ id, what, type, value, onText, onPick, onAddress, placeholder, mandatory, disabled, upper, noAdd }) {
   const [options, setOptions] = useState([]);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -102,6 +102,7 @@ export function MasterLookup({ what, type, value, onText, onPick, onAddress, pla
   return (
     <div className="tw:flex tw:min-w-0 tw:flex-1 tw:gap-0.5">
       <ComboInput
+        id={id}
         options={options}
         value={value || ''}
         onValueChange={(text) => { onText(text); search(text); }}
@@ -145,3 +146,7 @@ async function takeParty(party) {
 export function PartyLookup({ onPick, ...props }) {
   return <MasterLookup what="party" {...props} onPick={async (party) => onPick(await takeParty(party))} />;
 }
+
+// both render the floating ComboInput at their root, so a Field floats its label onto them
+MasterLookup.floatsLabel = true;
+PartyLookup.floatsLabel = true;

@@ -1,6 +1,6 @@
 import { Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, DataTable, Modal } from '@/components/ui';
+import { Button, DataTable, Modal, fieldGridClass, gridSpan } from '@/components/ui';
 
 const PARTY_ROLES = [
   { role: 'Shipper', field: 'shipper' },
@@ -43,7 +43,7 @@ function PartyCheck({ role, field, data, mdmStatus, onRequestAddParty }) {
 function ExtractedField({ name, value }) {
   if (name === 'dimensions' && Array.isArray(value)) {
     return (
-      <div className="tw:col-span-full tw:border-b tw:border-border tw:pb-1">
+      <div className={cn(gridSpan(5), 'tw:border-b tw:border-border tw:pb-1')}>
         <span className="tw:mb-1 tw:block tw:text-[10px] tw:font-bold tw:text-muted-foreground tw:uppercase">DIMENSIONS (L x W x H)</span>
         {value.length > 0
           ? <DataTable columns={DIMENSION_COLUMNS} rows={value} rowKey={(row, index) => index} stickyHeader={false} />
@@ -52,7 +52,7 @@ function ExtractedField({ name, value }) {
     );
   }
   return (
-    <div className={cn('tw:flex tw:flex-col tw:border-b tw:border-border tw:pb-1', isFullWidth(name) && 'tw:col-span-full')}>
+    <div className={cn('tw:flex tw:flex-col tw:border-b tw:border-border tw:pb-1', isFullWidth(name) && gridSpan(5))}>
       <span className="tw:text-[10px] tw:font-bold tw:text-muted-foreground tw:uppercase">{fieldTitle(name)}</span>
       <span className={cn('tw:text-[13px] tw:font-medium tw:break-words', value ? 'tw:text-foreground' : 'tw:text-muted-foreground')}>{value || 'Not Found'}</span>
     </div>
@@ -84,7 +84,7 @@ export default function ExtractedPreview({ data, mdmStatus, onApply, onCancel, o
           ))}
         </div>
       )}
-      <div className="tw:grid tw:max-h-[450px] tw:grid-cols-1 tw:gap-4 tw:overflow-y-auto tw:rounded-md tw:border tw:border-border tw:bg-page tw:p-4 tw:text-entry tw:sm:grid-cols-2">
+      <div className={cn(fieldGridClass(), 'tw:max-h-[450px] tw:overflow-y-auto tw:rounded-md tw:border tw:border-border tw:bg-page tw:p-4 tw:text-entry')}>
         {Object.keys(data).map((name) => <ExtractedField key={name} name={name} value={data[name]} />)}
       </div>
     </Modal>

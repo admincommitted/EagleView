@@ -1,6 +1,6 @@
 import { Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Badge, Field, Input, SelectBox, Textarea } from '@/components/ui';
+import { Badge, Field, FieldGrid, Input, SelectBox, Textarea } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { dimRowWhenInactive, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -75,19 +75,19 @@ export default function ItemTemplateMasterForm() {
       <p className="tw:m-0 tw:mb-4 tw:text-entry tw:text-muted-foreground">
         Templates allow operators to auto-fill the item grid with a single click, saving time on repetitive entries.
       </p>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-[2fr_1fr_1fr]">
-        <Field label="Template Name" layout="col">
+      <FieldGrid>
+        <Field label="Template Name">
           <Input placeholder="e.g. Standard Garments Export" data-allow-text="" value={form.templateName}
             onChange={(event) => setField('templateName')(event.target.value)} />
         </Field>
-        <Field label="Job Type" layout="col">
+        <Field label="Job Type">
           <SelectBox options={JOB_TYPES} value={form.jobType} onValueChange={setField('jobType')} />
         </Field>
-        <Field label="JSON Payload" layout="col">
+        <Field label="JSON Payload" span={5}>
           <Textarea placeholder='{"items": [...]}' rows={5} data-allow-text="" className="tw:resize-y tw:font-mono tw:text-entry"
             value={form.jsonPayload || ''} onChange={(event) => setField('jsonPayload')(event.target.value)} />
         </Field>
-      </div>
+      </FieldGrid>
     </MasterPage>
   );
 }

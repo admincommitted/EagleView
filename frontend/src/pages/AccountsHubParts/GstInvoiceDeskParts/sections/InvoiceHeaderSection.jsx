@@ -1,13 +1,14 @@
-import { Badge, Button, DateInput, Input, SelectBox } from '@/components/ui';
+import { Badge, Button, DateInput, Field, FieldGrid, InfoTip, Input, SelectBox } from '@/components/ui';
 import { Box } from '../../ui';
 import { accountsApi } from '../../accountsApi';
 import { DIVISIONS, FOREIGN_POS, PARTY_TYPES, isForeignCurrency, partyTypeOptions } from '../gstMath';
-import { ChoiceButtons, GRID_8, GridField, ReadOnlyBox, RemoteCombo, RoundOffSelect } from './formParts';
+import { ChoiceButtons, ReadOnlyBox, RemoteCombo, RoundOffSelect } from './formParts';
 import InvoiceOptionsStrip from './InvoiceOptionsStrip';
 
 const DOCKET_BY = { overseas: [['hawb', 'H/AWB'], ['master', 'Master']], other: [['docket', 'Docket'], ['hawb', 'H/AWB']] };
 const DOCKET_FIELD = { hawb: 'hawbNo', master: 'mawbNo', docket: 'jobNo' };
 const DOCKET_PLACEHOLDER = { hawb: 'H/AWB NO', master: 'MASTER NO', docket: 'DOCKET NO.' };
+const DOCKET_LABEL = { hawb: 'H/AWB No', master: 'Master No', docket: 'Docket No' };
 const SEZ_OPTIONS = [{ value: 'SEZ SUPPLIES WITH PAYMENT', label: 'SEZ with payment' }, { value: 'SEZ SUPPLIES WITHOUT PAYMENT', label: 'SEZ without payment' }];
 const DIVISION_OPTIONS = DIVISIONS.map(([code, label]) => ({ value: code, label: code + ' - ' + label }));
 
@@ -52,66 +53,66 @@ export default function InvoiceHeaderSection({ desk }) {
       {our ? 'Our GSTIN ' + (our.gstin || '-') + ' (' + our.name + ')' : ''}{supplyLabel(desk)}
     </span>
   );
-  const docketLabel = <ChoiceButtons options={DOCKET_BY[overseas ? 'overseas' : 'other']} value={head.docketBy} onChange={(value) => setField('docketBy', value)} />;
-  const partyLabel = (
-    <span>Party{job && job.party && !head.partyName ? <> - <Button variant="link" size="sm" className="tw:h-auto" onClick={() => setField('partyName', job.party)}>{job.party}</Button></> : null}</span>
-  );
+  // the small buttons under the docket box pick what it holds: docket, H/AWB or master no
+  const docketChoice = <ChoiceButtons options={DOCKET_BY[overseas ? 'overseas' : 'other']} value={head.docketBy} onChange={(value) => setField('docketBy', value)} />;
+  const jobParty = job && job.party && !head.partyName
+    ? <>Docket party: <Button variant="link" size="sm" className="tw:h-auto" onClick={() => setField('partyName', job.party)}>{job.party}</Button></>
+    : null;
 
   return (
     <Box pad={8} title={title} right={right}>
-      <div className={GRID_8}>
-        <GridField label="Party Type" required>
+      <FieldGrid>
+        <Field label="Party Type" required>
           <SelectBox options={partyTypeOptions(PARTY_TYPES[overseas ? 'overseas' : 'other'])} value={head.partyType} onValueChange={(value) => setField('partyType', value)}
             placeholder="Select Party" clearable clearLabel="Select Party" required={!head.partyType} />
-        </GridField>
-        <GridField label={docketLabel}>
+        </Field>
+        <Field label={DOCKET_LABEL[head.docketBy] || 'Docket No'} note={docketChoice}>
           <Input data-allow-text value={head[docketField]} placeholder={head.bulk ? 'ADD DOCKET' : DOCKET_PLACEHOLDER[head.docketBy]}
             onChange={(event) => setField(docketField, event.target.value.toUpperCase())}
             onBlur={() => head.docketBy !== 'master' && desk.findJob()} onKeyDown={(event) => event.key === 'Enter' && desk.findJob()} />
-        </GridField>
-        <GridField label={partyLabel} required span={3}>
+        </Field>
+        <Field label="Party" required note={jobParty}>
           <RemoteCombo value={head.partyName} required placeholder="PARTY NAME - type 2 letters" onText={desk.typeParty} onPick={desk.pickParty}
             search={(text) => accountsApi.gstInvoiceParties(head.partyType, text)} getValue={(party) => party.name} renderOption={(party) => <PartyOption party={party} />} />
-        </GridField>
-        <GridField label="Invoice No" span={2}><ReadOnlyBox title={noNote} value={invoiceNoText} /></GridField>
-        <GridField label="Date" required><DateInput value={head.date} onValueChange={(value) => setField('date', value)} /></GridField>
+        </Field>
+        <Field label="Invoice No"><ReadOnlyBox title={noNote} value={invoiceNoText} /></Field>
+        <Field label="Date" required><DateInput value={head.date} onValueChange={(value) => setField('date', value)} /></Field>
 
-        <GridField label="GST No"><Input data-allow-text value={head.gstin} maxLength={15} onChange={(event) => desk.changeGstin(event.target.value)} placeholder="GST NO" /></GridField>
-        <GridField label="State / Code"><ReadOnlyBox value={head.stateName ? head.stateName + (head.stateCode ? ' (' + head.stateCode + ')' : '') : ''} placeholder="STATE" /></GridField>
-        <GridField label="Party Address" span={3}>
+        <Field label="GST No"><Input data-allow-text value={head.gstin} maxLength={15} onChange={(event) => desk.changeGstin(event.target.value)} placeholder="GST NO" /></Field>
+        <Field label="State / Code"><ReadOnlyBox value={head.stateName ? head.stateName + (head.stateCode ? ' (' + head.stateCode + ')' : '') : ''} placeholder="STATE" /></Field>
+        <Field label="Party Address" span={2}>
           {branches.length > 1
             ? <SelectBox value={head.partyBranchId || ''} onValueChange={desk.pickBranch}
                 options={branches.map((branch) => ({ value: branch.id, label: branch.label + ' - ' + branch.address + ' ' + (branch.gstin ? '(' + branch.gstin + ')' : '') }))} />
             : <Input data-allow-text value={head.address} onChange={(event) => setField('address', event.target.value)} placeholder="PARTY ADDRESS" />}
-        </GridField>
-        <GridField label="Currency">
+        </Field>
+        <Field label="Currency">
           <SelectBox value={head.currency} onValueChange={desk.changeCurrency}
             options={[{ value: 'INR', label: 'INR' }, ...currencies.map((currency) => ({ value: currency.code, label: currency.code + ' - ' + currency.name }))]} />
-        </GridField>
-        <GridField label="Ex. Rate"><Input readOnly={!isForeignCurrency(head.currency)} value={head.exRate} onChange={(event) => setField('exRate', event.target.value)} /></GridField>
-        <GridField label="Branch">
+        </Field>
+        <Field label="Ex. Rate"><Input readOnly={!isForeignCurrency(head.currency)} value={head.exRate} onChange={(event) => setField('exRate', event.target.value)} /></Field>
+        <Field label="Branch">
           <SelectBox value={head.branchCode || myBranch} onValueChange={(value) => setField('branchCode', value)} disabled={!!editId} options={branchOptions} placeholder="-" />
-        </GridField>
-        <GridField label="Division" required>
-          <div className="tw:min-w-0 tw:flex-1" title="The invoice no comes from this division's series (iCAFFE)">
-            <SelectBox value={division} onValueChange={(value) => setField('division', value)} disabled={!!editId} options={DIVISION_OPTIONS}
-              placeholder="Select" clearable clearLabel="Select" required={!division} />
-          </div>
-        </GridField>
+        </Field>
+        <Field label="Division" required>
+          <SelectBox value={division} onValueChange={(value) => setField('division', value)} disabled={!!editId} options={DIVISION_OPTIONS}
+            placeholder="Select" clearable clearLabel="Select" required={!division} />
+          <InfoTip>The invoice no comes from this division's series (iCAFFE)</InfoTip>
+        </Field>
 
-        <GridField label="Place Of Supply" required={kind.gst}>
+        <Field label="Place Of Supply" required={kind.gst}>
           <SelectBox value={head.pos} onValueChange={desk.changePlaceOfSupply} placeholder="Select" clearable clearLabel="Select" required={kind.gst && !head.pos}
             options={[...states.map((state) => ({ value: state.code, label: state.name + ' (' + state.code + ')' })), { value: FOREIGN_POS, label: 'Foreign Country' }]} />
-        </GridField>
-        <GridField label="SEZ"><SelectBox value={head.sez} onValueChange={(value) => setField('sez', value)} options={SEZ_OPTIONS} placeholder="No SEZ" clearable clearLabel="No SEZ" /></GridField>
-        <GridField label="Payment Option"><SelectBox value={head.paymentOption} onValueChange={(value) => setField('paymentOption', value)} options={paymentOptions} placeholder="Select" clearable clearLabel="Select" /></GridField>
+        </Field>
+        <Field label="SEZ"><SelectBox value={head.sez} onValueChange={(value) => setField('sez', value)} options={SEZ_OPTIONS} placeholder="No SEZ" clearable clearLabel="No SEZ" /></Field>
+        <Field label="Payment Option"><SelectBox value={head.paymentOption} onValueChange={(value) => setField('paymentOption', value)} options={paymentOptions} placeholder="Select" clearable clearLabel="Select" /></Field>
         {overseas || head.pos === FOREIGN_POS
-          ? <GridField label="Country Code"><Input data-allow-text value={head.countryCode} maxLength={3} onChange={(event) => setField('countryCode', event.target.value.toUpperCase())} placeholder="GB, US" /></GridField>
-          : <GridField label="Round Off"><RoundOffSelect head={head} setField={setField} /></GridField>}
-        <GridField label="Email"><Input data-allow-text value={head.email} onChange={(event) => setField('email', event.target.value)} placeholder="Email" /></GridField>
-        <GridField label="Cost Center"><Input data-allow-text value={head.costCentre} onChange={(event) => setField('costCentre', event.target.value)} placeholder="Cost Center" /></GridField>
-        <GridField label="Quotation No." span={2}><Input data-allow-text value={head.quotationNo} onChange={(event) => setField('quotationNo', event.target.value)} placeholder="QUOTATION NO." /></GridField>
-      </div>
+          ? <Field label="Country Code"><Input data-allow-text value={head.countryCode} maxLength={3} onChange={(event) => setField('countryCode', event.target.value.toUpperCase())} placeholder="GB, US" /></Field>
+          : <Field label="Round Off"><RoundOffSelect head={head} setField={setField} /></Field>}
+        <Field label="Email"><Input data-allow-text value={head.email} onChange={(event) => setField('email', event.target.value)} placeholder="Email" /></Field>
+        <Field label="Cost Center"><Input data-allow-text value={head.costCentre} onChange={(event) => setField('costCentre', event.target.value)} placeholder="Cost Center" /></Field>
+        <Field label="Quotation No."><Input data-allow-text value={head.quotationNo} onChange={(event) => setField('quotationNo', event.target.value)} placeholder="QUOTATION NO." /></Field>
+      </FieldGrid>
       <InvoiceOptionsStrip desk={desk} />
     </Box>
   );

@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { Pencil, RotateCcw, Save, Trash2, Wand2 } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
 import { askConfirm } from '@/components/common/askConfirm';
-import { Button, Input } from '@/components/ui';
+import { Button, FieldGrid, Input } from '@/components/ui';
 import { ActionBar, Box, Grid, inr, lookup } from '../../ui';
 import { accountsApi } from '../../accountsApi';
-import { FormField } from './masterParts';
+import { FormField, ListPanel, TWO_PANE, listRowClass } from './masterParts';
 
 const blankSection = () => ({ section: '', name: '', rate: '', rateWithoutPan: '20', exemptionLimit: '' });
 const RATE_FIELDS = [['rate', 'Rate %', true], ['rateWithoutPan', 'Rate Without PAN %'], ['exemptionLimit', 'Threshold (yearly)']];
@@ -19,7 +19,7 @@ const columns = [
   { label: 'Ledgers using it', right: true, render: (row) => row.ledgers || '-' },
 ];
 
-// TDS sections and rates, and how many ledgers use each
+// TDS sections and rates, and how many ledgers use each: section list on the left, the form and the schedule on the right
 export function TdsScreen() {
   const [rows, setRows] = useState([]);
   const [query, setQuery] = useState('');
@@ -62,28 +62,38 @@ export function TdsScreen() {
   const shown = rows.filter((row) => !query || (row.section + ' ' + row.name).toLowerCase().includes(query.toLowerCase()));
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-2.5">
-      <Box title={form.id ? 'TDS section - ' + form.section : 'New TDS section'} className="tw:bg-card">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-[120px_minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-          <FormField label="Section" required><Input data-allow-text required={!form.section} value={form.section} onChange={(event) => setField('section', event.target.value.toUpperCase())} placeholder="194C" /></FormField>
-          <FormField label="Nature Of Payment" required><Input data-allow-text required={!form.name} value={form.name} onChange={(event) => setField('name', event.target.value)} placeholder="Payment to contractors - others" /></FormField>
-          {RATE_FIELDS.map(([key, label, required]) => (
-            <FormField key={key} label={label} required={required}>
-              <Input className="tw:text-right" inputMode="decimal" value={form[key]} onChange={(event) => setField(key, event.target.value)} placeholder={key === 'exemptionLimit' ? '0' : undefined} />
-            </FormField>
-          ))}
-        </div>
-      </Box>
-      <ActionBar note={msg}>
-        <Button variant="success" size="lg" onClick={save} disabled={!!form.id}><Save /> Save</Button>
-        <Button variant="success" size="lg" onClick={save} disabled={!form.id}><Pencil /> Modify</Button>
-        <Button variant="destructive" size="lg" onClick={remove} disabled={!form.id}><Trash2 /> Delete</Button>
-        <Button size="lg" onClick={clear}><RotateCcw /> Clear</Button>
-        <Button variant="secondary" size="lg" onClick={addStandard}><Wand2 /> Add standard sections</Button>
-      </ActionBar>
-      <Grid title={'TDS schedule (' + shown.length + ')'} maxHeight="calc(100vh - 400px)" rows={shown} rowKey={(row) => row.id} activeKey={form.id} onRow={edit}
-        right={<Input data-allow-text value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className="tw:w-[180px]" />}
-        empty="No TDS sections yet - click Add standard sections" cols={columns} />
+    <div className={TWO_PANE}>
+      <ListPanel title="TDS sections" count={shown.length + ' of ' + rows.length} search={query} onSearch={setQuery} placeholder="Search section or nature">
+        {shown.map((row) => (
+          <div key={row.id} onClick={() => edit(row)} className={listRowClass(String(form.id) === String(row.id))}>
+            <div className="tw:truncate tw:text-[11.5px] tw:font-bold">{row.section}</div>
+            <div className="tw:truncate tw:text-[10px] tw:text-muted-foreground">{row.name} | {Number(row.rate)}%</div>
+          </div>
+        ))}
+        {!shown.length && <div className="tw:p-5 tw:text-center tw:text-[11.5px] tw:text-muted-foreground">{rows.length ? 'No section matches' : 'No TDS sections yet'}</div>}
+      </ListPanel>
+      <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-2.5">
+        <Box title={form.id ? 'TDS section - ' + form.section : 'New TDS section'} className="tw:bg-card">
+          <FieldGrid>
+            <FormField label="Section" required><Input data-allow-text required={!form.section} value={form.section} onChange={(event) => setField('section', event.target.value.toUpperCase())} placeholder="194C" /></FormField>
+            <FormField label="Nature Of Payment" required><Input data-allow-text required={!form.name} value={form.name} onChange={(event) => setField('name', event.target.value)} placeholder="Payment to contractors - others" /></FormField>
+            {RATE_FIELDS.map(([key, label, required]) => (
+              <FormField key={key} label={label} required={required}>
+                <Input className="tw:text-right" inputMode="decimal" value={form[key]} onChange={(event) => setField(key, event.target.value)} placeholder={key === 'exemptionLimit' ? '0' : undefined} />
+              </FormField>
+            ))}
+          </FieldGrid>
+        </Box>
+        <ActionBar note={msg}>
+          <Button variant="success" size="lg" onClick={save} disabled={!!form.id}><Save /> Save</Button>
+          <Button variant="success" size="lg" onClick={save} disabled={!form.id}><Pencil /> Modify</Button>
+          <Button variant="destructive" size="lg" onClick={remove} disabled={!form.id}><Trash2 /> Delete</Button>
+          <Button size="lg" onClick={clear}><RotateCcw /> Clear</Button>
+          <Button variant="secondary" size="lg" onClick={addStandard}><Wand2 /> Add standard sections</Button>
+        </ActionBar>
+        <Grid title={'TDS schedule (' + shown.length + ')'} maxHeight="calc(100vh - 400px)" rows={shown} rowKey={(row) => row.id} activeKey={form.id} onRow={edit}
+          empty="No TDS sections yet - click Add standard sections" cols={columns} />
+      </div>
     </div>
   );
 }

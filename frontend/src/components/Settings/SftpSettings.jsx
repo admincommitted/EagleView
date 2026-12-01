@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Activity, CheckCircle, ChevronDown, ChevronUp, Copy, Download, Info, Key, Save, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { downloadBlob } from '@/lib/download';
-import { Button, Field, Input, Textarea } from '@/components/ui';
+import { Button, Field, FieldGrid, Input, Textarea } from '@/components/ui';
 import { replyOf, settingsApi } from './settingsApi';
 import SettingsNotice from './SettingsNotice';
 
@@ -10,11 +10,11 @@ const COPIED_FOR_MS = 2000;
 const GENERATED_KEY_PLACEHOLDER = '*** (generated & saved)';
 
 const CREDENTIAL_FIELDS = [
-  { name: 'sftp_username', label: <>Username <span className="tw:text-red-600">*</span> (given by Descartes)</>, placeholder: 'e.g. GLN_YOURCOMPANY' },
-  { name: 'sftp_password', label: 'Password (Optional — Private Key ho to khali chhod dein)', placeholder: 'Leave blank to use Private Key', type: 'password' },
-  { name: 'sftp_private_key', label: 'Private Key (PEM format — saved automatically when generated above)', kind: 'textarea',
+  { name: 'sftp_username', label: 'Username', required: true, note: 'Given by Descartes', placeholder: 'e.g. GLN_YOURCOMPANY' },
+  { name: 'sftp_password', label: 'Password (Optional)', note: 'Private Key ho to khali chhod dein', placeholder: 'Leave blank to use Private Key', type: 'password' },
+  { name: 'sftp_private_key', label: 'Private Key (PEM format)', note: 'Saved automatically when generated above', kind: 'textarea',
     placeholder: '-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----' },
-  { name: 'sftp_passphrase', label: 'Passphrase (Optional — for Private Key, if one was set)', placeholder: 'Leave blank if no passphrase', type: 'password' },
+  { name: 'sftp_passphrase', label: 'Passphrase (Optional)', note: 'For Private Key, if one was set', placeholder: 'Leave blank if no passphrase', type: 'password' },
 ];
 
 const MANUAL_STEPS = [
@@ -239,26 +239,26 @@ export default function SftpSettings() {
         intro="Enter the username below once Descartes sends it. If you generated the private key above, it is already saved."
       >
         <form onSubmit={handleSave} className="tw:flex tw:flex-col tw:gap-5">
-          <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-[1fr_120px]">
-            <Field label="SFTP Host" layout="col">
-              <Input required data-allow-text="" className="tw:h-9" value={formData.sftp_host} onChange={(event) => setField('sftp_host', event.target.value)} />
+          <FieldGrid>
+            <Field label="SFTP Host">
+              <Input required data-allow-text="" value={formData.sftp_host} onChange={(event) => setField('sftp_host', event.target.value)} />
             </Field>
-            <Field label="Port" layout="col">
-              <Input required type="number" className="tw:h-9" value={formData.sftp_port} onChange={(event) => setField('sftp_port', event.target.value)} />
+            <Field label="Port">
+              <Input required type="number" value={formData.sftp_port} onChange={(event) => setField('sftp_port', event.target.value)} />
             </Field>
-          </div>
 
-          {CREDENTIAL_FIELDS.map((field) => (
-            <Field key={field.name} label={field.label} layout="col" labelClassName="tw:whitespace-normal">
-              {field.kind === 'textarea' ? (
-                <Textarea className="tw:min-h-[120px] tw:font-mono tw:text-[13px]" value={formData[field.name]} placeholder={field.placeholder}
-                  onChange={(event) => setField(field.name, event.target.value)} />
-              ) : (
-                <Input type={field.type} data-allow-text="" className="tw:h-9" value={formData[field.name]} placeholder={field.placeholder}
-                  onChange={(event) => setField(field.name, event.target.value)} />
-              )}
-            </Field>
-          ))}
+            {CREDENTIAL_FIELDS.map((field) => (
+              <Field key={field.name} label={field.label} required={field.required} note={field.note} span={field.kind === 'textarea' ? 5 : undefined}>
+                {field.kind === 'textarea' ? (
+                  <Textarea className="tw:min-h-[120px] tw:font-mono tw:text-[13px]" value={formData[field.name]} placeholder={field.placeholder}
+                    onChange={(event) => setField(field.name, event.target.value)} />
+                ) : (
+                  <Input type={field.type} data-allow-text="" value={formData[field.name]} placeholder={field.placeholder}
+                    onChange={(event) => setField(field.name, event.target.value)} />
+                )}
+              </Field>
+            ))}
+          </FieldGrid>
 
           <div className="tw:rounded-md tw:border tw:border-blue-200 tw:bg-blue-50 tw:p-3.5 tw:text-[13px] tw:text-blue-800">
             <strong>ℹ️ Connection Details:</strong>

@@ -1,5 +1,5 @@
 import { CheckCircle, ChevronDown, ChevronUp, Copy, Download, Key } from 'lucide-react';
-import { Button, Field, Input, Label, Textarea } from '@/components/ui';
+import { Button, Field, FieldGrid, Input, Textarea } from '@/components/ui';
 import { MASKED, downloadText } from '../helpers';
 
 const MASKED_KEY_TEXT = '*** (key saved in database — use Download buttons above)';
@@ -75,21 +75,21 @@ export default function SshKeyPanel({ ctx }) {
       {generatedKey && <GeneratedPublicKey generatedKey={generatedKey} copied={copied} onCopy={handleCopyPublicKey} />}
       {hasKeyInDb && !generatedKey && <SavedKeyNotice />}
 
-      <Field layout="col" label="Private Key — paste manually or generate above:" labelClassName="tw:whitespace-normal tw:font-semibold tw:text-head">
-        <Textarea name="sftp_private_key" rows={5} placeholder={PRIVATE_KEY_PLACEHOLDER} className="tw:font-mono tw:text-[10px]"
-          value={form.sftp_private_key === MASKED ? MASKED_KEY_TEXT : form.sftp_private_key} onChange={changePrivateKey} />
-      </Field>
-
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:flex-wrap tw:md:items-center tw:md:justify-between">
-        <div className="tw:flex tw:flex-col tw:gap-1 tw:sm:flex-row tw:sm:items-center tw:sm:gap-2">
-          <Label htmlFor="sftp-passphrase">Passphrase (optional):</Label>
+      <FieldGrid>
+        <Field span={5} label="Private Key — paste manually or generate above">
+          <Textarea name="sftp_private_key" rows={5} placeholder={PRIVATE_KEY_PLACEHOLDER} className="tw:font-mono tw:text-[10px]"
+            value={form.sftp_private_key === MASKED ? MASKED_KEY_TEXT : form.sftp_private_key} onChange={changePrivateKey} />
+        </Field>
+        <Field label="Passphrase (optional)" htmlFor="sftp-passphrase">
           <Input id="sftp-passphrase" type="password" name="sftp_passphrase" value={form.sftp_passphrase} onChange={handleChange}
-            placeholder="Only if key is encrypted" className="tw:w-full tw:sm:w-[200px]" />
+            placeholder="Only if key is encrypted" />
+        </Field>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="link" className="tw:text-[10px]" onClick={() => setShowInstructions((shown) => !shown)}>
+            {showInstructions ? <ChevronUp /> : <ChevronDown />} How to generate manually via PowerShell?
+          </Button>
         </div>
-        <Button variant="link" className="tw:self-start tw:text-[10px]" onClick={() => setShowInstructions((shown) => !shown)}>
-          {showInstructions ? <ChevronUp /> : <ChevronDown />} How to generate manually via PowerShell?
-        </Button>
-      </div>
+      </FieldGrid>
 
       {showInstructions && <PowerShellInstructions />}
     </div>

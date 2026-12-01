@@ -3,7 +3,7 @@ import { Plus, Settings, Table2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Checkbox, DataTable, Field, Input, Label, NumberInput, Section, SelectBox } from '@/components/ui';
+import { Button, Checkbox, DataTable, Field, FieldGrid, Input, NumberInput, Section, SelectBox } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { masterActionsColumn } from './masterKit/masterColumns';
 import { mastersFormApi, masterRecordsApi } from './masterKit/masterRecordsApi';
@@ -136,37 +136,39 @@ export default function CethMasterForm() {
   return (
     <MasterPage master={master} list={LIST} icon={Table2} formTitle="CETH Header Details" columns={columns}>
       <div className="tw:flex tw:flex-col tw:gap-4">
-        <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:md:grid-cols-[1fr_1fr_2fr]">
-          <Field label="CETH Number" required layout="col">
+        <FieldGrid>
+          <Field label="CETH Number" required>
             <Input required placeholder="e.g. 01012100" value={form.hsnCode} onChange={(event) => setForm({ ...form, hsnCode: event.target.value })} />
           </Field>
-          <Label className="tw:cursor-pointer tw:gap-2 tw:pb-1 tw:font-semibold">
-            <Checkbox checked={Boolean(form.isGstApplicable)} onCheckedChange={(checked) => setForm({ ...form, isGstApplicable: checked === true })} /> Is GST Applicable
-          </Label>
-        </div>
+          <Field label="Is GST Applicable">
+            <Checkbox checked={Boolean(form.isGstApplicable)} onCheckedChange={(checked) => setForm({ ...form, isGstApplicable: checked === true })} />
+          </Field>
+        </FieldGrid>
 
         <Section
           title={<span className="tw:flex tw:items-center tw:gap-1"><Settings className="tw:size-3.5" /> Dynamic Duty Components (Tariff Components)</span>}
           className={cn(!headerSaved && 'tw:pointer-events-none tw:opacity-50')}
         >
-          <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-3 tw:rounded-md tw:border tw:border-border tw:bg-background tw:p-3 tw:sm:grid-cols-2 tw:lg:grid-cols-[1.5fr_1.5fr_1fr_1fr_1fr_auto]">
-            <Field label="Duty Type" required layout="col">
+          <FieldGrid>
+            <Field label="Duty Type" required>
               <SelectBox required options={DUTY_CATEGORIES} value={componentForm.dutyCategory} onValueChange={setComponentField('dutyCategory')} />
             </Field>
-            <Field label="Flag" required layout="col">
+            <Field label="Flag" required>
               <SelectBox required options={CALCULATION_FLAGS} value={componentForm.calculationFlag} onValueChange={setComponentField('calculationFlag')} />
             </Field>
-            <Field label="Rate (%)" layout="col">
+            <Field label="Rate (%)">
               <NumberInput placeholder="0.00" value={componentForm.rate} onValueChange={setComponentField('rate')} />
             </Field>
-            <Field label="Amount (Rs)" layout="col">
+            <Field label="Amount (Rs)">
               <NumberInput placeholder="0.00" value={componentForm.amount} onValueChange={setComponentField('amount')} />
             </Field>
-            <Field label="UQC" layout="col">
+            <Field label="UQC">
               <Input placeholder="e.g. KGS" data-allow-text="" value={componentForm.uqc} onChange={(event) => setComponentField('uqc')(event.target.value)} />
             </Field>
-            <Button onClick={addComponent}><Plus /> Add Row</Button>
-          </div>
+            <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+              <Button onClick={addComponent}><Plus /> Add Row</Button>
+            </div>
+          </FieldGrid>
           <DataTable columns={componentColumns} rows={components} emptyText="No duty components added yet." containerClassName="tw:rounded-md tw:border tw:border-border" />
         </Section>
       </div>

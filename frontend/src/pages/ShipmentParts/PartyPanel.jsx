@@ -1,21 +1,18 @@
-import { Input, SelectBox } from '@/components/ui';
-import { CheckField, FormGrid, GridCell, GridField, Panel } from './layout';
+import { Field, FieldGrid, Input, SelectBox } from '@/components/ui';
+import { CheckField, Panel } from './layout';
 import { MasterLookup, PartyLookup } from './MasterLookup';
 import { blankable, textProps, valueProps } from './formBindings';
 import { OPTIONS } from './shipmentForm';
 
 const upperState = (state) => String(state).toUpperCase();
 
-// a party box whose label carries a "same as ..." tick (Notify = Importer, Seller = Supplier)
+// a party box followed by its "same as ..." tick in the next cell (Notify = Importer, Seller = Supplier)
 function SameAsField({ label, sameLabel, same, onSameChange, children }) {
   return (
-    <GridCell span={2} className="tw:flex tw:flex-col tw:gap-0.5">
-      <div className="tw:flex tw:items-center tw:gap-2 tw:text-[11px] tw:font-bold tw:text-muted-foreground">
-        {label}
-        <CheckField label={sameLabel} checked={same} onCheckedChange={onSameChange} className="tw:h-auto" />
-      </div>
-      {children}
-    </GridCell>
+    <>
+      <Field label={label}>{children}</Field>
+      <CheckField label={sameLabel} checked={same} onCheckedChange={onSameChange} />
+    </>
   );
 }
 
@@ -111,65 +108,65 @@ export default function PartyPanel({ form }) {
 
   return (
     <Panel title="Party Details">
-      <FormGrid columns={8}>
-        <GridField label={labels.main} required span={2}>
+      <FieldGrid>
+        <Field label={labels.main} required>
           <PartyLookup type={isImport ? 'consignee' : 'shipper'} value={shipment.mainParty} mandatory onText={changeMainParty} onAddress={pickMainAddress} onPick={pickMainParty} />
-        </GridField>
-        <GridField label="Address" span={2}><Input value={shipment.mainAddress} onChange={(event) => changeMainAddress(event.target.value)} /></GridField>
-        <GridField label={labels.other} span={2}>
+        </Field>
+        <Field label="Address" span={2}><Input value={shipment.mainAddress} onChange={(event) => changeMainAddress(event.target.value)} /></Field>
+        <Field label={labels.other}>
           <PartyLookup type="foreign" value={shipment.otherParty} onText={changeOtherParty} onAddress={(address) => setData('otherAddress')(address.address)} onPick={pickOtherParty} />
-        </GridField>
-        <GridField label={isImport ? 'Broker' : 'Buyer'} span={2}>
+        </Field>
+        <Field label={isImport ? 'Broker' : 'Buyer'}>
           <PartyLookup type={isImport ? '' : 'buyer'} value={shipment.data.broker} onText={setData('broker')} onPick={pickName('data.broker')} />
-        </GridField>
-        <GridField label="Sub Agent1" span={2}>
+        </Field>
+        <Field label="Sub Agent1">
           <PartyLookup type="subagent" value={shipment.subAgent} onText={(name) => setValue('subAgent', name)} onAddress={(address) => setData('subAgentAddress')(address.address)} onPick={pickWithAddress('subAgent', 'subAgentAddress')} />
-        </GridField>
-        <GridField label="Address" span={2}><Input {...textProps(form, 'data.subAgentAddress')} /></GridField>
-        <GridField label="Sub Agent2" span={2}>
+        </Field>
+        <Field label="Address" span={2}><Input {...textProps(form, 'data.subAgentAddress')} /></Field>
+        <Field label="Sub Agent2">
           <PartyLookup type="subagent" value={shipment.data.subAgent2} onText={setData('subAgent2')} onPick={pickName('data.subAgent2')} />
-        </GridField>
-        <GridField label="CHA" span={2}>
+        </Field>
+        <Field label="CHA">
           <MasterLookup what="cha" value={shipment.cha} onText={(name) => setValue('cha', name)} onPick={pickName('cha')} placeholder="CHA master" />
-        </GridField>
-        <GridField label="OverSeas Agt" span={2}>
+        </Field>
+        <Field label="OverSeas Agt">
           <PartyLookup type="overseas" value={shipment.overseasAgent} onText={(name) => setValue('overseasAgent', name)} onAddress={(address) => setData('overseasAddress')(address.address)} onPick={pickWithAddress('overseasAgent', 'overseasAddress')} />
-        </GridField>
-        <GridField label="Address" span={2}><Input {...textProps(form, 'data.overseasAddress')} /></GridField>
-        <GridField label="OverSeas Agt2" span={2}>
+        </Field>
+        <Field label="Address" span={2}><Input {...textProps(form, 'data.overseasAddress')} /></Field>
+        <Field label="OverSeas Agt2">
           <PartyLookup type="overseas" value={shipment.data.overseasAgent2} onText={setData('overseasAgent2')} onPick={pickName('data.overseasAgent2')} />
-        </GridField>
-        <GridField label="Routed By" span={2}>
+        </Field>
+        <Field label="Routed By">
           <PartyLookup value={shipment.data.routedBy} onText={setData('routedBy')} onPick={pickName('data.routedBy')} />
-        </GridField>
+        </Field>
         <SameAsField label="Notify" sameLabel={'same as ' + labels.main} same={shipment.data.notifySame} onSameChange={setNotifySame}>
           <PartyLookup type="notify" value={shipment.notifyParty} disabled={Boolean(shipment.data.notifySame)} onText={(name) => setValue('notifyParty', name)} onAddress={(address) => setData('notifyAddress')(address.address)} onPick={pickWithAddress('notifyParty', 'notifyAddress')} />
         </SameAsField>
-        <GridField label="Notify Address" span={2}><Input {...textProps(form, 'data.notifyAddress')} /></GridField>
+        <Field label="Notify Address" span={2}><Input {...textProps(form, 'data.notifyAddress')} /></Field>
         <SameAsField label={isImport ? 'Seller' : 'Manufacturer'} sameLabel={'same as ' + labels.other} same={shipment.data.sellerSame} onSameChange={setSellerSame}>
           <PartyLookup type={isImport ? 'foreign' : 'shipper'} value={shipment.data.seller} disabled={Boolean(shipment.data.sellerSame)} onText={setData('seller')} onPick={pickName('data.seller')} />
         </SameAsField>
-        <GridField label="Billing Type">
+        <Field label="Billing Type">
           <SelectBox {...blankable} value={shipment.billingType} onValueChange={changeBillingType} options={[labels.main, labels.other, 'Overseas Agent', 'SubAgent', 'Other']} />
-        </GridField>
-        <GridField label="Billing Cust." span={2}>
+        </Field>
+        <Field label="Billing Cust.">
           <PartyLookup value={shipment.billingParty} onText={(name) => setValue('billingParty', name)} onAddress={pickBillingAddress} onPick={pickBilling} />
-        </GridField>
-        <GridField label="Billing Address" span={3}><Input {...textProps(form, 'billingAddress')} /></GridField>
-        <GridField label="Cost Center">
+        </Field>
+        <Field label="Billing Address" span={2}><Input {...textProps(form, 'billingAddress')} /></Field>
+        <Field label="Cost Center">
           <MasterLookup what="costcentre" value={shipment.costCentre} onText={(name) => setValue('costCentre', name)} onPick={pickName('costCentre')} noAdd />
-        </GridField>
-        <GridField label="Actl Shipper" span={2}>
+        </Field>
+        <Field label="Actl Shipper">
           <PartyLookup type={isImport ? 'foreign' : 'shipper'} value={shipment.data.actualShipper} onText={setData('actualShipper')} onPick={pickName('data.actualShipper')} />
-        </GridField>
-        <GridField label="Actl Consignee" span={2}>
+        </Field>
+        <Field label="Actl Consignee">
           <PartyLookup type={isImport ? 'consignee' : 'foreign'} value={shipment.data.actualConsignee} onText={setData('actualConsignee')} onPick={pickName('data.actualConsignee')} />
-        </GridField>
-        <GridField label="OBL Type"><SelectBox {...blankable} {...valueProps(form, 'data.oblType')} options={OPTIONS.oblType} /></GridField>
-        <GridField label="Forwarder" span={2}>
+        </Field>
+        <Field label="OBL Type"><SelectBox {...blankable} {...valueProps(form, 'data.oblType')} options={OPTIONS.oblType} /></Field>
+        <Field label="Forwarder">
           <PartyLookup value={shipment.data.forwarder} onText={setData('forwarder')} onPick={pickName('data.forwarder')} />
-        </GridField>
-      </FormGrid>
+        </Field>
+      </FieldGrid>
     </Panel>
   );
 }

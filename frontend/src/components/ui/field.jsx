@@ -6,11 +6,15 @@ import { Input } from "@/components/ui/input"
 import { NumberInput } from "@/components/ui/number-input"
 import { PasswordInput } from "@/components/ui/password-input"
 import { DateInput } from "@/components/ui/date-input"
+import { FlagInput } from "@/components/ui/flag-input"
 import { ComboInput } from "@/components/ui/combo-input"
 import { SelectBox } from "@/components/ui/select-box"
 import { SearchSelect } from "@/components/ui/search-select"
 import { MultiSelect } from "@/components/ui/multi-select"
 import { Textarea } from "@/components/ui/textarea"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
+import { gridSpan } from "@/components/ui/field-grid"
 
 // The label sits inside the box and moves up onto its border on focus or once the box has a value.
 // Set to false to go back to labels beside / above the boxes everywhere; a single Field can opt out with floatLabel={false}.
@@ -30,11 +34,12 @@ function declaredWidthPx(className = "") {
 
 function canFloat(control, label) {
   if (!FLOATING_LABELS || label == null || !isValidElement(control)) return false
+  // a Y/N box in a Field is widened to the whole cell (see withFloatingProps), so it floats its label like the others
+  if (control.type === FlagInput) return true
   // a screen's own wrapper around one of these boxes opts in with `Wrapper.floatsLabel = true`
   if (!FLOATING_CONTROLS.has(control.type) && !control.type?.floatsLabel) return false
-  const { maxLength, className } = control.props
-  if (maxLength && maxLength <= 2) return false
-  const width = declaredWidthPx(className)
+  // a short code box (maxLength 1 / 2) fills its grid cell like every other box, so only a declared narrow width stops it
+  const width = declaredWidthPx(control.props.className)
   return width === null || width >= MIN_FLOATING_WIDTH_PX
 }
 
@@ -42,6 +47,7 @@ function canFloat(control, label) {
 const withFloatingProps = (control, id) => cloneElement(control, {
   id: control.props.id ?? id,
   ...(TYPED_CONTROLS.has(control.type) && !control.props.placeholder && { placeholder: " " }),
+  ...(control.type === FlagInput && { className: cn(control.props.className, "tw:w-full tw:px-2 tw:text-left") }),
 })
 
 // boxes inside a screen's own wrapper may have no placeholder; a blank one lets :placeholder-shown see they are empty
@@ -72,6 +78,25 @@ function FloatingField({ id, label, required, hint, note, className, labelClassN
   )
 }
 
+// A check box / switch Field looks like the other boxes of a line: a box of the same height (26px under the same 8px
+// top space) with the tick and its label inside, so it lines up with the floating boxes beside it.
+function CheckBoxField({ id, label, required, hint, note, className, labelClassName, controls }) {
+  const [first, ...rest] = controls
+  return (
+    <div data-slot="field" data-check="" className={cn("tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5 tw:pt-2", className)}>
+      <div className="tw:flex tw:h-[26px] tw:min-w-0 tw:items-center tw:gap-2 tw:rounded-sm tw:border tw:border-input tw:bg-background tw:px-2">
+        {cloneElement(first, { id: first.props.id ?? id })}
+        <Label htmlFor={id} required={required} className={cn("tw:min-w-0 tw:flex-1 tw:truncate tw:normal-case", labelClassName)}>{label}</Label>
+        {rest}
+        {hint && <InfoTip>{hint}</InfoTip>}
+      </div>
+      {note && <p className="tw:m-0 tw:text-[11px] tw:leading-4 tw:text-muted-foreground">{note}</p>}
+    </div>
+  )
+}
+
+const isCheckControl = (control) => isValidElement(control) && (control.type === Checkbox || control.type === Switch)
+
 function Field({
   label,
   htmlFor,
@@ -81,14 +106,21 @@ function Field({
   layout = "row",
   labelWidth,
   floatLabel = true,
-  className,
+  span,
+  className: ownClassName,
   labelClassName,
   children,
 }) {
   const autoId = useId()
+  // span: how many columns of a FieldGrid the box takes (1 = one of the 5)
+  const className = cn(span && gridSpan(span), ownClassName)
   const id = htmlFor || autoId
   const kids = Children.toArray(children)
   const first = kids[0]
+
+  if (floatLabel && label != null && isCheckControl(first)) {
+    return <CheckBoxField id={id} label={label} required={required} hint={hint} note={note} className={className} labelClassName={labelClassName} controls={kids} />
+  }
 
   if (floatLabel && canFloat(first, label)) {
     return <FloatingField id={id} label={label} required={required} hint={hint} note={note} className={className} labelClassName={labelClassName} controls={kids} />

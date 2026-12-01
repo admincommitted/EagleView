@@ -1,6 +1,5 @@
-import { Fragment } from 'react';
 import { PlusCircle, Trash2 } from 'lucide-react';
-import { Button, DataTable, DateInput, Input, Section } from '@/components/ui';
+import { Button, DataTable, DateInput, Field, Input, Section, fieldGridClass } from '@/components/ui';
 
 // otherData keys: <group><Plus|Minus><Value|Rate|Percent>, e.g. incPlusValue, commMinusPercent
 const PAYABLE_GROUPS = [
@@ -19,23 +18,16 @@ const PAYABLE_PARTS = [
 
 function PayableGrid({ title, group, otherData, setOtherData }) {
   return (
-    <Section title={title}>
-      <div className="tw:grid tw:grid-cols-[80px_1fr_1fr_1fr] tw:items-center tw:gap-3 tw:rounded-md tw:border tw:border-border tw:bg-page tw:p-4">
-        <span />
-        {PAYABLE_PARTS.map((part) => <span key={part.key} className="tw:text-center tw:text-[11px] tw:font-bold tw:text-muted-foreground">{part.label}</span>)}
-        {WEIGHT_SIDES.map((side) => (
-          <Fragment key={side.key}>
-            <span className="tw:text-[11px] tw:font-semibold">{side.label}</span>
-            {PAYABLE_PARTS.map((part) => {
-              const name = `${group}${side.key}${part.key}`;
-              return (
-                <Input key={name} data-allow-text="" className="tw:text-right" aria-label={`${title} ${side.label} ${part.label}`}
-                  value={otherData?.[name] || ''} onChange={(event) => setOtherData(name)(event.target.value)} />
-              );
-            })}
-          </Fragment>
-        ))}
-      </div>
+    <Section title={title} bodyClassName={fieldGridClass()}>
+      {WEIGHT_SIDES.flatMap((side) => PAYABLE_PARTS.map((part) => {
+        const name = `${group}${side.key}${part.key}`;
+        return (
+          <Field key={name} label={`${side.label} ${part.label}`}>
+            <Input data-allow-text="" className="tw:text-right" aria-label={`${title} ${side.label} ${part.label}`}
+              value={otherData?.[name] || ''} onChange={(event) => setOtherData(name)(event.target.value)} />
+          </Field>
+        );
+      }))}
     </Section>
   );
 }
@@ -61,12 +53,10 @@ export default function AirlineOtherTab({ airline }) {
   ];
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-8">
-      <div className="tw:grid tw:grid-cols-1 tw:gap-8 tw:lg:grid-cols-2">
-        {PAYABLE_GROUPS.map((payable) => (
-          <PayableGrid key={payable.group} title={payable.title} group={payable.group} otherData={form.otherData} setOtherData={setOtherData} />
-        ))}
-      </div>
+    <div className="tw:flex tw:flex-col tw:gap-4">
+      {PAYABLE_GROUPS.map((payable) => (
+        <PayableGrid key={payable.group} title={payable.title} group={payable.group} otherData={form.otherData} setOtherData={setOtherData} />
+      ))}
 
       <Section title="Airline Insurance Details" actions={<Button variant="secondary" onClick={addInsuranceRule}><PlusCircle /> ADD RULE</Button>}>
         <DataTable columns={columns} rows={insuranceRules} rowKey={(rule, index) => index}

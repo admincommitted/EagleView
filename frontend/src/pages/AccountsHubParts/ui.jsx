@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import axiosInstance from '@/services/axiosInstance';
 import { cn } from '@/lib/utils';
 import {
-  Badge as UiBadge, Button, Input, Label, Popover, PopoverAnchor, PopoverContent,
+  Badge as UiBadge, Button, Field as UiField, Input, Label, Popover, PopoverAnchor, PopoverContent,
   Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow,
   Tabs as UiTabs, TabsList, TabsTrigger,
 } from '@/components/ui';
@@ -165,15 +165,10 @@ export function ActionBar({ children, note }) {
 }
 
 // ------------------------------------------------------------------ fields
-const COLUMN_SPAN = { 2: 'tw:md:col-span-2', 3: 'tw:md:col-span-3', 4: 'tw:md:col-span-4', 5: 'tw:md:col-span-5', 6: 'tw:md:col-span-6' };
-export function Field({ label, children, hint, required, span = 1, style, className }) {
-  return (
-    <div style={style} className={cn('tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5', COLUMN_SPAN[span], className)}>
-      <Label required={required}>{label}</Label>
-      {children}
-      {hint && <span className="tw:text-[10.5px] tw:text-muted-foreground">{hint}</span>}
-    </div>
-  );
+// The accounts screens' Field is the app's shared Field (label on the box border, one cell of a FieldGrid); span = how
+// many grid columns it takes (at most 5), hint = the small note under the box.
+export function Field({ label, children, hint, required, span = 1, className }) {
+  return <UiField label={label} required={required} note={hint} span={Math.min(span, 5)} className={className}>{children}</UiField>;
 }
 // label left, field right (stacked on a phone)
 export function Row({ label, children, required, w = 104 }) {
@@ -309,6 +304,9 @@ export function SuggestBox({ text, onText, items, getLabel, getSub, getKey, onPi
 
 // ledger picker: value = ledger id. What is typed stays in the box; a name that is not a ledger shows red until one
 // is picked; typing an exact ledger name picks it.
+// inside a Field its label floats like the other boxes (it renders an Input at its root)
+SuggestBox.floatsLabel = true;
+
 export function LedgerPicker({ value, onChange, list, placeholder = 'Type ledger name', id, autoFocus, disabled, mandatory }) {
   const current = list.find((ledger) => String(ledger.id) === String(value));
   const [text, setText] = useState(current ? current.name : '');
@@ -349,6 +347,8 @@ export function LedgerPicker({ value, onChange, list, placeholder = 'Type ledger
 }
 
 // current balance of a ledger (shown next to the cash / bank book)
+LedgerPicker.floatsLabel = true;
+
 export function useBalance(ledgerId) {
   const [balance, setBalance] = useState(null);
   useEffect(() => {

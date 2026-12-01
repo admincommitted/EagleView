@@ -1,5 +1,6 @@
 import useExportHeaderTab from './ExportHeaderTabParts/useExportHeaderTab';
-import { PARTY_HALVES } from './ExportHeaderTabParts/headerLists';
+import { cn } from '@/lib/utils';
+import { FieldGrid, partSpan } from '@/components/ui';
 import ShipmentModeSection from './ExportHeaderTabParts/sections/ShipmentModeSection';
 import ExporterDetailsSection from './ExportHeaderTabParts/sections/ExporterDetailsSection';
 import SubAgentSection from './ExportHeaderTabParts/sections/SubAgentSection';
@@ -15,16 +16,20 @@ const SECTIONS_AFTER_PARTIES = [
   PortDetailsSection, OtherDetailsSection, Sb2DetailsSection, HeaderActionsSection, PackingDetailsSection, EtpMasterDetailsSection,
 ];
 
-// the exporter on the left half, the consignee and sub-agent on the right half
+// the exporter on 3 of the 5 columns, the consignee and sub-agent on the other 2: every box keeps the width of one column
+// (on a tablet each part takes a full line)
+
 function PartiesSections({ ctx }) {
   return (
-    <div className={PARTY_HALVES}>
-      <ExporterDetailsSection ctx={ctx} />
-      <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-1">
+    <FieldGrid>
+      <div className={partSpan(3)}>
+        <ExporterDetailsSection ctx={ctx} />
+      </div>
+      <div className={cn(partSpan(2), 'tw:flex tw:flex-col tw:gap-1')}>
         <ConsigneeDetailsSection ctx={ctx} />
         <SubAgentSection ctx={ctx} />
       </div>
-    </div>
+    </FieldGrid>
   );
 }
 

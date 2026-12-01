@@ -18,6 +18,16 @@ export async function createPurchaseOrder(req, res) {
   ApiResponse.send(res, await poService.createPurchaseOrder(req.body, req.file, requestInfoOf(req)));
 }
 
+/** GET /api/po/approval-contact - the e-mail / WhatsApp an approval request goes to. */
+export async function approvalContact(req, res) {
+  ApiResponse.send(res, await poService.approvalContact());
+}
+
+/** PUT /api/po/:id - the PO changed before the director decided; a new approval request goes out. */
+export async function updatePurchaseOrder(req, res) {
+  ApiResponse.send(res, await poService.updatePurchaseOrder(req.params.id, req.body, req.file, requestInfoOf(req)));
+}
+
 export async function monthWiseExpenses(req, res) {
   ApiResponse.send(res, await poService.monthWiseExpenses(req.query.year));
 }
@@ -42,18 +52,30 @@ export async function deletePurchaseOrder(req, res) {
   ApiResponse.send(res, await poService.deletePurchaseOrder(req.params.id));
 }
 
+// the page of a public link call; a refused link shows its reason on the same kind of page
+async function sendLinkPage(res, buildPage) {
+  try {
+    res.send(await buildPage());
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return res.status(error.statusCode).send(poService.linkProblemPageOf('Link cannot be used', error.message));
+    }
+    console.error(error);
+    return res.status(HTTP_SERVER_ERROR).send(poService.linkProblemPageOf('Something went wrong', 'Please try again, or open the PO in EagleView.'));
+  }
+}
+
 /**
  * GET /api/po/:id/action - the signed Approve / Reject / Hold link from the e-mail / WhatsApp. app.js mounts it
- * before the login check (the director opens it without logging in); it answers plain text / HTML.
+ * before the login check (the director opens it without logging in). It only shows a confirm page.
  */
-export async function publicActionHandler(req, res) {
-  try {
-    res.send(await poService.applyLinkAction(req.params.id, req.query));
-  } catch (error) {
-    if (error instanceof ApiError) return res.status(error.statusCode).send(error.message);
-    console.error(error);
-    return res.status(HTTP_SERVER_ERROR).send('Server Error');
-  }
+export function publicActionHandler(req, res) {
+  return sendLinkPage(res, () => poService.linkActionPage(req.params.id, req.query));
+}
+
+/** POST /api/po/:id/action?... - the confirm button of that page: saves the decision (form field "remarks"). */
+export function publicConfirmHandler(req, res) {
+  return sendLinkPage(res, () => poService.applyLinkAction(req.params.id, req.query, req.body));
 }
 
 export async function decideFromPortal(req, res) {

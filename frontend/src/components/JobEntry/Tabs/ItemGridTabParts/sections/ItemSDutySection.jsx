@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DataTable, Field, Input, Section, SelectBox } from '@/components/ui';
+import { DataTable, Field, FieldGrid, fieldGridClass, gridSpan, Input, partSpan, Section, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { FLAG_NAMES, itemAssessableINR, computeItemDuty, refreshItemDutyBoxes, dutyBasisText } from '../helpers';
 import PopupFlagField from './PopupFlagField';
@@ -85,13 +85,13 @@ const hasPopupData = (stored) => {
     && Object.entries(data).some(([key, value]) => !NOT_DATA_KEYS.includes(key) && String(value ?? '').trim() !== '');
 };
 
-function FlagColumn({ title, flags, ctx, flagValue, labelWidth }) {
+function FlagColumn({ title, flags, ctx, flagValue }) {
   return (
-    <Section title={title} className="tw:lg:flex-1">
+    <Section title={title} bodyClassName={fieldGridClass(2)}>
       {flags.map((flag) => {
         const name = FLAG_NAMES[flag.label];
         return (
-          <PopupFlagField key={name} label={flag.label} note={flag.note} name={name} required={flag.required} labelWidth={labelWidth}
+          <PopupFlagField key={name} label={flag.label} note={flag.note} name={name} required={flag.required}
             defaultValue={flagValue(name)} onOpen={ctx[flag.opener]} />
         );
       })}
@@ -160,32 +160,35 @@ export default function ItemSDutySection({ ctx }) {
   const bcdUnit = String(selectedItem.bcdUnit || '').toUpperCase();
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:flex-row">
-      <Section title="Item's Duty Details" className="tw:lg:flex-[2]"
-        actions={<span id="item-av-hint" className="tw:text-[11px] tw:normal-case">{assessableText()}</span>}>
-        <DataTable columns={dutyColumns} rows={DUTY_LINES} rowKey="prefix" stickyHeader={false} />
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:border-t tw:border-dashed tw:border-border tw:pt-1.5 tw:normal-case">
-          <Field label="Specific rate ₹">
-            <Input name="bcdSpecAmount" inputMode="decimal" defaultValue={selectedItem.bcdSpecAmount || ''} placeholder="per unit" className="tw:w-20"
-              title="Rupees per unit of the BCD Unit above - from the tariff, e.g. Rs 115 per KGS" onChange={recalcDuty} />
-          </Field>
-          <span className="tw:text-muted-foreground">per {bcdUnit || 'BCD Unit'}</span>
-          <Field label="Basis" hint="How the tariff says to apply the two rates">
-            <SelectBox name="bcdRateBasis" clearable clearLabel="Auto" placeholder="Auto" className="tw:w-[150px]"
-              options={RATE_BASIS_OPTIONS} value={rateBasis} onValueChange={changeRateBasis} />
-          </Field>
-          <Field label="Qty in duty unit">
-            <Input name="specQty" inputMode="decimal" defaultValue={selectedItem.specQty || ''} placeholder={bcdUnit || 'same as item qty'} className="tw:w-[90px]"
-              title="Only needed when the item quantity is in a different unit than the specific rate (fabric billed in metres, duty per kg)" onChange={recalcDuty} />
-          </Field>
-          <span id="item-bcd-basis-note" className="tw:min-w-[180px] tw:flex-1 tw:text-muted-foreground">
-            {dutyBasisText(computeItemDuty(selectedItem, invoices, jobData).bcdBasis)}
-          </span>
-        </div>
-      </Section>
+    <FieldGrid>
+      <div className={partSpan(3)}>
+        <Section title="Item's Duty Details"
+          actions={<span id="item-av-hint" className="tw:text-[11px] tw:normal-case">{assessableText()}</span>}>
+          <DataTable columns={dutyColumns} rows={DUTY_LINES} rowKey="prefix" stickyHeader={false} />
+          <div className={cn(fieldGridClass(3), 'tw:border-t tw:border-dashed tw:border-border tw:pt-1.5 tw:normal-case')}>
+            <Field label="Specific rate ₹" note={`per ${bcdUnit || 'BCD Unit'}`}>
+              <Input name="bcdSpecAmount" inputMode="decimal" defaultValue={selectedItem.bcdSpecAmount || ''} placeholder="per unit"
+                title="Rupees per unit of the BCD Unit above - from the tariff, e.g. Rs 115 per KGS" onChange={recalcDuty} />
+            </Field>
+            <Field label="Basis" hint="How the tariff says to apply the two rates">
+              <SelectBox name="bcdRateBasis" clearable clearLabel="Auto" placeholder="Auto"
+                options={RATE_BASIS_OPTIONS} value={rateBasis} onValueChange={changeRateBasis} />
+            </Field>
+            <Field label="Qty in duty unit">
+              <Input name="specQty" inputMode="decimal" defaultValue={selectedItem.specQty || ''} placeholder={bcdUnit || 'same as item qty'}
+                title="Only needed when the item quantity is in a different unit than the specific rate (fabric billed in metres, duty per kg)" onChange={recalcDuty} />
+            </Field>
+            <span id="item-bcd-basis-note" className={cn(gridSpan(5), 'tw:text-muted-foreground')}>
+              {dutyBasisText(computeItemDuty(selectedItem, invoices, jobData).bcdBasis)}
+            </span>
+          </div>
+        </Section>
+      </div>
 
-      <FlagColumn title="Other Duty" flags={OTHER_DUTY_FLAGS} ctx={ctx} flagValue={flagValue} labelWidth="150px" />
-      <FlagColumn title="Single Window" flags={SINGLE_WINDOW_FLAGS} ctx={ctx} flagValue={flagValue} labelWidth="120px" />
-    </div>
+      <div className={cn(partSpan(2), 'tw:flex tw:flex-col tw:gap-3')}>
+        <FlagColumn title="Other Duty" flags={OTHER_DUTY_FLAGS} ctx={ctx} flagValue={flagValue} />
+        <FlagColumn title="Single Window" flags={SINGLE_WINDOW_FLAGS} ctx={ctx} flagValue={flagValue} />
+      </div>
+    </FieldGrid>
   );
 }

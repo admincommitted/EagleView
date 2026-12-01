@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { Field, Input } from '@/components/ui';
+import { Field, FieldGrid, Input } from '@/components/ui';
 import FieldAutocomplete from '@/components/FieldAutocomplete';
 import { freightApi } from '../../freightApi';
 import { DropItem, DropList } from './DropList';
@@ -86,6 +86,7 @@ export default function PartyRow({
   const typedRef = useRef(false);
   const pickRef = useRef(false);
   const boxRef = useRef(null);
+  const nameBoxId = useId();
 
   const setAll = (newData) => {
     pickRef.current = true;
@@ -214,72 +215,84 @@ export default function PartyRow({
       )}
 
       <div
-        className={cn('party-row-container tw:flex-col tw:gap-1.5 tw:px-2 tw:py-1.5', showForm ? 'tw:flex' : 'tw:hidden')}
+        className={cn('party-row-container tw:px-2 tw:pb-1.5', !showForm && 'tw:hidden')}
         data-title={title}
         onChangeCapture={() => { typedRef.current = true; }}
       >
-        <Field label="Name" required={isMandatory} labelWidth="64px">
-          <DropList
-            open={showDropdown && filteredParties.length > 0}
-            onClose={() => setShowDropdown(false)}
-            anchorClassName="tw:flex-1"
-            className="tw:w-[max(var(--radix-popover-trigger-width),380px)] tw:max-w-[calc(100vw-16px)]"
-            anchor={(
-              <Input
-                ref={inputRef}
-                autoComplete="off"
-                maxLength={35}
-                value={name}
-                required={required(name)}
-                className="tw:font-bold tw:uppercase"
-                onChange={(event) => { setField('name')(event.target.value); setShowDropdown(event.target.value.length >= 1); }}
-                onKeyDown={handleNameKeys}
-                onFocus={() => { if (name.length >= 1) setShowDropdown(true); }}
-                onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
+        <FieldGrid>
+          <Field label="Name" required={isMandatory} htmlFor={nameBoxId}>
+            <DropList
+              open={showDropdown && filteredParties.length > 0}
+              onClose={() => setShowDropdown(false)}
+              anchorClassName="tw:flex-1"
+              className="tw:w-[max(var(--radix-popover-trigger-width),380px)] tw:max-w-[calc(100vw-16px)]"
+              anchor={(
+                <Input
+                  id={nameBoxId}
+                  ref={inputRef}
+                  autoComplete="off"
+                  maxLength={35}
+                  value={name}
+                  required={required(name)}
+                  className="tw:font-bold tw:uppercase"
+                  onChange={(event) => { setField('name')(event.target.value); setShowDropdown(event.target.value.length >= 1); }}
+                  onKeyDown={handleNameKeys}
+                  onFocus={() => { if (name.length >= 1) setShowDropdown(true); }}
+                  onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
+                />
+              )}
+            >
+              {filteredParties.map((option, index) => (
+                <DropItem
+                  key={`${option.name}-${option.branch}-${index}`}
+                  active={focusedIndex === index}
+                  onPick={() => { choose(option); setShowDropdown(false); }}
+                  onHover={() => setFocusedIndex(index)}
+                  onLeave={() => setFocusedIndex(-1)}
+                >
+                  <PartyOption option={option} />
+                </DropItem>
+              ))}
+            </DropList>
+          </Field>
+
+          <Field label="Street" required={isMandatory}>
+            <Input autoComplete="off" maxLength={70} value={street} required={required(street)} placeholder="Street address (max 70)" className="tw:uppercase" onChange={(event) => setField('street')(event.target.value)} />
+          </Field>
+
+          <Field label="City" required={isMandatory}>
+            <Input autoComplete="off" maxLength={35} value={city} required={required(city)} placeholder="City" className="tw:uppercase" onChange={(event) => setField('city')(event.target.value)} />
+          </Field>
+
+          <Field label="State" required={isMandatory}>
+            <Input autoComplete="off" maxLength={35} value={state} required={required(state)} placeholder="State / province" className="tw:uppercase" onChange={(event) => setField('state')(event.target.value)} />
+          </Field>
+
+          <RequiredBox required={required(country)}>
+            <Field label="Country" required={isMandatory}>
+              <FieldAutocomplete
+                listType="country"
+                value={country}
+                onChange={(event) => setField('country')(event.target.value.toUpperCase())}
+                onSelect={(option) => setField('country')(option.title)}
+                placeholder="CC"
+                maxLength={2}
               />
-            )}
-          >
-            {filteredParties.map((option, index) => (
-              <DropItem
-                key={`${option.name}-${option.branch}-${index}`}
-                active={focusedIndex === index}
-                onPick={() => { choose(option); setShowDropdown(false); }}
-                onHover={() => setFocusedIndex(index)}
-                onLeave={() => setFocusedIndex(-1)}
-              >
-                <PartyOption option={option} />
-              </DropItem>
-            ))}
-          </DropList>
-        </Field>
-
-        <Field label="Street" required={isMandatory} labelWidth="64px">
-          <Input autoComplete="off" maxLength={70} value={street} required={required(street)} placeholder="Street address (max 70)" className="tw:uppercase" onChange={(event) => setField('street')(event.target.value)} />
-        </Field>
-
-        <Field label="City" required={isMandatory} labelWidth="64px">
-          <Input autoComplete="off" maxLength={35} value={city} required={required(city)} placeholder="City" className="tw:uppercase" onChange={(event) => setField('city')(event.target.value)} />
-          <Input autoComplete="off" maxLength={35} value={state} required={required(state)} placeholder="State / province" className="tw:uppercase" onChange={(event) => setField('state')(event.target.value)} />
-        </Field>
-
-        <Field label="Country" required={isMandatory} labelWidth="64px">
-          <RequiredBox required={required(country)} className="tw:w-16 tw:shrink-0 tw:[&_input]:text-center">
-            <FieldAutocomplete
-              listType="country"
-              value={country}
-              onChange={(event) => setField('country')(event.target.value.toUpperCase())}
-              onSelect={(option) => setField('country')(option.title)}
-              placeholder="CC"
-              maxLength={2}
-            />
+            </Field>
           </RequiredBox>
-          <Input autoComplete="off" maxLength={9} value={zipCode} required={required(zipCode)} placeholder="ZIP / postcode" className="tw:uppercase" onChange={(event) => setField('zip')(event.target.value)} />
-          <Input autoComplete="off" maxLength={25} value={phone} placeholder="Phone" className="tw:uppercase" onChange={(event) => setField('phone')(event.target.value)} />
-        </Field>
 
-        <Field label="Email" labelWidth="64px">
-          <Input type="email" autoComplete="off" maxLength={70} value={data.email || ''} placeholder="email@example.com" className="tw:normal-case" onChange={(event) => setField('email')(event.target.value)} />
-        </Field>
+          <Field label="ZIP" required={isMandatory}>
+            <Input autoComplete="off" maxLength={9} value={zipCode} required={required(zipCode)} placeholder="ZIP / postcode" className="tw:uppercase" onChange={(event) => setField('zip')(event.target.value)} />
+          </Field>
+
+          <Field label="Phone">
+            <Input autoComplete="off" maxLength={25} value={phone} placeholder="Phone" className="tw:uppercase" onChange={(event) => setField('phone')(event.target.value)} />
+          </Field>
+
+          <Field label="Email">
+            <Input type="email" autoComplete="off" maxLength={70} value={data.email || ''} placeholder="email@example.com" className="tw:normal-case" onChange={(event) => setField('email')(event.target.value)} />
+          </Field>
+        </FieldGrid>
       </div>
     </div>
   );

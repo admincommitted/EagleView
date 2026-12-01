@@ -1,5 +1,5 @@
 import { PlusSquare } from 'lucide-react';
-import { Button, DataTable, Field, Input, Modal, SelectBox, Textarea } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, Input, Modal, SelectBox, Textarea } from '@/components/ui';
 import { RichPartySelect } from '../RichPartySelect';
 import { editColumn, removeColumn } from './rowActionColumns';
 
@@ -38,13 +38,15 @@ function branchOptions(branches, currentBranch) {
 function PermissionModal({ code, reasonKey, open, onClose, jobData, setJobData }) {
   return (
     <Modal open={open} title={`Permission(${code})`} width={600} onClose={onClose} onOk={onClose} closeOnOutside={false}>
-      <Field label="Permission Code" labelWidth="120px">
-        <Input readOnly value={code} className="tw:text-primary" />
-      </Field>
-      <Field label="Reason" labelWidth="120px" className="tw:items-start">
-        <Textarea name={reasonKey} className="tw:h-[150px] tw:resize-none" value={jobData[reasonKey] || ''}
-          onChange={(event) => { const { name, value } = event.target; setJobData((previous) => ({ ...previous, [name]: value })); }} />
-      </Field>
+      <FieldGrid>
+        <Field label="Permission Code">
+          <Input readOnly value={code} className="tw:text-primary" />
+        </Field>
+        <Field label="Reason" span={5}>
+          <Textarea name={reasonKey} className="tw:h-[150px] tw:resize-none" value={jobData[reasonKey] || ''}
+            onChange={(event) => { const { name, value } = event.target; setJobData((previous) => ({ ...previous, [name]: value })); }} />
+        </Field>
+      </FieldGrid>
     </Modal>
   );
 }
@@ -56,35 +58,34 @@ function HighSeaSaleModal({ ctx }) {
 
   return (
     <Modal open={isHighSeaSaleModalOpen} title="High Sea Sale Details" width={900} onClose={close} onOk={close} closeOnOutside={false}>
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-end">
-        <Field label="Importer Name" layout="col" className="tw:md:flex-[1.5]">
+      <FieldGrid>
+        <Field label="Importer Name">
           <RichPartySelect parties={parties} jobData={jobData} setJobData={setJobData} type="HIGH_SEA" masters={masters} />
         </Field>
-        <Field label="IEC Code" required layout="col" className="tw:flex-1">
+        <Field label="IEC Code" required>
           <Input name="autoField_41" required className="tw:bg-success/10" value={jobData.autoField_41 || ''} onChange={handleChange} />
         </Field>
-        <Field label="Branch Sr. No" required layout="col" className="tw:flex-1">
-          <SelectBox name="autoField_60" required placeholder="Select Branch" clearable clearLabel="Select Branch"
+        <Field label="Branch Sr. No" required>
+          <SelectBox name="autoField_60" required placeholder="Select Branch" clearable clearLabel="Select Branch" className="tw:w-full"
             options={branchOptions(hssBranches, jobData.autoField_60)} value={jobData.autoField_60 || ''}
             onValueChange={(value) => handleHssBranchChange({ target: { name: 'autoField_60', value } })} />
         </Field>
         {SELLER_ADDRESS_FIELDS.map(({ name, label }) => (
-          <Field key={name} label={label} layout="col" className="tw:flex-1">
+          <Field key={name} label={label}>
             <Input name={name} value={jobData[name] || ''} onChange={handleChange} />
           </Field>
         ))}
-      </div>
-
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center tw:md:gap-4">
-        <Field label="Pin" labelWidth="30px">
-          <Input name="autoField_45" className="tw:w-full tw:md:w-[120px]" value={jobData.autoField_45 || ''} onChange={handleChange} />
+        <Field label="Pin">
+          <Input name="autoField_45" value={jobData.autoField_45 || ''} onChange={handleChange} />
         </Field>
         <Field label="Preceeding Level" required>
-          <SelectBox name="autoField_61" required className="tw:w-full tw:md:w-[120px]" placeholder="Level- 0" options={PRECEDING_LEVELS}
+          <SelectBox name="autoField_61" required className="tw:w-full" placeholder="Level- 0" options={PRECEDING_LEVELS}
             value={jobData.autoField_61 || ''} onValueChange={(value) => handleChange({ target: { name: 'autoField_61', value } })} />
         </Field>
-        <Button variant="default" onClick={handleHssAdd}><PlusSquare /> {hssEditIdx !== null ? 'Update' : 'Add'}</Button>
-      </div>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="default" onClick={handleHssAdd}><PlusSquare /> {hssEditIdx !== null ? 'Update' : 'Add'}</Button>
+        </div>
+      </FieldGrid>
 
       <DataTable columns={columns} rows={hssRows} rowKey={(_, index) => index} selectedKey={hssEditIdx}
         emptyText="No entries added yet. Fill the fields above and click Add." containerClassName="tw:min-h-[80px] tw:rounded-sm tw:border tw:border-border" />

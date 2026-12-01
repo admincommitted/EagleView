@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Button, ComboInput, DataTable, Field, FlagInput, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
+import { Button, ComboInput, DataTable, Field, FieldGrid, FlagInput, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
 
 const MISC_CHARGES = [
   'BROKERAGE AND COMMISSIONS', 'COST OF CONTAINERS', 'COST OF PACKING', 'HANDLING CHARGES', 'COST OF GOODS AND SERVICES', 'DOCUMENTATION',
@@ -20,7 +20,6 @@ const INCLUDED_CHARGES = [
 ];
 
 const EMPTY_MISC_ROW = { desc: '', amount: '', rate: '' };
-const TERMS_ROW = 'tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center tw:md:gap-3';
 
 const filled = (value) => String(value ?? '').trim() !== '';
 
@@ -50,26 +49,25 @@ function TermsModal({ open, term, form, currencies, setField, onConfirm, onClose
         <p className="tw:m-0 tw:text-entry tw:text-muted-foreground">Terms {term || '(none)'} include freight and insurance - nothing to declare here.</p>
       )}
       {declaresFreight && (
-        <div className={TERMS_ROW}>
-          <Field label="Freight Value" required labelWidth="104px" className="tw:flex-1">
+        <FieldGrid>
+          <Field label="Freight Value" required>
             <NumberInput name="freightValue" required value={form.freightValue || ''} onValueChange={(value) => setField('freightValue', value)} />
           </Field>
-          <Field label="Currency" required><CurrencyInput name="freightCurrency" required className="tw:w-[70px] tw:flex-none" form={form} currencies={currencies} onChange={setField} /></Field>
-          <Field label="Rate" required><NumberInput name="freightRate" required className="tw:w-14" value={form.freightRate || ''} onValueChange={(value) => setField('freightRate', value)} /></Field>
+          <Field label="Currency" required><CurrencyInput name="freightCurrency" required form={form} currencies={currencies} onChange={setField} /></Field>
+          <Field label="Rate" required><NumberInput name="freightRate" required value={form.freightRate || ''} onValueChange={(value) => setField('freightRate', value)} /></Field>
           <Field label="Actual?" required hint="Is the freight the actual amount paid (Y/N)">
             <FlagInput name="whetherFreightActual" required value={form.whetherFreightActual || ''} onValueChange={(value) => setField('whetherFreightActual', value)} />
           </Field>
-        </div>
+        </FieldGrid>
       )}
       {declaresInsurance && (
-        <div className={TERMS_ROW}>
-          <Field label="Insurance Value" required labelWidth="104px" className="tw:flex-1">
+        <FieldGrid>
+          <Field label="Insurance Value" required>
             <NumberInput name="insuranceValue" required value={form.insuranceValue || ''} onValueChange={(value) => setField('insuranceValue', value)} />
           </Field>
-          <Field label="Currency" required><CurrencyInput name="insuranceCurrency" required className="tw:w-[70px] tw:flex-none" form={form} currencies={currencies} onChange={setField} /></Field>
-          <Field label="Rate" required><NumberInput name="insuranceRate" required className="tw:w-14" value={form.insuranceRate || ''} onValueChange={(value) => setField('insuranceRate', value)} /></Field>
-          <span className="tw:hidden tw:md:block tw:md:w-[86px]" />
-        </div>
+          <Field label="Currency" required><CurrencyInput name="insuranceCurrency" required form={form} currencies={currencies} onChange={setField} /></Field>
+          <Field label="Rate" required><NumberInput name="insuranceRate" required value={form.insuranceRate || ''} onValueChange={(value) => setField('insuranceRate', value)} /></Field>
+        </FieldGrid>
       )}
     </Modal>
   );
@@ -123,15 +121,16 @@ function NotIncludedChargesModal({ open, rows, onRowsChange, onClose }) {
 
   return (
     <Modal open={open} title="Discount / Miscellaneous Details" width={720} onClose={onClose} onOk={onClose} closeOnOutside={false}>
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-end tw:md:gap-3">
-        <Field label="Misc Desc" required layout="col" className="tw:md:flex-[2]">
-          <SelectBox required value={draft.desc} onValueChange={updateDraft('desc')} placeholder="Select Charge" options={MISC_CHARGE_OPTIONS} />
+      <FieldGrid>
+        <Field label="Misc Desc" required>
+          <SelectBox required className="tw:w-full" value={draft.desc} onValueChange={updateDraft('desc')} placeholder="Select Charge" options={MISC_CHARGE_OPTIONS} />
         </Field>
-        <Field label="Amount" layout="col" className="tw:flex-1"><NumberInput value={draft.amount} onValueChange={updateDraft('amount')} /></Field>
-        <span className="tw:pb-1 tw:text-entry tw:font-bold tw:text-muted-foreground">OR</span>
-        <Field label="Rate" layout="col" className="tw:flex-1"><NumberInput value={draft.rate} onValueChange={updateDraft('rate')} /></Field>
-        <Button variant="default" onClick={saveDraft}><Plus /> {editingIndex === null ? 'Add' : 'Update'}</Button>
-      </div>
+        <Field label="Amount" note="Amount OR Rate"><NumberInput value={draft.amount} onValueChange={updateDraft('amount')} /></Field>
+        <Field label="Rate"><NumberInput value={draft.rate} onValueChange={updateDraft('rate')} /></Field>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="default" onClick={saveDraft}><Plus /> {editingIndex === null ? 'Add' : 'Update'}</Button>
+        </div>
+      </FieldGrid>
 
       <div className="tw:flex tw:flex-wrap tw:gap-4 tw:rounded-sm tw:bg-destructive/5 tw:px-2 tw:py-1.5 tw:text-[11px] tw:text-destructive">
         <b>For Invoice Terms CI:</b>
@@ -171,9 +170,11 @@ function AddressSearchModal({ open, parties, supplierName, onPick, onClose }) {
 
   return (
     <Modal open={open} title="Search supplier address" width={600} onClose={onClose} onOk={() => (addresses[picked] ? take(addresses[picked]) : onClose())}>
-      <Field label="Find" labelWidth="40px">
-        <Input placeholder="Enter filter" value={filter} onChange={(event) => setFilter(event.target.value)} autoFocus />
-      </Field>
+      <FieldGrid>
+        <Field label="Find">
+          <Input placeholder="Enter filter" value={filter} onChange={(event) => setFilter(event.target.value)} autoFocus />
+        </Field>
+      </FieldGrid>
       <DataTable
         columns={ADDRESS_COLUMNS}
         rows={addresses}

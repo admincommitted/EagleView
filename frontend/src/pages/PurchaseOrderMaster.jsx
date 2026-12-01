@@ -1,37 +1,46 @@
 import { useEffect, useState } from 'react';
-import { FileText, Filter, Search, ShoppingCart } from 'lucide-react';
+import { Search, ShoppingCart } from 'lucide-react';
 import { getUser } from '../utils/permissions';
 import { errorMessage } from '@/services/axiosInstance';
-import { Input, SelectBox, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
+import { Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import PODashboard from './PODashboard';
 import AdvancedPO from './AdvancedPO';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
 import PageHeader from './PurchaseParts/PageHeader';
+import ScreenTabStrip from './PurchaseParts/ScreenTabStrip';
 import { branchRows, PO_STATUS_FILTERS, poBranches } from './PurchaseParts/purchaseFormat';
+
+const DASHBOARD_TAB = { key: 'DASHBOARD', label: 'PO Dashboard' };
+const CREATE_TAB = { key: 'CREATE', label: 'Create New PO' };
 
 function DashboardFilters({ searchTerm, onSearchTerm, statusFilter, onStatusFilter, branchFilter, onBranchFilter, branches }) {
   const branchOptions = [{ value: 'All', label: 'ALL BRANCHES' }, ...branches.map((branch) => ({ value: branch.branchName, label: branch.branchName }))];
   return (
-    <div className="tw:flex tw:flex-col tw:gap-2 tw:py-2 tw:sm:flex-row tw:sm:flex-wrap tw:sm:items-center">
-      <Input leftIcon={Search} data-allow-text="" className="tw:w-full tw:sm:w-[250px]" placeholder="SEARCH BY PO NUMBER OR VENDOR..."
-        value={searchTerm} onChange={(event) => onSearchTerm(event.target.value)} />
-      <div className="tw:flex tw:items-center tw:gap-2">
-        <Filter className="tw:size-4 tw:shrink-0 tw:text-muted-foreground" />
-        <SelectBox className="tw:w-full tw:sm:w-44" value={statusFilter} onValueChange={onStatusFilter} options={PO_STATUS_FILTERS} />
-      </div>
-      <SelectBox className="tw:w-full tw:sm:w-44" value={branchFilter} onValueChange={onBranchFilter} options={branchOptions} />
-    </div>
+    <FieldGrid>
+      <Field label="Search">
+        <Input leftIcon={Search} data-allow-text="" placeholder="PO number or vendor..."
+          value={searchTerm} onChange={(event) => onSearchTerm(event.target.value)} />
+      </Field>
+      <Field label="Status">
+        <SelectBox className="tw:w-full" value={statusFilter} onValueChange={onStatusFilter} options={PO_STATUS_FILTERS} />
+      </Field>
+      <Field label="Branch">
+        <SelectBox className="tw:w-full" value={branchFilter} onValueChange={onBranchFilter} options={branchOptions} />
+      </Field>
+    </FieldGrid>
   );
 }
 
 export default function PurchaseOrderMaster() {
-  const [activeTab, setActiveTab] = useState('DASHBOARD');
+  const [activeTab, setActiveTab] = useState(DASHBOARD_TAB.key);
   const [searchTerm, setSearchTerm] = useState('');
   // A Director (the PO approver) opens on the POs waiting for him and does not make POs.
   const isDirector = String(getUser().role || '').toLowerCase() === 'director';
   const [statusFilter, setStatusFilter] = useState(isDirector ? 'Pending Approval' : 'All');
   const [branchFilter, setBranchFilter] = useState('All');
   const [branches, setBranches] = useState([]);
+  // the PO being changed on the Create tab ({ id, poNumber }); null = the tab makes a new PO
+  const [editingPo, setEditingPo] = useState(null);
 
   useEffect(() => {
     const loadBranches = async () => {
@@ -45,31 +54,39 @@ export default function PurchaseOrderMaster() {
     loadBranches();
   }, []);
 
+  const createTab = editingPo ? { ...CREATE_TAB, label: `Edit PO ${editingPo.poNumber || ''}`.trim() } : CREATE_TAB;
+  const tabs = isDirector ? [DASHBOARD_TAB] : [DASHBOARD_TAB, createTab];
+
+  // opening a tab from the strip always leaves edit mode, so the Create tab then starts an empty new PO
+  const changeTab = (tabKey) => { setEditingPo(null); setActiveTab(tabKey); };
+  const startEdit = (po) => { setEditingPo({ id: po.id, poNumber: po.poNumber }); setActiveTab(CREATE_TAB.key); };
+  const finishEdit = () => { setEditingPo(null); setActiveTab(DASHBOARD_TAB.key); };
+
   return (
-    <div className="tw:flex tw:min-h-screen tw:flex-col tw:gap-4 tw:bg-page tw:p-3 tw:md:p-5">
+    <div className="tw:flex tw:min-h-screen tw:min-w-0 tw:flex-col tw:gap-2 tw:bg-page tw:p-3 tw:md:p-5">
       <PageHeader icon={ShoppingCart} title="Purchase Management" />
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="tw:gap-4">
-        <div className="tw:flex tw:flex-col tw:gap-1 tw:rounded-lg tw:border tw:border-border tw:bg-card tw:px-3 tw:pt-2 tw:lg:flex-row tw:lg:items-center tw:lg:justify-between">
-          <TabsList variant="line">
-            <TabsTrigger value="DASHBOARD" className="tw:font-bold tw:uppercase"><FileText /> PO Dashboard</TabsTrigger>
-            {!isDirector && <TabsTrigger value="CREATE" className="tw:font-bold tw:uppercase"><ShoppingCart /> Create New PO</TabsTrigger>}
-          </TabsList>
-          {activeTab === 'DASHBOARD' && (
-            <DashboardFilters
-              searchTerm={searchTerm} onSearchTerm={setSearchTerm}
-              statusFilter={statusFilter} onStatusFilter={setStatusFilter}
-              branchFilter={branchFilter} onBranchFilter={setBranchFilter}
-              branches={branches}
-            />
+      <div className="glass-panel entry-lg tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:p-0">
+        <ScreenTabStrip tabs={tabs} activeTab={activeTab} onTabChange={changeTab} />
+
+        <div className="entry-lg-body tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-3 tw:p-2 tw:md:p-4">
+          {activeTab === DASHBOARD_TAB.key && (
+            <>
+              <DashboardFilters
+                searchTerm={searchTerm} onSearchTerm={setSearchTerm}
+                statusFilter={statusFilter} onStatusFilter={setStatusFilter}
+                branchFilter={branchFilter} onBranchFilter={setBranchFilter}
+                branches={branches}
+              />
+              <PODashboard externalSearchTerm={searchTerm} externalStatusFilter={statusFilter} externalBranchFilter={branchFilter} onEditPo={startEdit} />
+            </>
+          )}
+          {activeTab === CREATE_TAB.key && !isDirector && (
+            <AdvancedPO key={editingPo ? `edit-${editingPo.id}` : 'new'} editPo={editingPo}
+              onEditSaved={finishEdit} onCancelEdit={() => setEditingPo(null)} />
           )}
         </div>
-
-        <TabsContent value="DASHBOARD">
-          <PODashboard externalSearchTerm={searchTerm} externalStatusFilter={statusFilter} externalBranchFilter={branchFilter} />
-        </TabsContent>
-        {!isDirector && <TabsContent value="CREATE"><AdvancedPO /></TabsContent>}
-      </Tabs>
+      </div>
     </div>
   );
 }

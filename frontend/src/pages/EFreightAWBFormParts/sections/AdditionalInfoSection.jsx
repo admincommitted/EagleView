@@ -1,7 +1,7 @@
 import { Calendar, Clock, Info, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
-import { Button, Field, Input } from '@/components/ui';
+import { Button, Field, FieldGrid, Input } from '@/components/ui';
 import { AwbCard, IconInput, LooseSelect } from '../awbParts';
 
 const INFORMATION_IDENTIFIERS = [{ value: 'General Information', label: 'General Information' }];
@@ -26,7 +26,7 @@ const AddInfoLink = ({ className }) => (
 
 const Heading = ({ children }) => <div className="tw:mb-3 tw:text-[13px] tw:font-bold tw:text-foreground">{children}</div>;
 
-const LabelledOrBare = ({ label, children }) => (label ? <Field layout="col" label={label}>{children}</Field> : children);
+const LabelledOrBare = ({ label, children }) => (label ? <Field label={label}>{children}</Field> : children);
 
 function AccountingRows() {
   return Array.from({ length: ACCOUNTING_ROWS }, (_, row) => (
@@ -54,23 +54,19 @@ function CustomsInfoRows() {
 export default function AdditionalInfoSection() {
   return (
     <AwbCard icon={Info} title="Additional Info">
-      <div className="tw:mb-6 tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-2 tw:md:gap-10">
-        <Field layout="col" label="Special Service Request"><Input data-allow-text /></Field>
-        <Field layout="col" label="Shippers Certification"><Input data-allow-text /></Field>
-      </div>
+      <FieldGrid className="tw:mb-6">
+        <Field label="Special Service Request"><Input data-allow-text /></Field>
+        <Field label="Shippers Certification"><Input data-allow-text /></Field>
+      </FieldGrid>
 
       <div className="tw:mb-6">
         <div className="tw:mb-4 tw:text-xs tw:font-bold tw:text-foreground tw:uppercase">Carrier&apos;s Execution Signature</div>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-5 tw:md:grid-cols-[1.2fr_1fr_1fr]">
-          <Field layout="col" label="Date">
-            <div className="tw:flex tw:gap-2.5">
-              <IconInput icon={Calendar} placeholder="Select Date" readOnly />
-              <div className="tw:w-[90px] tw:shrink-0"><IconInput icon={Clock} placeholder="Time" readOnly /></div>
-            </div>
-          </Field>
-          <Field layout="col" label="Place"><Input data-allow-text /></Field>
-          <Field layout="col" label="Authorization"><Input data-allow-text className="tw:bg-muted" /></Field>
-        </div>
+        <FieldGrid>
+          <Field label="Date"><IconInput icon={Calendar} placeholder="Select Date" readOnly /></Field>
+          <Field label="Time"><IconInput icon={Clock} placeholder="Time" readOnly /></Field>
+          <Field label="Place"><Input data-allow-text /></Field>
+          <Field label="Authorization"><Input data-allow-text className="tw:bg-muted" /></Field>
+        </FieldGrid>
       </div>
 
       <div className="tw:mb-6">

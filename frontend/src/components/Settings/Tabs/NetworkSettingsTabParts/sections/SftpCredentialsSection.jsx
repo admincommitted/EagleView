@@ -1,5 +1,5 @@
 import { CheckCircle, Key, Wifi, XCircle } from 'lucide-react';
-import { Button, Field, Input, NumberInput, PasswordInput } from '@/components/ui';
+import { Button, Field, FieldGrid, Input, NumberInput, PasswordInput } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import StepCard from './StepCard';
 import SshKeyPanel from './SshKeyPanel';
@@ -74,26 +74,23 @@ export default function SftpCredentialsSection({ ctx }) {
   const { activeEnv, activeHost, form, handleChange, handleTestSftp, hasKeyInDb, isConfigured, setField, testLog, testing } = ctx;
   return (
     <StepCard icon={Key} title="Step 4 — SFTP Credentials" note="(Shared for both Test and Production)" aside={<ConfiguredBadge isConfigured={isConfigured} />}>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-[1fr_1fr_120px] tw:md:gap-5">
+      <FieldGrid>
         {HOST_FIELDS.map((host) => (
-          <Field key={host.name} label={host.label} layout="col">
+          <Field key={host.name} label={host.label}>
             <Input name={host.name} data-allow-text value={form[host.name]} onChange={handleChange}
               className={cn('tw:font-mono', activeEnv === host.env && host.activeClass)} />
           </Field>
         ))}
-        <Field label="Port" layout="col">
+        <Field label="Port">
           <NumberInput name="sftp_port" decimals={0} value={form.sftp_port} onValueChange={setField('sftp_port')} className="tw:font-mono" />
         </Field>
-      </div>
-
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-2 tw:md:gap-5">
-        <Field layout="col" labelClassName="tw:whitespace-normal" label={<>Username * <span className="tw:text-muted-foreground tw:normal-case">(provided by Descartes after key registration)</span></>}>
+        <Field label="Username" required note="Provided by Descartes after key registration">
           <Input name="sftp_username" data-allow-text value={form.sftp_username} onChange={handleChange} placeholder="e.g. GLN_YOURCOMPANY" className="tw:font-mono" />
         </Field>
-        <Field layout="col" labelClassName="tw:whitespace-normal" label={<>Password <span className="tw:text-muted-foreground tw:normal-case">(leave blank if using SSH key)</span></>}>
+        <Field label="Password" note="Leave blank if using SSH key">
           <PasswordInput name="sftp_password" value={form.sftp_password} onChange={handleChange} placeholder="Leave blank to use SSH key" className="tw:font-mono" />
         </Field>
-      </div>
+      </FieldGrid>
 
       <SshKeyPanel ctx={ctx} />
 

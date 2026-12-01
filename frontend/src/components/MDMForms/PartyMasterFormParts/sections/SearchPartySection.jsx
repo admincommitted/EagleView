@@ -30,11 +30,11 @@ export default function SearchPartySection({ ctx }) {
     : `${matchedCount.toLocaleString('en-IN')} parties`;
 
   return (
-    <Card className="tw:flex tw:max-h-[45vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[300px] tw:lg:shrink-0">
-      <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:border-b tw:border-border tw:p-4 tw:text-[13px] tw:font-bold tw:tracking-[0.5px] tw:uppercase">
-        <Search className="tw:size-4 tw:text-primary" /> Search Party
-      </h3>
+    <Card className="tw:flex tw:max-h-[40vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[300px] tw:lg:shrink-0">
       <div className="tw:flex tw:flex-col tw:gap-2 tw:border-b tw:border-border tw:p-3">
+        <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[13px] tw:font-bold tw:tracking-[0.5px] tw:text-head tw:uppercase">
+          <Search className="tw:size-4 tw:text-primary" /> Search Party
+        </h3>
         <Input leftIcon={Search} data-allow-text="" placeholder="SEARCH NAME, IEC, GST, CITY..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
         <SelectBox options={TYPE_OPTIONS} value={typeFilter} onValueChange={setTypeFilter} placeholder="ALL TYPES" clearable clearLabel="ALL TYPES" />
         <div className="tw:text-[10px] tw:text-muted-foreground">{countText}</div>

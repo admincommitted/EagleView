@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ActionMenu, Button, ComboInput, DateInput, Field, FlagInput, Input, NumberInput, Section, SelectBox } from '@/components/ui';
+import { ActionMenu, Button, ComboInput, DateInput, Field, FieldGrid, fieldGridClass, FlagInput, gridSpan, Input, NumberInput, Section, SelectBox } from '@/components/ui';
+import { cn } from '@/lib/utils';
 import { jobEntryApi } from '../../../jobEntryApi';
 import { loadForeignPorts } from '../../../../../utils/foreignPorts';
 import { RichPartySelect } from '../RichPartySelect';
@@ -19,8 +20,6 @@ const FILLED_FROM_MASTER = 'This code is filled from the party / branch master w
 const INDIA_UTC_OFFSET_MS = 19800000;
 const EARLIEST_JOB_DATE = '2015-01-01';
 const NO_ROWS = [];
-const FIELD_ROW = 'tw:flex tw:flex-col tw:gap-2 tw:lg:flex-row tw:lg:items-center tw:lg:gap-4';
-const HALF_ROW = 'tw:flex tw:flex-1 tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center tw:md:gap-4';
 
 const upper = (value) => String(value || '').trim().toUpperCase();
 const includesText = (text, query) => String(text || '').toLowerCase().includes(query.toLowerCase());
@@ -68,17 +67,13 @@ const loadAirportCodes = () => {
   return airportCache;
 };
 
-function NameCodeField({ label, labelWidth, required, code, ...combo }) {
+function NameCodeField({ label, required, code, ...combo }) {
   return (
-    <Field label={label} labelWidth={labelWidth} required={required} className="tw:flex-1">
+    <Field label={label} required={required}>
       <ComboInput required={required} {...combo} />
       <Input placeholder="CODE" required={required} className="tw:w-[70px] tw:flex-none tw:uppercase" {...code} />
     </Field>
   );
-}
-
-function Row({ children }) {
-  return <div className={FIELD_ROW}>{children}</div>;
 }
 
 export default function ShipmentModeSection({ ctx }) {
@@ -202,185 +197,152 @@ export default function ShipmentModeSection({ ctx }) {
 
   return (
     <>
-      <div className="tw:flex tw:flex-col tw:gap-1.5 tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5">
-        <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:flex-wrap tw:md:items-center tw:md:gap-8">
-          <Field label="Shipment Mode" required>
-            <SelectBox required className="tw:w-full tw:font-semibold tw:md:w-[120px]" options={SHIPMENT_MODES} value={transportMode} onValueChange={setTransportMode} />
-          </Field>
-          <Field label="BE Type [H/W/X]" required>
-            <SelectBox required className="tw:w-full tw:font-semibold tw:md:w-[120px]" options={BE_TYPES} value={beType}
-              onValueChange={(value) => { setBeType(value); if (value.toUpperCase() === 'W') setIsWarehouseModalOpen(true); }} />
-          </Field>
-          <Field label="Job Date" required>
-            <DateInput name="jobDate" required wrapperClassName="tw:w-full tw:md:w-[130px]" value={isoDate(jobData.jobDate)} onValueChange={changeJobDate} />
-          </Field>
-        </div>
+      <FieldGrid className="tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5">
+        <Field label="Shipment Mode" required>
+          <SelectBox required className="tw:w-full tw:font-semibold" options={SHIPMENT_MODES} value={transportMode} onValueChange={setTransportMode} />
+        </Field>
+        <Field label="BE Type [H/W/X]" required>
+          <SelectBox required className="tw:w-full tw:font-semibold" options={BE_TYPES} value={beType}
+            onValueChange={(value) => { setBeType(value); if (value.toUpperCase() === 'W') setIsWarehouseModalOpen(true); }} />
+        </Field>
+        <Field label="Job Date" required>
+          <DateInput name="jobDate" required value={isoDate(jobData.jobDate)} onValueChange={changeJobDate} />
+        </Field>
         {beType === 'X' && (
-          <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-4 tw:gap-y-2 tw:md:gap-4">
-            <span className="tw:text-entry tw:font-bold tw:text-head">Ex-Bond of WH BE{jobData.inBondJobNo ? ` (job ${jobData.inBondJobNo})` : ''}</span>
+          <>
+            <span className={cn(gridSpan(5), 'tw:pt-1 tw:text-entry tw:font-bold tw:text-head')}>Ex-Bond of WH BE{jobData.inBondJobNo ? ` (job ${jobData.inBondJobNo})` : ''}</span>
             {EX_BOND_FIELDS.map(({ key, label, maxLength, digitsOnly, isDate }) => (
               <Field key={key} label={label} required>
                 {isDate ? (
-                  <DateInput name={key} required wrapperClassName="tw:w-[130px]" value={isoDate(jobData[key])} onValueChange={setExBondField(key)} />
+                  <DateInput name={key} required value={isoDate(jobData[key])} onValueChange={setExBondField(key)} />
                 ) : digitsOnly ? (
-                  <NumberInput name={key} required decimals={0} maxLength={maxLength} className="tw:w-[110px]" value={jobData[key] || ''} onValueChange={setExBondField(key)} />
+                  <NumberInput name={key} required decimals={0} maxLength={maxLength} value={jobData[key] || ''} onValueChange={setExBondField(key)} />
                 ) : (
-                  <Input name={key} required maxLength={maxLength} className="tw:w-[110px]" value={jobData[key] || ''} onChange={(e) => setExBondField(key)(e.target.value.toUpperCase())} />
+                  <Input name={key} required maxLength={maxLength} value={jobData[key] || ''} onChange={(e) => setExBondField(key)(e.target.value.toUpperCase())} />
                 )}
               </Field>
             ))}
-          </div>
+          </>
         )}
-      </div>
+      </FieldGrid>
 
-      <Section title="Importer Details">
-        <Row>
-          <Field label="Location" required labelWidth="120px" className="tw:flex-1">
-            <RichPortSelect ports={ports} jobData={jobData} setJobData={setJobData} />
-          </Field>
-          <div className={HALF_ROW}>
-            <Field label="Govt. IEC" labelWidth="80px">
-              <FlagInput name="autoField_46" value={jobData.autoField_46 || 'N'} onValueChange={(value) => setField('autoField_46')(value || 'N')} />
-            </Field>
-            <Field label="CHA Details" required labelWidth="80px" className="tw:flex-1">
-              <ComboInput name="chaCode" required placeholder="Select from CHA Master" title="CHA Master (Settings) - NAME - CODE"
-                options={chaList.map((cha) => `${cha.chaName} - ${cha.chaCode}`)}
-                value={jobData.chaCode || jobData.autoField_3 || ''} onValueChange={setField('chaCode')} />
-            </Field>
-          </div>
-        </Row>
+      <Section title="Importer Details" bodyClassName={fieldGridClass()}>
+        <Field label="Location" required>
+          <RichPortSelect ports={ports} jobData={jobData} setJobData={setJobData} />
+        </Field>
+        <Field label="Govt. IEC">
+          <FlagInput name="autoField_46" value={jobData.autoField_46 || 'N'} onValueChange={(value) => setField('autoField_46')(value || 'N')} />
+        </Field>
+        <Field label="CHA Details" required>
+          <ComboInput name="chaCode" required placeholder="Select from CHA Master" title="CHA Master (Settings) - NAME - CODE"
+            options={chaList.map((cha) => `${cha.chaName} - ${cha.chaCode}`)}
+            value={jobData.chaCode || jobData.autoField_3 || ''} onValueChange={setField('chaCode')} />
+        </Field>
 
-        <Row>
-          <Field label="IEC Name" required labelWidth="120px" className="tw:flex-1">
-            <RichPartySelect parties={parties} jobData={jobData} setJobData={setJobData} masters={masters} />
-          </Field>
-          <div className={HALF_ROW}>
-            <Field label="IEC Code" required labelWidth="80px" className="tw:flex-1">
-              <Input name="iecCode" required value={jobData.iecCode || jobData.autoField_5 || ''} onChange={handleChange} />
-            </Field>
-            <Field label="Branch Sr. No." required labelWidth="120px" className="tw:flex-1">
-              <SelectBox name="branchSrNo" required clearable clearLabel="Select Branch" placeholder="Select Branch" className="tw:w-full"
-                options={importerBranchOptions} value={importerBranchSrNo}
-                onValueChange={(value) => handleImporterBranchChange({ target: { name: 'branchSrNo', value } })} />
-            </Field>
-          </div>
-        </Row>
+        <Field label="IEC Name" required>
+          <RichPartySelect parties={parties} jobData={jobData} setJobData={setJobData} masters={masters} />
+        </Field>
+        <Field label="IEC Code" required>
+          <Input name="iecCode" required value={jobData.iecCode || jobData.autoField_5 || ''} onChange={handleChange} />
+        </Field>
+        <Field label="Branch Sr. No." required>
+          <SelectBox name="branchSrNo" required clearable clearLabel="Select Branch" placeholder="Select Branch" className="tw:w-full"
+            options={importerBranchOptions} value={importerBranchSrNo}
+            onValueChange={(value) => handleImporterBranchChange({ target: { name: 'branchSrNo', value } })} />
+        </Field>
 
-        <Row>
-          <Field label="Address 1" required labelWidth="120px" className="tw:flex-1">
-            <Input name="address1" required value={jobData.address1 || jobData.autoField_6 || ''} onChange={handleChange} />
-          </Field>
-          <Field label="Address 2" labelWidth="80px" className="tw:flex-1">
-            <Input name="address2" value={jobData.address2 || jobData.autoField_7 || ''} onChange={handleChange} />
-          </Field>
-        </Row>
+        <Field label="Address 1" required>
+          <Input name="address1" required value={jobData.address1 || jobData.autoField_6 || ''} onChange={handleChange} />
+        </Field>
+        <Field label="Address 2">
+          <Input name="address2" value={jobData.address2 || jobData.autoField_7 || ''} onChange={handleChange} />
+        </Field>
 
-        <Row>
-          <div className={HALF_ROW}>
-            <Field label="City" required labelWidth="120px" className="tw:flex-1">
-              <Input name="city" required value={jobData.city || jobData.autoField_8 || ''} onChange={handleChange} />
-            </Field>
-            <Field label="State" required labelWidth="40px" className="tw:flex-1">
-              <ComboInput name="state" required options={states} getValue={(state) => state.stateName} getLabel={(state) => `${state.stateCode} - GST ${state.taxCode}`}
-                value={jobData.state || jobData.autoField_9 || ''} onValueChange={setField('state')} />
-            </Field>
-          </div>
-          <div className={HALF_ROW}>
-            <Field label="Pin" required labelWidth="80px" className="tw:flex-1">
-              <Input name="pin" required value={jobData.pin || jobData.autoField_10 || ''} onChange={handleChange} />
-              <PinSuggest jobData={jobData} handleChange={handleChange} />
-            </Field>
-            <Field label="AD Code" labelWidth="80px" hint={FILLED_FROM_MASTER} className="tw:flex-1">
-              <Input name="aeoCode" value={jobData.aeoCode || jobData.autoField_49 || ''} onChange={handleChange} />
-            </Field>
-          </div>
-        </Row>
+        <Field label="City" required>
+          <Input name="city" required value={jobData.city || jobData.autoField_8 || ''} onChange={handleChange} />
+        </Field>
+        <Field label="State" required>
+          <ComboInput name="state" required options={states} getValue={(state) => state.stateName} getLabel={(state) => `${state.stateCode} - GST ${state.taxCode}`}
+            value={jobData.state || jobData.autoField_9 || ''} onValueChange={setField('state')} />
+        </Field>
+        <Field label="Pin" required>
+          <Input name="pin" required value={jobData.pin || jobData.autoField_10 || ''} onChange={handleChange} />
+          <PinSuggest jobData={jobData} handleChange={handleChange} />
+        </Field>
+        <Field label="AD Code" hint={FILLED_FROM_MASTER}>
+          <Input name="aeoCode" value={jobData.aeoCode || jobData.autoField_49 || ''} onChange={handleChange} />
+        </Field>
 
-        <Row>
-          <div className={HALF_ROW}>
-            <Field label="CTX Type" required labelWidth="120px" className="tw:flex-1">
-              <SelectBox name="autoField_50" required clearable clearLabel="Select" placeholder="Select" className="tw:w-full"
-                options={CTX_OPTIONS} value={ctxCode(jobData.autoField_50)} onValueChange={setField('autoField_50')} />
-            </Field>
-            <Field label="CTX State" required labelWidth="70px" className="tw:flex-1">
-              <ComboInput name="autoField_11" required options={states} getValue={(state) => state.stateName} getLabel={(state) => `${state.stateCode} - GST ${state.taxCode}`}
-                value={jobData.autoField_11 || ''} onValueChange={setField('autoField_11')} />
-            </Field>
-          </div>
-          <div className={HALF_ROW}>
-            <Field label="State Code" required labelWidth="80px" className="tw:flex-1">
-              <ComboInput name="autoField_12" required options={states} getValue={(state) => state.taxCode} getLabel={(state) => state.stateName}
-                value={jobData.autoField_12 || ''} onValueChange={setField('autoField_12')} />
-            </Field>
-            <Field label="Registration No" required labelWidth="80px" className="tw:flex-1">
-              <Input name="autoField_13" required value={jobData.autoField_13 || ''} onChange={handleChange} />
-            </Field>
-          </div>
-        </Row>
+        <Field label="CTX Type" required>
+          <SelectBox name="autoField_50" required clearable clearLabel="Select" placeholder="Select" className="tw:w-full"
+            options={CTX_OPTIONS} value={ctxCode(jobData.autoField_50)} onValueChange={setField('autoField_50')} />
+        </Field>
+        <Field label="CTX State" required>
+          <ComboInput name="autoField_11" required options={states} getValue={(state) => state.stateName} getLabel={(state) => `${state.stateCode} - GST ${state.taxCode}`}
+            value={jobData.autoField_11 || ''} onValueChange={setField('autoField_11')} />
+        </Field>
+        <Field label="State Code" required>
+          <ComboInput name="autoField_12" required options={states} getValue={(state) => state.taxCode} getLabel={(state) => state.stateName}
+            value={jobData.autoField_12 || ''} onValueChange={setField('autoField_12')} />
+        </Field>
+        <Field label="Registration No" required>
+          <Input name="autoField_13" required value={jobData.autoField_13 || ''} onChange={handleChange} />
+        </Field>
       </Section>
 
-      <Section title="SubAgent Details">
-        <Field label="SubAgent Details [Y/N]" labelWidth="150px">
+      <Section title="SubAgent Details" bodyClassName={fieldGridClass()}>
+        <Field label="SubAgent Details [Y/N]">
           <FlagInput value={subAgent} onValueChange={(value) => setSubAgent(value || 'N')} />
         </Field>
         {subAgent === 'Y' && (
-          <div className={`${FIELD_ROW} tw:border-t tw:border-border tw:pt-2`}>
-            <Field label="SubAgent Name" required labelWidth="150px" className="tw:flex-1">
+          <>
+            <Field label="SubAgent Name" required>
               <RichPartySelect parties={parties} jobData={jobData} setJobData={setJobData} type="SUBAGENT" masters={masters} />
             </Field>
-            <Field label="SubAgent Branch" labelWidth="110px" className="tw:flex-1"
+            <Field label="SubAgent Branch"
               hint={subagentBranches.length ? 'Branch of the sub-agent as in its party master' : 'Pick the sub-agent first - its branches come from the party master'}>
               <SelectBox name="subagentBranchSrNo" clearable clearLabel="Select Branch" placeholder="Select Branch" className="tw:w-full"
                 options={subagentBranchOptions} value={jobData.subagentBranchSrNo || ''}
                 onValueChange={(value) => handleSubagentBranchChange({ target: { name: 'subagentBranchSrNo', value } })} />
             </Field>
-            <Field label="SubAgent Address" labelWidth="120px" hint={FILLED_FROM_MASTER} className="tw:lg:flex-[2]">
+            <Field label="SubAgent Address" hint={FILLED_FROM_MASTER}>
               <Input name="subagentAddress" placeholder="SUBAGENT ADDRESS" value={jobData.subagentAddress || ''} onChange={handleChange} />
             </Field>
-          </div>
+          </>
         )}
       </Section>
 
-      <Section title="Shipment Details">
-        <Row>
-          <Field label="User Job No" labelWidth="165px" className="tw:flex-1">
-            <Input name="userJobNo" placeholder="USER JOB NO" value={jobData.userJobNo || ''} onChange={handleChange} />
-          </Field>
-          <div className={HALF_ROW}>
-            <Field label="Port Code" required labelWidth="80px" className="tw:flex-1">
-              <ComboInput name="portCode" required placeholder="PORT CODE" options={ports || []} getValue={(port) => port.portCode} getLabel={(port) => port.portName}
-                value={jobData.portCode || ''} onValueChange={setField('portCode')} />
-            </Field>
-            <Field label="Trans. Mode" labelWidth="80px" className="tw:flex-1">
-              <Input name="trans" placeholder="TRANS" value={jobData.trans || ''} onChange={handleChange} />
-            </Field>
-          </div>
-        </Row>
+      <Section title="Shipment Details" bodyClassName={fieldGridClass()}>
+        <Field label="User Job No">
+          <Input name="userJobNo" placeholder="USER JOB NO" value={jobData.userJobNo || ''} onChange={handleChange} />
+        </Field>
+        <Field label="Port Code" required>
+          <ComboInput name="portCode" required placeholder="PORT CODE" options={ports || []} getValue={(port) => port.portCode} getLabel={(port) => port.portName}
+            value={jobData.portCode || ''} onValueChange={setField('portCode')} />
+        </Field>
+        <Field label="Trans. Mode">
+          <Input name="trans" placeholder="TRANS" value={jobData.trans || ''} onChange={handleChange} />
+        </Field>
 
-        <Row>
-          <NameCodeField label="Country Of Origin" labelWidth="165px" required {...countryCombo('countryOfOriginName', 'countryOfOrigin', 'autoField_20', 'COUNTRY OF ORIGIN')} />
-          <NameCodeField label="Origin Port" labelWidth="80px" required {...portCombo('portOfOriginName', 'portOfOrigin', 'autoField_22', 'PORT OF ORIGIN')}
-            code={{ name: 'portOfOrigin', readOnly: true, value: jobData.portOfOrigin || jobData.autoField_22 || '' }} />
-          {/* ICES: the origin port is where the goods come from, the shipment port is where they were loaded */}
-          <NameCodeField label="Shipment Port" labelWidth="110px" {...portCombo('portOfShipmentName', 'portOfShipment', undefined, 'PORT OF SHIPMENT')}
-            code={{
-              name: 'portOfShipment', maxLength: 6, title: 'Blank = the Origin Port is filed as the port of shipment', value: jobData.portOfShipment || '',
-              onChange: (e) => { const code = e.target.value.toUpperCase(); setJobData((prev) => ({ ...prev, portOfShipment: code, portOfShipmentName: portName(code) })); },
-            }} />
-        </Row>
-        {portNotes.length > 0 && <p className="tw:m-0 tw:text-[11px] tw:text-warning">{portNotes.join('  ')}</p>}
+        <NameCodeField label="Country Of Origin" required {...countryCombo('countryOfOriginName', 'countryOfOrigin', 'autoField_20', 'COUNTRY OF ORIGIN')} />
+        <NameCodeField label="Origin Port" required {...portCombo('portOfOriginName', 'portOfOrigin', 'autoField_22', 'PORT OF ORIGIN')}
+          code={{ name: 'portOfOrigin', readOnly: true, value: jobData.portOfOrigin || jobData.autoField_22 || '' }} />
+        {/* ICES: the origin port is where the goods come from, the shipment port is where they were loaded */}
+        <NameCodeField label="Shipment Port" {...portCombo('portOfShipmentName', 'portOfShipment', undefined, 'PORT OF SHIPMENT')}
+          code={{
+            name: 'portOfShipment', maxLength: 6, title: 'Blank = the Origin Port is filed as the port of shipment', value: jobData.portOfShipment || '',
+            onChange: (e) => { const code = e.target.value.toUpperCase(); setJobData((prev) => ({ ...prev, portOfShipment: code, portOfShipmentName: portName(code) })); },
+          }} />
 
-        <Row>
-          <NameCodeField label="Country Of Consignment" labelWidth="165px" required {...countryCombo('countryOfConsignmentName', 'countryOfConsignment', 'autoField_21', 'COUNTRY OF CONSIGNMENT')} />
-          <div className={`${HALF_ROW} tw:lg:flex-[2]`}>
-            <Field label="Bond" labelWidth="80px" className="tw:flex-1">
-              <FlagInput value={jobData.bond || 'N'} onValueChange={yesNoWithModal('bond', setIsBondModalOpen)} />
-            </Field>
-            <Field label="Certificate" labelWidth="80px" className="tw:flex-1">
-              <FlagInput value={jobData.certificate || 'N'} onValueChange={yesNoWithModal('certificate', setIsCertModalOpen)} />
-            </Field>
-          </div>
-        </Row>
+        <NameCodeField label="Country Of Consignment" required {...countryCombo('countryOfConsignmentName', 'countryOfConsignment', 'autoField_21', 'COUNTRY OF CONSIGNMENT')} />
+        <Field label="Bond">
+          <FlagInput value={jobData.bond || 'N'} onValueChange={yesNoWithModal('bond', setIsBondModalOpen)} />
+        </Field>
+        <Field label="Certificate">
+          <FlagInput value={jobData.certificate || 'N'} onValueChange={yesNoWithModal('certificate', setIsCertModalOpen)} />
+        </Field>
+        {/* the port warnings take a whole line under the port boxes */}
+        {portNotes.length > 0 && <p className={cn(gridSpan(5), 'tw:m-0 tw:text-[11px] tw:text-warning')}>{portNotes.join('  ')}</p>}
       </Section>
     </>
   );

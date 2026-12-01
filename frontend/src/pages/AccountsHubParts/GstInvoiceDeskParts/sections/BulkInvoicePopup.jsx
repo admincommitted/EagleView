@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Checkbox, DateInput, Modal } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { Badge, Button, Checkbox, DateInput, Field, FieldGrid, Modal, gridSpan } from '@/components/ui';
 import { Grid, fmtDate } from '../../ui';
 import { accountsApi } from '../../accountsApi';
-import { GridField } from './formParts';
+import { BUTTON_CELL } from './formParts';
 
 // iCAFFE's "Bulk invoice": dockets in the dates whose shipper / importer is the invoice party; the order ticked is the
 // order on the invoice
@@ -53,12 +54,12 @@ export default function BulkInvoicePopup({ partyName, partyId, chosen, onOk, onC
   return (
     <Modal open onClose={onClose} width={980} title="Bulk invoice" footer={footer}
       description={<>Party: <b>{partyName}</b> - dockets where this party is the shipper / importer</>}>
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-end">
-        <GridField label="From Date" required className="tw:w-full tw:md:w-[150px]"><DateInput value={dates.from} required={!dates.from} onValueChange={(value) => setDates((old) => ({ ...old, from: value }))} /></GridField>
-        <GridField label="To Date" required className="tw:w-full tw:md:w-[150px]"><DateInput value={dates.to} required={!dates.to} onValueChange={(value) => setDates((old) => ({ ...old, to: value }))} /></GridField>
-        <Button variant="default" size="lg" onClick={search}><Search /> Search</Button>
-        {chosen.length > 0 && <span className="tw:pb-1.5 tw:text-[11px] tw:text-muted-foreground">Already on this invoice: {chosen.join(', ')}</span>}
-      </div>
+      <FieldGrid>
+        <Field label="From Date" required><DateInput value={dates.from} required={!dates.from} onValueChange={(value) => setDates((old) => ({ ...old, from: value }))} /></Field>
+        <Field label="To Date" required><DateInput value={dates.to} required={!dates.to} onValueChange={(value) => setDates((old) => ({ ...old, to: value }))} /></Field>
+        <div className={BUTTON_CELL}><Button variant="default" size="lg" onClick={search}><Search /> Search</Button></div>
+        {chosen.length > 0 && <div className={cn(gridSpan(2), 'tw:self-end tw:pb-1.5 tw:text-[11px] tw:text-muted-foreground')}>Already on this invoice: {chosen.join(', ')}</div>}
+      </FieldGrid>
       {error && <div className="tw:font-bold tw:text-destructive">{error}</div>}
       <Grid maxHeight={330} minHeight={140} empty={rows ? 'No docket of this party in these dates' : 'Enter From / To date and Search'} onRow={(row) => toggle(row.docketNo)} rowKey={(row) => row.docketNo}
         cols={columns} rows={list} />

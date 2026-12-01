@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { Copy, Edit, Link as LinkIcon, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Checkbox, DataTable, DateInput, Field, FileButton, Input, Label, Section, SelectBox } from '@/components/ui';
+import { Button, Checkbox, DataTable, DateInput, Field, FieldGrid, fieldGridClass, FileButton, Input, Label, Section, SelectBox } from '@/components/ui';
 import { useExportContext } from '../ExportContext';
 import { signPdf } from '../../../utils/dscSigner';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
@@ -25,27 +25,21 @@ const CORE_FIELDS = [
   { key: 'fileName', label: 'FILE NAME', allowText: true },
 ];
 
-const PARTY_ROWS = [
-  { columns: 'tw:sm:grid-cols-[1fr_2.5fr]', fields: [['Code', 'CODE'], ['Name', 'NAME']] },
-  { columns: 'tw:sm:grid-cols-2', fields: [['Addr1', 'ADDRESS 1'], ['Addr2', 'ADDRESS 2']] },
-  { columns: 'tw:sm:grid-cols-[2fr_1fr]', fields: [['City', 'CITY'], ['Pin', 'PIN CODE']] },
-];
+const PARTY_FIELDS = [['Code', 'CODE'], ['Name', 'NAME'], ['Addr1', 'ADDRESS 1'], ['Addr2', 'ADDRESS 2'], ['City', 'CITY'], ['Pin', 'PIN CODE']];
 
 const PARTIES = [
   { prefix: 'issuer', title: 'DOC ISSUING PARTY', className: 'tw:border-warning/30 tw:bg-warning/5', badgeClassName: 'tw:bg-warning' },
   { prefix: 'bene', title: 'BENEFICIARY PARTY', className: 'tw:border-primary/30', badgeClassName: 'tw:bg-primary' },
 ];
 
-const LABEL_CLASS = 'tw:text-[10px] tw:font-bold tw:tracking-wide tw:text-muted-foreground';
-
-function DocTextField({ label, value, onValueChange, highlight, allowText, className }) {
+function DocTextField({ label, value, onValueChange, highlight, allowText }) {
   return (
-    <Field label={label} layout="col" className={className} labelClassName={cn(LABEL_CLASS, highlight && 'tw:text-primary')}>
+    <Field label={label}>
       <Input
         data-allow-text={allowText || undefined}
         value={value ?? ''}
         onChange={(event) => onValueChange(event.target.value)}
-        className={cn('tw:h-8 tw:rounded-md tw:px-3', highlight && 'tw:border-primary/50 tw:bg-primary/5')}
+        className={cn(highlight && 'tw:border-primary/50 tw:bg-primary/5')}
       />
     </Field>
   );
@@ -53,26 +47,24 @@ function DocTextField({ label, value, onValueChange, highlight, allowText, class
 
 function DocDateField({ label, value, onValueChange }) {
   return (
-    <Field label={label} layout="col" className="tw:w-full tw:sm:w-40" labelClassName={LABEL_CLASS}>
-      <DateInput value={value} onValueChange={onValueChange} className="tw:h-8 tw:rounded-md" />
+    <Field label={label}>
+      <DateInput value={value} onValueChange={onValueChange} />
     </Field>
   );
 }
 
 function PartyCard({ party, doc, setField }) {
   return (
-    <div className={cn('tw:relative tw:flex tw:flex-col tw:gap-4 tw:rounded-lg tw:border tw:p-4 tw:pt-5', party.className)}>
+    <div className={cn('tw:relative tw:rounded-lg tw:border tw:p-4 tw:pt-5', party.className)}>
       <span className={cn('tw:absolute tw:-top-2.5 tw:left-4 tw:rounded-full tw:px-2 tw:py-0.5 tw:text-[10px] tw:font-bold tw:tracking-wide tw:text-white', party.badgeClassName)}>
         {party.title}
       </span>
-      {PARTY_ROWS.map((row) => (
-        <div key={row.fields[0][0]} className={cn('tw:grid tw:grid-cols-1 tw:gap-4', row.columns)}>
-          {row.fields.map(([suffix, label]) => {
-            const key = `${party.prefix}${suffix}`;
-            return <DocTextField key={key} label={label} value={doc[key]} onValueChange={setField(key)} allowText={suffix !== 'Pin'} />;
-          })}
-        </div>
-      ))}
+      <FieldGrid>
+        {PARTY_FIELDS.map(([suffix, label]) => {
+          const key = `${party.prefix}${suffix}`;
+          return <DocTextField key={key} label={label} value={doc[key]} onValueChange={setField(key)} allowText={suffix !== 'Pin'} />;
+        })}
+      </FieldGrid>
     </div>
   );
 }
@@ -156,39 +148,34 @@ function DocForm({ doc, setDoc, canClose, onClose, onSave, defaultIcegateId }) {
       </div>
 
       <div className="tw:flex tw:flex-col tw:gap-6 tw:overflow-y-auto tw:p-5">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-5">
+        <FieldGrid>
           {CORE_FIELDS.map((field) => (
             <DocTextField key={field.key} label={field.label} value={doc[field.key]} onValueChange={setField(field.key)} highlight={field.highlight} allowText={field.allowText} />
           ))}
-        </div>
+        </FieldGrid>
 
-        <div className="tw:grid tw:grid-cols-1 tw:gap-6 tw:lg:grid-cols-2">
+        <div className="tw:flex tw:flex-col tw:gap-6">
           {PARTIES.map((party) => <PartyCard key={party.prefix} party={party} doc={doc} setField={setField} />)}
         </div>
 
-        <div className="tw:flex tw:flex-col tw:gap-4 tw:rounded-lg tw:bg-muted tw:p-4 tw:lg:flex-row tw:lg:items-center tw:lg:gap-6">
-          <DocTextField label="PLACE OF ISSUE" value={doc.placeOfIssue} onValueChange={setField('placeOfIssue')} allowText className="tw:w-full tw:sm:w-[200px]" />
+        <div className={cn(fieldGridClass(), 'tw:rounded-lg tw:bg-muted tw:p-4')}>
+          <DocTextField label="PLACE OF ISSUE" value={doc.placeOfIssue} onValueChange={setField('placeOfIssue')} allowText />
           <DocDateField label="ISSUE DATE" value={doc.issueDate} onValueChange={setField('issueDate')} />
           <DocDateField label="EXPIRY DATE" value={doc.expiryDate} onValueChange={setField('expiryDate')} />
-          <div className="tw:hidden tw:h-10 tw:w-px tw:bg-input tw:lg:block" />
-          <div className="tw:flex tw:flex-col tw:gap-2">
-            <Label className="tw:cursor-pointer tw:gap-2 tw:text-[11px] tw:font-semibold tw:whitespace-normal">
-              <Checkbox checked={!!doc.isDiffId} onCheckedChange={(checked) => setField('isDiffId')(checked === true)} />
-              IS ICEGATE ID DIFFERENT? {defaultIcegateId && <span className="tw:text-[10px] tw:text-muted-foreground">(Default: {defaultIcegateId})</span>}
-            </Label>
-            <Label className="tw:cursor-pointer tw:gap-2 tw:text-[11px] tw:font-semibold">
-              <Checkbox checked={!!doc.isApplicable} onCheckedChange={(checked) => setField('isApplicable')(checked === true)} />
-              IS APPLICABLE?
-            </Label>
-          </div>
-          <div className="tw:flex tw:flex-wrap tw:gap-4 tw:lg:ml-auto">
-            <Field label="FILE TYPE" layout="col" labelClassName={LABEL_CLASS}>
-              <SelectBox className="tw:w-28" options={['PDF']} value={doc.fileType} onValueChange={setField('fileType')} />
-            </Field>
-            <Field label="DOC. FOR" layout="col" labelClassName={LABEL_CLASS}>
-              <SelectBox className="tw:w-28" options={['ITEM', 'HEADER']} value={doc.docFor} onValueChange={setField('docFor')} />
-            </Field>
-          </div>
+          <Label className="tw:mt-2 tw:min-h-[26px] tw:cursor-pointer tw:gap-2 tw:text-[11px] tw:font-semibold tw:whitespace-normal">
+            <Checkbox checked={!!doc.isDiffId} onCheckedChange={(checked) => setField('isDiffId')(checked === true)} />
+            IS ICEGATE ID DIFFERENT? {defaultIcegateId && <span className="tw:text-[10px] tw:text-muted-foreground">(Default: {defaultIcegateId})</span>}
+          </Label>
+          <Label className="tw:mt-2 tw:min-h-[26px] tw:cursor-pointer tw:gap-2 tw:text-[11px] tw:font-semibold">
+            <Checkbox checked={!!doc.isApplicable} onCheckedChange={(checked) => setField('isApplicable')(checked === true)} />
+            IS APPLICABLE?
+          </Label>
+          <Field label="FILE TYPE">
+            <SelectBox options={['PDF']} value={doc.fileType} onValueChange={setField('fileType')} />
+          </Field>
+          <Field label="DOC. FOR">
+            <SelectBox options={['ITEM', 'HEADER']} value={doc.docFor} onValueChange={setField('docFor')} />
+          </Field>
         </div>
       </div>
 

@@ -43,7 +43,7 @@ function OtherDutyModal({ ctx }) {
 function CustomsCvdModal({ ctx }) {
   const { showCustomsCvdModal, setShowCustomsCvdModal, tempCvdData, setTempCvdData, saveCustomsCvdModal, masters } = ctx;
   const boxes = [
-    { key: 'type', label: 'CVD Levy Type', kind: 'select', options: CVD_TYPES, fieldClassName: 'tw:md:col-span-2 tw:md:w-[calc(50%-0.5rem)]' },
+    { key: 'type', label: 'CVD Levy Type', kind: 'select', options: CVD_TYPES },
     { key: 'notnNo', label: 'Notification No' },
     { key: 'cth', label: 'CTH Serial No' },
     { key: 'srNo', label: 'Serial No' },
@@ -57,7 +57,7 @@ function CustomsCvdModal({ ctx }) {
   return (
     <Modal open={showCustomsCvdModal} title="Customs CVD Levy" width={650} onClose={() => setShowCustomsCvdModal(false)}
       onOk={saveCustomsCvdModal} closeOnOutside={false}>
-      <EntryFields boxes={boxes} values={tempCvdData} layout="row" labelWidth="120px" className="tw:gap-x-4 tw:md:grid-cols-2"
+      <EntryFields boxes={boxes} values={tempCvdData}
         onChange={(key, value) => setTempCvdData({ ...tempCvdData, [key]: value })} />
     </Modal>
   );
@@ -66,13 +66,13 @@ function CustomsCvdModal({ ctx }) {
 function PolicyParaModal({ ctx }) {
   const { showPolicyParaModal, setShowPolicyParaModal, tempPolicyParaData, setTempPolicyParaData, savePolicyParaModal } = ctx;
   const boxes = [
-    { key: 'paraNo', label: 'Policy Para No', required: true, className: 'tw:md:w-[150px]' },
-    { key: 'year', label: 'Policy Year', required: true, className: 'tw:md:w-[150px]' },
+    { key: 'paraNo', label: 'Policy Para No', required: true },
+    { key: 'year', label: 'Policy Year', required: true },
   ];
   return (
-    <Modal open={showPolicyParaModal} title="Policy Para Details" width={500} onClose={() => setShowPolicyParaModal(false)}
+    <Modal open={showPolicyParaModal} title="Policy Para Details" width={650} onClose={() => setShowPolicyParaModal(false)}
       onOk={savePolicyParaModal} closeOnOutside={false}>
-      <EntryFields boxes={boxes} values={tempPolicyParaData} layout="row" labelWidth="120px"
+      <EntryFields boxes={boxes} values={tempPolicyParaData}
         onChange={(key, value) => setTempPolicyParaData({ ...tempPolicyParaData, [key]: value })} />
     </Modal>
   );
@@ -98,8 +98,7 @@ function PreviousBeModal({ ctx }) {
   return (
     <Modal open={showPreviousBeModal} title="Previous Import Details" width={800} onClose={() => setShowPreviousBeModal(false)}
       onOk={savePreviousBeModal} closeOnOutside={false}>
-      <EntryFields boxes={boxes} values={tempPrevBeData} layout="row" labelWidth="150px" className="tw:gap-x-4 tw:md:grid-cols-2" onChange={change} />
-      <EntryFields boxes={quantityBoxes} values={tempPrevBeData} className="tw:grid-cols-2 tw:gap-x-4" onChange={change} />
+      <EntryFields boxes={[...boxes, ...quantityBoxes]} values={tempPrevBeData} onChange={change} />
     </Modal>
   );
 }

@@ -1,4 +1,5 @@
 import { Activity } from 'lucide-react';
+import { FieldGrid, gridSpan } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -31,18 +32,14 @@ export default function ExportPolicyMasterForm() {
   return (
     <MasterPage master={master} list={SCHEDULE_LIST} icon={Activity} formTitle="Export Tariff & Policy Master" columns={columns}
       emptyText="NO SCHEDULE DATA FOUND" actions={<SwitchFormButton master={master} />}>
-      <div className="tw:flex tw:flex-col tw:gap-4">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-[1fr_2fr_100px]">
-          <TextField master={master} name="tariffItem" label="Tariff Item (HSN)" required placeholder="e.g. 6109" inputClassName="tw:font-bold" />
-          <TextField master={master} name="description" label="Commodity Description (HSN Desc)" required upper placeholder="General description of goods..." />
-          <TextField master={master} name="uqc" label="Unit (UQC)" upper placeholder="e.g. SQM" />
-        </div>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2">
-          <NumberField master={master} name="exportDuty" label="Export Duty (%)" />
-          <SelectField master={master} name="dgftPolicy" label="DGFT Licence Policy" options={DGFT_POLICIES} />
-        </div>
+      <FieldGrid>
+        <TextField master={master} name="tariffItem" label="Tariff Item (HSN)" required placeholder="e.g. 6109" inputClassName="tw:font-bold" />
+        <TextField master={master} name="description" label="Commodity Description (HSN Desc)" required upper placeholder="General description of goods..." className={gridSpan(2)} />
+        <TextField master={master} name="uqc" label="Unit (UQC)" upper placeholder="e.g. SQM" />
+        <NumberField master={master} name="exportDuty" label="Export Duty (%)" />
+        <SelectField master={master} name="dgftPolicy" label="DGFT Licence Policy" options={DGFT_POLICIES} />
         <CheckField master={master} label="Schedule Active?" />
-      </div>
+      </FieldGrid>
     </MasterPage>
   );
 }

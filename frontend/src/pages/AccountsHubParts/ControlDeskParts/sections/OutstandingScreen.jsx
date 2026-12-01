@@ -3,12 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { BookOpen, ChevronDown, ChevronRight, Download, FileText, Mail, MessageCircle, Printer, RefreshCw, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, DateInput, Input, SelectBox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
+import { Button, Checkbox, DateInput, Field, FieldGrid, Input, SelectBox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, gridSpan } from '@/components/ui';
 import { ActionBar, Grid, Money, Sheet, fmtDate, inr } from '../../ui';
 import { InvoiceSend, openInvoicePdf } from '../../GstInvoiceDesk';
 import VoucherDrawer from '../../VoucherDrawer';
-import { CheckField } from '../../GstInvoiceDeskParts/sections/formParts';
-import { AGE, AGE_TONE, round2 } from '../controlUtils';
+import { AGE, AGE_TONE, BUTTON_CELL, round2 } from '../controlUtils';
 import useOutstanding from '../hooks/useOutstanding';
 import Tiles from './Tiles';
 
@@ -103,18 +102,27 @@ function OutstandingToolbar({ outstanding }) {
   const { filter, setFilter, setFilterField, msg } = outstanding;
   return (
     <ActionBar note={msg}>
-      <span className="tw:inline-flex tw:overflow-hidden tw:rounded-md tw:border tw:border-primary/30">
-        {TYPES.map(([type, label]) => (
-          <Button key={type} variant={filter.type === type ? 'default' : 'outline'} className="tw:rounded-none tw:border-0 tw:font-extrabold" onClick={() => setFilter((old) => ({ ...old, type, age: '' }))}>{label}</Button>
-        ))}
-      </span>
-      <span className="tw:text-[11px] tw:text-muted-foreground">As on</span>
-      <DateInput value={filter.asOn} onValueChange={(value) => setFilterField('asOn', value)} wrapperClassName="tw:w-[140px]" />
-      <Input data-allow-text leftIcon={Search} className="tw:w-full tw:sm:w-[210px]" value={filter.q} onChange={(event) => setFilterField('q', event.target.value)} placeholder="Party, bill or narration" />
-      <CheckField label="Overdue only" checked={filter.overdue} onCheckedChange={(value) => setFilterField('overdue', value)} />
-      <SelectBox className="tw:w-[120px]" value={filter.view} onValueChange={(value) => setFilterField('view', value)} options={VIEWS} />
-      <Button variant="default" size="lg" onClick={outstanding.load}><RefreshCw /> Refresh</Button>
-      <Button variant="secondary" size="lg" onClick={outstanding.exportExcel}><Download /> Excel</Button>
+      <FieldGrid className="tw:w-full">
+        <div className={cn(BUTTON_CELL, gridSpan(2))}>
+          <span className="tw:inline-flex tw:overflow-hidden tw:rounded-md tw:border tw:border-primary/30">
+            {TYPES.map(([type, label]) => (
+              <Button key={type} variant={filter.type === type ? 'default' : 'outline'} className="tw:rounded-none tw:border-0 tw:font-extrabold" onClick={() => setFilter((old) => ({ ...old, type, age: '' }))}>{label}</Button>
+            ))}
+          </span>
+        </div>
+        <Field label="As on"><DateInput value={filter.asOn} onValueChange={(value) => setFilterField('asOn', value)} /></Field>
+        <Field label="Search">
+          <Input data-allow-text leftIcon={Search} value={filter.q} onChange={(event) => setFilterField('q', event.target.value)} placeholder="Party, bill or narration" />
+        </Field>
+        <Field label="Overdue only">
+          <Checkbox checked={!!filter.overdue} onCheckedChange={(value) => setFilterField('overdue', value === true)} />
+        </Field>
+        <Field label="View"><SelectBox value={filter.view} onValueChange={(value) => setFilterField('view', value)} options={VIEWS} /></Field>
+        <div className={BUTTON_CELL}>
+          <Button variant="default" size="lg" onClick={outstanding.load}><RefreshCw /> Refresh</Button>
+          <Button variant="secondary" size="lg" onClick={outstanding.exportExcel}><Download /> Excel</Button>
+        </div>
+      </FieldGrid>
     </ActionBar>
   );
 }

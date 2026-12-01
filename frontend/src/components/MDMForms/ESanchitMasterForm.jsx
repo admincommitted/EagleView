@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { FileUp, Zap } from 'lucide-react';
 import {
-  Badge, Field, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
+  Badge, Field, FieldGrid, gridSpan, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
@@ -67,6 +67,9 @@ function AgencySelect({ id, value, onValueChange }) {
   );
 }
 
+// its root box is a select trigger, so a Field label floats on it like on a SelectBox
+AgencySelect.floatsLabel = true;
+
 export default function ESanchitMasterForm() {
   const master = useMasterRecords({
     resource: 'esanchits',
@@ -94,17 +97,15 @@ export default function ESanchitMasterForm() {
           <span className="tw:flex tw:items-center tw:gap-1 tw:font-bold"><Zap className="tw:size-3.5" /> ICEGATE VALIDATION:</span>
           THESE CODES ARE USED FOR SINGLE WINDOW (SWIFT) E-SANCHIT DOCUMENT UPLOADS. INCORRECT CODES WILL RESULT IN ICEGATE REJECTION DURING BILL OF ENTRY SUBMISSION.
         </p>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-[1fr_2fr]">
+        <FieldGrid>
           <TextField master={master} name="documentCode" label="Document Code" required upper maxLength={6} placeholder="E.G. 380000" />
-          <TextField master={master} name="description" label="Document Description" required upper placeholder="E.G. COMMERCIAL INVOICE" />
-        </div>
-        <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:md:grid-cols-3">
+          <TextField master={master} name="description" label="Document Description" required upper placeholder="E.G. COMMERCIAL INVOICE" className={gridSpan(2)} />
           <SelectField master={master} name="documentType" label="Type" options={DOCUMENT_TYPES} />
-          <Field label="PGA / Agency" layout="col">
+          <Field label="PGA / Agency">
             <AgencySelect value={form.agency} onValueChange={setField('agency')} />
           </Field>
           <CheckField master={master} />
-        </div>
+        </FieldGrid>
         <p className="tw:m-0 tw:text-[11px] tw:font-semibold tw:text-muted-foreground">
           {master.search ? `${master.filtered.length} of ${master.records.length} records` : `Total: ${master.records.length} codes`}
         </p>

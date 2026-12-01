@@ -1,7 +1,7 @@
 import { DollarSign, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
-import { Button, DataTable, Field, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { AwbCard, LooseSelect, SubHeading } from '../awbParts';
 
 const PAYMENT_TYPES = ['Pre-Paid', 'Charge Collect'];
@@ -92,12 +92,12 @@ export default function RateAndChargeSection({ ctx }) {
   const { otherCharges, addCharge, autoRate, rating, rateInfo, chargeableWeight } = ctx;
   return (
     <AwbCard icon={DollarSign} title="Rate and Charge Details">
-      <div className="tw:mb-6 tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
-        <Field layout="col" label="Currency" required><Input data-allow-text required /></Field>
-        <Field layout="col" label="Payment Type" required><LooseSelect options={PAYMENT_TYPES} defaultValue="Pre-Paid" required className="tw:w-full" /></Field>
-        <Field layout="col" label="DV for Customs"><Input data-allow-text /></Field>
-        <Field layout="col" label="DV for Carriage"><Input data-allow-text /></Field>
-      </div>
+      <FieldGrid className="tw:mb-6">
+        <Field label="Currency" required><Input data-allow-text required /></Field>
+        <Field label="Payment Type" required><LooseSelect options={PAYMENT_TYPES} defaultValue="Pre-Paid" required className="tw:w-full" /></Field>
+        <Field label="DV for Customs"><Input data-allow-text /></Field>
+        <Field label="DV for Carriage"><Input data-allow-text /></Field>
+      </FieldGrid>
 
       <div className="tw:mb-6">
         <SubHeading>Total Shipments</SubHeading>
@@ -111,9 +111,11 @@ export default function RateAndChargeSection({ ctx }) {
 
       <div className="tw:mb-6">
         <SubHeading className="tw:mb-3">Other Charges</SubHeading>
-        <Field layout="col" label="Payment Type" required className="tw:mb-4 tw:w-full tw:sm:w-[200px]">
-          <LooseSelect options={PAYMENT_TYPES} defaultValue="Pre-Paid" required className="tw:w-full tw:uppercase" />
-        </Field>
+        <FieldGrid className="tw:mb-4">
+          <Field label="Payment Type" required>
+            <LooseSelect options={PAYMENT_TYPES} defaultValue="Pre-Paid" required className="tw:w-full tw:uppercase" />
+          </Field>
+        </FieldGrid>
         <DataTable columns={OTHER_CHARGE_COLUMNS} rows={ONE_BLANK_ROW} containerClassName="tw:mb-4" />
         <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
           <Button variant="link" className="tw:font-bold tw:uppercase" onClick={addCharge}>+ Add Other Charge</Button>

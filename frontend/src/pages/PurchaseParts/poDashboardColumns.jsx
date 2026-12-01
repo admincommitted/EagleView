@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
-import { AlertCircle, CheckCircle, Eye, Send, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle, ChevronDown, Eye } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button } from '@/components/ui';
-import ApprovalButtons from './ApprovalButtons';
+import { ActionMenu, Badge, Button } from '@/components/ui';
 import StatusBadge from './StatusBadge';
-import { decisionActions } from './poDecisions';
+import { poMenuItems, poRowActions, poViewPath } from './poRowActions';
 import { actionTime, rupeesGrouped, shortTime, ukDate, vendorName } from './purchaseFormat';
 
 const PO_STATUS_TONES = { Approved: { variant: 'success' }, Rejected: { variant: 'danger' } };
@@ -54,22 +53,23 @@ function StatusCell({ po }) {
   );
 }
 
-function ActionCell({ po, canDecide, isDirector, onDecide, onResend, onDelete }) {
+// An admin / a Director can have several actions on a row: View, then an "Actions" menu with labelled items.
+// Everyone else has at most four (View, Edit, Resend, Delete): labelled buttons on one line.
+function ActionCell({ po, canDecide, ...handlers }) {
+  const actions = poRowActions(po, { canDecide, ...handlers });
   return (
     <div className="tw:flex tw:flex-nowrap tw:items-center tw:justify-center tw:gap-1">
-      <Button asChild size="icon" className="tw:text-primary" title="View" aria-label={`View ${po.poNumber}`}>
-        <Link to={`/po-view/${po.id}`}><Eye /></Link>
+      <Button asChild size="sm" className="tw:text-primary" title={`View ${po.poNumber}`}>
+        <Link to={poViewPath(po)}><Eye /> View</Link>
       </Button>
-      {canDecide && (
-        <ApprovalButtons iconOnly subject={po.poNumber} className="tw:flex-nowrap tw:gap-1"
-          actions={decisionActions(po, (decision) => decision.verb)} onAction={(status) => onDecide(po, status)} />
-      )}
-      {!isDirector && po.status === 'Pending Approval' && (
-        <Button size="icon" variant="success" title="Resend to Director" aria-label={`Resend ${po.poNumber}`} onClick={() => onResend(po)}><Send /></Button>
-      )}
-      {!isDirector && (po.status === 'Pending Approval' || po.status === 'Draft') && (
-        <Button size="icon" variant="destructive" title="Delete" aria-label={`Delete ${po.poNumber}`} onClick={() => onDelete(po)}><Trash2 /></Button>
-      )}
+      {canDecide
+        ? actions.length > 0 && (
+          <ActionMenu align="end" items={poMenuItems(po, actions)}
+            trigger={<Button size="sm" title={`What can be done with ${po.poNumber}`}>Actions <ChevronDown /></Button>} />
+        )
+        : actions.map(({ key, label, title, icon: Icon, variant, onSelect }) => (
+          <Button key={key} size="sm" variant={variant} title={title} onClick={onSelect}><Icon /> {label}</Button>
+        ))}
     </div>
   );
 }
@@ -84,6 +84,6 @@ export function poDashboardColumns({ firstRowNumber, ...actions }) {
     { key: 'branch', header: 'Branch', cell: (po) => <Badge variant="outline" className="tw:rounded-sm tw:text-[11px] tw:font-normal">{po.branch}</Badge> },
     { key: 'totalAmount', header: 'Total Amount', align: 'right', className: 'tw:font-bold', cell: (po) => rupeesGrouped(po.totalAmount) },
     { key: 'status', header: 'Status', className: 'tw:min-w-[150px] tw:whitespace-normal', cell: (po) => <StatusCell po={po} /> },
-    { key: 'action', header: 'Action', align: 'center', cell: (po) => <ActionCell po={po} {...actions} /> },
+    { key: 'action', header: 'Actions', align: 'center', className: 'tw:whitespace-nowrap', cell: (po) => <ActionCell po={po} {...actions} /> },
   ];
 }

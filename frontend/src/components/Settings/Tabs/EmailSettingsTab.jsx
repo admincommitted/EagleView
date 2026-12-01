@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState } from 'react';
 import { Loader2, Mail, Save, Send, Settings2, TestTube2 } from 'lucide-react';
-import { Button, Input } from '@/components/ui';
+import { Button, Field, FieldGrid, Input } from '@/components/ui';
 import { settingsApi } from '../settingsApi';
 import CbicWatchCard from './CbicWatchCard';
 import PoApprovalContacts from './PoApprovalContacts';
@@ -15,7 +15,7 @@ const TOAST_MS = 4000;
 const EMPTY_SMTP = { SMTP_HOST: '', SMTP_PORT: '587', SMTP_USER: '', SMTP_PASS: '', SMTP_SECURE: 'false', SMTP_FROM_NAME: 'Committed Cargo ERP' };
 
 const SERVER_FIELDS = [
-  { name: 'SMTP_HOST', label: 'SMTP Host', placeholder: 'smtp.gmail.com', className: 'tw:md:col-span-2' },
+  { name: 'SMTP_HOST', label: 'SMTP Host', placeholder: 'smtp.gmail.com' },
   { name: 'SMTP_PORT', label: 'Port', placeholder: '587' },
   {
     name: 'SMTP_SECURE', label: 'Encryption', kind: 'select',
@@ -28,6 +28,8 @@ const ACCOUNT_FIELDS = [
   { name: 'SMTP_PASS', label: 'Password / App Password', kind: 'password', revealable: true, placeholder: 'App password' },
   { name: 'SMTP_FROM_NAME', label: 'From Name (Display)', placeholder: 'Committed Cargo ERP' },
 ];
+
+const SMTP_FIELDS = [...SERVER_FIELDS, ...ACCOUNT_FIELDS];
 
 export default function EmailSettingsTab() {
   const [smtp, setSmtp] = useState(EMPTY_SMTP);
@@ -123,16 +125,18 @@ export default function EmailSettingsTab() {
       <CbicWatchCard />
 
       <SettingsCard icon={Settings2} title="SMTP Configuration">
-        <SettingsFields fields={SERVER_FIELDS} values={smtp} onChange={setSmtpField} className="tw:md:grid-cols-4" />
-        <SettingsFields fields={ACCOUNT_FIELDS} values={smtp} onChange={setSmtpField} className="tw:md:grid-cols-3" />
-        <div className="tw:mt-1 tw:flex tw:flex-col tw:gap-2.5 tw:rounded-lg tw:border tw:border-warning/40 tw:bg-warning/10 tw:px-3.5 tw:py-3 tw:sm:flex-row tw:sm:items-center">
-          <TestTube2 className="tw:hidden tw:size-4 tw:shrink-0 tw:text-warning tw:sm:block" />
-          <Input type="email" data-allow-text="" className="tw:flex-1" value={testEmail} onChange={(event) => setTestEmail(event.target.value)}
-            placeholder="Send test email to..." />
-          <Button variant="warning" size="lg" onClick={testSmtp} disabled={testingSmtp}>
-            {testingSmtp ? <Loader2 className="tw:animate-spin" /> : <Send />}{testingSmtp ? 'Sending...' : 'Send Test'}
-          </Button>
-        </div>
+        <SettingsFields fields={SMTP_FIELDS} values={smtp} onChange={setSmtpField} />
+        <FieldGrid className="tw:mt-1 tw:rounded-lg tw:border tw:border-warning/40 tw:bg-warning/10 tw:px-3.5 tw:pt-1 tw:pb-3">
+          <Field label="Send test email to">
+            <Input type="email" data-allow-text="" leftIcon={TestTube2} value={testEmail} onChange={(event) => setTestEmail(event.target.value)}
+              placeholder="name@company.com" />
+          </Field>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button variant="warning" onClick={testSmtp} disabled={testingSmtp}>
+              {testingSmtp ? <Loader2 className="tw:animate-spin" /> : <Send />}{testingSmtp ? 'Sending...' : 'Send Test'}
+            </Button>
+          </div>
+        </FieldGrid>
       </SettingsCard>
 
       <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-4 tw:lg:grid-cols-[220px_1fr]">

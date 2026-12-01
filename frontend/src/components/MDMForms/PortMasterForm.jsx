@@ -1,5 +1,5 @@
 import { Anchor } from 'lucide-react';
-import { Badge, Checkbox, Field, Input, Label, Section, SelectBox } from '@/components/ui';
+import { Badge, Checkbox, Field, Input, Section, SelectBox, fieldGridClass } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -49,9 +49,9 @@ const LIST = {
 
 function CheckField({ label, checked, onChange }) {
   return (
-    <Label className="tw:cursor-pointer tw:gap-2 tw:font-semibold tw:md:pt-4">
-      <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} /> {label}
-    </Label>
+    <Field label={label}>
+      <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} />
+    </Field>
   );
 }
 
@@ -91,41 +91,37 @@ export default function PortMasterForm() {
   return (
     <MasterPage master={master} list={LIST} icon={Anchor} formTitle="Unified Port & CHA Registration Master" columns={columns}>
       <div className="tw:flex tw:flex-col tw:gap-4">
-        <Section title="Core Port Details">
-          <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-[1fr_2fr_1fr_1fr_1fr]">
-            <Field label="Port Code" required layout="col">
-              <Input required placeholder="e.g. INDEL4" maxLength={6} className="tw:font-semibold tw:uppercase" data-allow-text="" value={form.portCode}
-                onChange={(event) => setField('portCode')(event.target.value.toUpperCase())} />
-            </Field>
-            <Field label="Port Name" required layout="col">
-              <Input required placeholder="Full port name (e.g. ACC, New Delhi)" data-allow-text="" value={form.portName || ''}
-                onChange={(event) => setField('portName')(event.target.value.toUpperCase())} />
-            </Field>
-            <Field label="Country" required layout="col">
-              <SelectBox required options={COUNTRY_OPTIONS} value={form.country || 'IN'} onValueChange={setField('country')} />
-            </Field>
-            <Field label="Port Category" required layout="col">
-              <SelectBox required options={CATEGORY_OPTIONS} value={form.category || 'AIR'} onValueChange={setField('category')} />
-            </Field>
-            <CheckField label="Is SEZ Port" checked={Boolean(form.isSez)} onChange={setField('isSez')} />
-          </div>
+        <Section title="Core Port Details" bodyClassName={fieldGridClass()}>
+          <Field label="Port Code" required>
+            <Input required placeholder="e.g. INDEL4" maxLength={6} className="tw:font-semibold tw:uppercase" data-allow-text="" value={form.portCode}
+              onChange={(event) => setField('portCode')(event.target.value.toUpperCase())} />
+          </Field>
+          <Field label="Port Name" required>
+            <Input required placeholder="Full port name (e.g. ACC, New Delhi)" data-allow-text="" value={form.portName || ''}
+              onChange={(event) => setField('portName')(event.target.value.toUpperCase())} />
+          </Field>
+          <Field label="Country" required>
+            <SelectBox required options={COUNTRY_OPTIONS} value={form.country || 'IN'} onValueChange={setField('country')} />
+          </Field>
+          <Field label="Port Category" required>
+            <SelectBox required options={CATEGORY_OPTIONS} value={form.category || 'AIR'} onValueChange={setField('category')} />
+          </Field>
+          <CheckField label="Is SEZ Port" checked={Boolean(form.isSez)} onChange={setField('isSez')} />
         </Section>
 
-        <Section title="CHA Registration & Operations">
-          <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-[1fr_2fr_1fr_1fr]">
-            <Field label="CHA Code" layout="col">
-              <Input placeholder="e.g. 11/XXXX" data-allow-text="" value={form.chaCode || ''}
-                onChange={(event) => setField('chaCode')(event.target.value.toUpperCase())} />
-            </Field>
-            <Field label="CHA Name (Company)" layout="col">
-              <Input placeholder="Official broker name" data-allow-text="" value={form.chaName || ''}
-                onChange={(event) => setField('chaName')(event.target.value.toUpperCase())} />
-            </Field>
-            <Field label="Division" layout="col">
-              <SelectBox options={DIVISION_OPTIONS} value={form.division} onValueChange={setField('division')} />
-            </Field>
-            <CheckField label="Is Active" checked={form.isActive !== false} onChange={setField('isActive')} />
-          </div>
+        <Section title="CHA Registration & Operations" bodyClassName={fieldGridClass()}>
+          <Field label="CHA Code">
+            <Input placeholder="e.g. 11/XXXX" data-allow-text="" value={form.chaCode || ''}
+              onChange={(event) => setField('chaCode')(event.target.value.toUpperCase())} />
+          </Field>
+          <Field label="CHA Name (Company)">
+            <Input placeholder="Official broker name" data-allow-text="" value={form.chaName || ''}
+              onChange={(event) => setField('chaName')(event.target.value.toUpperCase())} />
+          </Field>
+          <Field label="Division">
+            <SelectBox options={DIVISION_OPTIONS} value={form.division} onValueChange={setField('division')} />
+          </Field>
+          <CheckField label="Is Active" checked={form.isActive !== false} onChange={setField('isActive')} />
         </Section>
 
         <p className="tw:m-0 tw:text-[11px] tw:text-muted-foreground">* The CHA code and name saved here go into the filing files for this port.</p>

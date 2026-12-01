@@ -1,254 +1,290 @@
+import {
+  escapeHtml,
+  mailBlock,
+  mailBrandHtml,
+  mailButtons,
+  mailDate,
+  mailLayout,
+  mailMoney,
+  mailNote,
+  mailSection,
+  mailSummary,
+  mailTable,
+} from '../../../../utils/mail/mailLayout.js';
 import { actionLink } from './approvalLinks.js';
 
-// The texts of the approval request (e-mail / WhatsApp) to the director and the page an approval link opens.
+// The texts of the approval request to the director (e-mail / WhatsApp) and the pages an approval link opens.
 
-const ITEMS_TABLE_HEAD = `
-            <table width="100%" cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; margin-top: 10px; margin-bottom: 20px; border: 1px solid #cbd5e1;">
-                <thead>
-                    <tr>
-                        <th style="padding: 8px 10px; border-bottom: 2px solid #94a3b8; background-color: #f1f5f9; font-family: Arial, sans-serif; font-size: 13px; color: #334155; text-align: left;">Item Name</th>
-                          <th style="padding: 8px 10px; border-bottom: 2px solid #94a3b8; background-color: #f1f5f9; font-family: Arial, sans-serif; font-size: 13px; color: #334155; text-align: left;">Last Purchase</th>
-                        <th style="padding: 8px 10px; border-bottom: 2px solid #94a3b8; background-color: #f1f5f9; font-family: Arial, sans-serif; font-size: 13px; color: #334155; text-align: center;">Qty</th>
-                        <th style="padding: 8px 10px; border-bottom: 2px solid #94a3b8; background-color: #f1f5f9; font-family: Arial, sans-serif; font-size: 13px; color: #334155; text-align: right;">Unit Price (Rs)</th>
-                        <th style="padding: 8px 10px; border-bottom: 2px solid #94a3b8; background-color: #f1f5f9; font-family: Arial, sans-serif; font-size: 13px; color: #334155; text-align: center;">GST %</th>
-                        <th style="padding: 8px 10px; border-bottom: 2px solid #94a3b8; background-color: #f1f5f9; font-family: Arial, sans-serif; font-size: 13px; color: #334155; text-align: right;">Total (Rs)</th>
-                    </tr>
-                </thead>
-                <tbody>
-        `;
+const PRICE_SAME_TOLERANCE_PCT = 0.5;
 
-export const FIRST_TIME_BUY_HTML = '<span style="color: #94a3b8; font-size: 11px;">First Time Buy</span>';
+const lineTotalOf = (item) => {
+  const base = Number(item.quantity) * Number(item.unitPrice);
+  return base + base * (Number(item.gstRate || 0) / 100);
+};
 
-export const lastPurchaseHtml = (lastPurchase) =>
-  `<span style="color: #475569; font-size: 11px;">Rs.${lastPurchase.unitPrice} on ${new Date(lastPurchase.PurchaseOrder.createdAt).toLocaleDateString()}<br/>(${lastPurchase.PurchaseOrder.poNumber})</span>`;
+/** How the price compares with the last approved purchase: { pct, tone, text } (null = first time bought). */
+function priceChange(item, history) {
+  if (!history || !history.lastPrice) return null;
+  const pct = ((Number(item.unitPrice) - history.lastPrice) / history.lastPrice) * 100;
+  if (Math.abs(pct) < PRICE_SAME_TOLERANCE_PCT) return { pct: 0, tone: 'muted', text: 'Same price as last time' };
+  const rounded = Math.abs(pct).toFixed(1);
+  return pct > 0
+    ? { pct, tone: 'danger', text: `&#9650; ${rounded}% costlier than last time` }
+    : { pct, tone: 'success', text: `&#9660; ${rounded}% cheaper than last time` };
+}
 
-export const approvalItemRowHtml = ({ item, lastPurchaseText, rowBackground, lineTotal }) => `
-                <tr style="background-color: ${rowBackground};">
-                    <td style="padding: 6px 10px; border-bottom: 1px solid #e2e8f0; font-family: Arial, sans-serif; font-size: 13px; color: #0f172a;">${item.itemName}</td>
-                    <td style="padding: 6px 10px; border-bottom: 1px solid #e2e8f0; font-family: Arial, sans-serif; font-size: 13px; color: #0f172a;">${lastPurchaseText}</td>
-                    <td style="padding: 6px 10px; border-bottom: 1px solid #e2e8f0; font-family: Arial, sans-serif; font-size: 13px; color: #0f172a; text-align: center;">${item.quantity}</td>
-                    <td style="padding: 6px 10px; border-bottom: 1px solid #e2e8f0; font-family: Arial, sans-serif; font-size: 13px; color: #0f172a; text-align: right;">${Number(item.unitPrice).toFixed(2)}</td>
-                    <td style="padding: 6px 10px; border-bottom: 1px solid #e2e8f0; font-family: Arial, sans-serif; font-size: 13px; color: #0f172a; text-align: center;">${item.gstRate || 0}%</td>
-                    <td style="padding: 6px 10px; border-bottom: 1px solid #e2e8f0; font-family: Arial, sans-serif; font-size: 13px; color: #0f172a; text-align: right;">${lineTotal.toFixed(2)}</td>
-                </tr>
-            `;
+const TONE_TEXT = { danger: '#b91c1c', success: '#15803d', muted: '#64748b' };
 
-const itemsTableFootHtml = (po) => `
-                </tbody>
-                <tfoot>
-                    <tr>
-                        <td colspan="5" style="padding: 8px 10px; text-align: right; font-family: Arial, sans-serif; font-size: 14px; font-weight: bold; color: #1e293b; background-color: #f1f5f9;">Grand Total:</td>
-                        <td style="padding: 8px 10px; text-align: right; font-family: Arial, sans-serif; font-size: 14px; font-weight: bold; color: #16a34a; background-color: #f1f5f9;">Rs. ${Number(po.totalAmount).toFixed(2)}</td>
-                    </tr>
-                </tfoot>
-            </table>
-        `;
+// the item name, then a small grey line with the last purchase and the price change
+function itemCell(item, history) {
+  const name = `<div style="font-weight:700;">${escapeHtml(item.itemName)}</div>`;
+  if (!history) {
+    return `${name}<div style="font-size:11px;color:#0369a1;margin-top:2px;font-weight:600;">First time bought - no earlier order</div>`;
+  }
+  const change = priceChange(item, history);
+  const approved = history.lastStatus === 'Approved';
+  const last = [
+    `${approved ? 'Last bought' : 'Last ordered'} ${escapeHtml(mailDate(history.lastDate))}`,
+    `@ ${escapeHtml(mailMoney(history.lastPrice))}`,
+    history.lastVendor && `from ${escapeHtml(history.lastVendor)}`,
+    history.lastPoNumber && `(${escapeHtml(history.lastPoNumber)}${approved ? '' : ' - ' + escapeHtml(history.lastStatus)})`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const more = [
+    `${history.timesBought} earlier order${history.timesBought === 1 ? '' : 's'}`,
+    history.lowestPrice && history.timesBought > 1 && `lowest ${escapeHtml(mailMoney(history.lowestPrice))}`,
+  ]
+    .filter(Boolean)
+    .join(' &middot; ');
+  return `${name}
+    <div style="font-size:11px;color:#64748b;margin-top:2px;line-height:1.45;">${last} &middot; ${more}</div>
+    ${change ? `<div style="font-size:11px;font-weight:700;margin-top:2px;color:${TONE_TEXT[change.tone]};">${change.text}</div>` : ''}`;
+}
 
-export const approvalItemsTableHtml = (rowsHtml, po) => ITEMS_TABLE_HEAD + rowsHtml + itemsTableFootHtml(po);
+// one line on top of the items: how many cost more / less than last time, how many are new
+function priceSummary(items, historyByName) {
+  let costlier = 0;
+  let cheaper = 0;
+  let firstTime = 0;
+  let extraVsLast = 0;
+  for (const item of items) {
+    const history = historyByName[item.itemName];
+    if (!history) {
+      firstTime += 1;
+      continue;
+    }
+    const change = priceChange(item, history);
+    if (change && change.pct > 0) costlier += 1;
+    if (change && change.pct < 0) cheaper += 1;
+    extraVsLast += (Number(item.unitPrice) - history.lastPrice) * Number(item.quantity);
+  }
+  const parts = [];
+  if (costlier) parts.push(`<strong>${costlier}</strong> item${costlier === 1 ? '' : 's'} costlier than last time`);
+  if (cheaper) parts.push(`<strong>${cheaper}</strong> cheaper`);
+  if (firstTime) parts.push(`<strong>${firstTime}</strong> bought for the first time`);
+  if (!parts.length) parts.push('All items at the same price as last time');
+  const difference =
+    Math.abs(extraVsLast) >= 1
+      ? ` At last time's prices this order would be ${escapeHtml(mailMoney(Math.abs(extraVsLast)))} ${extraVsLast > 0 ? 'cheaper' : 'costlier'}.`
+      : '';
+  return mailNote({ tone: costlier ? 'warning' : 'success', html: '<strong>Price check:</strong> ' + parts.join(', ') + '.' + difference });
+}
 
-export const approvalMailHtml = ({ po, vendor, itemsHtml, backendUrl, directorEmail, frontendUrl }) => `
-                <div style="font-family: Arial, sans-serif; background-color: #f1f5f9; padding: 30px 10px;">
-                    <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 650px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; border: 1px solid #cbd5e1; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
-                        <tr>
-                            <td style="background-color: #1e3a8a; padding: 20px; border-bottom: 4px solid #3b82f6;">
-                                <table width="100%">
-                                    <tr>
-                                        <td>
-                                            <h2 style="margin: 0; font-family: 'Segoe UI', Arial, sans-serif; font-size: 22px; color: #ffffff; letter-spacing: 0.5px;">Purchase Order Approval</h2>
-                                            <p style="margin: 6px 0 0 0; font-size: 14px; color: #bfdbfe; font-family: 'Segoe UI', Arial, sans-serif;">Please review the following request.</p>
-                                        </td>
-                                        <td align="right" valign="middle">
-                                            <table border="0" cellpadding="0" cellspacing="0">
-                                                <tr>
-                                                    <td align="center" bgcolor="#f59e0b" style="border-radius: 20px; padding: 6px 14px;">
-                                                        <span style="color: #ffffff; font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; font-weight: bold; letter-spacing: 1px;">PENDING</span>
-                                                    </td>
-                                                </tr>
-                                            </table>
-                                        </td>
-                                    </tr>
-                                </table>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 25px 25px 5px 25px;">
-                                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 6px; font-family: Arial, sans-serif; font-size: 13px; color: #334155; line-height: 1.6;">
-                                    <h4 style="margin: 0 0 10px 0; color: #0f172a; font-size: 15px; text-transform: uppercase;">Issuing Company Details</h4>
-                                    <table width="100%" cellpadding="0" cellspacing="0">
-                                        <tr>
-                                            <td width="100" valign="top"><strong>Name</strong></td>
-                                            <td width="10" valign="top">:</td>
-                                            <td valign="top"><strong>COMMITTED CARGO CARE LIMITED</strong></td>
-                                        </tr>
-                                        <tr>
-                                            <td valign="top"><strong>Address</strong></td>
-                                            <td valign="top">:</td>
-                                            <td valign="top">A-406, ROAD NO-4, STREET NO. 8, MAHIPALPUR EXTN., New Delhi-110037</td>
-                                        </tr>
-                                        <tr>
-                                            <td valign="top"><strong>GSTIN</strong></td>
-                                            <td valign="top">:</td>
-                                            <td valign="top">07AAACC6689E1ZJ</td>
-                                        </tr>
-                                        <tr>
-                                            <td valign="top"><strong>State</strong></td>
-                                            <td valign="top">:</td>
-                                            <td valign="top">Delhi <span style="margin-left: 20px;"><strong>State Code :</strong> 07</span></td>
-                                        </tr>
-                                    </table>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 10px 25px 25px 25px;">
-                                <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 20px; border: 1px solid #e2e8f0; border-radius: 6px;">
-                                    <tr>
-                                        <td width="50%" valign="top" style="padding: 15px; border-right: 1px solid #e2e8f0; font-family: Arial, sans-serif; font-size: 14px; color: #334155; line-height: 1.8;">
-                                            <strong style="color: #0f172a;">PO Number:</strong> ${po.poNumber}<br>
-                                            <strong style="color: #0f172a;">Date:</strong> ${new Date().toLocaleDateString()}<br>
-                                            <strong style="color: #0f172a;">Branch:</strong> ${po.branch}<br>
-                                        </td>
-                                        <td width="50%" valign="top" style="padding: 15px; font-family: Arial, sans-serif; font-size: 14px; color: #334155; line-height: 1.8;">
-                                            <strong style="color: #0f172a;">Vendor:</strong> ${vendor ? vendor.vendorName : 'N/A'}<br>
-                                            <strong style="color: #0f172a;">Category:</strong> ${po.category}<br>
-                                            <strong style="color: #0f172a;">Priority:</strong> <span style="color: ${po.priority === 'High' ? '#ef4444' : '#3b82f6'}; font-weight: bold;">${po.priority || 'Normal'}</span><br>
-                                        </td>
-                                    </tr>
-                                </table>
+function itemsTable(items, historyByName, po) {
+  const rows = items.map((item) => [
+    itemCell(item, historyByName[item.itemName]),
+    escapeHtml(item.quantity),
+    escapeHtml(mailMoney(item.unitPrice)),
+    `${escapeHtml(item.gstRate || 0)}%`,
+    `<strong>${escapeHtml(mailMoney(lineTotalOf(item)))}</strong>`,
+  ]);
+  return mailTable({
+    columns: [
+      { label: 'Item & last purchase' },
+      { label: 'Qty', align: 'center' },
+      { label: 'Rate', align: 'right', nowrap: true },
+      { label: 'GST', align: 'center' },
+      { label: 'Amount', align: 'right', nowrap: true },
+    ],
+    rows,
+    footer: [['Grand total', '', '', '', escapeHtml(mailMoney(po.totalAmount))]],
+  });
+}
 
-                                <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; padding: 12px 16px; margin-bottom: 25px; border-radius: 4px; font-family: Arial, sans-serif; font-size: 13px; color: #92400e;">
-                                    <strong style="display: block; margin-bottom: 4px; color: #b45309;">Remarks:</strong> 
-                                    ${po.justification || 'No remarks provided.'}
-                                    
-                                </div>
-
-                                <h3 style="font-family: Arial, sans-serif; font-size: 15px; color: #0f172a; margin-top: 0; margin-bottom: 10px;">Itemized Details</h3>
-                                ${itemsHtml}
-
-                                
-                                <div style="margin-top: 25px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 6px; background-color: #ffffff; font-family: Arial, sans-serif; font-size: 12px; color: #475569; line-height: 1.6;">
-                                    <h4 style="margin: 0 0 10px 0; color: #0f172a; font-size: 14px;">TERMS & CONDITIONS</h4>
-                                    <ul style="margin: 0; padding-left: 20px;">
-                                        <li style="margin-bottom: 6px;"><strong>GST & INVOICING:</strong> VALID GSTIN AND PROPER HSN/SAC CODES ARE MANDATORY ON THE FINAL INVOICE.</li>
-                                        <li style="margin-bottom: 6px;"><strong>DELIVERY:</strong> MATERIALS MUST BE DELIVERED TO THE COMMITTED CARGO CARE LIMITED, MAHIPALPUR OFFICE DURING STANDARD WORKING HOURS.</li>
-                                        <li style="margin-bottom: 6px;"><strong>PAYMENT TERMS:</strong> PAYMENT WILL BE PROCESSED UPON SUCCESSFUL MATERIAL VERIFICATION AND INVOICE SUBMISSION, SUBJECT TO AGREED CREDIT TERMS.</li>
-                                        <li><strong>REJECTIONS:</strong> DEFECTIVE OR NON-COMPLIANT ITEMS WILL BE REJECTED; RETURN FREIGHT WILL BE BORNE BY THE VENDOR.</li>
-                                    </ul>
-                                    <div style="font-size: 11px; color: #64748b; margin-top: 15px; font-style: italic; font-weight: bold; text-transform: uppercase;">* NOTE: ALL DISPUTES ARE SUBJECT TO DELHI JURISDICTION ONLY.</div>
-                                </div>
-
-                                <table width="100%" cellpadding="0" cellspacing="0" style="margin-top: 30px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 25px 15px; text-align: center;">
-                                    <tr>
-                                        <td style="font-family: Arial, sans-serif; padding-bottom: 15px;">
-                                            <strong style="font-size: 15px; color: #0f172a;">Take Action</strong>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td align="center">
-                                            <table border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto;">
-                                                <tr>
-                                                    <td align="center" bgcolor="#10b981" style="border-radius: 6px; padding: 12px 28px;">
-                                                        <a href="${actionLink(backendUrl, po.id, 'Approve', directorEmail)}" target="_blank" style="font-size: 15px; font-family: 'Segoe UI', Arial, sans-serif; color: #ffffff; text-decoration: none; display: block; font-weight: bold;"><font color="#ffffff">Approve</font></a>
-                                                    </td>
-                                                    <td width="15" style="width: 15px;">&nbsp;</td>
-                                                    <td align="center" bgcolor="#ef4444" style="border-radius: 6px; padding: 12px 28px;">
-                                                        <a href="${actionLink(backendUrl, po.id, 'Reject', directorEmail)}" target="_blank" style="font-size: 15px; font-family: 'Segoe UI', Arial, sans-serif; color: #ffffff; text-decoration: none; display: block; font-weight: bold;"><font color="#ffffff">Reject</font></a>
-                                                    </td>
-                                                    <td width="15" style="width: 15px;">&nbsp;</td>
-                                                    <td align="center" bgcolor="#f59e0b" style="border-radius: 6px; padding: 12px 28px;">
-                                                        <a href="${actionLink(backendUrl, po.id, 'Hold', directorEmail)}" target="_blank" style="font-size: 15px; font-family: 'Segoe UI', Arial, sans-serif; color: #ffffff; text-decoration: none; display: block; font-weight: bold;"><font color="#ffffff">Hold</font></a>
-                                                    </td>
-                                                </tr>
-                                            </table>
-                                        </td>
-                                    </tr>
-                                </table>
-
-                                <div style="margin-top: 25px; text-align: center; font-family: Arial, sans-serif; font-size: 13px;">
-                                    <a href="${frontendUrl}" style="color: #2563eb; text-decoration: none; font-weight: bold;">View PO in EagleView ERP Portal &rarr;</a>
-                                </div>
-                            </td>
-                        </tr>
-                    </table>
-                    <p style="text-align: center; font-family: Arial, sans-serif; font-size: 11px; color: #94a3b8; margin-top: 15px;">
-                        This is an automated message from EagleView ERP. Please do not reply.
-                    </p>
-                </div>
-            `;
+/**
+ * The approval request e-mail (new PO, and the reminder when it is sent again).
+ *   po, vendor, items       - the PO, its vendor and its item rows
+ *   historyByName           - { itemName: { lastPrice, lastDate, lastVendor, lastPoNumber, timesBought, lowestPrice } }
+ *   linkBase, directorEmail - for the signed Approve / Reject / Hold links (of the PO's current approval round)
+ *   company                 - ourGst() (footer)
+ *   kind                    - 'new', 'reminder' (sent again) or 'updated' (the PO was modified)
+ * Returns { subject, html }.
+ */
+export function poApprovalMail({ po, vendor, items, historyByName, linkBase, directorEmail, company, kind = 'new' }) {
+  const amount = mailMoney(po.totalAmount);
+  const round = po.approvalRound || 1;
+  const link = (action) => actionLink(linkBase, po.id, action, directorEmail, round);
+  const reminder = kind === 'reminder';
+  const updated = kind === 'updated';
+  const priorityTone = /high|urgent/i.test(po.priority || '') ? 'danger' : 'brand';
+  const blocks = [
+    updated
+      ? mailBlock(mailNote({ tone: 'warning', html: '<strong>This PO was changed.</strong> This request replaces the earlier one - the buttons of the earlier e-mail no longer work.' }))
+      : '',
+    mailBlock(
+      mailSummary({
+        highlight: {
+          label: reminder ? 'Waiting for your decision' : 'Amount to approve',
+          value: amount,
+          note: `${escapeHtml(items.length)} item${items.length === 1 ? '' : 's'}`,
+          tone: reminder ? 'warning' : 'brand',
+        },
+        facts: [
+          { label: 'Vendor', value: vendor && vendor.vendorName },
+          { label: 'Vendor GSTIN', value: vendor && vendor.gstNumber },
+          { label: 'Date', value: mailDate(po.date || po.createdAt) },
+          { label: 'Branch', value: po.branch },
+          { label: 'Category', value: po.category },
+          {
+            label: 'Priority',
+            html: `<span style="color:${priorityTone === 'danger' ? '#b91c1c' : '#0369a1'};">${escapeHtml(po.priority || 'Normal')}</span>`,
+          },
+          { label: 'Quotation', html: po.quoteFilePath ? 'Attached in EagleView' : 'Not attached' },
+          { label: 'Remarks', value: po.justification, wide: true },
+        ],
+      }),
+    ),
+    mailSection('Items', priceSummary(items, historyByName) + '<div style="height:8px;"></div>' + itemsTable(items, historyByName, po)),
+    mailBlock(
+      `<div style="text-align:center;padding:4px 0;">${mailButtons([
+        { label: 'Approve', href: link('Approve'), tone: 'success' },
+        { label: 'Reject', href: link('Reject'), tone: 'danger' },
+        { label: 'Hold', href: link('Hold'), tone: 'warning' },
+      ])}</div>`,
+    ),
+  ];
+  let subjectPrefix = '';
+  if (reminder) subjectPrefix = 'Reminder: ';
+  if (updated) subjectPrefix = 'Updated: ';
+  let badge = { label: 'Pending', tone: 'warning' };
+  if (reminder) badge = { label: 'Reminder', tone: 'warning' };
+  if (updated) badge = { label: 'Updated', tone: 'brand' };
+  return {
+    subject: `${subjectPrefix}Approval needed - ${po.poNumber} - ${amount}`,
+    html: mailLayout({
+      title: 'Purchase Order Approval',
+      subtitle: `${po.poNumber} · ${amount}`,
+      badge,
+      preheader: `${po.poNumber}: ${amount} to ${vendor ? vendor.vendorName : 'vendor'} - approve, reject or hold`,
+      blocks,
+      company,
+    }),
+  };
+}
 
 export const approvalWhatsappItemLine = (item) =>
   `▫️ *${item.itemName}* (Qty: ${item.quantity} @ ₹${Number(item.unitPrice).toFixed(2)})`;
 
-export const approvalWhatsappText = ({ po, vendor, itemsString, backendUrl, directorPhone }) =>
-  `*⚠️ PURCHASE ORDER APPROVAL ⚠️*\n\n*📌 PO Number:* ${po.poNumber}\n*🏢 Vendor:* ${vendor ? vendor.vendorName : 'N/A'}\n*💰 Total Amount:* ₹${Number(po.totalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n*📝 Remarks:* ${po.justification || 'N/A'}\n\n*📦 ORDER ITEMS:*\n${itemsString}\n\n--------------------------------------\n*⚡ ACTION REQUIRED*\n\n✅ *To APPROVE this PO:*\n👉 ${actionLink(backendUrl, po.id, 'Approve', directorPhone)}\n\n❌ *To REJECT this PO:*\n👉 ${actionLink(backendUrl, po.id, 'Reject', directorPhone)}\n--------------------------------------`;
+const whatsappTitle = (kind) => {
+  if (kind === 'reminder') return '🔁 REMINDER: ';
+  if (kind === 'updated') return '✏️ UPDATED: ';
+  return '⚠️ ';
+};
 
-export const alreadyDecidedText = (po) => `PO ${po.poNumber} is already ${po.status}. No change made.`;
+export const approvalWhatsappText = ({ po, vendor, itemsString, backendUrl, directorPhone, kind = 'new' }) =>
+  `*${whatsappTitle(kind)}PURCHASE ORDER APPROVAL*\n\n*📌 PO Number:* ${po.poNumber}\n*🏢 Vendor:* ${vendor ? vendor.vendorName : 'N/A'}\n*💰 Total Amount:* ₹${Number(po.totalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n*📝 Remarks:* ${po.justification || 'N/A'}\n\n*📦 ORDER ITEMS:*\n${itemsString}\n\n--------------------------------------\n*⚡ ACTION REQUIRED*\n\n✅ *APPROVE:*\n👉 ${actionLink(backendUrl, po.id, 'Approve', directorPhone, po.approvalRound || 1)}\n\n❌ *REJECT:*\n👉 ${actionLink(backendUrl, po.id, 'Reject', directorPhone, po.approvalRound || 1)}\n\n⏸️ *HOLD:*\n👉 ${actionLink(backendUrl, po.id, 'Hold', directorPhone, po.approvalRound || 1)}\n--------------------------------------`;
 
-export const actionResultPage = (po, action) => `
-<!DOCTYPE html>
+// ---- the pages the Approve / Reject / Hold links open (a browser page, so a <style> sheet is fine) -------------
+
+const ACTION_LOOK = {
+  Approve: { verb: 'Approve', done: 'Approved', colour: '#15803d', soft: '#dcfce7', mark: '&#10003;' },
+  Reject: { verb: 'Reject', done: 'Rejected', colour: '#c62828', soft: '#fee2e2', mark: '&#10005;' },
+  Hold: { verb: 'Put on hold', done: 'On hold', colour: '#b45309', soft: '#fef3c7', mark: '&#10073;&#10073;' },
+};
+
+const pageShell = (title, inner) => `<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PO ${po.status}</title>
-    <style>
-        body { margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #f3f4f6; height: 100vh; display: flex; align-items: center; justify-content: center; }
-        .card { background: white; padding: 40px; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); text-align: center; max-width: 400px; width: 90%; margin: 20px; }
-        .icon-container { width: 90px; height: 90px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px auto; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
-        .success { background-color: #dcfce7; color: #15803d; border: 4px solid #bbf7d0; }
-        .error { background-color: #fee2e2; color: #b91c1c; border: 4px solid #fecaca; }
-        .icon { font-size: 45px; font-weight: bold; }
-        h1 { margin: 0 0 12px 0; color: #111827; font-size: 26px; }
-        p { color: #4b5563; font-size: 16px; line-height: 1.6; margin-bottom: 24px; }
-        .po-badge { display: inline-block; background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; padding: 8px 16px; border-radius: 30px; font-weight: 700; font-size: 15px; margin-bottom: 24px; letter-spacing: 0.5px; box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.02); }
-        .footer-text { font-size: 14px; color: #9ca3af; margin-bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; }
-        .pulse { animation: pulse 2s infinite; }
-        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>${escapeHtml(title)}</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #eef3f8;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; }
+  .card { width: 92%; max-width: 460px; background: #fff; border: 1px solid #d7e3ee; border-radius: 14px; overflow: hidden; }
+  .head { background: linear-gradient(135deg, #0369a1 0%, #0b4f7a 100%); padding: 18px 22px; color: #fff; }
+  .head h1 { margin: 10px 0 0; font-size: 19px; font-weight: 700; }
+  .body { padding: 22px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-bottom: 16px; }
+  .facts div span { display: block; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: .5px; }
+  .facts div b { font-size: 14px; }
+  .mark { width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    margin: 4px auto 14px; font-size: 32px; font-weight: 800; }
+  .center { text-align: center; }
+  p { margin: 0 0 12px; font-size: 14px; line-height: 1.6; color: #334155; }
+  label { display: block; font-size: 12px; font-weight: 600; color: #0b4f7a; margin-bottom: 4px; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 74px; border: 1px solid #94a3b8; border-radius: 6px;
+    padding: 8px 10px; font: inherit; font-size: 14px; resize: vertical; }
+  button { width: 100%; margin-top: 14px; border: 0; border-radius: 8px; padding: 13px; font-size: 15px; font-weight: 700;
+    color: #fff; cursor: pointer; }
+  .small { font-size: 12px; color: #64748b; margin-top: 12px; }
+</style>
 </head>
-<body>
-    <div class="card">
-        <div class="icon-container ${action === 'Approve' ? 'success' : 'error'} pulse">
-            <span class="icon">${action === 'Approve' ? '?' : '?'}</span>
-        </div>
-        <h1>PO ${po.status}</h1>
-        <div class="po-badge">${po.poNumber}</div>
-        <p>Your action has been <b>successfully</b> recorded in the EagleView ERP system. The procurement team has been notified.</p>
-        <p class="footer-text">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
-            You can safely close this window
-        </p>
-    </div>
-</body>
-</html>
-`;
+<body><div class="card">${inner}</div></body>
+</html>`;
 
-export const resendItemsTableHtml = (items) =>
-  `<table width="100%" border="1" cellpadding="5" cellspacing="0" style="border-collapse: collapse;">
-            <tr><th>Item Name</th><th>Qty</th><th>Unit Price (Rs)</th><th>Total (Rs)</th></tr>` +
-  items
-    .map(
-      (item) =>
-        `<tr><td>${item.itemName}</td><td>${item.quantity}</td><td>${item.unitPrice}</td><td>${(Number(item.quantity) * Number(item.unitPrice) + Number(item.gstAmount || 0)).toFixed(2)}</td></tr>`,
-    )
-    .join('') +
-  `</table>`;
+const pageHead = (title) => `<div class="head">${mailBrandHtml()}<h1>${escapeHtml(title)}</h1></div>`;
 
-export const resendMailHtml = ({ po, itemsHtml, base, directorEmail }) => `<h3>Purchase Order Approval (RESEND)</h3>
-                   <p><strong>PO Number:</strong> ${po.poNumber}</p>
-                   <p><strong>Vendor:</strong> ${po.Vendor ? po.Vendor.vendorName : 'N/A'}</p>
-                   <p><strong>Total Amount:</strong> Rs. ${po.totalAmount}</p>
-                   ${itemsHtml}
-                   <br/>
-                   <p>
-                   <a href="${actionLink(base, po.id, 'Approve', directorEmail)}" style="padding: 10px 15px; background: #16a34a; color: white; text-decoration: none; border-radius: 5px; margin-right: 8px;">Approve</a>
-                   <a href="${actionLink(base, po.id, 'Reject', directorEmail)}" style="padding: 10px 15px; background: #dc2626; color: white; text-decoration: none; border-radius: 5px; margin-right: 8px;">Reject</a>
-                   <a href="${actionLink(base, po.id, 'Hold', directorEmail)}" style="padding: 10px 15px; background: #d97706; color: white; text-decoration: none; border-radius: 5px;">Hold</a>
-                   </p>`;
+const poFacts = (po) => `<div class="facts">
+  <div><span>PO number</span><b>${escapeHtml(po.poNumber)}</b></div>
+  <div><span>Amount</span><b>${escapeHtml(mailMoney(po.totalAmount))}</b></div>
+  <div><span>Vendor</span><b>${escapeHtml((po.Vendor && po.Vendor.vendorName) || '-')}</b></div>
+  <div><span>Status now</span><b>${escapeHtml(po.status)}</b></div>
+</div>`;
 
-export const resendWhatsappItemLine = (item) =>
-  `\uD83D\uDCE6 *${item.itemName}*\n  + Qty: ${item.quantity} | Rate: \u20B9${Number(item.unitPrice).toFixed(2)}`;
+/** Opened from the e-mail: nothing is changed yet - the director confirms with the button (a POST). */
+export function confirmActionPage(po, action) {
+  const look = ACTION_LOOK[action];
+  return pageShell(
+    `${look.verb} ${po.poNumber}`,
+    `${pageHead(`${look.verb} this purchase order?`)}
+    <div class="body">
+      ${poFacts(po)}
+      <form method="post">
+        <label for="remarks">Remark (optional)</label>
+        <textarea id="remarks" name="remarks" maxlength="500" placeholder="A note for the purchase team"></textarea>
+        <button type="submit" style="background:${look.colour};">${escapeHtml(look.verb)} ${escapeHtml(po.poNumber)}</button>
+      </form>
+      <p class="small center">Not you, or a different decision? Just close this page - nothing has changed yet.</p>
+    </div>`,
+  );
+}
 
-// these two links carry no signature, so the approval page refuses them
-export const resendWhatsappText = ({ po, itemLines, origin, directorPhone }) =>
-  `\uD83D\uDEA8 *[RESEND] PURCHASE ORDER APPROVAL* \uD83D\uDEA8\n\n\uD83D\uDCCC *PO Number:* ${po.poNumber}\n\uD83C\uDFE2 *Vendor:* ${po.Vendor ? po.Vendor.vendorName : 'N/A'}\n\uD83D\uDCB0 *Total Amount:* \u20B9${Number(po.totalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n\n*\uD83D\uDCE6 Items Requested:*\n${itemLines}\n\n--------------------------------------\n*\u26A1 ACTION REQUIRED*\n\n\u2705 *To APPROVE this PO:*\n\uD83D\uDC49 ${origin}/api/po/${po.id}/action?action=Approve&by=${encodeURIComponent(directorPhone)}\n\n\u274C *To REJECT this PO:*\n\uD83D\uDC49 ${origin}/api/po/${po.id}/action?action=Reject&by=${encodeURIComponent(directorPhone)}\n--------------------------------------`;
+/** After the decision was saved. */
+export function actionResultPage(po, action) {
+  const look = ACTION_LOOK[action];
+  return pageShell(
+    `PO ${po.status}`,
+    `${pageHead(`Purchase order ${look.done.toLowerCase()}`)}
+    <div class="body center">
+      <div class="mark" style="background:${look.soft};color:${look.colour};">${look.mark}</div>
+      ${poFacts(po)}
+      <p>Your decision is saved in EagleView. You can close this page.</p>
+    </div>`,
+  );
+}
+
+/** A link that cannot be used (expired, not valid, already decided ...). */
+export function linkProblemPage(title, message) {
+  return pageShell(
+    title,
+    `${pageHead(title)}<div class="body center">
+      <div class="mark" style="background:#f1f5f9;color:#475569;">!</div>
+      <p>${escapeHtml(message)}</p>
+    </div>`,
+  );
+}
+
+export const alreadyDecidedText = (po) => `PO ${po.poNumber} is already ${po.status}. No change made.`;

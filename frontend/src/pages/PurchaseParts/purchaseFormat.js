@@ -53,6 +53,17 @@ export const vendorName = (po) => po.Vendor?.vendorName || 'N/A';
 
 export const blankItem = () => ({ itemName: '', quantity: 1, unitPrice: 0, gstRate: 0 });
 
+const isBlank = (value) => value === '' || value == null;
+
+/** What is wrong with one PO item line ('' when it can be saved). */
+export function poItemProblem(item) {
+  if (!item.itemName) return 'enter the item name';
+  if (isBlank(item.quantity) || Number(item.quantity) < 1) return 'the quantity must be at least 1';
+  if (isBlank(item.unitPrice)) return 'enter the unit price';
+  if (isBlank(item.gstRate) || Number(item.gstRate) > 100) return 'the GST rate must be 0 to 100';
+  return '';
+}
+
 export const PAGE_SIZES = [10, 25, 50, 100];
 
 /** The items of approved POs that are not in stock yet, one row per item. */

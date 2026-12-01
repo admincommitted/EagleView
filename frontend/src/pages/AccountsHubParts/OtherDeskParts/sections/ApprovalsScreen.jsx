@@ -1,11 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { Check, RefreshCw, Undo2, X } from 'lucide-react';
-import { Button, Input, SelectBox } from '@/components/ui';
+import { Check, RefreshCw, Search, Undo2, X } from 'lucide-react';
+import { Button, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { ActionBar, Badge, Btn, Grid, Money, Sheet, fmtDate, inr } from '../../ui';
 import { deskOf } from '../../CommandSearch';
 import { accountsOf } from '../../VoucherDeskParts/voucherConfig';
 import { useApprovals } from '../hooks/useApprovals';
-import { SearchInput, ToolbarDivider } from './ToolbarBits';
 import { tickColumn } from './tickColumn';
 
 const TABS = [{ id: 'pending', label: 'Waiting for approval' }, { id: 'done', label: 'Approved / returned' }, { id: 'rules', label: 'Approval rules' }];
@@ -49,17 +48,18 @@ export function ApprovalsScreen({ Rules, startTab = 'pending' }) {
       {tab !== 'rules' && (
         <>
           <ActionBar note={approvals.message}>
-            <SearchInput className="tw:sm:w-[230px]" value={approvals.query} onChange={approvals.setQuery} placeholder="Voucher, party, job, narration" />
-            <div className="tw:w-[150px]">
-              <SelectBox options={approvals.types} value={approvals.type} onValueChange={approvals.setType} placeholder="All voucher types" clearable clearLabel="All voucher types" />
-            </div>
-            <Btn kind="primary" onClick={approvals.load} disabled={busy}><RefreshCw size={13} /> Refresh</Btn>
-            {pending && (
-              <>
-                <ToolbarDivider />
-                <Btn kind="save" onClick={() => approvals.decide(selected, 'Approved')} disabled={!selected.length}><Check size={13} /> Approve selected ({selected.length})</Btn>
-              </>
-            )}
+            <FieldGrid className="tw:w-full">
+              <Field label="Search">
+                <Input data-allow-text leftIcon={Search} value={approvals.query} onChange={(event) => approvals.setQuery(event.target.value)} placeholder="Voucher, party, job, narration" />
+              </Field>
+              <Field label="Voucher Type">
+                <SelectBox options={approvals.types} value={approvals.type} onValueChange={approvals.setType} placeholder="All voucher types" clearable clearLabel="All voucher types" />
+              </Field>
+              <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
+                <Btn kind="primary" onClick={approvals.load} disabled={busy}><RefreshCw size={13} /> Refresh</Btn>
+                {pending && <Btn kind="save" onClick={() => approvals.decide(selected, 'Approved')} disabled={!selected.length}><Check size={13} /> Approve selected ({selected.length})</Btn>}
+              </div>
+            </FieldGrid>
             <span className="tw:ml-auto tw:text-[11.5px] tw:font-bold tw:text-foreground/80">{shown.length} vouchers, ₹ {inr(approvals.total, 0)}</span>
           </ActionBar>
           {pending && !approvals.data.rules.length && (

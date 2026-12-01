@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { cn } from '@/lib/utils';
 import { ComboInput, Field, Input } from '@/components/ui';
 import { partyClass, partyMerc, registrationTypeOf } from './hooks/partyCodes';
 import { includesText, PORT_LIST } from './headerLists';
@@ -11,18 +10,21 @@ export function WarningText({ children }) {
   return <span className="tw:text-[10px] tw:font-bold tw:text-destructive">⚠ {children}</span>;
 }
 
-export function TextField({ label, name, exportData, onChange, required, labelWidth, className, ...inputProps }) {
+export function TextField({ label, name, exportData, onChange, required, className, ...inputProps }) {
   return (
-    <Field label={label} required={required} labelWidth={labelWidth} className={className}>
+    <Field label={label} required={required} className={className}>
       <Input name={name} required={required} value={exportData[name] || ''} onChange={onChange} {...inputProps} />
     </Field>
   );
 }
 
+// a button beside the boxes of a line: its own grid cell, lined up with the floating boxes
+export const BUTTON_CELL = 'tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2';
+
 // a name box with a type-ahead list and the code box beside it
-export function NameCodeField({ label, labelWidth, required, className, code, ...combo }) {
+export function NameCodeField({ label, required, className, code, ...combo }) {
   return (
-    <Field label={label} labelWidth={labelWidth} required={required} className={cn('tw:flex-1', className)}>
+    <Field label={label} required={required} className={className}>
       <ComboInput {...combo} />
       {code}
     </Field>

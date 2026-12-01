@@ -21,7 +21,7 @@ export default function ContractMaster() {
   const { form, gstCharges } = editor;
 
   return (
-    <div className="tw:mx-auto tw:flex tw:max-w-[1600px] tw:flex-col tw:gap-5 tw:p-3 tw:md:p-5">
+    <div className="master-screens tw:mx-auto tw:flex tw:max-w-[1600px] tw:flex-col tw:gap-5 tw:p-3 tw:md:p-5">
       <PageHeader
         className="tw:lg:items-start"
         title="Customer Contract & Quotation Master"

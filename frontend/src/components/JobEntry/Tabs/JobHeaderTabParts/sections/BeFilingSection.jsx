@@ -1,4 +1,4 @@
-import { Badge, DateInput, Field, Input, NumberInput, Section } from '@/components/ui';
+import { Badge, DateInput, Field, fieldGridClass, Input, NumberInput, Section } from '@/components/ui';
 
 // BE No / Date come from the ICEGATE acknowledgement via the API, or are typed when the BE was uploaded on the portal
 const FIELDS = [
@@ -41,14 +41,12 @@ export default function BeFilingSection({ ctx }) {
   );
 
   return (
-    <Section title={heading}>
-      <div className="tw:grid tw:grid-cols-1 tw:items-center tw:sm:grid-cols-2 tw:lg:grid-cols-3 tw:gap-x-4 tw:gap-y-2">
-        {FIELDS.map((field) => (
-          <Field key={field.name} label={field.label} labelWidth="130px" hint={field.hint}>
-            <FilingControl field={field} value={jobData[field.name] || ''} onChange={handleChange} />
-          </Field>
-        ))}
-      </div>
+    <Section title={heading} bodyClassName={fieldGridClass()}>
+      {FIELDS.map((field) => (
+        <Field key={field.name} label={field.label} hint={field.hint}>
+          <FilingControl field={field} value={jobData[field.name] || ''} onChange={handleChange} />
+        </Field>
+      ))}
     </Section>
   );
 }

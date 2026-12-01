@@ -1,7 +1,7 @@
 import { AlertTriangle, X, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
-  Accordion, AccordionContent, AccordionItem, AccordionTrigger, Badge, Button, DataTable, Field, Input, Section, SelectBox,
+  Accordion, AccordionContent, AccordionItem, AccordionTrigger, Badge, Button, DataTable, Field, FieldGrid, Input, Label, Section, SelectBox, gridSpan,
 } from '@/components/ui';
 import CustomAutocomplete from '@/components/CustomAutocomplete';
 import FieldAutocomplete from '@/components/FieldAutocomplete';
@@ -38,6 +38,7 @@ const SPH_WARNINGS = [
 const toOptions = (list) => list.map((item) => ({ value: item.val, label: item.label }));
 const INFO_ID_OPTIONS = toOptions(OCI_INFO_IDENTIFIERS);
 const CUSTOMS_ID_OPTIONS = toOptions(OCI_CUSTOMS_IDS);
+const SPH_LABEL = 'SPH: SPECIAL HANDLING CODE';
 
 function SphCodes({ ctx }) {
   const { masterSph, setSphCodes, sphCodes } = ctx;
@@ -57,20 +58,29 @@ function SphCodes({ ctx }) {
       setSphCodes(codes);
     }
   };
-  return (
-    <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+  const chips = usedCodes.length > 0 && (
+    <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-1 tw:pt-0.5">
       {usedCodes.map((code, index) => (
         <Badge key={`${code}-${index}`} variant="info" className="tw:gap-1 tw:pr-0.5" title={masterSph.find((item) => item.code === code)?.description || ''}>
           {code}
           <Button variant="ghost" size="icon-sm" className="tw:size-4" aria-label={`Remove ${code}`} onClick={() => removeCode(code)}><X className="tw:size-3" /></Button>
         </Badge>
       ))}
-      {usedCodes.length < MAX_SPH_CODES && (
-        <div className="tw:w-[150px]">
-          <FieldAutocomplete key={sphCodes.join(',')} listType="sph" placeholder="+ Add SPH Code" value="" onSelect={addCode} />
-        </div>
-      )}
-    </div>
+    </span>
+  );
+  // the box to add a code goes once 9 codes are in; the label and the codes stay
+  if (usedCodes.length >= MAX_SPH_CODES) {
+    return (
+      <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5 tw:pt-2">
+        <Label>{SPH_LABEL}</Label>
+        {chips}
+      </div>
+    );
+  }
+  return (
+    <Field label={SPH_LABEL} note={chips}>
+      <FieldAutocomplete key={sphCodes.join(',')} listType="sph" placeholder="+ Add SPH Code" value="" onSelect={addCode} />
+    </Field>
   );
 }
 
@@ -155,33 +165,31 @@ export default function HandlingOciSection({ ctx }) {
       className="tw:px-2 tw:pt-1"
       bodyClassName="tw:gap-3 tw:py-2"
     >
-      <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-start tw:md:justify-between">
-        <Field label="SPH: SPECIAL HANDLING CODE" layout="col">
-          <SphCodes ctx={ctx} />
-        </Field>
-        <Field label="SCI" layout="col" labelClassName="tw:font-bold tw:text-warning">
+      <FieldGrid>
+        <SphCodes ctx={ctx} />
+        <Field label="SCI" labelClassName="tw:font-bold tw:text-warning">
           <SelectBox options={SCI_OPTIONS} value={sci ?? ''} placeholder="SELECT" clearable clearLabel="SELECT" onValueChange={setSci}
-            className="tw:w-full tw:border-warning tw:font-bold tw:text-warning tw:md:w-[120px]" />
+            className="tw:w-full tw:border-warning tw:font-bold tw:text-warning" />
         </Field>
-      </div>
+      </FieldGrid>
 
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-2">
-        <Field label="SSR: Special Service Request" layout="col">
-          <div className="tw:flex tw:w-full tw:flex-col tw:gap-1">
+      <FieldGrid>
+        <div className={cn(gridSpan(2), 'tw:flex tw:min-w-0 tw:flex-col tw:gap-1')}>
+          <Field label="SSR: Special Service Request">
             <FWBTextArea value={ssrText} onChange={(event) => setSsrText(event.target.value)} maxLines={3} maxCharsPerLine={65}
               placeholder="EXAMPLES: DO NOT FEED..." required={sphCodes.some((code) => SSR_REQUIRED_FOR.includes(code))} className="tw:min-h-[60px] tw:resize-none" />
-            {warnings.map((warning) => (
-              <div key={warning.text} className={cn('tw:flex tw:items-center tw:gap-1.5 tw:rounded-sm tw:px-2.5 tw:py-1.5 tw:text-[11px] tw:font-bold tw:text-white', warning.tone)}>
-                <AlertTriangle className="tw:size-3.5 tw:shrink-0" /> {warning.text}
-              </div>
-            ))}
-          </div>
-        </Field>
-        <Field label="OSI: Other Service Information" layout="col">
+          </Field>
+          {warnings.map((warning) => (
+            <div key={warning.text} className={cn('tw:flex tw:items-center tw:gap-1.5 tw:rounded-sm tw:px-2.5 tw:py-1.5 tw:text-[11px] tw:font-bold tw:text-white', warning.tone)}>
+              <AlertTriangle className="tw:size-3.5 tw:shrink-0" /> {warning.text}
+            </div>
+          ))}
+        </div>
+        <Field label="OSI: Other Service Information" span={2}>
           <FWBTextArea value={osiText} onChange={(event) => setOsiText(event.target.value)} maxLines={3} maxCharsPerLine={65}
             placeholder="EXAMPLES: SHIPPERS CERTIFICATION FOR LIVE ANIMALS ATTACHED..." className="tw:min-h-[60px] tw:resize-none" />
         </Field>
-      </div>
+      </FieldGrid>
 
       <OciRows ctx={ctx} />
     </Section>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Pencil, Play, Plus, RotateCcw, Save, Search, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Checkbox, DataTable, Field, Input, Modal, SelectBox } from '@/components/ui';
+import { Button, Checkbox, DataTable, Field, FieldGrid, Input, Modal, SelectBox } from '@/components/ui';
 import askConfirm from '@/components/common/askConfirm';
 import { replyOf, settingsApi } from '../../settingsApi';
 import { SettingsCard } from './SettingsCard';
@@ -29,25 +29,26 @@ const fullUrl = (base, path) => (/^https:\/\//.test(path) ? '' : base) + (path |
 
 const apiFields = ({ base, categories, jsonError }) => [
   { name: 'apiCode', label: 'API code', required: true, maxLength: 60, placeholder: 'e.g. VAHAN/01', clean: (text) => text.toUpperCase().replace(/\s/g, '') },
-  { name: 'apiName', label: 'API name', required: true, maxLength: 150, placeholder: 'e.g. Vehicle details', className: 'tw:sm:col-span-2' },
+  { name: 'apiName', label: 'API name', required: true, maxLength: 150, placeholder: 'e.g. Vehicle details' },
   { name: 'category', label: 'Category', kind: 'combo', upper: true, options: categories, placeholder: 'VAHAN' },
   { name: 'method', label: 'Method', kind: 'select', options: ['POST', 'GET', 'PUT'] },
   {
-    name: 'path', label: 'Path', required: true, placeholder: '/VAHAN/01', clean: (text) => text.trim(), className: 'tw:sm:col-span-2',
+    name: 'path', label: 'Path', required: true, placeholder: '/VAHAN/01', clean: (text) => text.trim(),
     note: ({ path }) => `Full URL: ${fullUrl(base, path)}`, controlClassName: 'tw:normal-case',
   },
   { name: 'sortOrder', label: 'Order', kind: 'number' },
-  { name: 'isActive', label: 'Active', kind: 'checkbox', className: 'tw:self-center tw:md:mt-4' },
+  { name: 'isActive', label: 'Active', kind: 'checkbox' },
   {
-    name: 'requestTemplate', label: 'Request body (JSON) - write a value to fill at run time as {name}, e.g. {"vehiclenumber": "{vehicleNo}"}',
-    kind: 'textarea', className: 'tw:col-span-full', controlClassName: 'tw:min-h-[90px] tw:font-mono tw:normal-case', invalid: () => Boolean(jsonError),
+    name: 'requestTemplate', label: 'Request body (JSON)', span: 5,
+    hint: 'Write a value to fill at run time as {name}, e.g. {"vehiclenumber": "{vehicleNo}"}',
+    kind: 'textarea', controlClassName: 'tw:min-h-[90px] tw:font-mono tw:normal-case', invalid: () => Boolean(jsonError),
     note: ({ requestTemplate }) => {
       if (jsonError) return <span className="tw:text-destructive">Not valid JSON: {jsonError}</span>;
       const params = paramsOf(requestTemplate);
       return params.length ? `Values asked at run time: ${params.join(', ')}` : 'No run-time values';
     },
   },
-  { name: 'description', label: 'Description / notes', placeholder: 'What this API returns, where it is used', className: 'tw:col-span-full' },
+  { name: 'description', label: 'Description / notes', placeholder: 'What this API returns, where it is used', span: 2 },
 ];
 
 function UlipTestModal({ api, base, onClose, onTested }) {
@@ -74,11 +75,15 @@ function UlipTestModal({ api, base, onClose, onTested }) {
   return (
     <Modal open onClose={() => !testing && onClose()} title={`Test ${api.apiCode} - ${api.apiName}`} width={640} bodyClassName="tw:flex tw:flex-col tw:gap-2">
       <div className="tw:font-mono tw:text-[11px] tw:text-muted-foreground tw:normal-case">{api.method} {fullUrl(base, api.path)}</div>
-      {(api.params || []).map((name) => (
-        <Field key={name} layout="col" label={name}>
-          <Input data-allow-text="" value={params[name] || ''} onChange={(event) => setParams((current) => ({ ...current, [name]: event.target.value }))} />
-        </Field>
-      ))}
+      {Boolean((api.params || []).length) && (
+        <FieldGrid>
+          {api.params.map((name) => (
+            <Field key={name} label={name}>
+              <Input data-allow-text="" value={params[name] || ''} onChange={(event) => setParams((current) => ({ ...current, [name]: event.target.value }))} />
+            </Field>
+          ))}
+        </FieldGrid>
+      )}
       <div>
         <Button variant="success" size="lg" onClick={runTest} disabled={testing}><Play /> {testing ? 'CALLING ULIP...' : 'RUN TEST'}</Button>
       </div>
@@ -239,8 +244,7 @@ export function UlipApiManager() {
               </Button>
             </div>
           )}>
-          <SettingsFields fields={apiFields({ base, categories: categoryChoices, jsonError })} values={form} onChange={changeField}
-            className="tw:gap-2.5 tw:sm:grid-cols-2 tw:lg:grid-cols-4" />
+          <SettingsFields fields={apiFields({ base, categories: categoryChoices, jsonError })} values={form} onChange={changeField} />
         </SettingsCard>
       </div>
 

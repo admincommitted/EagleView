@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle, Download, FileJson, Mail, Search } from 'lucide-react';
-import { Button, DataTable, Field, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { Button, DataTable, Field, fieldGridClass, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { exportEntryApi } from '@/components/ExportEntry/exportEntryApi';
 
@@ -86,21 +86,23 @@ export default function SubmitSbJob() {
         <h2 className="tw:m-0 tw:text-[14px] tw:text-head tw:normal-case">Submit SB Job</h2>
       </div>
 
-      <div className="tw:flex tw:flex-col tw:gap-3 tw:border-b tw:border-border tw:bg-page tw:px-4 tw:py-3 tw:md:flex-row tw:md:flex-wrap tw:md:items-center tw:md:gap-6">
-        <Tabs value={submissionStatus} onValueChange={setSubmissionStatus}>
-          <TabsList variant="pill">
-            <TabsTrigger value="unsubmitted">UnSubmitted</TabsTrigger>
-            <TabsTrigger value="submitted">Submitted</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <div className="tw:flex tw:items-center tw:gap-2">
-          <Field label="Job No">
-            <Input className="tw:w-full tw:md:w-[150px]" placeholder="JOB NO" value={jobNo} onChange={(event) => setJobNo(event.target.value)} />
-          </Field>
+      <div className={cn(fieldGridClass(), 'tw:border-b tw:border-border tw:bg-page tw:px-4 tw:pt-1 tw:pb-3')}>
+        <div className="tw:flex tw:items-end tw:pt-2">
+          <Tabs value={submissionStatus} onValueChange={setSubmissionStatus}>
+            <TabsList variant="pill">
+              <TabsTrigger value="unsubmitted">UnSubmitted</TabsTrigger>
+              <TabsTrigger value="submitted">Submitted</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+        <Field label="Job No">
+          <Input placeholder="JOB NO" value={jobNo} onChange={(event) => setJobNo(event.target.value)} />
+        </Field>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
           <Button variant="default"><Search /> Search</Button>
         </div>
-        <Field label="Icegate UserId" className="tw:md:ml-auto">
-          <SelectBox className="tw:w-full tw:md:w-[200px]" placeholder="Select" clearable clearLabel="Select" value={icegateUserId} onValueChange={setIcegateUserId} options={ICEGATE_USERS} />
+        <Field label="Icegate UserId">
+          <SelectBox className="tw:w-full" placeholder="Select" clearable clearLabel="Select" value={icegateUserId} onValueChange={setIcegateUserId} options={ICEGATE_USERS} />
         </Field>
       </div>
 

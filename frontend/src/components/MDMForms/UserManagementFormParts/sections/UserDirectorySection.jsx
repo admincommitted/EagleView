@@ -1,4 +1,4 @@
-import { Search, Shield, User } from 'lucide-react';
+import { Search, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Card, Input } from '@/components/ui';
 import { roleLabel, statusOf } from '../userFormData';
@@ -28,12 +28,11 @@ function UserRow({ user, selected, onPick }) {
 export default function UserDirectorySection({ ctx }) {
   const { users, selectedUser, handleUserSelect, userSearch, setUserSearch } = ctx;
   return (
-    <Card className="tw:flex tw:max-h-[40vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[280px] tw:lg:shrink-0">
+    <Card className="tw:flex tw:max-h-[40vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[300px] tw:lg:shrink-0">
       <div className="tw:flex tw:flex-col tw:gap-2 tw:border-b tw:border-border tw:p-3">
-        <h2 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[15px] tw:font-bold">
-          <span className="tw:rounded tw:bg-primary/10 tw:p-1"><User className="tw:size-4 tw:text-primary" /></span>
-          User Directory
-        </h2>
+        <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[13px] tw:font-bold tw:tracking-[0.5px] tw:text-head tw:uppercase">
+          <Search className="tw:size-4 tw:text-primary" /> User Directory ({users.length})
+        </h3>
         <Input leftIcon={Search} data-allow-text="" placeholder="Search by name or ID..." value={userSearch} onChange={(event) => setUserSearch(event.target.value)} />
       </div>
       <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:gap-0.5 tw:overflow-y-auto tw:p-2">

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Hash, Info, Plus, RotateCcw, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Checkbox, DataTable, Field, Input, SelectBox } from '@/components/ui';
+import { Button, Checkbox, DataTable, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
 import { settingsApi } from '../settingsApi';
 import { SettingsHeading } from './SettingsParts/SettingsCard';
@@ -16,7 +16,7 @@ const formatTags = (text) => text.toUpperCase().replace(/\{(n|yy|fy|div)\}/gi, (
 function NewSeriesForm({ series, setSeries, lists, onAdd, onCancel }) {
   const set = (name) => (value) => setSeries({ ...series, [name]: value });
   const selects = [
-    { name: 'docType', label: 'Document', className: 'tw:lg:col-span-2', options: lists.docs.map((doc) => ({ value: doc.id, label: doc.label })) },
+    { name: 'docType', label: 'Document', options: lists.docs.map((doc) => ({ value: doc.id, label: doc.label })) },
     { name: 'branchCode', label: 'Branch', options: lists.branches.map((branch) => branch.branchCode) },
     {
       name: 'division', label: 'Division',
@@ -25,30 +25,30 @@ function NewSeriesForm({ series, setSeries, lists, onAdd, onCancel }) {
   ];
   const boxes = [
     { name: 'fyCode', label: 'Year' },
-    { name: 'format', label: 'Format', placeholder: 'BA/NDL/AE/{N}', clean: formatTags, className: 'tw:lg:col-span-2' },
+    { name: 'format', label: 'Format', placeholder: 'BA/NDL/AE/{N}', clean: formatTags },
     { name: 'pad', label: 'Digits' },
     { name: 'nextNo', label: 'Next No' },
   ];
   return (
-    <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2 tw:rounded-lg tw:border tw:border-primary/30 tw:bg-primary/5 tw:p-2.5 tw:sm:grid-cols-2 tw:lg:grid-cols-10">
+    <FieldGrid className="tw:rounded-lg tw:border tw:border-primary/30 tw:bg-primary/5 tw:px-2.5 tw:pt-1 tw:pb-2.5">
       {selects.map((select) => (
-        <Field key={select.name} layout="col" label={select.label} className={select.className} labelClassName="tw:font-bold tw:text-[11px]">
+        <Field key={select.name} label={select.label}>
           <SelectBox className="tw:w-full" options={select.options}
             value={select.name === 'division' && series.division === '' ? ALL_DIVISIONS : series[select.name]}
             onValueChange={(value) => set(select.name)(select.name === 'division' && value === ALL_DIVISIONS ? '' : value)} />
         </Field>
       ))}
       {boxes.map((box) => (
-        <Field key={box.name} layout="col" label={box.label} className={box.className} labelClassName="tw:font-bold tw:text-[11px]">
+        <Field key={box.name} label={box.label}>
           <Input data-allow-text="" value={series[box.name]} placeholder={box.placeholder}
             onChange={(event) => set(box.name)(box.clean ? box.clean(event.target.value) : event.target.value)} />
         </Field>
       ))}
-      <div className="tw:flex tw:gap-1.5">
+      <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
         <Button variant="success" onClick={onAdd}><Save /> Add</Button>
         <Button variant="secondary" onClick={onCancel}>Cancel</Button>
       </div>
-    </div>
+    </FieldGrid>
   );
 }
 
@@ -136,16 +136,22 @@ export default function NumberSeriesTab() {
       <SettingsHeading icon={Hash} title="Number Series (iCAFFE)"
         description={`Voucher, invoice and docket numbers as iCAFFE gives them - per branch, division and year (${lists.fy}). The number is given on Save; a new financial year starts at 1.`} />
 
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        <SelectBox className="tw:w-full tw:sm:w-[200px]" value={branch} onValueChange={setBranch} clearable clearLabel="All branches" placeholder="All branches"
-          options={lists.branches.map((item) => ({ value: item.branchCode, label: `${item.branchCode} - ${item.branchName}${item.icaffeCode ? ` (iCAFFE ${item.icaffeCode})` : ''}` }))} />
-        <SelectBox className="tw:w-full tw:sm:w-[170px]" value={division} onValueChange={setDivision} clearable clearLabel="All divisions" placeholder="All divisions"
-          options={lists.divisions.filter(Boolean).map((item) => ({ value: item, label: `${item} - ${DIVISION_NAMES[item]}` }))} />
-        <Button variant="default" onClick={startNewSeries}><Plus /> Add series</Button>
-        <Button variant="secondary" onClick={load}><RotateCcw /> Reload</Button>
-        {message && <span className="tw:text-entry tw:font-bold tw:text-success">{message}</span>}
-        {error && <span className="tw:text-entry tw:font-bold tw:text-destructive">{error}</span>}
-      </div>
+      <FieldGrid>
+        <Field label="Branch">
+          <SelectBox className="tw:w-full" value={branch} onValueChange={setBranch} clearable clearLabel="All branches" placeholder="All branches"
+            options={lists.branches.map((item) => ({ value: item.branchCode, label: `${item.branchCode} - ${item.branchName}${item.icaffeCode ? ` (iCAFFE ${item.icaffeCode})` : ''}` }))} />
+        </Field>
+        <Field label="Division">
+          <SelectBox className="tw:w-full" value={division} onValueChange={setDivision} clearable clearLabel="All divisions" placeholder="All divisions"
+            options={lists.divisions.filter(Boolean).map((item) => ({ value: item, label: `${item} - ${DIVISION_NAMES[item]}` }))} />
+        </Field>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="default" onClick={startNewSeries}><Plus /> Add series</Button>
+          <Button variant="secondary" onClick={load}><RotateCcw /> Reload</Button>
+        </div>
+      </FieldGrid>
+      {message && <span className="tw:text-entry tw:font-bold tw:text-success">{message}</span>}
+      {error && <span className="tw:text-entry tw:font-bold tw:text-destructive">{error}</span>}
 
       <div className="tw:flex tw:items-center tw:gap-1.5 tw:text-[11px] tw:text-muted-foreground">
         <Info className="tw:size-3.5 tw:shrink-0" /> Format tags: {'{N}'} the number, {'{YY}'} year the FY starts (26), {'{FY}'} 2627, {'{DIV}'} AE / AI / SE / SI. Digits = zero padding of {'{N}'} (iCAFFE invoices use 7).

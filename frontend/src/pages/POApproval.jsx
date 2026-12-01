@@ -2,7 +2,7 @@
 import { useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import { Card, CardContent, Textarea } from '@/components/ui';
+import { Card, CardContent, Field, Textarea } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
 import ApprovalButtons from './PurchaseParts/ApprovalButtons';
 import DetailList from './PurchaseParts/DetailList';
@@ -77,7 +77,9 @@ export default function POApproval() {
       {canBeDecided(po) && (
         <Card>
           <CardContent className="tw:gap-2.5 tw:p-4">
-            <Textarea rows={3} data-allow-text="" placeholder="Director Remarks..." value={remarks} onChange={(event) => setRemarks(event.target.value)} />
+            <Field label="Director Remarks">
+              <Textarea rows={3} data-allow-text="" placeholder="Director Remarks..." value={remarks} onChange={(event) => setRemarks(event.target.value)} />
+            </Field>
             <ApprovalButtons actions={decisionActions(po)} onAction={decide} size="lg" />
           </CardContent>
         </Card>

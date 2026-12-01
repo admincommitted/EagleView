@@ -25,7 +25,7 @@ export default function StatusPreview({ status }) {
   const look = bubbleLook(status, { isMe: false });
   const label = status.code || 'STATUS_CODE';
   return (
-    <div className="tw:flex tw:w-full tw:flex-col tw:gap-4 tw:border-dashed tw:border-border tw:pt-4 tw:md:border-l tw:md:pt-0 tw:md:pl-6">
+    <div className="tw:grid tw:w-full tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-2">
       <PreviewBlock title="Dashboard Preview">
         <div className="tw:flex tw:items-start tw:justify-between tw:rounded-lg tw:border tw:border-border tw:bg-card tw:p-3">
           <div className="tw:text-entry tw:font-bold tw:text-foreground">Job #12345</div>

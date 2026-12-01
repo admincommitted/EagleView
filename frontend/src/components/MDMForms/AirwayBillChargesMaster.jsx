@@ -1,6 +1,6 @@
 import { Receipt } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Badge, Button, Checkbox, Field, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Badge, Button, Checkbox, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -117,35 +117,35 @@ export default function AirwayBillChargesMaster() {
     <MasterPage master={{ ...master, filtered: rows, editRecord: editCharge, save: saveCharge }} list={LIST} icon={Receipt}
       formTitle={<>Airway Bill Charges Master {form.id && <Badge variant="info">editing</Badge>}</>}
       columns={columns} actions={switchButton} emptyText="No charges yet">
-      <div className="tw:grid tw:grid-cols-1 tw:gap-x-4 tw:gap-y-3 tw:md:grid-cols-2 tw:xl:grid-cols-3">
-        <Field label="Charge Type" required labelWidth="110px">
+      <FieldGrid>
+        <Field label="Charge Type" required>
           <SelectBox options={CHARGE_TYPES} value={form.chargeType} onValueChange={changeChargeType} required />
         </Field>
-        <Field label="Charge Name" required labelWidth="110px">
+        <Field label="Charge Name" required>
           <Input required placeholder="X-RAY CHGS" data-allow-text="" value={form.chargeName}
             onChange={(event) => setField('chargeName')(event.target.value.toUpperCase())} />
         </Field>
-        <Field label="AWB Charge Name" labelWidth="110px">
+        <Field label="AWB Charge Name">
           <Input placeholder="same as Charge Name" data-allow-text="" value={form.awbChargeName}
             onChange={(event) => setField('awbChargeName')(event.target.value.toUpperCase())} />
         </Field>
-        <Field label="AWB Charge Code" labelWidth="110px">
+        <Field label="AWB Charge Code">
           <Input maxLength={3} placeholder="XR" data-allow-text="" value={form.awbChargeCode}
             onChange={(event) => setField('awbChargeCode')(event.target.value.toUpperCase())} />
         </Field>
-        <Field label="Due" labelWidth="110px">
+        <Field label="Due">
           <SelectBox options={ENTITLEMENTS} value={form.entitlement} onValueChange={setField('entitlement')} />
         </Field>
-        <Field label="SAC Code" labelWidth="110px">
+        <Field label="SAC Code">
           <NumberInput decimals={0} maxLength={6} placeholder="996531" value={form.sacCode} onValueChange={setField('sacCode')} />
         </Field>
-        <Field label="GST Rate %" labelWidth="110px">
+        <Field label="GST Rate %">
           <NumberInput decimals={2} value={form.gstRate} disabled={form.chargeType === NON_TAXABLE} onValueChange={setField('gstRate')} />
         </Field>
         <Field label="Active (shown in AWB screens)">
           <Checkbox checked={form.isActive !== false} onCheckedChange={(checked) => setField('isActive')(checked === true)} />
         </Field>
-      </div>
+      </FieldGrid>
     </MasterPage>
   );
 }

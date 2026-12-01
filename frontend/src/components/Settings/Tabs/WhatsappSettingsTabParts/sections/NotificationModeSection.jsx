@@ -1,5 +1,5 @@
 import { Bell, Clock, Loader2, PlayCircle, Save, Zap } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, StatCard } from '@/components/ui';
+import { Button, Card, CardContent, CardHeader, CardTitle, Field, FieldGrid, Input, StatCard } from '@/components/ui';
 import { ChoiceButton, RadioDot } from '../ChoiceButton';
 import { NOTIFY_MODES } from '../whatsappOptions';
 
@@ -7,14 +7,14 @@ const NOTIFY_MODE_ICONS = { instant: Zap, scheduled: Clock };
 
 function ScheduledTime({ notifyTime, setNotifyTime }) {
   return (
-    <div className="tw:flex tw:flex-col tw:gap-3 tw:rounded-lg tw:border tw:border-warning/40 tw:bg-warning/10 tw:px-4 tw:py-3.5 tw:sm:flex-row tw:sm:items-center">
-      <Clock className="tw:size-4.5 tw:shrink-0 tw:text-warning" />
-      <div className="tw:flex tw:flex-col tw:gap-1">
-        <span className="tw:text-[11px] tw:font-bold tw:text-warning">Send at (IST)</span>
-        <Input type="time" value={notifyTime} onChange={(event) => setNotifyTime(event.target.value)} className="tw:h-8 tw:w-[140px] tw:text-base tw:font-bold tw:text-warning" />
-      </div>
+    <div className="tw:flex tw:flex-col tw:gap-1.5 tw:rounded-lg tw:border tw:border-warning/40 tw:bg-warning/10 tw:px-4 tw:pt-1.5 tw:pb-3">
+      <FieldGrid>
+        <Field label="Send at (IST)">
+          <Input type="time" leftIcon={Clock} value={notifyTime} onChange={(event) => setNotifyTime(event.target.value)} className="tw:font-bold tw:text-warning" />
+        </Field>
+      </FieldGrid>
       <div className="tw:text-[11px] tw:leading-relaxed tw:text-warning">
-        Every day at <b>{notifyTime}</b> IST, all pending AWB status<br />updates will be sent in a batch.
+        Every day at <b>{notifyTime}</b> IST, all pending AWB status updates will be sent in a batch.
       </div>
     </div>
   );

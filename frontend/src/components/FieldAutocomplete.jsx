@@ -117,3 +117,6 @@ export default function FieldAutocomplete({ listType, ...props }) {
     />
   );
 }
+
+// it renders a ComboInput at its root: inside a Field its label floats like the other boxes
+FieldAutocomplete.floatsLabel = true;

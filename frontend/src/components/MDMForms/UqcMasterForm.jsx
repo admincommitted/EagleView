@@ -1,5 +1,5 @@
 import { Scale } from 'lucide-react';
-import { Badge, Checkbox, Field, Input } from '@/components/ui';
+import { Badge, Checkbox, Field, FieldGrid, Input } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -40,19 +40,19 @@ export default function UqcMasterForm() {
 
   return (
     <MasterPage master={master} list={LIST} icon={Scale} formTitle="Add/Edit UQC (Unit of Measurement)" columns={columns} emptyText="No UQC records found.">
-      <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:md:grid-cols-[1fr_2fr_1fr]">
-        <Field label="UQC Code" required layout="col">
+      <FieldGrid>
+        <Field label="UQC Code" required>
           <Input required placeholder="e.g. KGS" className="tw:uppercase" data-allow-text="" value={form.uqcCode}
             onChange={(event) => setField('uqcCode')(event.target.value.toUpperCase())} />
         </Field>
-        <Field label="Description" required layout="col">
+        <Field label="Description" required>
           <Input required placeholder="e.g. KILOGRAMS" data-allow-text="" value={form.description}
             onChange={(event) => setField('description')(event.target.value.toUpperCase())} />
         </Field>
-        <Field label="Is Active" layout="row" className="tw:pb-1">
+        <Field label="Is Active">
           <Checkbox checked={Boolean(form.isActive)} onCheckedChange={(checked) => setField('isActive')(checked === true)} />
         </Field>
-      </div>
+      </FieldGrid>
     </MasterPage>
   );
 }

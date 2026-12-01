@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, Checkbox, DataTable, Field, Input, Label, Modal } from '@/components/ui';
+import { Badge, Button, Checkbox, DataTable, Field, Input, Modal, fieldGridClass } from '@/components/ui';
 import { mastersFormApi } from '../../masterKit/masterRecordsApi';
 import { dgftMerc, dgftSrNo, mercView, nameKey, planDgft, up } from '../dgftMatch';
 
@@ -227,31 +227,32 @@ export default function DgftIecModal({ open, onClose, iec, name, merc, addresses
   return (
     <Modal open={open} onClose={onClose} width={980} footer={footer}
       title={<>Fetch IEC from DGFT <span className="tw:text-muted-foreground">for IEC {up(iec)}</span></>}>
-      <form onSubmit={fetchIec} className="tw:flex tw:flex-wrap tw:items-end tw:gap-3 tw:border-b tw:border-border tw:pb-3">
-        <Field label="IEC number" layout="col" className="tw:w-full tw:sm:w-[130px]">
+      <form onSubmit={fetchIec} className={cn(fieldGridClass(), 'tw:border-b tw:border-border tw:pb-3')}>
+        <Field label="IEC number">
           <Input value={up(iec)} readOnly />
         </Field>
-        <Field label="Firm name" layout="col" className="tw:min-w-0 tw:flex-[1_1_220px]" note={`DGFT is searched with: ${firstWords(firm) || '-'}`}>
+        <Field label="Firm name" note={`DGFT is searched with: ${firstWords(firm) || '-'}`}>
           <Input data-allow-text="" value={firm} placeholder="FIRM NAME" onChange={(event) => setFirm(event.target.value.toUpperCase())} />
         </Field>
-        <div className="tw:flex tw:flex-col tw:gap-0.5">
-          <Label htmlFor="dgft-captcha">Captcha</Label>
-          <div className="tw:flex tw:items-center tw:gap-1.5">
-            <div className="tw:flex tw:h-[44px] tw:w-[150px] tw:items-center tw:justify-center tw:overflow-hidden tw:rounded tw:border tw:border-input tw:bg-background">
-              {picture
-                ? <img src={picture} alt="DGFT captcha" className="tw:max-h-full tw:max-w-full" />
-                : <span className="tw:text-[10px] tw:text-muted-foreground">{busy ? 'Loading…' : 'No picture'}</span>}
-            </div>
-            <Button size="icon" onClick={refresh} disabled={!!busy} title="New captcha">
-              <RefreshCw className={cn((busy === 'refresh' || busy === 'start') && 'tw:animate-spin')} />
-            </Button>
-            <Input id="dgft-captcha" ref={captchaRef} data-allow-text="" className="tw:w-[110px] tw:normal-case" value={captcha} maxLength={6}
-              placeholder="Type captcha" autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(event) => setCaptcha(event.target.value)} />
+        <div className="tw:flex tw:items-end tw:gap-1.5 tw:pt-2">
+          <div className="tw:flex tw:h-[44px] tw:min-w-0 tw:flex-1 tw:items-center tw:justify-center tw:overflow-hidden tw:rounded tw:border tw:border-input tw:bg-background">
+            {picture
+              ? <img src={picture} alt="DGFT captcha" className="tw:max-h-full tw:max-w-full" />
+              : <span className="tw:text-[10px] tw:text-muted-foreground">{busy ? 'Loading…' : 'No picture'}</span>}
           </div>
+          <Button size="icon" onClick={refresh} disabled={!!busy} title="New captcha">
+            <RefreshCw className={cn((busy === 'refresh' || busy === 'start') && 'tw:animate-spin')} />
+          </Button>
         </div>
-        <Button type="submit" variant="default" size="lg" disabled={!!busy || !sessionId} className={cn(busy && 'tw:cursor-wait')}>
-          {busy === 'fetch' ? 'Fetching…' : 'Fetch'}
-        </Button>
+        <Field label="Captcha" htmlFor="dgft-captcha">
+          <Input ref={captchaRef} data-allow-text="" className="tw:normal-case" value={captcha} maxLength={6}
+            placeholder="Type captcha" autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(event) => setCaptcha(event.target.value)} />
+        </Field>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button type="submit" variant="default" size="lg" disabled={!!busy || !sessionId} className={cn(busy && 'tw:cursor-wait')}>
+            {busy === 'fetch' ? 'Fetching…' : 'Fetch'}
+          </Button>
+        </div>
       </form>
 
       {error && <div role="alert" className="tw:rounded tw:border tw:border-destructive/30 tw:bg-destructive/5 tw:px-2.5 tw:py-2 tw:text-entry tw:text-destructive">{error}</div>}

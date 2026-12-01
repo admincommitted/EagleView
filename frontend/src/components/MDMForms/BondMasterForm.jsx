@@ -1,5 +1,5 @@
 import { Briefcase } from 'lucide-react';
-import { Badge, Checkbox, Field, Input } from '@/components/ui';
+import { Badge, Checkbox, Field, FieldGrid, Input } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -35,19 +35,19 @@ export default function BondMasterForm() {
 
   return (
     <MasterPage master={master} list={LIST} icon={Briefcase} formTitle="Bond Master" columns={columns} emptyText="No Bond records found.">
-      <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:md:grid-cols-[1fr_2fr_1fr]">
-        <Field label="Bond Code" required layout="col">
+      <FieldGrid>
+        <Field label="Bond Code" required>
           <Input required placeholder="e.g. EC" className="tw:uppercase" data-allow-text="" value={form.bondCode}
             onChange={(event) => setField('bondCode')(event.target.value.toUpperCase())} />
         </Field>
-        <Field label="Description" required layout="col">
+        <Field label="Description" required>
           <Input required placeholder="e.g. EPCG BOND" data-allow-text="" value={form.description}
             onChange={(event) => setField('description')(event.target.value.toUpperCase())} />
         </Field>
-        <Field label="Is Active" layout="row" className="tw:pb-1">
+        <Field label="Is Active">
           <Checkbox checked={Boolean(form.isActive)} onCheckedChange={(checked) => setField('isActive')(checked === true)} />
         </Field>
-      </div>
+      </FieldGrid>
       <p className="tw:mt-4 tw:mb-0 tw:text-[11px] tw:text-muted-foreground">
         * USED FOR HIGH-SPEED CACHED PAYLOAD GENERATION. LOADED VIA IN-MEMORY CACHING DURING JOB ENTRY.
       </p>

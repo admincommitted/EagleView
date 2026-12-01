@@ -1,5 +1,5 @@
 import { CheckSquare } from 'lucide-react';
-import { Button, DataTable, Field, Input, Modal } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, Input, Modal } from '@/components/ui';
 import { removeColumn } from '../../JobHeaderTabParts/sections/rowActionColumns';
 import { AddButton, EntryGridModal } from './ItemPopupFields';
 import { textColumns, uqcCombo } from './itemPopupConfig';
@@ -84,7 +84,6 @@ function SchemeCategoryModal({ ctx }) {
       open={showSchemeCategoryModal} title="Scheme Code Category" width={600}
       onClose={() => setShowSchemeCategoryModal(false)} onOk={saveSchemeCategoryModal}
       boxes={boxes} values={schemeCatForm} onChange={(key, value) => setSchemeCatForm({ ...schemeCatForm, [key]: value })}
-      layout="row" labelWidth="130px" boxesClassName="tw:gap-x-4 tw:md:grid-cols-2"
       actions={<AddButton onClick={addSchemeCatRow} />}
       columns={columns} rows={tempSchemeCatData} emptyText="No records" gridClassName="tw:h-[150px]"
     />
@@ -102,9 +101,11 @@ function SchemeSearchModal({ ctx }) {
           <span>Search By</span>
           <span className="tw:text-muted-foreground">code or description</span>
         </div>
-        <Field label="Filter" labelWidth="60px">
-          <Input value={schemeSearch} placeholder="ENTER FILTER" className="tw:uppercase" onChange={(event) => setSchemeSearch(event.target.value)} />
-        </Field>
+        <FieldGrid>
+          <Field label="Filter">
+            <Input value={schemeSearch} placeholder="ENTER FILTER" className="tw:uppercase" onChange={(event) => setSchemeSearch(event.target.value)} />
+          </Field>
+        </FieldGrid>
       </div>
       <DataTable columns={SCHEME_SEARCH_COLUMNS} rows={SCHEME_SEARCH_ROWS} rowKey="code"
         containerClassName="tw:max-h-[250px] tw:rounded-sm tw:border tw:border-border" />
@@ -124,7 +125,7 @@ function SwInfoModal({ ctx }) {
     { key: 'text', label: 'Info Text' },
     { key: 'qty', label: 'Info Qty.', kind: 'number' },
     { key: 'uqc', label: 'Info UQC', ...uqcCombo(masters) },
-    { key: 'agency', label: 'Agency', required: true, kind: 'select', options: ['ALL'], fieldClassName: 'tw:col-span-2' },
+    { key: 'agency', label: 'Agency', required: true, kind: 'select', options: ['ALL'] },
   ];
   const columns = [
     removeColumn((index, row) => removeSwInfoRow(row.id)),
@@ -142,7 +143,6 @@ function SwInfoModal({ ctx }) {
         </>
       )}
       boxes={boxes} values={swInfoForm} onChange={(key, value) => setSwInfoForm({ ...swInfoForm, [key]: value })}
-      boxesClassName="tw:grid-cols-2 tw:md:grid-cols-6"
       actions={<AddButton onClick={addSwInfoRow} />}
       columns={columns} rows={tempSwInfoData} emptyText="No Info Data Added"
     />

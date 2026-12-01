@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { CheckCircle2, Plus, X } from 'lucide-react';
-import { Badge, Button, DateInput, Input } from '@/components/ui';
+import { Badge, Button, DateInput, Field, FieldGrid, Input } from '@/components/ui';
 import { toDisplayDate } from '@/lib/dates';
-import { FormGrid, GridField, GridPanel, Panel, StatusMessage } from './layout';
+import { ActionCell, GridPanel, Panel, StatusMessage } from './layout';
 import { shipmentApi } from './shipmentApi';
 import useEvents from './useEvents';
 import { nowTime, todayIso } from './shipmentForm';
@@ -66,30 +66,30 @@ export default function ActivityTab({ shipmentId }) {
           title={'Update Pending Activity - ' + completing.title}
           actions={<Button size="sm" variant="ghost" onClick={() => setCompleting(null)}><X className="tw:size-3" /> Close</Button>}
         >
-          <FormGrid columns={6}>
-            <GridField label="Activity Complete Date">
+          <FieldGrid>
+            <Field label="Activity Complete Date">
               <DateInput value={completing.doneDate} onValueChange={(doneDate) => setCompleting({ ...completing, doneDate })} />
-            </GridField>
-            <GridField label="Time">
+            </Field>
+            <Field label="Time">
               <Input type="time" value={completing.doneTime} onChange={(event) => setCompleting({ ...completing, doneTime: event.target.value })} />
-            </GridField>
-            <GridField label="Remarks" span={3}>
+            </Field>
+            <Field label="Remarks" span={2}>
               <Input value={completing.remarks || ''} onChange={(event) => setCompleting({ ...completing, remarks: event.target.value })} />
-            </GridField>
-            <Button variant="success" onClick={complete}><CheckCircle2 /> Save</Button>
-          </FormGrid>
+            </Field>
+            <ActionCell><Button variant="success" onClick={complete}><CheckCircle2 /> Save</Button></ActionCell>
+          </FieldGrid>
         </Panel>
       )}
       <Panel title="New Activity">
-        <FormGrid columns={6}>
-          <GridField label="Activity" required span={2}>
+        <FieldGrid>
+          <Field label="Activity" required span={2}>
             <Input value={draft.title} required={!draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="e.g. Follow up importer for documents" />
-          </GridField>
-          <GridField label="Date"><DateInput value={draft.date} onValueChange={(date) => setDraft({ ...draft, date })} /></GridField>
-          <GridField label="Time"><Input type="time" value={draft.time} onChange={(event) => setDraft({ ...draft, time: event.target.value })} /></GridField>
-          <GridField label="Remarks"><Input value={draft.remarks} onChange={(event) => setDraft({ ...draft, remarks: event.target.value })} /></GridField>
-          <Button variant="default" onClick={add}><Plus className="tw:size-3" /> Add</Button>
-        </FormGrid>
+          </Field>
+          <Field label="Date"><DateInput value={draft.date} onValueChange={(date) => setDraft({ ...draft, date })} /></Field>
+          <Field label="Time"><Input type="time" value={draft.time} onChange={(event) => setDraft({ ...draft, time: event.target.value })} /></Field>
+          <Field label="Remarks"><Input value={draft.remarks} onChange={(event) => setDraft({ ...draft, remarks: event.target.value })} /></Field>
+          <ActionCell><Button variant="default" onClick={add}><Plus className="tw:size-3" /> Add</Button></ActionCell>
+        </FieldGrid>
         <StatusMessage message={message} />
       </Panel>
     </>

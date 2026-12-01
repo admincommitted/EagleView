@@ -4,7 +4,7 @@ import { Download, FileText, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { downloadCsv } from '@/lib/download';
-import { Button, Card, CardContent, CardFooter, CardTitle, DataTable, DateInput, Field, SelectBox } from '@/components/ui';
+import { Button, Card, CardContent, CardTitle, DataTable, DateInput, Field, fieldGridClass, SelectBox } from '@/components/ui';
 import { freightApi } from './freightApi';
 import { pageCountOf, pageSlice, showingText } from './AirExportParts/airExport';
 import { AirExportPage, PageSizeSelect, Pager } from './AirExportParts/widgets';
@@ -95,15 +95,15 @@ export default function ExportData() {
       <h2 className="tw:m-0 tw:text-xl tw:font-bold tw:tracking-tight tw:text-foreground">EXPORT DATA</h2>
 
       <Card>
-        <CardContent className="tw:grid tw:grid-cols-1 tw:gap-4 tw:p-4 tw:sm:grid-cols-3">
-          <Field label="FILE TYPE" required layout="col"><SelectBox value={filters.fileType} onValueChange={setFilter('fileType')} options={FILE_TYPE_OPTIONS} /></Field>
-          <Field label="FROM DATE" required layout="col"><DateInput value={filters.fromDate} onValueChange={setFilter('fromDate')} /></Field>
-          <Field label="TO DATE" required layout="col"><DateInput value={filters.toDate} onValueChange={setFilter('toDate')} /></Field>
+        <CardContent className={cn(fieldGridClass(), 'tw:px-4 tw:pt-2 tw:pb-4')}>
+          <Field label="FILE TYPE" required><SelectBox value={filters.fileType} onValueChange={setFilter('fileType')} options={FILE_TYPE_OPTIONS} /></Field>
+          <Field label="FROM DATE" required><DateInput value={filters.fromDate} onValueChange={setFilter('fromDate')} /></Field>
+          <Field label="TO DATE" required><DateInput value={filters.toDate} onValueChange={setFilter('toDate')} /></Field>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button variant="ghost" onClick={clearAndReload}>CLEAR</Button>
+            <Button variant="default" onClick={() => load()}><Search /> SEARCH</Button>
+          </div>
         </CardContent>
-        <CardFooter className="tw:justify-end tw:gap-4 tw:bg-secondary tw:px-4 tw:py-3">
-          <Button variant="ghost" onClick={clearAndReload}>CLEAR</Button>
-          <Button variant="default" onClick={() => load()}><Search /> SEARCH</Button>
-        </CardFooter>
       </Card>
 
       <Card>

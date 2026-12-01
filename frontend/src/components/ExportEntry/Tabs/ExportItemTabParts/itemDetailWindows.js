@@ -7,11 +7,11 @@ export const DETAIL_WINDOWS = {
     title: 'Manufacturer / Producer / Grower', flag: 'manfDetails', kind: 'form', columns: 4,
     hint: 'Goods not made by the exporter: the maker of this item (ICEGATE item manufacturer fields).',
     fields: [
-      { key: 'manfProdName', label: 'Name (for checklist)', max: 70, span: 2 },
+      { key: 'manfProdName', label: 'Name (for checklist)', max: 70 },
       { key: 'manfProdCdType', label: 'Code type *', max: 1, required: true, upper: true, placeholder: 'e.g. G', title: 'Manufacturer code type (1 character, as per the ICEGATE code list)' },
       { key: 'manfProdCode', label: 'Code *', max: 17, required: true, upper: true, placeholder: 'GSTIN / PAN / IEC' },
-      { key: 'manfProdAddress1', label: 'Address 1 *', max: 70, required: true, span: 2 },
-      { key: 'manfProdAddress2', label: 'Address 2', max: 35, span: 2 },
+      { key: 'manfProdAddress1', label: 'Address 1 *', max: 70, required: true },
+      { key: 'manfProdAddress2', label: 'Address 2', max: 35 },
       { key: 'manfProdCity', label: 'City *', max: 35, required: true },
       { key: 'manfProdSubDiv', label: 'State / subdivision', max: 35 },
       { key: 'manfProdPin', label: 'PIN', max: 10 },
@@ -25,9 +25,9 @@ export const DETAIL_WINDOWS = {
     fields: [
       { key: 'tpExpIec', label: 'IEC *', max: 10, required: true, upper: true, pattern: /^[A-Z0-9]{10}$/ },
       { key: 'tpExpBranch', label: 'Branch Sr No *', max: 3, required: true, digits: true },
-      { key: 'tpExpName', label: 'Exporter name *', max: 50, required: true, upper: true, span: 2 },
-      { key: 'tpExpAddress1', label: 'Address 1 *', max: 50, required: true, upper: true, span: 2 },
-      { key: 'tpExpAddress2', label: 'Address 2', max: 35, upper: true, span: 2 },
+      { key: 'tpExpName', label: 'Exporter name *', max: 50, required: true, upper: true },
+      { key: 'tpExpAddress1', label: 'Address 1 *', max: 50, required: true, upper: true },
+      { key: 'tpExpAddress2', label: 'Address 2', max: 35, upper: true },
       { key: 'tpExpCity', label: 'City *', max: 35, required: true, upper: true },
       { key: 'tpExpPin', label: 'PIN *', max: 6, required: true, digits: true, pattern: /^[1-9][0-9]{5}$/ },
       {
@@ -44,7 +44,7 @@ export const DETAIL_WINDOWS = {
     fields: [
       { key: 'accessoryStatus', label: 'Accessory status *', required: true, options: [['1', '1 - Included in the item price'], ['2', '2 - Invoiced separately']] },
       { key: 'accessoryValue', label: 'Accessories have value (Y/N)', yesNo: true },
-      { key: 'accessoryDesc', label: 'Description of accessories *', max: 500, required: true, span: 4, area: true },
+      { key: 'accessoryDesc', label: 'Description of accessories *', max: 500, required: true, span: 5, area: true },
     ],
   },
   cess: {

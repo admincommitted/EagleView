@@ -89,7 +89,7 @@ const moduleFields = (module) => [
     placeholder: 'Select or type a custom model name...', controlClassName: 'tw:normal-case',
   },
   {
-    name: `AI_PROMPT_${module}`, label: 'System Prompt (Instructions)', kind: 'textarea',
+    name: `AI_PROMPT_${module}`, label: 'System Prompt (Instructions)', kind: 'textarea', span: 5,
     controlClassName: 'tw:h-[200px] tw:font-mono tw:text-[13px] tw:normal-case',
   },
 ];
@@ -161,7 +161,7 @@ export default function AiSettingsTab() {
   if (loading) return <div className="tw:p-8">Loading AI settings...</div>;
 
   return (
-    <div className="tw:flex tw:max-w-[800px] tw:flex-col tw:gap-6 tw:p-4 tw:md:p-8">
+    <div className="tw:flex tw:flex-col tw:gap-6 tw:p-4 tw:md:p-8">
       <SettingsHeading icon={Cpu} title="Module-Wise AI Configuration" />
 
       <SettingsCard bodyClassName="tw:pt-3">
@@ -182,7 +182,7 @@ export default function AiSettingsTab() {
             {saving ? <Loader className="tw:animate-spin" /> : <Save />}{saving ? 'Saving...' : 'Save Configuration'}
           </Button>
         )}>
-        <SettingsFields fields={moduleFields(activeModule)} values={settings} onChange={changeSetting} className="tw:gap-6" />
+        <SettingsFields fields={moduleFields(activeModule)} values={settings} onChange={changeSetting} />
       </SettingsCard>
 
       <SettingsCard title="Test Configuration" className="tw:border-dashed tw:bg-page">

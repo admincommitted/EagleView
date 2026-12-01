@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Mail, MessageCircle, X } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Input, Textarea } from '@/components/ui';
+import { Button, Field, FieldGrid, Input, Textarea } from '@/components/ui';
 import { Box, fmtDate, inr } from '../../ui';
 import { accountsApi } from '../../accountsApi';
 import { TITLES } from '../gstMath';
 import { invoiceHtml } from '../invoicePrint';
-import { GridField, StatusText } from './formParts';
+import { StatusText } from './formParts';
 
 const amountText = (invoice) => (invoice.currency && invoice.currency !== 'INR' && invoice.totalFcy
   ? invoice.currency + ' ' + inr(invoice.totalFcy) + ' (INR ' + inr(invoice.total) + ')' : 'INR ' + inr(invoice.total));
@@ -43,14 +43,14 @@ export default function SendPanel({ mode, inv: invoice, email, initialTo, onClos
 
   return (
     <Box title={(mail ? 'Send Mail - ' : 'Send WhatsApp - ') + invoice.invoiceNo + ' (PDF attached)'} right={<Button variant="ghost" onClick={onClose}><X /> Close</Button>}>
-      <div className={mail ? 'tw:grid tw:grid-cols-1 tw:gap-2 tw:md:grid-cols-[1.2fr_1fr_2fr]' : 'tw:grid tw:grid-cols-1 tw:gap-2 tw:md:grid-cols-[1fr_3fr]'}>
-        <GridField label={mail ? 'To' : 'Mobile No'} required>
+      <FieldGrid>
+        <Field label={mail ? 'To' : 'Mobile No'} required>
           <Input data-allow-text required={!to} value={to} onChange={(event) => setTo(event.target.value)} placeholder={mail ? 'name@company.com; other@...' : '10 digits or with country code'} />
-        </GridField>
-        {mail && <GridField label="Cc"><Input data-allow-text value={cc} onChange={(event) => setCc(event.target.value)} /></GridField>}
-        {mail && <GridField label="Subject"><Input data-allow-text value={subject} onChange={(event) => setSubject(event.target.value)} /></GridField>}
-        <GridField label="Message" className={mail ? 'tw:md:col-span-3' : ''}><Textarea className="tw:h-[110px]" value={body} onChange={(event) => setBody(event.target.value)} /></GridField>
-      </div>
+        </Field>
+        {mail && <Field label="Cc"><Input data-allow-text value={cc} onChange={(event) => setCc(event.target.value)} /></Field>}
+        {mail && <Field label="Subject" span={2}><Input data-allow-text value={subject} onChange={(event) => setSubject(event.target.value)} /></Field>}
+        <Field label="Message" span={5}><Textarea className="tw:h-[110px]" value={body} onChange={(event) => setBody(event.target.value)} /></Field>
+      </FieldGrid>
       <div className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         <Button variant="success" size="lg" onClick={send} disabled={busy || !to}>{mail ? <Mail /> : <MessageCircle />} {busy ? 'Sending' : 'Send'}</Button>
         <StatusText msg={msg} />

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../../core/http/index.js';
 import {
+  approvalContact,
   categoryWiseExpenses,
   createPurchaseOrder,
   decideFromPortal,
@@ -12,6 +13,7 @@ import {
   receiveItem,
   resendApprovalRequest,
   searchItemHistory,
+  updatePurchaseOrder,
 } from './po.controller.js';
 import { quoteUpload } from './shared/quoteUpload.js';
 import vendorsRoutes from './vendors/vendors.routes.js';
@@ -27,7 +29,9 @@ router.get('/dashboard/month-wise-expenses', asyncHandler(monthWiseExpenses));
 router.get('/dashboard/category-wise-expenses', asyncHandler(categoryWiseExpenses));
 router.put('/items/:id/receive', asyncHandler(receiveItem));
 router.get('/item-history/search', asyncHandler(searchItemHistory));
+router.get('/approval-contact', asyncHandler(approvalContact));
 router.get('/:id', asyncHandler(getPurchaseOrder));
+router.put('/:id', quoteUpload.single('quote'), asyncHandler(updatePurchaseOrder));
 router.delete('/:id', asyncHandler(deletePurchaseOrder));
 router.get('/:id/action', publicActionHandler);
 router.put('/:id/action', asyncHandler(decideFromPortal));

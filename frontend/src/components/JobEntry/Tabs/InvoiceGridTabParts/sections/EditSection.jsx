@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Copy, Download, Edit, FileText, RefreshCw } from 'lucide-react';
 import askConfirm from '../../../../common/askConfirm';
-import { Badge, Button, DataTable, FileButton, Label, NumberInput } from '@/components/ui';
+import { Badge, Button, DataTable, Field, FieldGrid, FileButton, NumberInput } from '@/components/ui';
 
 const SCREEN_ONLY_FIELDS = new Set(['enterFilter', 'searchBy', 'searchByCert', 'searchByWh', 'cumulativeFreight', 'cumulativeInsurance', 'cumulativeMiscCharge', 'items']);
 
@@ -86,21 +86,26 @@ export default function EditSection({ ctx }) {
         />
       </div>
 
-      <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:overflow-x-auto tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5 tw:lg:flex-nowrap">
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1 tw:border-border tw:lg:flex-nowrap tw:lg:border-r tw:lg:pr-2">
-          <Label className="tw:font-semibold">Cumulative</Label>
+      <div className="tw:mb-2 tw:flex tw:flex-col tw:gap-1.5 tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5">
+        <FieldGrid>
           {CUMULATIVE_FIELDS.map(({ key, label }) => (
-            <NumberInput key={key} placeholder={label} className="tw:w-20" value={jobData[key] || ''}
-              title={`Cumulative ${label} for the whole job - "Apply" splits it over the invoices by invoice value`}
-              onValueChange={(value) => setJobData((previous) => ({ ...previous, [key]: value }))} />
+            <Field key={key} label={`Cumulative ${label}`}>
+              <NumberInput placeholder={label} value={jobData[key] || ''}
+                title={`Cumulative ${label} for the whole job - "Apply" splits it over the invoices by invoice value`}
+                onValueChange={(value) => setJobData((previous) => ({ ...previous, [key]: value }))} />
+            </Field>
           ))}
-          <Button onClick={handleApplyCumulative} title="Split the cumulative amounts over the invoices by invoice value">Apply</Button>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button onClick={handleApplyCumulative} title="Split the cumulative amounts over the invoices by invoice value">Apply</Button>
+          </div>
+        </FieldGrid>
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <FileButton accept=".xls, .xlsx, .csv" onChange={handleReadExcel}><FileText /> Read Excel</FileButton>
+          <Button onClick={handleDownloadSample}><Download /> Download Sample</Button>
+          <Button className="tw:ml-auto" onClick={handleRecalculateDutyAllInv}><RefreshCw /> Re-Calculate Duty All Inv</Button>
+          <Button onClick={handleUpdateExchangeRate}><RefreshCw /> Update Exchange Rate</Button>
+          <Button className="tw:ml-auto" onClick={handleCopyFromOtherJob}><Copy /> Copy From Other Job</Button>
         </div>
-        <FileButton accept=".xls, .xlsx, .csv" onChange={handleReadExcel}><FileText /> Read Excel</FileButton>
-        <Button onClick={handleDownloadSample}><Download /> Download Sample</Button>
-        <Button className="tw:ml-auto" onClick={handleRecalculateDutyAllInv}><RefreshCw /> Re-Calculate Duty All Inv</Button>
-        <Button onClick={handleUpdateExchangeRate}><RefreshCw /> Update Exchange Rate</Button>
-        <Button className="tw:ml-auto" onClick={handleCopyFromOtherJob}><Copy /> Copy From Other Job</Button>
       </div>
     </>
   );

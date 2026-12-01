@@ -1,4 +1,4 @@
-import { DateInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
+import { DateInput, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { Box } from '../../ui';
 import { CURRENCIES, DIVISION_OPTIONS } from '../voucherConfig';
 import { BranchSelect } from './BranchSelect';
@@ -17,20 +17,20 @@ export function LinesHeaderBox({ form, cfg, initial, editId }) {
         </Notice>
       )}
       <Box>
-        <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] tw:items-end tw:gap-2.5">
-          <Field label="Branch" required layout="col"><BranchSelect value={own} onChange={form.setOwn} list={branches.list} required disabled={!!editId} /></Field>
+        <FieldGrid>
+          <Field label="Branch" required><BranchSelect value={own} onChange={form.setOwn} list={branches.list} required disabled={!!editId} /></Field>
           {cfg.branch && (
-            <Field label="To Branch" required layout="col"><BranchSelect value={header.branchCode} onChange={setHeaderField('branchCode')} list={branches.list} required exclude={own} /></Field>
+            <Field label="To Branch" required><BranchSelect value={header.branchCode} onChange={setHeaderField('branchCode')} list={branches.list} required exclude={own} /></Field>
           )}
-          <Field label="Division" required layout="col">
+          <Field label="Division" required>
             <SelectBox options={DIVISION_OPTIONS} value={form.division} onValueChange={setHeaderField('division')} placeholder="Select" required={!form.division} disabled={!!editId} />
           </Field>
-          <Field label="Voucher No." required layout="col"><VoucherNoInput header={header} editId={editId} onChange={setHeaderField('voucherNumber')} /></Field>
-          <Field label="Date" required layout="col"><DateInput value={header.date} onValueChange={setHeaderField('date')} /></Field>
-          <Field label="Curr" layout="col"><SelectBox options={CURRENCIES} value={header.currency} onValueChange={form.setCurrency} /></Field>
-          <Field label="Ex. Rate" layout="col"><NumberInput readOnly={!form.foreign} value={header.roe} onValueChange={setHeaderField('roe')} /></Field>
-          <Field label="Ref No" layout="col"><Input data-allow-text value={header.refNo} onChange={(event) => setHeaderField('refNo')(event.target.value)} /></Field>
-        </div>
+          <Field label="Voucher No." required><VoucherNoInput header={header} editId={editId} onChange={setHeaderField('voucherNumber')} /></Field>
+          <Field label="Date" required><DateInput value={header.date} onValueChange={setHeaderField('date')} /></Field>
+          <Field label="Curr"><SelectBox options={CURRENCIES} value={header.currency} onValueChange={form.setCurrency} /></Field>
+          <Field label="Ex. Rate"><NumberInput readOnly={!form.foreign} value={header.roe} onValueChange={setHeaderField('roe')} /></Field>
+          <Field label="Ref No"><Input data-allow-text value={header.refNo} onChange={(event) => setHeaderField('refNo')(event.target.value)} /></Field>
+        </FieldGrid>
       </Box>
     </>
   );

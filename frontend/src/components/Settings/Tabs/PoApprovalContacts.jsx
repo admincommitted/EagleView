@@ -13,13 +13,13 @@ const LINK_BASE_PATTERN = /^https?:\/\/[^\s/]+(:\d+)?$/;
 const TOAST_MS = 4500;
 
 const contactFields = (modulePhone) => [
-  { name: 'email', label: 'Director e-mail id(s)', placeholder: 'director@committedcargo.com', note: 'More than one: separate with a comma. Blank = no approval e-mail is sent.', className: 'tw:md:col-span-2' },
+  { name: 'email', label: 'Director e-mail id(s)', placeholder: 'director@committedcargo.com', note: 'More than one: separate with a comma. Blank = no approval e-mail is sent.' },
   {
     name: 'phone', label: 'Director WhatsApp number', placeholder: modulePhone || '98XXXXXXXX',
     note: modulePhone ? `Blank = ${modulePhone} ("Purchase" number in Settings > WhatsApp).` : 'Sent through the WhatsApp connected in Settings > WhatsApp.',
   },
   {
-    name: 'linkBase', label: 'Approval link address (optional)', placeholder: "Blank = this PC's network address, e.g. http://192.168.1.20:5001", className: 'tw:md:col-span-3',
+    name: 'linkBase', label: 'Approval link address (optional)', placeholder: "Blank = this PC's network address, e.g. http://192.168.1.20:5001",
     note: 'The Approve / Reject links open this address. Blank works inside the office network; give a public address only if the director approves from outside.',
   },
 ].map((field) => ({ ...field, controlClassName: 'tw:normal-case' }));
@@ -82,7 +82,7 @@ export default function PoApprovalContacts() {
         </Button>
       )}>
       <CornerToast notice={notice} />
-      <SettingsFields fields={contactFields(modulePhone)} values={contacts} onChange={changeField} className="tw:md:grid-cols-3" />
+      <SettingsFields fields={contactFields(modulePhone)} values={contacts} onChange={changeField} />
     </SettingsCard>
   );
 }

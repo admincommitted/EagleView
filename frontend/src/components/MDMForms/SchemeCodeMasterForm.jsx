@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Activity, ShieldCheck, Tag, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Checkbox, Field, Input, Label, Section } from '@/components/ui';
+import { Badge, Button, Checkbox, Field, FieldGrid, fieldGridClass, Input, Section } from '@/components/ui';
 import { askDelete } from './switchRow';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
@@ -88,26 +88,24 @@ export default function SchemeCodeMasterForm() {
   return (
     <MasterPage master={master} list={LIST} icon={Activity} formTitle="Export Scheme Codes Master" columns={columns} actions={deleteAction}>
       <div className="tw:flex tw:flex-col tw:gap-4">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-[120px_1fr]">
-          <Field label="Scheme Code" required layout="col">
+        <FieldGrid>
+          <Field label="Scheme Code" required>
             <Input required placeholder="e.g. 19" className="tw:font-bold tw:text-primary" data-allow-text="" value={form.code} disabled={isEdit}
               onChange={(event) => setField('code')(event.target.value)} />
           </Field>
-          <Field label="Description" required layout="col">
+          <Field label="Description" required span={2}>
             <Input required placeholder="Scheme Name..." className="tw:uppercase tw:font-semibold" data-allow-text="" value={form.desc}
               onChange={(event) => setField('desc')(event.target.value.toUpperCase())} />
           </Field>
-        </div>
+        </FieldGrid>
 
-        <Section title={<span className="tw:flex tw:items-center tw:gap-1"><ShieldCheck className="tw:size-3.5" /> System Rules Engine</span>}>
-          <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
-            {RULE_FLAGS.map((flag) => (
-              <Label key={flag.key} className="tw:cursor-pointer tw:gap-2 tw:rounded-md tw:border tw:border-border tw:bg-background tw:px-3 tw:py-2 tw:font-semibold">
-                <Checkbox checked={Boolean(form[flag.key])} onCheckedChange={(checked) => setField(flag.key)(checked === true)} />
-                {flag.label}
-              </Label>
-            ))}
-          </div>
+        <Section title={<span className="tw:flex tw:items-center tw:gap-1"><ShieldCheck className="tw:size-3.5" /> System Rules Engine</span>}
+          bodyClassName={fieldGridClass()}>
+          {RULE_FLAGS.map((flag) => (
+            <Field key={flag.key} label={flag.label}>
+              <Checkbox checked={Boolean(form[flag.key])} onCheckedChange={(checked) => setField(flag.key)(checked === true)} />
+            </Field>
+          ))}
         </Section>
       </div>
     </MasterPage>

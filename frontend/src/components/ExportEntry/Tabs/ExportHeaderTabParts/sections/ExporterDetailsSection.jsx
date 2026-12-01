@@ -1,8 +1,8 @@
 import { RefreshCw, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, ComboInput, DateInput, Field, Input, Section, SelectBox } from '@/components/ui';
+import { Button, ComboInput, DateInput, Field, fieldGridClass, Input, Section, SelectBox } from '@/components/ui';
 import { CustomsPortSelect, PartySelect, TextField, WarningText } from '../helpers';
-import { includesText, PARTY_COLUMNS } from '../headerLists';
+import { includesText } from '../headerLists';
 
 const YES_NO = ['Y', 'N'];
 const NO_YES = ['No', 'Yes'];
@@ -110,7 +110,7 @@ export default function ExporterDetailsSection({ ctx }) {
   const branchPlaceholder = !selectedShipper ? '-- select exporter --' : shipperBranches.length ? '-- SELECT --' : '-- no branch in Party Master --';
 
   return (
-    <Section title="Exporter Details" bodyClassName={PARTY_COLUMNS}>
+    <Section title="Exporter Details" bodyClassName={fieldGridClass(3)}>
       <Field label="Location (Port)" required>
         <CustomsPortSelect ports={indianPorts} exportData={exportData} setExportData={setExportData} />
       </Field>

@@ -1,7 +1,7 @@
 import { KeyRound, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Field, Input } from '@/components/ui';
+import { Button, Field, fieldGridClass, Input, Section } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { masterActionsColumn } from './masterKit/masterColumns';
 import { masterRecordsApi } from './masterKit/masterRecordsApi';
@@ -34,19 +34,16 @@ const LIST = {
   secondaryText: (config) => config.senderEmail,
 };
 
-function ConfigFields({ title, fields, form, setField, className }) {
+function ConfigFields({ title, fields, form, setField }) {
   return (
-    <div className="tw:flex tw:flex-col tw:gap-3">
-      <h4 className="tw:m-0 tw:text-entry tw:font-bold tw:text-head">{title}</h4>
-      <div className={className}>
-        {fields.map((field) => (
-          <Field key={field.name} label={field.label} required={field.required} layout="col">
-            <Input type={field.type} required={field.required} data-allow-text="" value={form[field.name] || ''}
-              onChange={(event) => setField(field.name)(event.target.value)} />
-          </Field>
-        ))}
-      </div>
-    </div>
+    <Section title={title} bodyClassName={fieldGridClass()}>
+      {fields.map((field) => (
+        <Field key={field.name} label={field.label} required={field.required}>
+          <Input type={field.type} required={field.required} data-allow-text="" value={form[field.name] || ''}
+            onChange={(event) => setField(field.name)(event.target.value)} />
+        </Field>
+      ))}
+    </Section>
   );
 }
 
@@ -88,10 +85,8 @@ export default function IcegateCredentialsForm() {
     <MasterPage master={{ ...records, save }} list={LIST} icon={KeyRound} formTitle="ICEGATE Credentials" columns={columns}
       actions={<Button variant="destructive" size="lg" disabled={!form.id} onClick={deleteConfig}><Trash2 /> Delete</Button>}>
       <div className="tw:flex tw:flex-col tw:gap-5">
-        <ConfigFields title="ICEGATE & RESOS Details" fields={ICEGATE_FIELDS} form={form} setField={setField}
-          className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-3" />
-        <ConfigFields title="Sender Email Details" fields={EMAIL_FIELDS} form={form} setField={setField}
-          className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-2" />
+        <ConfigFields title="ICEGATE & RESOS Details" fields={ICEGATE_FIELDS} form={form} setField={setField} />
+        <ConfigFields title="Sender Email Details" fields={EMAIL_FIELDS} form={form} setField={setField} />
       </div>
     </MasterPage>
   );

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Upload } from 'lucide-react';
-import { DataTable, FileButton, Input, SelectBox } from '@/components/ui';
+import { DataTable, Field, FieldGrid, FileButton, Input, SelectBox } from '@/components/ui';
 import askConfirm from '@/components/common/askConfirm';
 import { toDisplayDate } from '@/lib/dates';
-import { FormGrid, GridCell, GridField, Panel, StatusMessage } from './layout';
+import { ActionCell, Panel, StatusMessage } from './layout';
 import DeleteButton from './DeleteButton';
 import { shipmentApi } from './shipmentApi';
 
@@ -76,16 +76,18 @@ export default function FilesPanel({ shipmentId, names }) {
 
   return (
     <Panel title={'Uploaded Documents (' + files.length + ')'}>
-      <FormGrid columns={8}>
-        <GridField label="Document Type" span={2}>
+      <FieldGrid>
+        <Field label="Document Type">
           <SelectBox clearable clearLabel="Other" placeholder="Other" value={docType} onValueChange={setDocType} options={names} />
-        </GridField>
-        <GridField label="Remarks" span={3}><Input value={remarks} onChange={(event) => setRemarks(event.target.value)} /></GridField>
-        <FileButton variant="default" multiple accept={ACCEPTED_FILES} disabled={busy} onFiles={upload}>
-          <Upload /> {busy ? 'Uploading' : 'Upload Docs'}
-        </FileButton>
-        <GridCell span={2}><StatusMessage message={message} /></GridCell>
-      </FormGrid>
+        </Field>
+        <Field label="Remarks" span={2}><Input value={remarks} onChange={(event) => setRemarks(event.target.value)} /></Field>
+        <ActionCell>
+          <FileButton variant="default" multiple accept={ACCEPTED_FILES} disabled={busy} onFiles={upload}>
+            <Upload /> {busy ? 'Uploading' : 'Upload Docs'}
+          </FileButton>
+        </ActionCell>
+      </FieldGrid>
+      <StatusMessage message={message} />
       {files.length > 0 && <DataTable columns={columns} rows={files} />}
     </Panel>
   );

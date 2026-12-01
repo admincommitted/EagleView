@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Checkbox, Field, Input, Modal, SelectBox } from '@/components/ui';
+import { Button, Checkbox, Field, FieldGrid, Input, Modal, SelectBox, fieldGridClass, gridSpan } from '@/components/ui';
 import { volWtFromDims, cbmFromDims, chargeableOf, unitKL } from '../awb/weightCalc';
 import FWBTextArea from '../../FWBTextArea';
 import { askConfirm } from '../../common/askConfirm';
+import { BUTTON_CELL } from './_ModalFrame';
 
 const RATE_CLASSES = ['SELECT', 'M - MINIMUM CHARGE', 'N - NORMAL RATE', 'Q - QUANTITY RATE', 'B - BASIC CHARGE', 'K - RATE PER KILOGRAM', 'C - SPECIFIC COMMODITY RATE', 'R - CLASS RATE REDUCTION', 'S - CLASS RATE SURCHARGE'];
 const RATE_CLASS_BY_LETTER = Object.fromEntries(RATE_CLASSES.slice(1).map((rateClass) => [rateClass.charAt(0), rateClass]));
@@ -96,6 +97,8 @@ function validate(line) {
 const errorNote = (text) => (text ? <span className="tw:text-destructive">{text}</span> : undefined);
 
 const AUTO_BOX = 'tw:bg-[#e0f2fe] tw:font-bold';
+// the KG / LB box beside a weight, inside the weight's own Field
+const UNIT_BOX = 'tw:w-16 tw:shrink-0';
 
 export default function RateLineModal({ isOpen, onClose, onSave, initialData, densityGroup }) {
   const [line, setLine] = useState(EMPTY_LINE);
@@ -216,132 +219,99 @@ export default function RateLineModal({ isOpen, onClose, onSave, initialData, de
 
   return (
     <Modal open={isOpen} onClose={onClose} title="Add / edit rate line" width={920} footer={footer}>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-6 tw:lg:grid-cols-2">
-        <div className="tw:flex tw:flex-col tw:gap-3">
-          <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-3">
-            <Field label="NO. OF PCS" required layout="col" note={errorNote(errors.noOfPcs)}>
-              <Input required aria-invalid={Boolean(errors.noOfPcs)} value={line.noOfPcs} onChange={(event) => { edit({ noOfPcs: digits(event.target.value) }); clearError('noOfPcs'); }} />
-            </Field>
-            <Field label="SLAC" layout="col"><Input value={line.slac} onChange={(event) => edit({ slac: digits(event.target.value) })} /></Field>
-            <Field label="RCP" layout="col"><Input value={line.rcp} onChange={(event) => edit({ rcp: event.target.value })} /></Field>
-          </div>
+      <FieldGrid>
+        <Field label="NO. OF PCS" required note={errorNote(errors.noOfPcs)}>
+          <Input required aria-invalid={Boolean(errors.noOfPcs)} value={line.noOfPcs} onChange={(event) => { edit({ noOfPcs: digits(event.target.value) }); clearError('noOfPcs'); }} />
+        </Field>
+        <Field label="SLAC"><Input value={line.slac} onChange={(event) => edit({ slac: digits(event.target.value) })} /></Field>
+        <Field label="RCP"><Input value={line.rcp} onChange={(event) => edit({ rcp: event.target.value })} /></Field>
 
-          <Field label="RATE CLASS CODE" required layout="col"
-            note={(
-              <>
-                {suggestion && rateClassLetter !== suggestion.code && (
-                  <span className="rl-rc-hint tw:block">
-                    Suggested: <b className="tw:text-foreground">{RATE_CLASS_BY_LETTER[suggestion.code]}</b> - {suggestion.why}.{' '}
-                    <Button variant="link" size="sm" className="tw:h-auto" onClick={() => derive({ rateClassCode: RATE_CLASS_BY_LETTER[suggestion.code] })}>Use</Button>
-                  </span>
-                )}
-                {!suggestion && line.rateClassCode === 'SELECT' && <span className="tw:block">Not chosen: N under 45 kg, Q from 45 kg</span>}
-                {isFlatCharge && <span className="rl-rc-flat tw:block tw:text-warning">With {rateClassLetter} the Rate / Charge box is the whole charge - it is not multiplied by the weight.</span>}
-              </>
-            )}>
-            <SelectBox className="tw:w-full" value={line.rateClassCode} onValueChange={(rateClassCode) => edit({ rateClassCode })} options={RATE_CLASSES} />
-          </Field>
+        <Field label="RATE CLASS CODE" required
+          note={(
+            <>
+              {suggestion && rateClassLetter !== suggestion.code && (
+                <span className="rl-rc-hint tw:block">
+                  Suggested: <b className="tw:text-foreground">{RATE_CLASS_BY_LETTER[suggestion.code]}</b> - {suggestion.why}.{' '}
+                  <Button variant="link" size="sm" className="tw:h-auto" onClick={() => derive({ rateClassCode: RATE_CLASS_BY_LETTER[suggestion.code] })}>Use</Button>
+                </span>
+              )}
+              {!suggestion && line.rateClassCode === 'SELECT' && <span className="tw:block">Not chosen: N under 45 kg, Q from 45 kg</span>}
+              {isFlatCharge && <span className="rl-rc-flat tw:block tw:text-warning">With {rateClassLetter} the Rate / Charge box is the whole charge - it is not multiplied by the weight.</span>}
+            </>
+          )}>
+          <SelectBox className="tw:w-full" value={line.rateClassCode} onValueChange={(rateClassCode) => edit({ rateClassCode })} options={RATE_CLASSES} />
+        </Field>
+        <Field label="RATE CLASS PERCENTAGE">
+          <Input value={line.rateClassPercentage} placeholder="EG: [N70]" onChange={(event) => edit({ rateClassPercentage: event.target.value })} />
+        </Field>
+        <Field label="COMMODITY ITEM NUMBER">
+          <Input value={line.commodityItemNumber} onChange={(event) => edit({ commodityItemNumber: event.target.value })} />
+        </Field>
 
-          <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2">
-            <Field label="RATE CLASS PERCENTAGE" layout="col">
-              <Input value={line.rateClassPercentage} placeholder="EG: [N70]" onChange={(event) => edit({ rateClassPercentage: event.target.value })} />
-            </Field>
-            <Field label="COMMODITY ITEM NUMBER" layout="col">
-              <Input value={line.commodityItemNumber} onChange={(event) => edit({ commodityItemNumber: event.target.value })} />
-            </Field>
-          </div>
+        <Field label="GROSS WEIGHT" required note={errorNote(errors.grossWeight)}>
+          <Input required aria-invalid={Boolean(errors.grossWeight)} value={line.grossWeight} onBlur={formatOnBlur('grossWeight')}
+            onChange={(event) => { edit({ grossWeight: decimal(event.target.value) }); clearError('grossWeight'); }} />
+          <SelectBox className={UNIT_BOX} value={line.gwUnit} onValueChange={(gwUnit) => edit({ gwUnit })} options={['KG', 'LB']} />
+        </Field>
+        <Field label="VOLUMETRIC WEIGHT">
+          <Input readOnly value={line.volumetricWeight} className={AUTO_BOX} />
+          <Input readOnly value="KG" aria-label="Volumetric weight unit" className={cn(AUTO_BOX, UNIT_BOX, 'tw:text-center tw:text-[11px]')} />
+        </Field>
+        <Field label="CHARGEABLE WEIGHT" required note={errorNote(errors.chargeableWeight)}>
+          <Input required aria-invalid={Boolean(errors.chargeableWeight)} value={line.chargeableWeight} onBlur={formatOnBlur('chargeableWeight')}
+            onChange={(event) => { edit({ chargeableWeight: decimal(event.target.value) }); clearError('chargeableWeight'); }} />
+          <Input readOnly value={line.cwUnit} aria-label="Chargeable weight unit" className={cn(AUTO_BOX, UNIT_BOX, 'tw:text-center tw:text-[11px]')} />
+        </Field>
 
-          <div className="tw:grid tw:grid-cols-[1fr_60px] tw:gap-2 tw:sm:grid-cols-[1.2fr_60px_1.2fr_60px]">
-            <Field label="GROSS WEIGHT" required layout="col" note={errorNote(errors.grossWeight)}>
-              <Input required aria-invalid={Boolean(errors.grossWeight)} value={line.grossWeight} onBlur={formatOnBlur('grossWeight')}
-                onChange={(event) => { edit({ grossWeight: decimal(event.target.value) }); clearError('grossWeight'); }} />
-            </Field>
-            <Field label="KG/LB" layout="col">
-              <SelectBox className="tw:w-full" value={line.gwUnit} onValueChange={(gwUnit) => edit({ gwUnit })} options={['KG', 'LB']} />
-            </Field>
-            <Field label="VOLUMETRIC WEIGHT" layout="col"><Input readOnly value={line.volumetricWeight} className={AUTO_BOX} /></Field>
-            <Field label="KG/LB" layout="col"><Input readOnly value="KG" className={cn(AUTO_BOX, 'tw:text-center tw:text-[11px]')} /></Field>
-          </div>
+        <Field label="RATE / CHARGE" required>
+          <Input value={line.rateCharge} onBlur={formatOnBlur('rateCharge')} onChange={(event) => edit({ rateCharge: decimal(event.target.value) })} className="tw:bg-[#fef9c3]" />
+        </Field>
+        <Field label="TOTAL AMOUNT">
+          <Input readOnly value={line.totalAmount} className={cn(AUTO_BOX, 'tw:text-right tw:text-[13px]')} />
+        </Field>
+        <Field label="RATE AS AGREED" note={<>Prints &quot;AS AGREED&quot; on the AWB; the charges stay for accounting.</>}>
+          <Checkbox checked={line.rateAsAgreed} onCheckedChange={(checked) => edit({ rateAsAgreed: checked === true })} />
+        </Field>
 
-          <div className="tw:grid tw:grid-cols-[1fr_60px] tw:gap-2 tw:sm:grid-cols-[1.2fr_60px_1.2fr_60px]">
-            <Field label="CHARGEABLE WEIGHT" required layout="col" note={errorNote(errors.chargeableWeight)}>
-              <Input required aria-invalid={Boolean(errors.chargeableWeight)} value={line.chargeableWeight} onBlur={formatOnBlur('chargeableWeight')}
-                onChange={(event) => { edit({ chargeableWeight: decimal(event.target.value) }); clearError('chargeableWeight'); }} />
-            </Field>
-            <Field label="KG/LB" layout="col"><Input readOnly value={line.cwUnit} className={cn(AUTO_BOX, 'tw:text-center tw:text-[11px]')} /></Field>
-            <Field label="RATE / CHARGE" required layout="col" className="tw:col-span-2">
-              <Input value={line.rateCharge} onBlur={formatOnBlur('rateCharge')} onChange={(event) => edit({ rateCharge: decimal(event.target.value) })} className="tw:bg-[#fef9c3]" />
-            </Field>
-          </div>
+        <Field label="NATURE AND QUALITY OF GOODS (GOODS DESCRIPTION)" required span={2} note={errorNote(errors.goodsDescription)}>
+          <FWBTextArea value={line.goodsDescription} maxLines={11} maxCharsPerLine={20} required aria-invalid={Boolean(errors.goodsDescription)} className="tw:min-h-[80px]"
+            onChange={(event) => { edit({ goodsDescription: event.target.value }); clearError('goodsDescription'); }} />
+        </Field>
 
-          <div className="tw:flex tw:flex-col tw:gap-2 tw:sm:flex-row tw:sm:items-end">
-            <Field label="TOTAL AMOUNT" layout="col" className="tw:sm:w-[170px]">
-              <Input readOnly value={line.totalAmount} className={cn(AUTO_BOX, 'tw:text-right tw:text-[13px]')} />
-            </Field>
-            <div className="tw:flex tw:flex-col tw:gap-1 tw:pb-0.5">
-              <label className="tw:flex tw:cursor-pointer tw:items-center tw:gap-1.5 tw:text-[10px] tw:font-bold tw:text-head">
-                <Checkbox checked={line.rateAsAgreed} onCheckedChange={(checked) => edit({ rateAsAgreed: checked === true })} />
-                RATE AS AGREED
-              </label>
-              <span className="tw:text-[10px] tw:text-muted-foreground">Prints &quot;AS AGREED&quot; on the AWB; the charges stay for accounting.</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="tw:flex tw:flex-col tw:gap-3">
-          <Field label="NATURE AND QUALITY OF GOODS (GOODS DESCRIPTION)" required layout="col" labelClassName="tw:whitespace-normal" note={errorNote(errors.goodsDescription)}>
-              <FWBTextArea value={line.goodsDescription} maxLines={11} maxCharsPerLine={20} required aria-invalid={Boolean(errors.goodsDescription)} className="tw:min-h-[80px]"
-                onChange={(event) => { edit({ goodsDescription: event.target.value }); clearError('goodsDescription'); }} />
-          </Field>
-
-          <div className="tw:flex tw:flex-col tw:gap-1">
-            {line.dimensions.map((dimension, index) => (
-              <div key={index} className="tw:flex tw:flex-wrap tw:items-end tw:gap-1 tw:sm:flex-nowrap">
-                {DIMENSION_FIELDS.map((field) => (
-                  <Field key={field.key} label={index === 0 ? field.label : undefined} layout="col" className="tw:min-w-[60px] tw:flex-1">
-                    <Input value={dimension[field.key]} onChange={(event) => editDimension(index, field.key, event.target.value.replace(field.pattern, ''))} />
-                  </Field>
-                ))}
-                <Field label={index === 0 ? 'CM/IN' : undefined} layout="col" className="tw:w-[70px]">
-                  <SelectBox className="tw:w-full" value={line.cmIn} onValueChange={(cmIn) => edit({ cmIn })} options={['CM', 'IN']} />
-                </Field>
-                <Field label={index === 0 ? 'NO. OF UNITS' : undefined} layout="col" className="tw:min-w-[60px] tw:flex-1">
-                  <Input value={dimension.noOfUnits} onChange={(event) => editDimension(index, 'noOfUnits', digits(event.target.value))} />
-                </Field>
-                <div className="tw:flex tw:gap-1">
-                  {index === line.dimensions.length - 1 && <Button variant="default" size="icon" aria-label="Add a dimension line" onClick={addDimension}><Plus /></Button>}
-                  {line.dimensions.length > 1 && <Button variant="destructive" size="icon" aria-label="Remove this dimension line" onClick={() => removeDimension(index)}><Minus /></Button>}
-                </div>
-              </div>
+        {line.dimensions.map((dimension, index) => (
+          <div key={index} className={cn(gridSpan(5), fieldGridClass())}>
+            {DIMENSION_FIELDS.map((field) => (
+              <Field key={field.key} label={field.label}>
+                <Input value={dimension[field.key]} onChange={(event) => editDimension(index, field.key, event.target.value.replace(field.pattern, ''))} />
+              </Field>
             ))}
-          </div>
-
-          <div className="tw:grid tw:grid-cols-[2fr_1fr] tw:gap-2 tw:sm:grid-cols-[2fr_1fr_70px_1fr]">
-            <Field label="VOLUME" layout="col"><Input readOnly value={line.volume ? `${line.volume} CBM` : ''} className={AUTO_BOX} /></Field>
-            <Field label="MC" layout="col">
-              <SelectBox className="tw:w-full" value={line.mc} onValueChange={(mc) => edit({ mc })} options={['MC', 'CC']} />
+            <Field label="CM/IN">
+              <SelectBox className="tw:w-full" value={line.cmIn} onValueChange={(cmIn) => edit({ cmIn })} options={['CM', 'IN']} />
+            </Field>
+            <Field label="NO. OF UNITS">
+              <Input value={dimension.noOfUnits} onChange={(event) => editDimension(index, 'noOfUnits', digits(event.target.value))} />
+              {index === line.dimensions.length - 1 && <Button variant="default" size="icon-sm" aria-label="Add a dimension line" onClick={addDimension}><Plus /></Button>}
+              {line.dimensions.length > 1 && <Button variant="destructive" size="icon-sm" aria-label="Remove this dimension line" onClick={() => removeDimension(index)}><Minus /></Button>}
             </Field>
           </div>
+        ))}
 
-          <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-2 tw:sm:grid-cols-2">
-            <Field label="HARMONISED COMMODITY CODE" layout="col">
-              <Input value={line.harmonisedCode} onChange={(event) => edit({ harmonisedCode: event.target.value })} />
-            </Field>
-            <div className="tw:pb-1">
-              <Button variant="link" onClick={() => setUldOpen((open) => !open)}>{uldShown ? (uldHasValue ? 'ULD details' : 'Hide ULD details') : '+ ULD details'}</Button>
-            </div>
-          </div>
-          {uldShown && (
-            <div className="tw:grid tw:grid-cols-2 tw:gap-2 tw:sm:grid-cols-4">
-              {ULD_FIELDS.map((field) => (
-                <Field key={field.key} label={field.label} layout="col">
-                  <Input value={line[field.key]} placeholder={field.placeholder} onChange={(event) => edit({ [field.key]: event.target.value })} />
-                </Field>
-              ))}
-            </div>
-          )}
+        <Field label="VOLUME"><Input readOnly value={line.volume ? `${line.volume} CBM` : ''} className={AUTO_BOX} /></Field>
+        <Field label="MC">
+          <SelectBox className="tw:w-full" value={line.mc} onValueChange={(mc) => edit({ mc })} options={['MC', 'CC']} />
+        </Field>
+        <Field label="HARMONISED COMMODITY CODE">
+          <Input value={line.harmonisedCode} onChange={(event) => edit({ harmonisedCode: event.target.value })} />
+        </Field>
+        <div className={BUTTON_CELL}>
+          <Button variant="link" onClick={() => setUldOpen((open) => !open)}>{uldShown ? (uldHasValue ? 'ULD details' : 'Hide ULD details') : '+ ULD details'}</Button>
         </div>
-      </div>
+        {uldShown && ULD_FIELDS.map((field) => (
+          <Field key={field.key} label={field.label}>
+            <Input value={line[field.key]} placeholder={field.placeholder} onChange={(event) => edit({ [field.key]: event.target.value })} />
+          </Field>
+        ))}
+      </FieldGrid>
     </Modal>
   );
 }

@@ -2,24 +2,20 @@
 import { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Checkbox, Field, Input, Modal } from '@/components/ui';
+import { Button, Checkbox, Field, Input, Modal, Section, fieldGridClass } from '@/components/ui';
 import { freightApi } from './freightApi';
 
 const MILESTONES = [['RCS', 'Received by airline'], ['DEP', 'Departed'], ['ARR', 'Arrived'], ['RCF', 'Received at destination'], ['NFD', 'Consignee notified'], ['DLV', 'Delivered'], ['FNA', 'Rejected (FNA)'], ['FMA', 'Accepted (FMA)'], ['FOH', 'Freight on hand'], ['TFD', 'Transferred']];
-const CHANNELS = [['email', 'Email (Settings → Email SMTP)'], ['whatsapp', 'WhatsApp (Settings → WhatsApp)']];
-const RECIPIENTS = [['toShipper', 'Shipper (email / mobile saved on the AWB)'], ['toConsignee', 'Consignee']];
+// [key, label, where it is set up / what it uses]
+const CHANNELS = [['email', 'Email', 'Settings → Email SMTP'], ['whatsapp', 'WhatsApp', 'Settings → WhatsApp']];
+const RECIPIENTS = [['toShipper', 'Shipper', 'email / mobile saved on the AWB'], ['toConsignee', 'Consignee']];
 
-function CheckRow({ checked, onToggle, disabled, className, children }) {
+function CheckField({ checked, onToggle, disabled, span, note, labelClassName, children }) {
   return (
-    <label className={cn('tw:flex tw:items-center tw:gap-2 tw:py-[3px] tw:text-entry', className)}>
+    <Field label={children} span={span} note={note} labelClassName={labelClassName}>
       <Checkbox checked={checked} disabled={disabled} onCheckedChange={onToggle} />
-      <span>{children}</span>
-    </label>
+    </Field>
   );
-}
-
-function GroupTitle({ children }) {
-  return <div className="tw:mt-2 tw:mb-1 tw:text-[11px] tw:font-extrabold tw:uppercase">{children}</div>;
 }
 
 const loadFailText = (error) => 'Error: ' + (error.response ? error.response.data?.error || 'could not load' : error.message);
@@ -76,23 +72,26 @@ export default function CustomerUpdatesModal({ onClose }) {
       {!settings ? <div className="tw:text-entry">{message || 'Loading...'}</div> : (
         <>
           {!canEdit && <div className="tw:rounded-sm tw:bg-[#fef3c7] tw:px-2 tw:py-1.5 tw:text-[11px] tw:text-warning">Only an admin can change these settings.</div>}
-          <CheckRow checked={settings.enabled} disabled={locked} onToggle={() => toggle('enabled')} className="tw:text-[13px] tw:font-extrabold">Send updates to customers automatically</CheckRow>
+          <div className={fieldGridClass()}>
+            <CheckField checked={settings.enabled} disabled={locked} onToggle={() => toggle('enabled')} span={2} labelClassName="tw:font-extrabold">Send updates to customers automatically</CheckField>
+          </div>
           <div className="tw:text-[11px] tw:text-muted-foreground">When a chosen milestone comes from the airline (or is entered by hand), the customer of that AWB gets a message. For a MAWB, the shippers of its houses get it. Each milestone is sent only once.</div>
-          <div className={cn(!settings.enabled && 'tw:opacity-50')}>
-            <GroupTitle>Send by</GroupTitle>
-            {CHANNELS.map(([key, label]) => <CheckRow key={key} checked={settings[key]} disabled={locked} onToggle={() => toggle(key)}>{label}</CheckRow>)}
-            <GroupTitle>To</GroupTitle>
-            {RECIPIENTS.map(([key, label]) => <CheckRow key={key} checked={settings[key]} disabled={locked} onToggle={() => toggle(key)}>{label}</CheckRow>)}
-            <Field label="Also email (CC), comma separated" layout="col" className="tw:py-[3px]">
-              <Input data-allow-text disabled={locked} value={settings.ccEmails} placeholder="ops@yourcompany.com"
-                onChange={(event) => setSettings((current) => ({ ...current, ccEmails: event.target.value }))} />
-            </Field>
-            <GroupTitle>On these milestones</GroupTitle>
-            <div className="tw:grid tw:grid-cols-1 tw:gap-x-3 tw:sm:grid-cols-2">
+          <div className={cn('tw:flex tw:flex-col tw:gap-2.5', !settings.enabled && 'tw:opacity-50')}>
+            <Section title="Send by" bodyClassName={fieldGridClass()}>
+              {CHANNELS.map(([key, label, note]) => <CheckField key={key} checked={settings[key]} disabled={locked} note={note} onToggle={() => toggle(key)}>{label}</CheckField>)}
+            </Section>
+            <Section title="To" bodyClassName={fieldGridClass()}>
+              {RECIPIENTS.map(([key, label, note]) => <CheckField key={key} checked={settings[key]} disabled={locked} note={note} onToggle={() => toggle(key)}>{label}</CheckField>)}
+              <Field label="Also email (CC), comma separated">
+                <Input data-allow-text disabled={locked} value={settings.ccEmails} placeholder="ops@yourcompany.com"
+                  onChange={(event) => setSettings((current) => ({ ...current, ccEmails: event.target.value }))} />
+              </Field>
+            </Section>
+            <Section title="On these milestones" bodyClassName={fieldGridClass()}>
               {MILESTONES.map(([code, name]) => (
-                <CheckRow key={code} checked={settings.milestones.includes(code)} disabled={locked} onToggle={() => toggleMilestone(code)}><b>{code}</b> {name}</CheckRow>
+                <CheckField key={code} checked={settings.milestones.includes(code)} disabled={locked} onToggle={() => toggleMilestone(code)}><b>{code}</b> {name}</CheckField>
               ))}
-            </div>
+            </Section>
           </div>
         </>
       )}

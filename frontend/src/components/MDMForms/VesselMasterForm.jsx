@@ -1,5 +1,5 @@
 import { Ship } from 'lucide-react';
-import { Badge, Field, Input } from '@/components/ui';
+import { Badge, Field, FieldGrid, Input } from '@/components/ui';
 import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
@@ -82,17 +82,17 @@ export default function VesselMasterForm() {
 
   return (
     <MasterPage master={master} list={LIST} icon={Ship} formTitle="Add Vessel (Sea Operations)" columns={columns}>
-      <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-[2fr_1fr_1fr_1.5fr_1fr]">
+      <FieldGrid>
         {TEXT_FIELDS.map((field) => (
-          <Field key={field.key} label={field.label} layout="col">
+          <Field key={field.key} label={field.label}>
             <Input placeholder={field.placeholder} data-allow-text="" value={form[field.key] || ''}
               onChange={(event) => setField(field.key)(event.target.value.toUpperCase())} />
           </Field>
         ))}
-        <Field label="Custom Logo" layout="col">
-          <LogoUploadButton onLogo={setField('customLogo')}>{form.customLogo ? 'Change logo' : 'Choose image'}</LogoUploadButton>
-        </Field>
-      </div>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <LogoUploadButton onLogo={setField('customLogo')}>{form.customLogo ? 'Change custom logo' : 'Choose custom logo'}</LogoUploadButton>
+        </div>
+      </FieldGrid>
     </MasterPage>
   );
 }

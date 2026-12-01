@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { FileText, PlusCircle, Save, Search, Settings, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Card, CardContent, CardFooter, CardHeader, CardTitle, DataTable, Input } from '@/components/ui';
+import { Badge, Button, Card, CardContent, CardFooter, CardHeader, CardTitle, DataTable, FieldGrid, gridSpan, Input } from '@/components/ui';
 import { askDelete } from './switchRow';
 import { masterRecordsApi, mastersFormApi } from './masterKit/masterRecordsApi';
 import { CheckField, NumberField, SelectField, TextField } from './masterKit/masterFields';
@@ -162,12 +162,12 @@ export default function HsnRitcMasterForm() {
 
   return (
     <div className="tw:flex tw:flex-col tw:gap-4 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row">
-      <Card className="tw:flex tw:max-h-[40vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[280px] tw:lg:shrink-0">
+      <Card className="tw:flex tw:max-h-[40vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[300px] tw:lg:shrink-0">
         <div className="tw:flex tw:flex-col tw:gap-2 tw:border-b tw:border-border tw:p-3">
           <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-entry tw:font-bold tw:text-head tw:uppercase">
             <Search className="tw:size-3.5" /> Search Tariff / HSN <Badge variant="info" className="tw:ml-auto">{tariffs.length}</Badge>
           </h3>
-          <Input data-allow-text="" placeholder="Search HSN code or description..." value={search} onChange={(event) => setSearch(event.target.value)} />
+          <Input leftIcon={Search} data-allow-text="" placeholder="Search HSN code or description..." value={search} onChange={(event) => setSearch(event.target.value)} />
           <Button size="block" className="tw:justify-center tw:border-dashed" onClick={createNew}><PlusCircle /> CREATE NEW TARIFF</Button>
         </div>
         <DataTable columns={TARIFF_COLUMNS} rows={tariffs.slice(0, SHOWN_TARIFFS)} selectedKey={headerReady ? selected.id : undefined}
@@ -180,12 +180,12 @@ export default function HsnRitcMasterForm() {
             <CardTitle icon={<FileText />}>TARIFF MASTER</CardTitle>
           </CardHeader>
           <CardContent className="tw:pt-3">
-            <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-[1.2fr_1fr_2fr_1fr]">
+            <FieldGrid>
               <TextField master={header} name="hsnCode" label="HSN Code" required placeholder="e.g. 01012100" />
               <SelectField master={header} name="dutyType" label="Duty Type" options={DUTY_TYPES} />
-              <TextField master={header} name="description" label="Description" placeholder="Commodity Description" />
+              <TextField master={header} name="description" label="Description" placeholder="Commodity Description" className={gridSpan(2)} />
               <CheckField master={header} name="isGstApplicable" label="Is GST Applicable" />
-            </div>
+            </FieldGrid>
           </CardContent>
           <CardFooter className="tw:flex-wrap tw:justify-between tw:bg-page">
             <span className="tw:text-[11px] tw:text-muted-foreground">* UNIFIES CTH (BCD) AND CETH (CVD) INTO A SINGLE ENTITY.</span>
@@ -201,14 +201,16 @@ export default function HsnRitcMasterForm() {
             <CardTitle icon={<Settings />} className="tw:text-muted-foreground">DUTY RATES OF THIS TARIFF</CardTitle>
           </CardHeader>
           <CardContent className="tw:gap-4 tw:pt-3">
-            <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-3 tw:rounded-md tw:border tw:border-dashed tw:border-border tw:bg-secondary tw:p-3 tw:sm:grid-cols-2 tw:lg:grid-cols-[1.5fr_1.5fr_1fr_1fr_1fr_auto]">
+            <FieldGrid className="tw:rounded-md tw:border tw:border-dashed tw:border-border tw:bg-secondary tw:p-3">
               <SelectField master={componentForm} name="dutyCategory" label="Duty Category" required options={DUTY_CATEGORIES} />
               <SelectField master={componentForm} name="calculationFlag" label="Calculation Flag" required options={CALCULATION_FLAGS} />
               <NumberField master={componentForm} name="rate" label="Rate (%)" placeholder="0.00" />
               <NumberField master={componentForm} name="amount" label="Amount (Rs)" placeholder="0.00" />
               <TextField master={componentForm} name="uqc" label="UQC" upper placeholder="E.G. KGS" />
-              <Button onClick={addComponent}>+ ADD ROW</Button>
-            </div>
+              <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+                <Button onClick={addComponent}>+ ADD ROW</Button>
+              </div>
+            </FieldGrid>
             <DataTable columns={componentColumns} rows={components} containerClassName="tw:flex-1 tw:rounded-md tw:border tw:border-border"
               emptyText={headerReady ? 'NO DUTY COMPONENTS ADDED YET.' : 'PLEASE SELECT OR CREATE A TARIFF HEADER FIRST.'} />
           </CardContent>
