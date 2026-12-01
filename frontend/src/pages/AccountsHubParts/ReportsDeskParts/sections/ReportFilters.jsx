@@ -10,12 +10,12 @@ const DETAIL_OPTIONS = [{ value: 'summary', label: 'Summary' }, { value: 'detail
 const BUCKETS = [1, 2, 3, 4, 5];
 
 // the filters a report asks for (item.filters), one line of the field grid; children = the button cell after them
-export function ReportFilters({ item, report, children }) {
+export function ReportFilters({ report, children }) {
   const { filters, params, setParam, look } = report;
   const has = (key) => filters.includes(key);
   const textInput = (key, extra) => <Input data-allow-text value={params[key]} onChange={(event) => setParam(key)(event.target.value)} {...extra} />;
   return (
-    <Box title={item.label} right={<span className="tw:text-[10.5px] tw:font-semibold tw:text-muted-foreground tw:normal-case">{item.desc}</span>} bodyClassName={fieldGridClass()}>
+    <Box bodyClassName={fieldGridClass()}>
       {has('from') && <PeriodPicker from={params.from} to={params.to} onChange={report.setPeriod} />}
       {has('asOn') && <Field label="As On"><DateInput value={params.asOn} onValueChange={setParam('asOn')} /></Field>}
       {has('partyType') && (

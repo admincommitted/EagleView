@@ -2,7 +2,7 @@ import { Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
 import { cn } from '@/lib/utils';
-import { Button, Checkbox, ComboInput, Field, fieldGridClass, gridSpan, Input, Label, NumberInput, SelectBox } from '@/components/ui';
+import { Button, Checkbox, ComboInput, Field, fieldGridClass, gridSpan, Input, NumberInput, SelectBox } from '@/components/ui';
 import { PanelBand } from '../../ExportInvoiceTabParts/sections/FormPanel';
 import SegmentedChoice from '../../ExportInvoiceTabParts/sections/SegmentedChoice';
 import { districtsOf } from '../districtCodes';
@@ -225,10 +225,9 @@ function SwitchesFields({ ctx }) {
     <div className={BODY}>
       {switchCells('SW', singleWindow)}
       {switchCells('OTHER', other)}
-      <Label className="tw:mt-2 tw:h-[26px] tw:cursor-pointer tw:gap-1.5 tw:rounded-full tw:border tw:border-border tw:bg-background tw:px-2 tw:text-[11px] tw:font-semibold">
+      <Field label="Add in template">
         <Checkbox checked={!!formData.addInTemplate} onCheckedChange={(checked) => handleFormChange('addInTemplate', checked === true)} />
-        Add in template
-      </Label>
+      </Field>
       <Field label={<span title="Add in middle: before item no">Add before item</span>}>
         <NumberInput decimals={0} placeholder="no" value={formData.addInMiddle || ''} onValueChange={(itemNo) => handleFormChange('addInMiddle', itemNo)} />
       </Field>

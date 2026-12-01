@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Button, Field, Modal, SelectBox, Textarea } from '@/components/ui';
+import { Button, Field, FieldGrid, Modal, SelectBox, Textarea } from '@/components/ui';
 import { exportEntryApi } from '../../exportEntryApi';
 
 const AMENDMENT_TYPES = [
@@ -39,12 +39,14 @@ export default function AmendModal({ job, onClose, onAmend }) {
 
   return (
     <Modal open={Boolean(job)} title={`Amend Shipping Bill - ${job?.jobNo || ''}`} width={440} onClose={onClose} footer={footer}>
-      <Field label="What changes" layout="col">
-        <SelectBox className="tw:w-full" options={AMENDMENT_TYPES} value={amendmentType} onValueChange={setAmendmentType} />
-      </Field>
-      <Field label="Reason" layout="col">
-        <Textarea rows={3} maxLength={200} placeholder="e.g. Gross weight corrected as per airline" value={reason} onChange={(event) => setReason(event.target.value)} />
-      </Field>
+      <FieldGrid>
+        <Field label="What changes">
+          <SelectBox className="tw:w-full" options={AMENDMENT_TYPES} value={amendmentType} onValueChange={setAmendmentType} />
+        </Field>
+        <Field label="Reason" span={5}>
+          <Textarea rows={3} maxLength={200} placeholder="e.g. Gross weight corrected as per airline" value={reason} onChange={(event) => setReason(event.target.value)} />
+        </Field>
+      </FieldGrid>
       <div className="tw:rounded-sm tw:border tw:border-warning/40 tw:bg-warning/10 tw:px-2 tw:py-1.5 tw:text-[11px] tw:text-warning">
         The job opens for the change; "Send to ICEGATE" then sends it as an amendment. ICEGATE's advisory says JSON filing of amendments is still being built, so check the acknowledgement - file it on the ICEGATE portal if it is not accepted.
       </div>

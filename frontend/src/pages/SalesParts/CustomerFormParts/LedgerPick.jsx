@@ -7,7 +7,8 @@ import { Muted } from '../salesWidgets';
 
 const SEARCH_DELAY_MS = 250;
 
-/** Search box for an accounts ledger; keep is this customer's id, so its own ledgers stay pickable. */
+/** Search box for an accounts ledger; keep is this customer's id, so its own ledgers stay pickable.
+ *  It renders the box itself (plus the ledger number beside it), so a Field floats its label on it. */
 export default function LedgerPick({ ledgerId, label = '', keep, all, onPick, id }) {
   const [ledgers, setLedgers] = useState([]);
   const [focused, setFocused] = useState(false);
@@ -34,7 +35,7 @@ export default function LedgerPick({ ledgerId, label = '', keep, all, onPick, id
   };
 
   return (
-    <div className="tw:flex tw:w-full tw:min-w-0 tw:flex-col tw:gap-0.5">
+    <>
       <ComboInput
         id={id}
         options={ledgers}
@@ -55,7 +56,8 @@ export default function LedgerPick({ ledgerId, label = '', keep, all, onPick, id
           </span>
         )}
       />
-      {ledgerId && !focused && <Muted className="tw:text-[10.5px]">Ledger #{ledgerId}</Muted>}
-    </div>
+      {ledgerId && !focused && <Muted className="tw:shrink-0 tw:text-[10.5px]">Ledger #{ledgerId}</Muted>}
+    </>
   );
 }
+LedgerPick.floatsLabel = true;

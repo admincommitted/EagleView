@@ -1,7 +1,6 @@
 import { Filter } from 'lucide-react';
 import { cn } from '@/lib/utils';
-
-const ICON_TONES = { primary: 'tw:bg-primary', warning: 'tw:bg-warning', success: 'tw:bg-success' };
+import { Page, PageHeader } from '@/components/ui';
 
 // Printing shows only the report sheet, not the menus, the header bar or the filters.
 const PRINT_ONLY_REPORT = `@media print {
@@ -10,24 +9,13 @@ const PRINT_ONLY_REPORT = `@media print {
   .printable-area { position: absolute; left: 0; top: 0; width: 100%; }
 }`;
 
-export function ReportPage({ icon: Icon, tone = 'primary', title, subtitle, actions, children }) {
+export function ReportPage({ icon, title, subtitle, actions, children }) {
   return (
-    <div className="tw:mx-auto tw:flex tw:w-full tw:max-w-[1600px] tw:min-w-0 tw:flex-col tw:gap-4 tw:p-2 tw:md:p-4">
+    <Page>
       <style>{PRINT_ONLY_REPORT}</style>
-      <div className="tw:flex tw:flex-col tw:gap-3 tw:rounded-md tw:border tw:border-border tw:bg-page tw:px-4 tw:py-3 tw:print:hidden tw:lg:flex-row tw:lg:items-center tw:lg:justify-between">
-        <div className="tw:flex tw:items-center tw:gap-3">
-          <div className={cn('tw:flex tw:rounded-md tw:p-2 tw:text-primary-foreground', ICON_TONES[tone])}>
-            <Icon className="tw:size-5" />
-          </div>
-          <div>
-            <h2 className="tw:m-0 tw:text-lg tw:font-bold tw:text-foreground">{title}</h2>
-            <span className="tw:text-[11px] tw:font-medium tw:text-muted-foreground">{subtitle}</span>
-          </div>
-        </div>
-        {actions && <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">{actions}</div>}
-      </div>
+      <PageHeader icon={icon} title={title} subtitle={subtitle} actions={actions} className="tw:print:hidden" />
       {children}
-    </div>
+    </Page>
   );
 }
 

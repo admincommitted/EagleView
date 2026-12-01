@@ -59,16 +59,13 @@ const FREIGHT_BASES = [
   { value: 'Flat', label: 'Flat' },
 ];
 
-const TWO = 'tw:sm:grid-cols-2';
-const THREE = 'tw:sm:grid-cols-3';
-const WIDE = 'tw:sm:col-span-2';
 const DANGER_LABEL = 'tw:text-destructive';
 
 const transporterOptions = (transporters) =>
   transporters.map((transporter) => ({ value: transporter.id, label: `${transporter.name}${transporter.gstin ? ` (${transporter.gstin})` : ''}` }));
 
 /**
- * The four tabs of the lorry receipt: each has sections { title, tone, grid, fields } for FormFields.
+ * The four tabs of the lorry receipt: each has sections { title, tone, note, fields } for FormFields.
  * `freightTotal` is a read-only box filled by the screen.
  */
 export function lorryReceiptTabs({ masters, warnings }) {
@@ -78,20 +75,20 @@ export function lorryReceiptTabs({ masters, warnings }) {
       value: 'routing', label: 'Route & Vehicle', icon: Compass,
       sections: [
         {
-          grid: TWO, fields: [
+          fields: [
             { name: 'lrNo', label: 'LR Number (Auto)', readOnly: true },
             { name: 'date', label: 'Dispatch Date', kind: 'date' },
           ],
         },
         {
-          title: 'Routing', grid: 'tw:sm:grid-cols-[2fr_2fr_1fr]', fields: [
+          title: 'Routing', fields: [
             { name: 'origin', label: 'From (Origin City/Hub)', placeholder: 'e.g. Mumbai (Bhiwandi)' },
             { name: 'destination', label: 'To (Destination City)', placeholder: 'e.g. Delhi (Okhla)' },
             { name: 'distance', label: 'Est. Distance (KM)', kind: 'number', placeholder: 'KM' },
           ],
         },
         {
-          title: 'Vehicle & Driver (Fleet Allocation)', grid: TWO, fields: [
+          title: 'Vehicle & Driver (Fleet Allocation)', fields: [
             { name: 'vehicleNo', label: 'Vehicle Number (Reg No.)', placeholder: 'MH-04-XX-1234' },
             { name: 'vehicleType', label: 'Vehicle Type', kind: 'select', options: VEHICLE_TYPES },
             { name: 'driverName', label: 'Driver Name', placeholder: 'Name...' },
@@ -105,13 +102,13 @@ export function lorryReceiptTabs({ masters, warnings }) {
       value: 'parties', label: 'Parties & Docs', icon: User,
       sections: [
         {
-          grid: TWO, fields: [
+          fields: [
             { name: 'consignor', label: 'Consignor (Sender)', kind: 'textarea', placeholder: 'Name, Address & GSTIN...' },
             { name: 'consignee', label: 'Consignee (Receiver)', kind: 'textarea', placeholder: 'Name, Address & GSTIN...' },
             { name: 'transporterId', label: 'Transporter (from the Transporter master)', kind: 'select', clearLabel: '-- own vehicle / not from the master --', options: transporterOptions(masters.transporters) },
             { name: 'jobNo', label: 'Job No. (links the trip to a job)', placeholder: 'Optional' },
-            { name: 'paymentType', label: 'Billing Party (Who will pay the freight?)', kind: 'select', options: PAYMENT_TYPES, className: WIDE },
-            { name: 'billingLedgerId', label: 'Bill it to this ledger (so the freight can be invoiced)', kind: 'select', clearLabel: '-- not linked to a ledger --', options: ledgerOptions, className: WIDE },
+            { name: 'paymentType', label: 'Billing Party (Who will pay the freight?)', kind: 'select', options: PAYMENT_TYPES },
+            { name: 'billingLedgerId', label: 'Bill it to this ledger (so the freight can be invoiced)', kind: 'select', clearLabel: '-- not linked to a ledger --', options: ledgerOptions },
           ],
         },
       ],
@@ -120,13 +117,13 @@ export function lorryReceiptTabs({ masters, warnings }) {
       value: 'cargo', label: 'Cargo Details', icon: Package,
       sections: [
         {
-          grid: TWO, fields: [
+          fields: [
             { name: 'ewayBill', label: 'E-Way Bill Number (Crucial)', placeholder: '12 Digit E-Way Bill', labelClassName: 'tw:text-primary', controlClassName: 'tw:border-primary' },
             { name: 'invoiceValue', label: 'Declared Invoice Value (₹)', kind: 'number', placeholder: 'Material Value for Transit Insurance' },
           ],
         },
         {
-          title: 'Measurement & Commodity', grid: THREE, fields: [
+          title: 'Measurement & Commodity', fields: [
             { name: 'commodity', label: 'Commodity / Cargo', placeholder: 'e.g. Auto Parts' },
             { name: 'packages', label: 'No. of Packages', kind: 'number', placeholder: 'Qty' },
             { name: 'packagingType', label: 'Packaging Type', kind: 'select', options: PACKAGING_TYPES },
@@ -140,7 +137,7 @@ export function lorryReceiptTabs({ masters, warnings }) {
       value: 'commercials', label: 'Trip Commercials', icon: IndianRupee,
       sections: [
         {
-          title: 'Freight & Charges', grid: TWO, fields: [
+          title: 'Freight & Charges', fields: [
             { name: 'freightBasis', label: 'Freight Basis', kind: 'select', options: FREIGHT_BASES },
             { name: 'freightRate', label: 'Freight Rate (₹)', kind: 'number', placeholder: 'Rate as per basis' },
             {
@@ -150,7 +147,7 @@ export function lorryReceiptTabs({ masters, warnings }) {
           ],
         },
         {
-          title: 'Driver Advance (Trip Expense)', tone: 'danger', note: 'Cash or Fastag recharge given to driver for Tolls & Diesel during this trip.', grid: TWO, fields: [
+          title: 'Driver Advance (Trip Expense)', tone: 'danger', note: 'Cash or Fastag recharge given to driver for Tolls & Diesel during this trip.', fields: [
             { name: 'advanceToDriver', label: 'Advance Amount (₹)', kind: 'number', placeholder: 'e.g. 15000', labelClassName: DANGER_LABEL },
             {
               name: 'advanceMode', label: 'Advance Mode', kind: 'select', options: ADVANCE_MODES, labelClassName: DANGER_LABEL,

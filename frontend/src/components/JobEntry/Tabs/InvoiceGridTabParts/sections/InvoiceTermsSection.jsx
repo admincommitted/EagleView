@@ -87,12 +87,16 @@ function IncludedChargesModal({ open, form, currencies, setField, onFieldChange,
             <NumberInput name={charge.rate} value={form[charge.rate] || ''} onValueChange={(value) => setField(charge.rate, value)} />
           </Fragment>
         ))}
-        <span className="tw:text-entry">Nature of Discount</span>
-        <Input name="natureOfDiscount" className="tw:col-span-3" value={form.natureOfDiscount || ''} onChange={onFieldChange} />
-        <span className="tw:text-entry">Landing %</span>
-        <NumberInput name="landingRate" placeholder="blank = default" title="Landing charges % (ICEGATE landingRate); leave blank unless a different rate is declared"
-          value={form.landingRate || ''} onValueChange={(value) => setField('landingRate', value)} />
       </div>
+      <FieldGrid>
+        <Field label="Nature of Discount">
+          <Input name="natureOfDiscount" value={form.natureOfDiscount || ''} onChange={onFieldChange} />
+        </Field>
+        <Field label="Landing %">
+          <NumberInput name="landingRate" placeholder="blank = default" title="Landing charges % (ICEGATE landingRate); leave blank unless a different rate is declared"
+            value={form.landingRate || ''} onValueChange={(value) => setField('landingRate', value)} />
+        </Field>
+      </FieldGrid>
     </Modal>
   );
 }

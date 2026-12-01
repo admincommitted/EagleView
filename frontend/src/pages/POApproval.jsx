@@ -1,8 +1,9 @@
 ﻿import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { ClipboardCheck } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Card, CardContent, Field, Textarea } from '@/components/ui';
+import { Card, CardContent, Field, Page, PageHeader, Textarea } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
 import ApprovalButtons from './PurchaseParts/ApprovalButtons';
 import DetailList from './PurchaseParts/DetailList';
@@ -65,8 +66,8 @@ export default function POApproval() {
   if (!po) return <div>Loading...</div>;
 
   return (
-    <div className="tw:mx-auto tw:flex tw:max-w-[800px] tw:flex-col tw:gap-5 tw:p-3 tw:md:p-5">
-      <h2 className="tw:m-0 tw:text-lg tw:font-bold">PO Approval: {po.poNumber}</h2>
+    <Page className="tw:mx-auto tw:w-full tw:max-w-[800px]">
+      <PageHeader icon={ClipboardCheck} title={`PO Approval: ${po.poNumber}`} />
 
       <Card className="tw:bg-page">
         <CardContent className="tw:p-4"><DetailList items={poDetails(po)} /></CardContent>
@@ -86,6 +87,6 @@ export default function POApproval() {
       )}
 
       {po.status === 'Approved' && <MaterialReceivedNote />}
-    </div>
+    </Page>
   );
 }

@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { FilePlus2 } from 'lucide-react';
-import { Button, ComboInput, DataTable, Input, Modal, SelectBox } from '@/components/ui';
+import { Button, ComboInput, DataTable, Field, FieldGrid, Input, Modal, SelectBox } from '@/components/ui';
 import { salesHubApi } from './salesApi';
 import { crore, dmy, labelsOf, lostReasons } from './salesFormat';
-import { DealBadge, FormField, FormSection, Muted, StatusBadge } from './salesWidgets';
-import { FORM_GRID, QUOTE_STATUS } from './salesStyles';
+import { DealBadge, FormSection, Muted, StatusBadge } from './salesWidgets';
+import { QUOTE_STATUS } from './salesStyles';
 
 const SEARCH_DELAY_MS = 250;
 const DEFAULT_MARGIN_WARN_PCT = 10;
 
-/** Customer / prospect search box; shows the picked name with a Change button. */
-export function CustomerPick({ customerId, label, onPick, disabled }) {
+/** Customer / prospect search box; shows the picked name (read-only box) with a Change button. It renders the box
+ *  itself, so a Field floats its label on it. */
+export function CustomerPick({ customerId, label, onPick, disabled, id }) {
   const [changing, setChanging] = useState(false);
   const [text, setText] = useState('');
   const [found, setFound] = useState([]);
@@ -30,14 +31,15 @@ export function CustomerPick({ customerId, label, onPick, disabled }) {
 
   if (customerId && !changing) {
     return (
-      <div className="tw:flex tw:items-center tw:gap-2">
-        <b className="tw:text-[13px]">{label}</b>
+      <>
+        <Input id={id} readOnly className="tw:font-bold" value={label || ''} />
         {!disabled && <Button variant="ghost" onClick={() => { setChanging(true); setText(''); }}>Change</Button>}
-      </div>
+      </>
     );
   }
   return (
     <ComboInput
+      id={id}
       autoFocus={Boolean(customerId)}
       aria-label="Find customer"
       placeholder="Type 2+ letters of the customer / prospect name, GSTIN, city"
@@ -57,19 +59,20 @@ export function CustomerPick({ customerId, label, onPick, disabled }) {
     />
   );
 }
+CustomerPick.floatsLabel = true;
 
 const PROSPECT_FIELDS = [['name', 'Prospect name', true], ['city', 'City'], ['contact', 'Contact person'], ['email', 'E-mail'], ['mobile', 'Mobile']];
 
 export function ProspectBox({ prospect, onChange, onAdd, onCancel }) {
   return (
     <div className="tw:mt-2 tw:rounded-md tw:border tw:border-dashed tw:border-border tw:bg-page tw:p-2">
-      <div className={FORM_GRID.normal}>
+      <FieldGrid>
         {PROSPECT_FIELDS.map(([field, label, required]) => (
-          <FormField key={field} label={label} required={required}>
+          <Field key={field} label={label} required={required}>
             <Input value={prospect[field] || ''} onChange={(event) => onChange({ ...prospect, [field]: event.target.value })} />
-          </FormField>
+          </Field>
         ))}
-      </div>
+      </FieldGrid>
       <div className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
         <Button variant="default" onClick={onAdd}>Add prospect</Button>
         <Button onClick={onCancel}>Cancel</Button>
@@ -137,15 +140,15 @@ export function CloseEnquiryModal({ enquiryNo, closing, meta, onChange, onCancel
   );
   return (
     <Modal open title={`Close enquiry ${enquiryNo}`} onClose={onCancel} width={460} footer={footer}>
-      <div className={FORM_GRID.wide}>
-        <FormField label="Closed as"><SelectBox value={closing.status} onValueChange={(status) => onChange({ ...closing, status })} options={CLOSE_AS} /></FormField>
-        <FormField label="Reason" required>
+      <FieldGrid>
+        <Field label="Closed as"><SelectBox value={closing.status} onValueChange={(status) => onChange({ ...closing, status })} options={CLOSE_AS} /></Field>
+        <Field label="Reason" required>
           <SelectBox clearable clearLabel="- pick -" placeholder="- pick -" value={closing.reason} onValueChange={(reason) => onChange({ ...closing, reason })} options={lostReasons(meta)} />
-        </FormField>
+        </Field>
         {closing.status === 'LOST' && (
-          <FormField label="Lost to (competitor)"><Input value={closing.lostTo || ''} onChange={(event) => onChange({ ...closing, lostTo: event.target.value })} /></FormField>
+          <Field label="Lost to (competitor)"><Input value={closing.lostTo || ''} onChange={(event) => onChange({ ...closing, lostTo: event.target.value })} /></Field>
         )}
-      </div>
+      </FieldGrid>
       <Muted className="tw:mt-1.5">Open quotations of this enquiry are marked lost too.</Muted>
     </Modal>
   );

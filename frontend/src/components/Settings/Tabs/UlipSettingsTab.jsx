@@ -1,10 +1,11 @@
 ﻿import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Activity, Key, Save } from 'lucide-react';
+import { Activity, Key } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
 import { replyOf, settingsApi } from '../settingsApi';
+import { useSettingsSave } from '../settingsSave';
 import { StatusBanner } from './SettingsParts/Notices';
-import { SettingsCard } from './SettingsParts/SettingsCard';
+import { SettingsCard, SettingsHeading } from './SettingsParts/SettingsCard';
 import { SettingsFields } from './SettingsParts/SettingsFields';
 import { UlipApiManager } from './SettingsParts/UlipApiManager';
 
@@ -38,16 +39,18 @@ export default function UlipSettingsTab() {
 
   const changeField = (name, value) => setSettings((current) => ({ ...current, [name]: value }));
 
+  useSettingsSave(() => save(), { busy: loading });
   const save = async () => {
     if (settings.ULIP_BASE_URL && !BASE_URL_PATTERN.test(settings.ULIP_BASE_URL)) {
       toast.error('Base URL must start with https://');
       return;
     }
     setLoading(true);
+    let saved = false;
     try {
       const { status, body } = await replyOf(settingsApi.saveSettings(settings));
       if (status < 300) {
-        toast.success('ULIP login saved');
+        saved = true;
         loadSettings();
       } else {
         toast.error(body.error || 'Failed to save settings');
@@ -56,6 +59,7 @@ export default function UlipSettingsTab() {
       toast.error('Network error saving settings');
     }
     setLoading(false);
+    return saved;
   };
 
   const testConnection = async () => {
@@ -85,17 +89,14 @@ export default function UlipSettingsTab() {
   };
 
   return (
-    <Card className="tw:gap-4.5 tw:p-4 tw:md:p-6">
-      <div className="tw:rounded-lg tw:border tw:border-primary/30 tw:bg-linear-to-r tw:from-primary/5 tw:to-primary/15 tw:px-4 tw:py-3.5">
-        <h2 className="tw:m-0 tw:mb-1.5 tw:flex tw:items-center tw:gap-2 tw:text-[17px] tw:font-semibold tw:text-head"><Activity className="tw:size-5.5" /> ULIP API Integration</h2>
-        <p className="tw:m-0 tw:text-entry tw:text-primary">ULIP login, then each ULIP API (DGFT, VAHAN, SARATHI, FASTag, ICEGATE, LDB ...) added one by one below.</p>
-      </div>
+    <Card className="tw:gap-3 tw:p-4">
+      <SettingsHeading icon={Activity} title="ULIP API Integration"
+        description="ULIP login, then each ULIP API (DGFT, VAHAN, SARATHI, FASTag, ICEGATE, LDB ...) added one by one below." />
 
       <SettingsCard title="ULIP login"
         footer={(
-          <div className="tw:flex tw:w-full tw:flex-wrap tw:justify-end tw:gap-2.5">
-            <Button size="lg" onClick={testConnection} disabled={testing}>{testing ? 'Testing...' : 'Test Connection'}</Button>
-            <Button variant="default" size="lg" onClick={save} disabled={loading}><Save /> {loading ? 'Saving...' : 'Save Login'}</Button>
+          <div className="tw:flex tw:w-full tw:flex-wrap tw:justify-end tw:gap-2">
+            <Button onClick={testConnection} disabled={testing}>{testing ? 'Testing...' : 'Test Connection'}</Button>
           </div>
         )}>
         <SettingsFields fields={LOGIN_FIELDS} values={settings} onChange={changeField} />

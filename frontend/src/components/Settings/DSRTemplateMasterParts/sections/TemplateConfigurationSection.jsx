@@ -67,7 +67,7 @@ export default function TemplateConfigurationSection({ template, onUpdate, onDel
   }
 
   return (
-    <Card className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-4 tw:p-4 tw:md:p-6 tw:lg:overflow-y-auto">
+    <Card className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-4 tw:p-4 tw:lg:overflow-y-auto">
       <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
         <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[15px] tw:font-bold tw:tracking-[0.5px] tw:text-head tw:uppercase">
           <span className="tw:h-[18px] tw:w-2 tw:rounded tw:bg-primary" />

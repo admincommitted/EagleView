@@ -49,10 +49,10 @@ export default function ExportContainerTab() {
       key: 'actions',
       header: 'Act',
       align: 'center',
-      width: '40px',
+      width: '80px',
       cell: (container) => (
-        <Button variant="ghost" size="icon-sm" className="tw:text-destructive" title="Remove container" onClick={() => removeContainer(container.id)}>
-          <Trash2 />
+        <Button variant="link" size="sm" className="tw:text-destructive" title="Remove container" onClick={() => removeContainer(container.id)}>
+          <Trash2 /> Remove
         </Button>
       ),
     },

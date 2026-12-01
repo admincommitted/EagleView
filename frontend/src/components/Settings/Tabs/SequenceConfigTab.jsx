@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { AlertTriangle, Info, Plane, RotateCcw, Save, Settings2, Ship, Truck } from 'lucide-react';
+import { AlertTriangle, Info, Plane, RotateCcw, Settings2, Ship, Truck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge, Button, DataTable, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import askConfirm from '@/components/common/askConfirm';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import { settingsApi } from '../settingsApi';
+import { useSettingsSave } from '../settingsSave';
 import { StatusBanner } from './SettingsParts/Notices';
 import { SettingsHeading } from './SettingsParts/SettingsCard';
 
@@ -107,9 +108,10 @@ export default function SequenceConfigTab() {
     setSelectedBranch(branchCode);
   };
 
+  useSettingsSave(() => save(), { busy: saving, disabled: loading || !selectedBranch });
   const save = async () => {
-    if (!selectedBranch) { toast.error('Select a branch first'); return; }
-    if (errorCount) { toast.error('Fix the rows marked in red first'); return; }
+    if (!selectedBranch) { toast.error('Select a branch first'); return false; }
+    if (errorCount) { toast.error('Fix the rows marked in red first'); return false; }
     setSaving(true);
     setServerError('');
     try {
@@ -117,8 +119,8 @@ export default function SequenceConfigTab() {
         branchCode: selectedBranch, jobMode: mode.id, prefix: String(edit[mode.id].prefix).trim(), startNumber: parseInt(edit[mode.id].startNumber, 10),
       }));
       await settingsApi.saveJobSequences(sequences, activeYear && activeYear.id);
-      toast.success(`Sequences saved for ${selectedBranch}`);
       await load();
+      return true;
     } catch (error) {
       const message = serverMessage(error);
       setServerError(message);
@@ -184,7 +186,7 @@ export default function SequenceConfigTab() {
   else if (MODES.some((mode) => !(saved[mode.id] || {}).configured)) saveState = 'DEFAULT rows are not saved yet';
 
   return (
-    <div className="tw:flex tw:min-h-[500px] tw:flex-col tw:gap-4 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-4 tw:md:p-6">
+    <div className="tw:flex tw:flex-col tw:gap-3 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-4">
       <SettingsHeading icon={Settings2} title="Branch-Wise Sequence Config"
         description="Job number = prefix + next number. The next number moves on by one with every new job." />
 
@@ -209,10 +211,7 @@ export default function SequenceConfigTab() {
 
       <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-3">
         <span className="tw:text-entry tw:text-muted-foreground">{saveState}</span>
-        <Button size="lg" onClick={load} disabled={loading || saving}><RotateCcw /> RESET</Button>
-        <Button variant="default" size="lg" onClick={save} disabled={saving || loading || !selectedBranch} className={cn(errorCount && 'tw:opacity-70')}>
-          <Save /> {saving ? 'SAVING...' : 'SAVE SEQUENCE CONFIG'}
-        </Button>
+        <Button onClick={load} disabled={loading || saving}><RotateCcw /> Reset</Button>
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FileText, Plus, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, DateInput, Field, Input, Modal, Textarea } from '@/components/ui';
+import { Button, DateInput, Field, FieldGrid, Input, Modal, Textarea } from '@/components/ui';
 import { salesCrmApi } from './SalesParts/salesApi';
 import ChargeLinesTable from './SalesCrmParts/ChargeLinesTable';
 import ProfitabilityPanel from './SalesCrmParts/ProfitabilityPanel';
@@ -186,31 +186,27 @@ export default function AdvancedQuoteForm({ onClose, onSaved, lead, quote }) {
       )}
     >
       <div className="tw:flex tw:flex-col tw:gap-6">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-5 tw:md:grid-cols-[1fr_1fr_2fr]">
-          <Field label="Quote No. (Auto)" layout="col"><Input value={form.quoteNo} readOnly /></Field>
-          <Field label="Valid until" layout="col">
+        <FieldGrid>
+          <Field label="Quote No. (Auto)"><Input value={form.quoteNo} readOnly /></Field>
+          <Field label="Valid until">
             <DateInput value={form.validUntil} onValueChange={(date) => setField('validUntil', date)} />
           </Field>
-          <Field label="Date" layout="col">
+          <Field label="Date">
             <DateInput value={form.date} onValueChange={(date) => setField('date', date)} />
           </Field>
-          <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
-            <Field label="Client Name" layout="col"><Input {...textProps('clientName')} /></Field>
-            <div className="tw:flex tw:flex-col tw:gap-2 tw:sm:flex-row">
-              <Input {...textProps('contactPerson')} placeholder="Contact person" />
-              <Input {...textProps('email')} type="email" placeholder="email for the quotation" />
-            </div>
-          </div>
-        </div>
+          <Field label="Client Name"><Input {...textProps('clientName')} /></Field>
+          <Field label="Contact person"><Input {...textProps('contactPerson')} /></Field>
+          <Field label="Email for the quotation"><Input {...textProps('email')} type="email" /></Field>
+        </FieldGrid>
 
-        <div className="tw:grid tw:grid-cols-1 tw:gap-5 tw:rounded-md tw:border tw:border-border tw:bg-page tw:p-4 tw:md:grid-cols-3">
-          <Field label="Routing Origin" layout="col"><Input {...textProps('origin')} /></Field>
-          <Field label="Routing Destination" layout="col"><Input {...textProps('destination')} /></Field>
-          <Field label="Mode" layout="col"><Input {...textProps('mode')} placeholder="e.g. Sea FCL" /></Field>
-          <Field label="Commodity" layout="col" className="tw:md:col-span-3">
+        <FieldGrid className="tw:rounded-md tw:border tw:border-border tw:bg-page tw:p-4">
+          <Field label="Routing Origin"><Input {...textProps('origin')} /></Field>
+          <Field label="Routing Destination"><Input {...textProps('destination')} /></Field>
+          <Field label="Mode"><Input {...textProps('mode')} placeholder="e.g. Sea FCL" /></Field>
+          <Field label="Commodity">
             <Input {...textProps('commodity')} placeholder="e.g. General cargo" />
           </Field>
-        </div>
+        </FieldGrid>
 
         <div className="tw:flex tw:flex-col tw:gap-3">
           <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
@@ -222,9 +218,11 @@ export default function AdvancedQuoteForm({ onClose, onSaved, lead, quote }) {
 
         <div className="tw:grid tw:grid-cols-1 tw:gap-6 tw:md:grid-cols-2">
           <ProfitabilityPanel totals={totals} ratesNote={ratesNote} />
-          <Field label="Terms & Conditions" layout="col">
-            <Textarea rows={6} {...textProps('remarks')} />
-          </Field>
+          <FieldGrid>
+            <Field label="Terms & Conditions" span={5}>
+              <Textarea rows={6} {...textProps('remarks')} />
+            </Field>
+          </FieldGrid>
         </div>
       </div>
     </Modal>

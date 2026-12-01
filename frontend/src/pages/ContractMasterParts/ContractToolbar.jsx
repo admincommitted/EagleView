@@ -24,15 +24,15 @@ export default function ContractToolbar({ contracts, contractId, canApprove, sav
         value={contractId || NEW_CONTRACT}
         onValueChange={(value) => onOpen(value === NEW_CONTRACT ? '' : value)}
       />
-      {contractId && <Button variant="destructive" size="lg" onClick={onDelete}><Trash2 /> Delete</Button>}
+      {contractId && <Button variant="destructive" onClick={onDelete}><Trash2 /> Delete</Button>}
       {contractId && canApprove && (
         <>
-          <Button variant="success" size="lg" onClick={() => onSetStatus('Active')}><CheckCircle /> Approve</Button>
-          <Button variant="destructive" size="lg" onClick={() => onSetStatus('Rejected')}><XCircle /> Reject</Button>
+          <Button variant="success" onClick={() => onSetStatus('Active')}><CheckCircle /> Approve</Button>
+          <Button variant="destructive" onClick={() => onSetStatus('Rejected')}><XCircle /> Reject</Button>
         </>
       )}
-      <Button size="lg" disabled={saving} onClick={() => onSave('Draft')}><Save /> Save as Draft</Button>
-      <Button variant="default" size="lg" disabled={saving} onClick={() => onSave('Pending Approval')}><CheckCircle /> Submit for Approval</Button>
+      <Button disabled={saving} onClick={() => onSave('Draft')}><Save /> Save as Draft</Button>
+      <Button variant="default" disabled={saving} onClick={() => onSave('Pending Approval')}><CheckCircle /> Submit for Approval</Button>
     </div>
   );
 }

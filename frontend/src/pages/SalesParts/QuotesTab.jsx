@@ -82,7 +82,7 @@ export default function QuotesTab({ meta, deal, initialStatus }) {
   const totals = rows.reduce((sum, row) => ({ sell: sum.sell + (Number(row.totalSellInr) || 0), margin: sum.margin + (Number(row.marginInr) || 0) }), { sell: 0, margin: 0 });
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-2.5">
+    <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3">
       <DealFilters
         meta={meta}
         filters={filters}
@@ -92,10 +92,11 @@ export default function QuotesTab({ meta, deal, initialStatus }) {
         onQueryChange={(q) => setFilters({ ...filters, q })}
         onSearch={() => load()}
         onFilter={setFilter}
-      >
-        <Muted className="tw:text-entry tw:sm:ml-auto">{rows.length} quotations, value Rs {inr(totals.sell)}, margin Rs {inr(totals.margin)}</Muted>
-      </DealFilters>
-      <Muted className="tw:text-[11.5px]">A quotation is made from its enquiry (Enquiries tab).</Muted>
+      />
+      <div className="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-3 tw:gap-y-1">
+        <Muted className="tw:text-[11.5px]">A quotation is made from its enquiry (Enquiries tab).</Muted>
+        <Muted className="tw:text-entry">{rows.length} quotations, value Rs {inr(totals.sell)}, margin Rs {inr(totals.margin)}</Muted>
+      </div>
       <DataTable
         columns={quoteColumns(labelsOf(deal.quoteStatus), deal.marginWarnPct || DEFAULT_MARGIN_WARN_PCT)}
         rows={rows}

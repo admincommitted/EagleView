@@ -20,7 +20,7 @@ export function previewEcsd(formNode, awbNumber) {
     }
     if (box.tagName === 'TEXTAREA') box.textContent = source.value || '';
   });
-  preview.document.write(`<html><head><title>e-CSD ${awbNumber || ''}</title>${styles}</head><body>${copy.outerHTML}</body></html>`);
+  preview.document.write(`<html><head><title>e-CSD ${awbNumber || ''}</title>${styles}</head><body><h2 style="margin:0 0 8px;font:700 16px sans-serif;">e-CSD</h2>${copy.outerHTML}</body></html>`);
   preview.document.close();
   preview.focus();
   setTimeout(() => {

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Activity, CheckCircle, ChevronDown, ChevronUp, Copy, Download, Info, Key, Save, XCircle } from 'lucide-react';
+import { Activity, CheckCircle, ChevronDown, ChevronUp, Copy, Download, Info, Key, Save, Server, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { downloadBlob } from '@/lib/download';
-import { Button, Field, FieldGrid, Input, Textarea } from '@/components/ui';
+import { Button, Field, FieldGrid, Input, Page, PageHeader, Textarea } from '@/components/ui';
 import { replyOf, settingsApi } from './settingsApi';
 import SettingsNotice from './SettingsNotice';
 
@@ -27,7 +27,7 @@ const textFile = (text) => new Blob([text], { type: 'text/plain' });
 
 function StepCard({ title, intro, children }) {
   return (
-    <div className="tw:mb-6 tw:rounded-lg tw:bg-card tw:p-4 tw:md:p-6">
+    <div className="tw:rounded-lg tw:bg-card tw:p-4">
       <h2 className="tw:mt-0 tw:mb-1 tw:text-lg tw:font-semibold tw:text-slate-800">{title}</h2>
       <p className="tw:mt-0 tw:mb-4 tw:text-[13.5px] tw:text-slate-500">{intro}</p>
       {children}
@@ -193,21 +193,22 @@ export default function SftpSettings() {
   };
 
   return (
-    <div className="tw:mx-auto tw:min-h-screen tw:max-w-[860px] tw:bg-(--bg-app) tw:p-4 tw:md:p-8">
-      <div className="tw:mb-6 tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <h1 className="tw:m-0 tw:text-2xl tw:font-bold tw:text-foreground tw:md:text-[28px]">SFTP Settings — Descartes myVAN</h1>
-        {!status.loading && (
+    <Page className="tw:mx-auto tw:w-full tw:max-w-[860px]">
+      <PageHeader
+        icon={Server}
+        title="SFTP Settings — Descartes myVAN"
+        actions={!status.loading && (
           <div className={cn(
-            'tw:flex tw:items-center tw:gap-2 tw:self-start tw:rounded-full tw:px-4 tw:py-1.5 tw:text-sm tw:font-medium tw:md:self-auto',
+            'tw:flex tw:items-center tw:gap-2 tw:rounded-full tw:px-4 tw:py-1.5 tw:text-sm tw:font-medium',
             status.configured ? 'tw:bg-success/10 tw:text-success' : 'tw:bg-destructive/10 tw:text-destructive'
           )}>
             {status.configured ? <CheckCircle className="tw:size-4" /> : <XCircle className="tw:size-4" />}
             {status.configured ? 'Configured' : 'Not Configured'}
           </div>
         )}
-      </div>
+      />
 
-      {message.text && <SettingsNotice tone={message.type} className="tw:mb-5 tw:text-sm tw:font-normal">{message.text}</SettingsNotice>}
+      {message.text && <SettingsNotice tone={message.type} className="tw:text-sm tw:font-normal">{message.text}</SettingsNotice>}
 
       <StepCard
         title="🔑 Step 1 — Generate SSH Key Pair"
@@ -278,6 +279,6 @@ export default function SftpSettings() {
           </div>
         </form>
       </StepCard>
-    </div>
+    </Page>
   );
 }

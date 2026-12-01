@@ -12,7 +12,7 @@ import { Copy, Download, Edit2, FileUp, Plus, Save, Search, Trash2, Upload, X } 
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Checkbox, ComboInput, DataTable, DateInput, Field, FileButton, Input, Label, SelectBox } from '@/components/ui';
+import { Button, Checkbox, ComboInput, DataTable, DateInput, Field, FieldGrid, FileButton, fieldGridClass, Input, SelectBox } from '@/components/ui';
 import { downloadPdf, shortPdfName } from '../../utils/downloadPdf';
 import { localSigner, signPdf } from '../../utils/dscSigner';
 import askConfirm from '../common/askConfirm';
@@ -188,6 +188,7 @@ function DocInput({ form, name, onFieldChange, upper, digits, ...props }) {
   const change = (text) => onFieldChange(name, upper ? text.toUpperCase() : digits ? text.replace(/\D/g, '') : text);
   return <Input value={form[name] || ''} onChange={(event) => change(event.target.value)} {...props} />;
 }
+DocInput.floatsLabel = true;
 
 function PartyBox({ prefix, title, fillLabel, onFill, form, onFieldChange }) {
   const box = (suffix, props) => <DocInput form={form} name={prefix + suffix} onFieldChange={onFieldChange} upper {...props} />;
@@ -197,16 +198,16 @@ function PartyBox({ prefix, title, fillLabel, onFill, form, onFieldChange }) {
         <strong className="tw:text-entry tw:text-foreground">{title}</strong>
         <Button size="sm" variant="secondary" onClick={onFill}>{fillLabel}</Button>
       </div>
-      <Field label="Name" required labelWidth="64px">
-        {box('Name', { maxLength: 70, className: 'tw:bg-success/5' })}
-        {box('Code', { maxLength: 17, placeholder: 'Code', className: 'tw:w-[110px] tw:flex-none' })}
-      </Field>
-      <Field label="Address 1" labelWidth="64px">{box('Addr1', { maxLength: 70 })}</Field>
-      <Field label="Address 2" labelWidth="64px">{box('Addr2', { maxLength: 70 })}</Field>
-      <div className="tw:flex tw:flex-wrap tw:gap-x-3 tw:gap-y-1.5">
-        <Field label="City" labelWidth="64px" className="tw:flex-1">{box('City', { maxLength: 35 })}</Field>
-        <Field label="Pin">{box('Pin', { maxLength: 10, upper: false, className: 'tw:w-[90px]' })}</Field>
-      </div>
+      <FieldGrid>
+        <Field label="Name" required>
+          {box('Name', { maxLength: 70, className: 'tw:bg-success/5' })}
+          {box('Code', { maxLength: 17, placeholder: 'Code', className: 'tw:w-[110px] tw:flex-none' })}
+        </Field>
+        <Field label="Address 1">{box('Addr1', { maxLength: 70 })}</Field>
+        <Field label="Address 2">{box('Addr2', { maxLength: 70 })}</Field>
+        <Field label="City">{box('City', { maxLength: 35 })}</Field>
+        <Field label="Pin">{box('Pin', { maxLength: 10, upper: false })}</Field>
+      </FieldGrid>
     </div>
   );
 }
@@ -214,12 +215,12 @@ function PartyBox({ prefix, title, fillLabel, onFill, form, onFieldChange }) {
 function RowActions({ row, onEdit, onCopy, onRemove }) {
   return (
     <div className="tw:flex tw:gap-1">
-      <Button variant="ghost" size="icon-sm" title="Edit" aria-label="Edit" onClick={() => onEdit(row)}><Edit2 /></Button>
-      <Button variant="ghost" size="icon-sm" title="Copy" aria-label="Copy" className="tw:text-primary" onClick={() => onCopy(row)}><Copy /></Button>
-      <Button variant="ghost" size="icon-sm" title="Remove" aria-label="Remove" className="tw:text-destructive" onClick={() => onRemove(row)}><Trash2 /></Button>
+      <Button variant="link" size="sm" title="Edit" onClick={() => onEdit(row)}><Edit2 /> Edit</Button>
+      <Button variant="link" size="sm" title="Copy" className="tw:text-primary" onClick={() => onCopy(row)}><Copy /> Copy</Button>
+      <Button variant="link" size="sm" title="Remove" className="tw:text-destructive" onClick={() => onRemove(row)}><Trash2 /> Remove</Button>
       {row.fileUrl && (
-        <Button variant="ghost" size="icon-sm" aria-label="Download PDF" className="tw:text-success" onClick={() => downloadPdf(row)}
-          title={'Download ' + shortPdfName(row) + (row.signedOnly ? ' - upload it on e-Sanchit' : '')}><Download /></Button>
+        <Button variant="link" size="sm" className="tw:text-success" onClick={() => downloadPdf(row)}
+          title={'Download ' + shortPdfName(row) + (row.signedOnly ? ' - upload it on e-Sanchit' : '')}><Download /> PDF</Button>
       )}
     </div>
   );
@@ -595,44 +596,48 @@ export default function EsanchitDocsPanel({ rows: rawRows, setRows, jobData, ite
           {editId && <span className="tw:text-[11px] tw:font-semibold tw:text-warning">Editing a document - click Update or Cancel</span>}
         </div>
 
-        <div className={cn(BOX, 'tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1.5')}>
+        <div className={cn(BOX, fieldGridClass())}>
           <Field label="IRN">
-            <DocInput form={form} name="irn" onFieldChange={setField} maxLength={16} digits placeholder="16 digits" className="tw:w-[150px] tw:bg-warning/10" />
+            <DocInput form={form} name="irn" onFieldChange={setField} maxLength={16} digits placeholder="16 digits" className="tw:bg-warning/10" />
           </Field>
           <Field label="DRN">
-            <DocInput form={form} name="drn" onFieldChange={setField} maxLength={35} placeholder="Doc ref no" className="tw:w-[150px] tw:bg-warning/10" />
+            <DocInput form={form} name="drn" onFieldChange={setField} maxLength={35} placeholder="Doc ref no" className="tw:bg-warning/10" />
           </Field>
-          <Field label="Doc. Type Code" required className="tw:w-full tw:md:w-auto tw:md:min-w-[360px] tw:md:flex-[2]">
+          <Field label="Doc. Type Code" required>
             <Input
               value={form.docCode || ''}
               maxLength={6}
               placeholder="Code"
-              className="tw:w-[72px] tw:flex-none tw:bg-primary/5"
+              className="tw:bg-primary/5"
               onChange={(event) => pickDocCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), (current) => current.docName)}
             />
+          </Field>
+          <Field label="Document (e-Sanchit master)">
             <SelectBox
               value={form.docCode || ''}
               options={codeOptions}
               placeholder="-- from e-Sanchit master --"
               clearable
               clearLabel="-- from e-Sanchit master --"
-              className="tw:min-w-0 tw:flex-1"
+              className="tw:w-full"
               onValueChange={(code) => pickDocCode(code, () => '')}
             />
-            <Input leftIcon={Search} title="filter the master list" placeholder="filter" value={codeQuery} onChange={(event) => setCodeQuery(event.target.value)} className="tw:w-[90px]" />
           </Field>
-          <Field label="File" className="tw:w-full tw:md:w-auto tw:md:min-w-[240px] tw:md:flex-1">
+          <Field label="Filter master list">
+            <Input leftIcon={Search} title="filter the master list" placeholder="filter" value={codeQuery} onChange={(event) => setCodeQuery(event.target.value)} />
+          </Field>
+          <Field label="File">
             <DocInput form={form} name="fileName" onFieldChange={setField} maxLength={100} placeholder="File name" />
             <FileButton accept=".pdf" onFiles={attachPdf} title="Attach a PDF to sign and upload to e-Sanchit"><FileUp /> PDF</FileButton>
           </Field>
         </div>
 
-        <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:lg:grid-cols-2">
+        <div className="tw:flex tw:flex-col tw:gap-2">
           <PartyBox prefix="issuer" title="Issuing party" fillLabel="Supplier" onFill={fillSupplier} form={form} onFieldChange={setField} />
           <PartyBox prefix="bene" title="Beneficiary party" fillLabel="Importer" onFill={() => setForm((current) => ({ ...current, ...importer }))} form={form} onFieldChange={setField} />
         </div>
 
-        <div className={cn(BOX, 'tw:flex tw:flex-wrap tw:items-center tw:gap-x-2.5 tw:gap-y-1.5')}>
+        <div className={cn(BOX, fieldGridClass())}>
           <Field label="Place of issue" required>
             <ComboInput
               value={form.placeOfIssue || ''}
@@ -641,51 +646,56 @@ export default function EsanchitDocsPanel({ rows: rawRows, setRows, jobData, ite
               maxLength={35}
               placeholder="country / IND"
               title="Country of the issuing party (filed BEs: JAPAN, UNITED KINGDOM, IND)"
-              className="tw:w-[150px] tw:flex-none"
               onValueChange={(text) => setField('placeOfIssue', text)}
             />
           </Field>
           <Field label="Issue date" required>
-            <DateInput value={form.issueDate || ''} onValueChange={(day) => setField('issueDate', day)} wrapperClassName="tw:w-[140px]" />
+            <DateInput value={form.issueDate || ''} onValueChange={(day) => setField('issueDate', day)} />
           </Field>
           <Field label="Expiry date">
-            <DateInput value={form.expiryDate || ''} onValueChange={(day) => setField('expiryDate', day)} wrapperClassName="tw:w-[140px]" />
+            <DateInput value={form.expiryDate || ''} onValueChange={(day) => setField('expiryDate', day)} />
           </Field>
-          <Label className="tw:cursor-pointer tw:font-semibold" title={defaultIcegateId ? 'Default ICEGATE id ' + defaultIcegateId : ''}>
+          <Field label="ICEGATE id different?">
             <Checkbox
+              title={defaultIcegateId ? 'Default ICEGATE id ' + defaultIcegateId : ''}
               checked={!!form.isDiffId}
               onCheckedChange={(checked) => setForm((current) => ({ ...current, isDiffId: !!checked, icegateId: checked ? current.icegateId : '' }))}
             />
-            ICEGATE id different?
-          </Label>
-          {form.isDiffId && <DocInput form={form} name="icegateId" onFieldChange={setField} maxLength={25} upper placeholder="ICEGATE ID" className="tw:w-[130px]" />}
+          </Field>
+          {form.isDiffId && (
+            <Field label="ICEGATE ID">
+              <DocInput form={form} name="icegateId" onFieldChange={setField} maxLength={25} upper placeholder="ICEGATE ID" />
+            </Field>
+          )}
           <Field label="File type">
-            <SelectBox value={form.fileType || 'PDF'} options={['PDF']} onValueChange={(type) => setField('fileType', type)} className="tw:w-[70px]" />
+            <SelectBox value={form.fileType || 'PDF'} options={['PDF']} onValueChange={(type) => setField('fileType', type)} className="tw:w-full" />
           </Field>
           <Field label="Doc. for">
             <SelectBox value={form.docFor || 'HEADER'} options={docForOptions} onValueChange={(level) => setField('docFor', level)}
-              className={cn('tw:w-[150px]', DOC_FOR_BACKGROUND[form.docFor || 'HEADER'])} />
+              className={cn('tw:w-full', DOC_FOR_BACKGROUND[form.docFor || 'HEADER'])} />
           </Field>
           {showInvoice && (
             <Field label="Invoice">
               <SelectBox value={form.invSrNo || ''} options={invoiceOptions} placeholder="Select" clearable clearLabel="Select"
-                onValueChange={(serial) => setField('invSrNo', serial)} className="tw:w-[160px]" />
+                onValueChange={(serial) => setField('invSrNo', serial)} className="tw:w-full" />
             </Field>
           )}
           {!item && form.docFor === 'ITEM' && (
             <Field label="Item sr no">
-              <DocInput form={form} name="itemSrNo" onFieldChange={setField} digits className="tw:w-[60px]" />
+              <DocInput form={form} name="itemSrNo" onFieldChange={setField} digits />
             </Field>
           )}
-          <span className="tw:flex-1" />
-          <Button variant={editId ? 'default' : 'success'} onClick={addOrUpdate}>{editId ? <><Save /> Update</> : <><Plus /> Add</>}</Button>
-          {editId && <Button variant="secondary" onClick={cancelEdit}><X /> Cancel</Button>}
-          <span className="tw:h-[22px] tw:w-px tw:bg-input" />
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button variant={editId ? 'default' : 'success'} onClick={addOrUpdate}>{editId ? <><Save /> Update</> : <><Plus /> Add</>}</Button>
+            {editId && <Button variant="secondary" onClick={cancelEdit}><X /> Cancel</Button>}
+          </div>
           <Field label="Job ref. no">
             <Input placeholder="other job no" value={jobRef} onChange={(event) => setJobRef(event.target.value)}
-              onKeyDown={(event) => { if (event.key === 'Enter') addByJobRef(); }} className="tw:w-[130px]" />
+              onKeyDown={(event) => { if (event.key === 'Enter') addByJobRef(); }} />
           </Field>
-          <Button variant="default" onClick={addByJobRef} title="Copy the documents (with IRN) of another import job"><Plus /> Add by job ref. no</Button>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button variant="default" onClick={addByJobRef} title="Copy the documents (with IRN) of another import job"><Plus /> Add by job ref. no</Button>
+          </div>
         </div>
       </div>
 
@@ -706,8 +716,9 @@ export default function EsanchitDocsPanel({ rows: rawRows, setRows, jobData, ite
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
           {askPin ? (
             <>
-              <Label htmlFor="esanchit-dsc-pin" className="tw:font-semibold tw:text-primary">DSC token PIN</Label>
-              <Input id="esanchit-dsc-pin" type="password" value={pin} onChange={(event) => setPin(event.target.value)} autoFocus className="tw:w-[110px]" />
+              <Field label="DSC token PIN" htmlFor="esanchit-dsc-pin" className="tw:min-w-[220px]">
+                <Input id="esanchit-dsc-pin" type="password" value={pin} onChange={(event) => setPin(event.target.value)} autoFocus />
+              </Field>
               <Button variant="default" disabled={busy || !pin} onClick={uploadPending}><Upload /> {busy ? 'Signing...' : 'Sign with DSC'}</Button>
               <Button variant="secondary" onClick={() => setAskPin(false)}>Cancel</Button>
             </>

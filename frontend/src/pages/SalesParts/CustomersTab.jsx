@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Download, Plus, RefreshCw, Search } from 'lucide-react';
-import { Button, DataTable, Input, Modal, SelectBox } from '@/components/ui';
+import { Button, DataTable, Field, fieldGridClass, Input, Modal, SelectBox } from '@/components/ui';
 import { salesHubApi } from './salesApi';
 import { activeLookups, activePersons, crore, dmy, labelsOf, pairOptions } from './salesFormat';
-import { ActivityBadge, CheckLabel, FigureTile, Muted, Notice, StatusBadge } from './salesWidgets';
+import { ActivityBadge, CheckField, FigureTile, Muted, Notice, StatusBadge } from './salesWidgets';
 import CustomerForm from './CustomerForm';
 
 const NO_FILTERS = { q: '', status: '', kamId: '', industry: '', segment: '', service: '', activity: '', customerType: '', reviewDue: '', sort: 'billed' };
@@ -169,7 +169,7 @@ export default function CustomersTab({ meta, reloadMeta }) {
   const fy = fyLabel(info.fy);
   const filterBox = (field, allLabel, options) => (
     <SelectBox
-      className="tw:w-full tw:sm:w-auto tw:sm:min-w-[130px]"
+      className="tw:w-full"
       clearable
       clearLabel={allLabel}
       placeholder={allLabel}
@@ -184,44 +184,47 @@ export default function CustomersTab({ meta, reloadMeta }) {
   const emptyText = `No customer here. Add one with "New customer / prospect"${meta.canManage ? ', or make profiles for every billed debtor with "Load from books"' : ''}.`;
 
   return (
-    <div className="tw:flex tw:min-h-0 tw:flex-col tw:gap-2.5">
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        <form onSubmit={(event) => { event.preventDefault(); load(); }} className="tw:flex tw:w-full tw:gap-1.5 tw:sm:w-auto">
+    <div className="tw:flex tw:min-h-0 tw:min-w-0 tw:flex-col tw:gap-3">
+      <form onSubmit={(event) => { event.preventDefault(); load(); }} className={fieldGridClass()}>
+        <Field label="Search">
           <Input
             leftIcon={Search}
-            className="tw:sm:w-[260px]"
             placeholder="Name, GSTIN, city, contact, mobile"
             data-allow-text=""
             value={filters.q}
             onChange={(event) => setFilters({ ...filters, q: event.target.value })}
           />
+        </Field>
+        <Field label="Status">{filterBox('status', 'All status', statusOptions)}</Field>
+        <Field label="Sales person">{filterBox('kamId', 'All sales persons', kamOptions)}</Field>
+        <Field label="Billing">{filterBox('activity', 'Any billing', ACTIVITY_OPTIONS)}</Field>
+        <Field label="Segment">{filterBox('segment', 'All segments', pairOptions(meta.segments))}</Field>
+        <Field label="Industry">{filterBox('industry', 'All industries', activeLookups(meta, 'INDUSTRY').map((lookup) => lookup.value))}</Field>
+        <Field label="Service">{filterBox('service', 'All services', pairOptions(meta.services))}</Field>
+        <Field label="Type">{filterBox('customerType', 'All types', pairOptions(meta.customerTypes))}</Field>
+        <CheckField label="Review due" checked={filters.reviewDue === '1'} onCheckedChange={(checked) => setFilter('reviewDue', checked ? '1' : '')} />
+        <Field label="Sort">
+          <SelectBox
+            className="tw:w-full"
+            value={filters.sort}
+            onValueChange={(value) => setFilter('sort', value)}
+            options={[
+              { value: 'billed', label: `Sort: billed ${fy}` },
+              { value: 'lastBill', label: 'Sort: last bill' },
+              { value: 'potential', label: 'Sort: potential' },
+              { value: 'name', label: 'Sort: name' },
+            ]}
+          />
+        </Field>
+        <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
           <Button type="submit">Search</Button>
-        </form>
-        {filterBox('status', 'All status', statusOptions)}
-        {filterBox('kamId', 'All sales persons', kamOptions)}
-        {filterBox('activity', 'Any billing', ACTIVITY_OPTIONS)}
-        {filterBox('segment', 'All segments', pairOptions(meta.segments))}
-        {filterBox('industry', 'All industries', activeLookups(meta, 'INDUSTRY').map((lookup) => lookup.value))}
-        {filterBox('service', 'All services', pairOptions(meta.services))}
-        {filterBox('customerType', 'All types', pairOptions(meta.customerTypes))}
-        <CheckLabel checked={filters.reviewDue === '1'} onCheckedChange={(checked) => setFilter('reviewDue', checked ? '1' : '')}>Review due</CheckLabel>
-        <SelectBox
-          className="tw:w-full tw:sm:w-auto tw:sm:min-w-[130px]"
-          value={filters.sort}
-          onValueChange={(value) => setFilter('sort', value)}
-          options={[
-            { value: 'billed', label: `Sort: billed ${fy}` },
-            { value: 'lastBill', label: 'Sort: last bill' },
-            { value: 'potential', label: 'Sort: potential' },
-            { value: 'name', label: 'Sort: name' },
-          ]}
-        />
-        <div className="tw:flex tw:flex-wrap tw:gap-1.5 tw:sm:ml-auto">
-          <Button size="icon" onClick={() => load()} title="Refresh" aria-label="Refresh"><RefreshCw /></Button>
+          <Button onClick={() => load()} title="Refresh" aria-label="Refresh"><RefreshCw /> Refresh</Button>
+        </div>
+        <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
           {meta.canManage && <Button onClick={previewBooksLoad}><Download /> Load from books</Button>}
           <Button variant="default" onClick={() => setOpenId('new')}><Plus /> New customer / prospect</Button>
         </div>
-      </div>
+      </form>
 
       <Muted className="tw:text-entry">
         {loading ? 'Loading…' : `${info.total} customers${info.total > rows.length ? ` (first ${rows.length} shown)` : ''}. Billed = sales bills less credit notes incl. GST; duty / DO accounts are shown apart.`}

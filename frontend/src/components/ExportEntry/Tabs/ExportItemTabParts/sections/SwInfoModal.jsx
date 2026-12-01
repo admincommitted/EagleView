@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { asList } from '@/utils/asList';
-import { Button, ComboInput, DataTable, Input, Label, Modal, NumberInput } from '@/components/ui';
+import { Button, ComboInput, DataTable, Field, FieldGrid, Input, Modal, NumberInput } from '@/components/ui';
 import { SB_INFO_TYPES, infoCodesOf, infoQualsOf } from '../swCodes';
 
 const toOptions = (pairs) => pairs.map(([value, label]) => ({ value, label }));
@@ -49,13 +49,16 @@ export default function SwInfoModal({ ctx }) {
       )}
     >
       <DataTable columns={columns} rows={rows} rowKey={(row, index) => index} emptyText="No SW info row" containerClassName="tw:max-h-[50vh] tw:rounded-sm tw:border tw:border-border" />
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        <Label>No. Of Rows</Label>
-        <NumberInput decimals={0} maxLength={2} className="tw:w-[50px]" value={String(newRowCount)}
-          onValueChange={(count) => setNewRowCount(Math.min(MAX_NEW_ROWS, parseInt(count, 10) || 1))} />
-        <Button variant="default" onClick={addRows}>+ Add Row</Button>
-        <Button variant="destructive" onClick={removeLastRow}>x Remove Last Row</Button>
-      </div>
+      <FieldGrid>
+        <Field label="No. Of Rows">
+          <NumberInput decimals={0} maxLength={2} value={String(newRowCount)}
+            onValueChange={(count) => setNewRowCount(Math.min(MAX_NEW_ROWS, parseInt(count, 10) || 1))} />
+        </Field>
+        <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="default" onClick={addRows}>+ Add Row</Button>
+          <Button variant="destructive" onClick={removeLastRow}>x Remove Last Row</Button>
+        </div>
+      </FieldGrid>
     </Modal>
   );
 }

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle, Edit2, Plus, Save, Server, Trash2 } from 'lucide-react';
+import { CheckCircle, Edit2, Plus, Server, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge, Button, Checkbox, Field, FieldGrid, fieldGridClass, Input, SelectBox, Section, Textarea } from '@/components/ui';
 import { askConfirm } from '@/components/common/askConfirm';
 import { replyOf, settingsApi } from './settingsApi';
 import SettingsNotice from './SettingsNotice';
+import { useSettingsSave } from './settingsSave';
+import { SettingsHeading } from './Tabs/SettingsParts/SettingsCard';
 
 const NEW_PROFILE = {
   profileName: '',
@@ -160,12 +162,14 @@ export default function IcegateProfileSettings() {
     setTestingImap(false);
   };
 
+  // the heading's Save Changes saves the open profile form (nothing to save while only the list shows)
+  useSettingsSave(() => handleSave(), { disabled: !editingId });
   const handleSave = async (event) => {
-    event.preventDefault();
+    event?.preventDefault();
     const missing = REQUIRED_FIELDS.find((field) => (field.onlyNew ? isNew : true) && !form[field.name]);
     if (missing) {
       setMessage({ text: `Please fill in ${missing.label}.`, type: 'error' });
-      return;
+      return false;
     }
     setMessage(NO_MESSAGE);
     const profile = { ...form };
@@ -173,15 +177,15 @@ export default function IcegateProfileSettings() {
     try {
       const { body } = await replyOf(isNew ? settingsApi.createIcegateProfile(profile) : settingsApi.updateIcegateProfile(editingId, profile));
       if (body.success) {
-        setMessage({ text: 'Profile saved successfully!', type: 'success' });
         setEditingId(null);
         loadProfiles();
-      } else {
-        setMessage({ text: body.error || 'Failed to save', type: 'error' });
+        return true;
       }
+      setMessage({ text: body.error || 'Failed to save', type: 'error' });
     } catch {
       setMessage({ text: 'Network error', type: 'error' });
     }
+    return false;
   };
 
   const handleDelete = async (id) => {
@@ -215,24 +219,12 @@ export default function IcegateProfileSettings() {
 
   return (
     <div>
-      <div className="tw:mb-5 tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <div>
-          <h2 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-base tw:text-foreground">
-            <Server className="tw:size-[18px] tw:text-indigo-500" /> ICEGATE Profiles
-          </h2>
-          <p className="tw:mt-1 tw:mb-0 tw:text-xs tw:text-muted-foreground">
-            Manage multiple ICEGATE login credentials. You can link them to specific CHA codes.
-          </p>
-        </div>
-        {!editingId && (
-          <Button variant="default" size="lg" className="tw:self-start tw:md:self-auto" onClick={handleAddNew}>
-            <Plus /> Add New Profile
-          </Button>
-        )}
-      </div>
+      <SettingsHeading icon={Server} title="ICEGATE Profiles" className="tw:mb-3"
+        description="Manage multiple ICEGATE login credentials. You can link them to specific CHA codes."
+        actions={!editingId && <Button variant="default" onClick={handleAddNew}><Plus /> Add New Profile</Button>} />
 
       {message.text && (
-        <SettingsNotice tone={message.type} icon={message.type === 'success' ? CheckCircle : undefined} className="tw:mb-5">
+        <SettingsNotice tone={message.type} icon={message.type === 'success' ? CheckCircle : undefined} className="tw:mb-3">
           {message.text}
         </SettingsNotice>
       )}
@@ -289,8 +281,7 @@ export default function IcegateProfileSettings() {
             <TestRow label="Test IMAP Connection" busy={testingImap} onTest={handleTestImap} result={imapResult} />
 
             <div className="tw:mt-2.5 tw:flex tw:flex-wrap tw:gap-3">
-              <Button size="lg" onClick={() => setEditingId(null)}>Cancel</Button>
-              <Button type="submit" variant="default" size="lg" className="tw:px-6"><Save /> Save Profile</Button>
+              <Button onClick={() => setEditingId(null)}>Cancel</Button>
             </div>
           </form>
         </div>

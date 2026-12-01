@@ -21,7 +21,7 @@ export default function ReconciliationSummary({ summary }) {
       {SUMMARY_CARDS.map((card) => {
         const tone = TONE_CLASS[card.tone];
         return (
-          <Card key={card.key} className={cn('tw:gap-2 tw:border-l-4 tw:p-5', tone.bar)}>
+          <Card key={card.key} className={cn('tw:gap-2 tw:border-l-4 tw:p-4', tone.bar)}>
             <div className="tw:text-[13px] tw:font-bold tw:uppercase tw:text-muted-foreground">{card.label}</div>
             <div className={cn('tw:text-[28px] tw:font-black tw:leading-none', tone.text)}>
               {card.zeroWhenEmpty ? summary[card.key] || 0 : summary[card.key]}

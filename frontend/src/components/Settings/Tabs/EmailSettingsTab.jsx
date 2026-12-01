@@ -1,7 +1,8 @@
 ﻿import { useEffect, useState } from 'react';
-import { Loader2, Mail, Save, Send, Settings2, TestTube2 } from 'lucide-react';
+import { Loader2, Mail, Send, Settings2, TestTube2 } from 'lucide-react';
 import { Button, Field, FieldGrid, Input } from '@/components/ui';
 import { settingsApi } from '../settingsApi';
+import { useSettingsSave } from '../settingsSave';
 import CbicWatchCard from './CbicWatchCard';
 import PoApprovalContacts from './PoApprovalContacts';
 import { EmailTemplateEditor, EmailTypeList } from './SettingsParts/EmailTemplateEditor';
@@ -38,7 +39,6 @@ export default function EmailSettingsTab() {
   const [typeConfig, setTypeConfig] = useState(defaultTypeConfigs);
   const [activeType, setActiveType] = useState('password_reset');
   const [savingAll, setSavingAll] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [notice, showNotice] = useTimedNotice(TOAST_MS);
 
   useEffect(() => {
@@ -89,13 +89,14 @@ export default function EmailSettingsTab() {
     }
   };
 
+  useSettingsSave(() => saveAll(), { busy: savingAll });
   const saveAll = async () => {
     setSavingAll(true);
     try {
       const settings = { ...smtp };
       EMAIL_TYPES.forEach((type) => { settings[templateSettingKey(type.id)] = JSON.stringify(typeConfig[type.id]); });
       await settingsApi.saveSettings(settings);
-      showNotice('All email settings saved!');
+      return true;
     } catch (error) {
       showNotice(error.response?.data?.error || 'Failed to save', 'error');
     } finally {
@@ -103,20 +104,8 @@ export default function EmailSettingsTab() {
     }
   };
 
-  const saveTemplate = async () => {
-    setSaving(true);
-    try {
-      await settingsApi.saveSettings({ [templateSettingKey(activeType)]: JSON.stringify(currentConfig) });
-      showNotice(`${currentType?.label} template saved!`);
-    } catch (error) {
-      showNotice(error.response?.data?.error || 'Failed to save', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
-    <div className="tw:flex tw:w-full tw:flex-col tw:gap-4">
+    <div className="tw:flex tw:w-full tw:flex-col tw:gap-3">
       <CornerToast notice={notice} />
 
       <SettingsHeading icon={Mail} title="Email Notification Settings" description="Configure SMTP, templates and schedules for each notification type" />
@@ -139,18 +128,9 @@ export default function EmailSettingsTab() {
         </FieldGrid>
       </SettingsCard>
 
-      <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-4 tw:lg:grid-cols-[220px_1fr]">
+      <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-3 tw:lg:grid-cols-[220px_1fr]">
         <EmailTypeList activeType={activeType} typeConfig={typeConfig} onPick={setActiveType} />
-        <EmailTemplateEditor type={currentType} config={currentConfig} onChange={setTypeField} onSave={saveTemplate} saving={saving} />
-      </div>
-
-      <div className="tw:sticky tw:bottom-0 tw:z-10 tw:flex tw:flex-col tw:gap-3 tw:bg-linear-to-t tw:from-page tw:from-80% tw:to-transparent tw:pt-4 tw:pb-1 tw:sm:flex-row tw:sm:items-center tw:sm:justify-between">
-        <div className="tw:text-[11px] tw:text-muted-foreground">
-          💾 Click <b>Save All Settings</b> to save SMTP config + all email templates and schedules
-        </div>
-        <Button variant="default" size="lg" onClick={saveAll} disabled={savingAll}>
-          {savingAll ? <Loader2 className="tw:animate-spin" /> : <Save />}{savingAll ? 'Saving...' : 'Save All Settings'}
-        </Button>
+        <EmailTemplateEditor type={currentType} config={currentConfig} onChange={setTypeField} />
       </div>
     </div>
   );

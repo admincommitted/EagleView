@@ -4,6 +4,10 @@
 //
 // E-mail programs (Gmail, Outlook) drop <style> sheets and modern CSS, so everything here is table-based HTML with
 // inline styles and web-safe fonts. Every value put into a mail goes through escapeHtml().
+// Outlook on Windows draws mails with Word, which ignores max-width, padding on links and gradients. So the card is
+// width:760px (Word keeps that) with max-width:100% (phones and webmail shrink it to the screen), plus a fixed
+// 760 table only Outlook sees (<!--[if mso]>) in case a mail server keeps those comments; number columns have fixed
+// widths, money never breaks across lines (mailMoneyCell), and the buttons get their size from thick borders.
 
 export const MAIL_COLORS = {
   brand: '#0369a1', // the app's theme colour (--theme)
@@ -27,6 +31,7 @@ const TONES = {
 };
 
 const FONT = "'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const MAIL_WIDTH = 760;
 
 const toneOf = (tone) => TONES[tone] || TONES.brand;
 
@@ -43,6 +48,9 @@ export function escapeHtml(value) {
 /** Rs. 1,23,456.00 */
 export const mailMoney = (value) =>
   `Rs. ${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Rs. 1,234.00 for a table cell: escaped, and "Rs." stays on the same line as the figure. */
+export const mailMoneyCell = (value) => escapeHtml(mailMoney(value)).replace(/ /g, '&nbsp;');
 
 /** 30 Nov 2026 */
 export function mailDate(value) {
@@ -124,14 +132,16 @@ export function mailHighlight({ label, value, note, tone = 'brand' }) {
 }
 
 /**
- * A data table: columns = [{ label, align, nowrap }] (nowrap: money / numbers stay on one line), rows = [[cell html]] (cells are NOT escaped - escape the values you
- * put in), footer = [[cell html]] for total lines.
+ * A data table: columns = [{ label, align, nowrap, width }] (nowrap: money / numbers stay on one line; width in px for a
+ * number column - the column without one takes the rest), rows = [[cell html]] (cells are NOT escaped - escape the
+ * values you put in), footer = [[cell html]] for total lines.
  */
 export function mailTable({ columns, rows, footer = [] }) {
+  const widthOf = (cellIndex) => (columns[cellIndex]?.width ? ` width="${columns[cellIndex].width}"` : '');
   const head = columns
     .map(
-      (column) =>
-        `<th align="${column.align || 'left'}" style="padding:7px 10px;background:${MAIL_COLORS.brand};color:#ffffff;font-family:${FONT};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;">${escapeHtml(column.label)}</th>`,
+      (column, cellIndex) =>
+        `<th align="${column.align || 'left'}"${widthOf(cellIndex)} style="padding:7px 10px;background:${MAIL_COLORS.brand};color:#ffffff;font-family:${FONT};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;">${escapeHtml(column.label)}</th>`,
     )
     .join('');
   const body = rows
@@ -140,7 +150,7 @@ export function mailTable({ columns, rows, footer = [] }) {
         `<tr style="background:${rowIndex % 2 ? MAIL_COLORS.stripe : '#ffffff'};">${cells
           .map(
             (cell, cellIndex) =>
-              `<td align="${columns[cellIndex]?.align || 'left'}" valign="top" style="padding:7px 10px;border-bottom:1px solid ${MAIL_COLORS.line};font-family:${FONT};font-size:13px;color:${MAIL_COLORS.text};${columns[cellIndex]?.nowrap ? 'white-space:nowrap;' : ''}">${cell}</td>`,
+              `<td align="${columns[cellIndex]?.align || 'left'}"${widthOf(cellIndex)} valign="top" style="padding:7px 10px;border-bottom:1px solid ${MAIL_COLORS.line};font-family:${FONT};font-size:13px;color:${MAIL_COLORS.text};${columns[cellIndex]?.nowrap ? 'white-space:nowrap;' : ''}">${cell}</td>`,
           )
           .join('')}</tr>`,
     )
@@ -157,7 +167,7 @@ export function mailTable({ columns, rows, footer = [] }) {
     )
     .join('');
   return `
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid ${MAIL_COLORS.line};border-radius:8px;overflow:hidden;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border:1px solid ${MAIL_COLORS.line};">
     <thead><tr>${head}</tr></thead>
     <tbody>${body}</tbody>
     ${foot ? `<tfoot>${foot}</tfoot>` : ''}
@@ -184,8 +194,8 @@ export function mailButtons(buttons) {
       return `
         <td style="padding:4px 6px;">
           <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-            <td align="center" bgcolor="${colours.solid}" style="border-radius:8px;">
-              <a href="${escapeHtml(button.href)}" target="_blank" style="display:inline-block;padding:10px 26px;font-family:${FONT};font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;"><font color="#ffffff">${escapeHtml(button.label)}</font></a>
+            <td align="center" bgcolor="${colours.solid}" style="border-radius:6px;">
+              <a href="${escapeHtml(button.href)}" target="_blank" style="display:inline-block;background:${colours.solid};border-top:10px solid ${colours.solid};border-bottom:10px solid ${colours.solid};border-left:28px solid ${colours.solid};border-right:28px solid ${colours.solid};font-family:${FONT};font-size:14px;line-height:18px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:6px;"><font color="#ffffff">${escapeHtml(button.label)}</font></a>
             </td>
           </tr></table>
         </td>`;
@@ -199,7 +209,7 @@ export function mailSummary({ highlight, facts, columns = 3 }) {
   return `
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
     <tr>
-      <td valign="top" width="30%" style="padding-right:14px;">${mailHighlight(highlight)}</td>
+      <td valign="top" width="230" style="width:230px;padding-right:14px;">${mailHighlight(highlight)}</td>
       <td valign="top">${mailFacts(facts, columns)}</td>
     </tr>
   </table>`;
@@ -246,13 +256,15 @@ export function mailLayout({ title, subtitle, badge, preheader = '', blocks = []
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="x-apple-disable-message-reformatting">
 <title>${escapeHtml(title)}</title>
+<!--[if mso]><style>table,td{mso-table-lspace:0pt;mso-table-rspace:0pt;border-collapse:collapse;}body,table,td,div,p,a,span{font-family:'Segoe UI',Arial,sans-serif !important;}</style><![endif]-->
 </head>
 <body style="margin:0;padding:0;background:${MAIL_COLORS.page};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${MAIL_COLORS.page};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;table-layout:fixed;background:${MAIL_COLORS.page};">
   <tr><td align="center" style="padding:16px 10px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:760px;background:${MAIL_COLORS.card};border-radius:14px;overflow:hidden;border:1px solid ${MAIL_COLORS.line};">
-      <tr><td style="background:${MAIL_COLORS.brand};background-image:linear-gradient(135deg,#0369a1 0%,#0b4f7a 100%);padding:14px 24px;">
+    <!--[if mso]><table role="presentation" width="${MAIL_WIDTH}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td width="${MAIL_WIDTH}"><![endif]-->
+    <table role="presentation" width="${MAIL_WIDTH}" cellpadding="0" cellspacing="0" style="width:${MAIL_WIDTH}px;max-width:100%;background:${MAIL_COLORS.card};border-radius:14px;overflow:hidden;border:1px solid ${MAIL_COLORS.line};">
+      <tr><td bgcolor="${MAIL_COLORS.brand}" style="background:${MAIL_COLORS.brand};background-image:linear-gradient(135deg,#0369a1 0%,#0b4f7a 100%);padding:14px 24px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
           <td valign="middle">
             <div>${mailBrandHtml()}</div>
@@ -268,6 +280,7 @@ export function mailLayout({ title, subtitle, badge, preheader = '', blocks = []
         <div style="margin-top:${company ? '10px' : '0'};color:${MAIL_COLORS.faint};font-size:11px;">${escapeHtml(note)}</div>
       </td></tr>
     </table>
+    <!--[if mso]></td></tr></table><![endif]-->
   </td></tr>
 </table>
 </body>

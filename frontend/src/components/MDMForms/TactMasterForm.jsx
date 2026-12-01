@@ -7,10 +7,10 @@ import TactRecordsSection from './TactMasterFormParts/sections/TactRecordsSectio
 export default function TactMasterForm() {
   const ctx = useTactMasterForm();
   return (
-    <div className="tw:min-h-screen tw:w-full tw:bg-page tw:p-3 tw:md:p-6">
-      <Tabs value={ctx.activeTab} onValueChange={ctx.setActiveTab}>
+    <div className="tw:w-full">
+      <Tabs value={ctx.activeTab} onValueChange={ctx.setActiveTab} className="tw:gap-3">
         <TactAndIataSection ctx={ctx} />
-        <Card className="tw:p-4 tw:md:p-6">
+        <Card className="tw:p-4">
           <TactRecordsSection ctx={ctx} />
         </Card>
       </Tabs>

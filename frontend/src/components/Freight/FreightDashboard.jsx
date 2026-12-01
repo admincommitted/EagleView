@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { askConfirm } from '../common/askConfirm';
 import { freightApi } from '../FreightForwarding/freightApi';
 import { cn } from '@/lib/utils';
-import { Badge, Button, Card, DataTable, DateInput, Field, FieldGrid, Input } from '@/components/ui';
+import { Badge, Button, Card, DataTable, DateInput, Field, FieldGrid, Input, Page, PageHeader } from '@/components/ui';
 
 // Recording an IGM, VGM or manifest / AMS here is only a record of what the office did. It does NOT transmit anything
 // to SCMTR / ICEGATE, the shipping line's VGM portal or US customs - each needs that system's own channel.
@@ -124,7 +124,7 @@ function useEventRecorder(reload) {
 function KpiCard({ card, value }) {
   return (
     <Card
-      className="tw:gap-1 tw:border-l-4 tw:border-l-(--kpi-colour) tw:p-4 tw:lg:p-6"
+      className="tw:gap-1 tw:border-l-4 tw:border-l-(--kpi-colour) tw:p-4"
       style={{ '--kpi-colour': card.colour, '--kpi-strong': card.strong }}
     >
       <div className="tw:text-[13px] tw:font-bold tw:text-muted-foreground">{card.label}</div>
@@ -140,7 +140,7 @@ function EventForm({ recorder, eventType, externalNote }) {
   const { eventFor, form, saving, setField, saveEvent, closeEvent } = recorder;
   const { type } = eventFor;
   return (
-    <div className={cn('tw:mb-5 tw:rounded-lg tw:border tw:p-4', eventType.internal ? 'tw:border-primary/25 tw:bg-primary/5' : 'tw:border-warning/40 tw:bg-warning/10')}>
+    <div className={cn('tw:rounded-lg tw:border tw:p-4', eventType.internal ? 'tw:border-primary/25 tw:bg-primary/5' : 'tw:border-warning/40 tw:bg-warning/10')}>
       <div className="tw:flex tw:items-start tw:justify-between tw:gap-2">
         <div className="tw:text-sm tw:font-bold tw:text-foreground">{eventType.label} &mdash; {eventFor.row.jobNo}</div>
         <Button variant="ghost" size="icon" aria-label="Close" onClick={closeEvent}><X /></Button>
@@ -253,52 +253,52 @@ export default function FreightDashboard({ kind, title, subtitle, accent, icon, 
   const emptyText = loading ? 'Loading shipments...' : search ? 'No shipment matches that search.' : meta?.note || 'No shipment yet.';
 
   return (
-    <div className="tw:mx-auto tw:max-w-[1500px] tw:p-4 tw:md:p-6" style={{ '--board-accent': accent, '--kpi-cols': `repeat(${kpiCards.length}, minmax(0, 1fr))` }}>
-      <div className="tw:mb-6 tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <div className="tw:flex tw:items-center tw:gap-3">
-          <div className="tw:rounded-lg tw:bg-(--board-accent) tw:p-3 tw:text-white"><Icon className="tw:size-6" /></div>
-          <div className="tw:min-w-0">
-            <h2 className="tw:m-0 tw:text-2xl tw:font-bold tw:text-foreground">{title}</h2>
-            <div className="tw:mt-1 tw:text-[13px] tw:text-muted-foreground">{subtitle}</div>
-          </div>
-        </div>
-        <Button size="lg" onClick={() => navigate(newJobPath)} className="tw:self-start tw:border-(--board-accent) tw:bg-(--board-accent) tw:text-white tw:md:self-auto">
-          <Plus /> {isImport ? 'New Import Job' : 'New Export Job'}
-        </Button>
-      </div>
+    <Page style={{ '--board-accent': accent, '--kpi-cols': `repeat(${kpiCards.length}, minmax(0, 1fr))` }}>
+      <PageHeader
+        icon={Icon}
+        title={title}
+        subtitle={subtitle}
+        actions={(
+          <Button onClick={() => navigate(newJobPath)} className="tw:border-(--board-accent) tw:bg-(--board-accent) tw:text-white">
+            <Plus /> {isImport ? 'New Import Job' : 'New Export Job'}
+          </Button>
+        )}
+      />
 
-      {error && <div className="tw:mb-4 tw:rounded-lg tw:border tw:border-destructive/30 tw:bg-destructive/5 tw:px-4 tw:py-3 tw:text-[13px] tw:text-destructive">{error}</div>}
+      {error && <div className="tw:rounded-lg tw:border tw:border-destructive/30 tw:bg-destructive/5 tw:px-4 tw:py-3 tw:text-[13px] tw:text-destructive">{error}</div>}
 
-      <div className="tw:mb-6 tw:grid tw:grid-cols-1 tw:gap-5 tw:sm:grid-cols-2 tw:lg:grid-cols-(--kpi-cols)">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-(--kpi-cols)">
         {kpiCards.map((card) => <KpiCard key={card.key} card={card} value={kpis[card.key]} />)}
       </div>
 
-      <div className="tw:mb-2 tw:flex tw:flex-wrap tw:gap-3">
-        {actions.map((action) => {
-          const eventType = eventTypeOf(action.type);
-          const ActionIcon = ACTION_ICONS[action.type] || FileText;
-          return (
-            <Button
-              key={action.type}
-              size="lg"
-              onClick={() => recorder.openEvent(selectedRow, action.type)}
-              title={eventType.internal ? eventType.label : externalNoteOf(action.type)}
-              className={cn('tw:text-foreground', !eventType.internal && 'tw:border-warning/60')}
-            >
-              <ActionIcon className="tw:size-4" />
-              {action.label}
-              {!eventType.internal && <AlertTriangle className="tw:text-warning" />}
-            </Button>
-          );
-        })}
-      </div>
-      <div className="tw:mb-5 tw:text-xs tw:text-muted-foreground">
-        {selectedRow
-          ? <>Acting on <b>{selectedRow.jobNo}</b>{selectedRow.docNo ? ' (' + selectedRow.docNo + ')' : ''}. </>
-          : <>Click a shipment row below to pick it, then use these. </>}
-        <span className="tw:text-warning">
-          <AlertTriangle className="tw:inline tw:size-3 tw:align-[-2px]" /> marked actions are recorded here only - this software does not transmit them to the portal.
-        </span>
+      <div className="tw:flex tw:flex-col tw:gap-2">
+        <div className="tw:flex tw:flex-wrap tw:gap-3">
+          {actions.map((action) => {
+            const eventType = eventTypeOf(action.type);
+            const ActionIcon = ACTION_ICONS[action.type] || FileText;
+            return (
+              <Button
+                key={action.type}
+                size="lg"
+                onClick={() => recorder.openEvent(selectedRow, action.type)}
+                title={eventType.internal ? eventType.label : externalNoteOf(action.type)}
+                className={cn('tw:text-foreground', !eventType.internal && 'tw:border-warning/60')}
+              >
+                <ActionIcon className="tw:size-4" />
+                {action.label}
+                {!eventType.internal && <AlertTriangle className="tw:text-warning" />}
+              </Button>
+            );
+          })}
+        </div>
+        <div className="tw:text-xs tw:text-muted-foreground">
+          {selectedRow
+            ? <>Acting on <b>{selectedRow.jobNo}</b>{selectedRow.docNo ? ' (' + selectedRow.docNo + ')' : ''}. </>
+            : <>Click a shipment row below to pick it, then use these. </>}
+          <span className="tw:text-warning">
+            <AlertTriangle className="tw:inline tw:size-3 tw:align-[-2px]" /> marked actions are recorded here only - this software does not transmit them to the portal.
+          </span>
+        </div>
       </div>
 
       {recorder.eventFor && (
@@ -330,6 +330,6 @@ export default function FreightDashboard({ kind, title, subtitle, accent, icon, 
         />
         {meta?.note && <div className="tw:border-t tw:border-border tw:bg-page tw:px-5 tw:py-2.5 tw:text-[11px] tw:text-muted-foreground">{meta.note}</div>}
       </Card>
-    </div>
+    </Page>
   );
 }

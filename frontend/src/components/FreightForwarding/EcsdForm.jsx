@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { ShieldCheck, X } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { AirExportPage } from './AirExportParts/widgets';
 import { useEcsd } from './EcsdFormParts/useEcsd';
@@ -14,9 +14,8 @@ export default function EcsdForm() {
   const { consignment, awbId, busy } = ecsd;
 
   return (
-    <AirExportPage activeTab="create" className="tw:py-0">
-      <div ref={formRef} className="tw:flex tw:flex-col tw:gap-2 tw:px-2 tw:py-1">
-        <h2 className="tw:m-0 tw:text-base tw:font-normal tw:text-foreground">e-CSD</h2>
+    <AirExportPage activeTab="create" icon={ShieldCheck} title="e-CSD">
+      <div ref={formRef} className="tw:flex tw:flex-col tw:gap-3">
         {ecsd.savedNote && (
           <div className="tw:flex tw:items-center tw:justify-between tw:rounded tw:bg-success/10 tw:px-2 tw:py-1.5 tw:text-entry tw:text-success">
             {ecsd.savedNote}

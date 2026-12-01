@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Navigation, Search } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Input } from '@/components/ui';
+import { Button, Input, Page, PageHeader } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import lookUpAwb from './FreightOpsParts/lookUpAwb';
 import TrackingResult from './FreightOpsParts/TrackingResult';
 
-const CARD = 'tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-6';
+const CARD = 'tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-4';
 
 export default function TrackAndTrace() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -34,15 +34,14 @@ export default function TrackAndTrace() {
   };
 
   return (
-    <div className="tw:mx-auto tw:max-w-[1000px] tw:px-4 tw:py-10 tw:md:px-6">
-      <div className="tw:mb-10 tw:text-center">
-        <div className="tw:mb-4 tw:inline-flex tw:items-center tw:gap-3 tw:rounded-full tw:bg-primary/10 tw:px-6 tw:py-3 tw:text-[20px] tw:font-bold tw:text-head tw:md:text-[24px]">
-          <Navigation className="tw:size-7" /> Logistics Track & Trace Portal
-        </div>
-        <p className="tw:text-[15px] tw:text-muted-foreground">Enter your AWB, BL, or Job Reference Number to get real-time tracking.</p>
-      </div>
+    <Page>
+      <PageHeader
+        icon={Navigation}
+        title="Logistics Track & Trace Portal"
+        subtitle="Enter your AWB, BL, or Job Reference Number to get real-time tracking."
+      />
 
-      <form onSubmit={handleSearch} className="tw:mx-auto tw:mb-10 tw:flex tw:max-w-[600px] tw:flex-col tw:gap-3 tw:sm:flex-row">
+      <form onSubmit={handleSearch} className="tw:flex tw:max-w-[600px] tw:flex-col tw:gap-3 tw:sm:flex-row">
         <Input
           data-allow-text
           placeholder="Enter Tracking Number (e.g. 176-99887766)"
@@ -64,6 +63,6 @@ export default function TrackAndTrace() {
           <TrackingResult tracking={tracking} />
         </div>
       )}
-    </div>
+    </Page>
   );
 }

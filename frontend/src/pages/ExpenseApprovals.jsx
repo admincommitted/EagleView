@@ -60,16 +60,16 @@ export default function ExpenseApprovals() {
   const shownVouchers = pendingVouchers.filter((voucher) => voucherMatches(voucher, searchTerm));
 
   return (
-    <div className="tw:mx-auto tw:flex tw:max-w-[1400px] tw:flex-col tw:gap-6 tw:p-3 tw:md:p-6">
+    <div className="tw:flex tw:min-w-0 tw:max-w-[1400px] tw:flex-col tw:gap-3">
       <PageHeader icon={ShieldCheck} title="Manager Expense Approvals" subtitle="Review, Approve, or Return pending vouchers & expenses." />
 
-      <div className="tw:grid tw:grid-cols-1 tw:gap-5 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
         <StatCard label="Pending Approvals" icon={Clock} tone="primary" value={pendingVouchers.length} />
         <StatCard label="Total Value Pending" icon={FileDigit} tone="warning" value={`₹ ${totalPendingAmount.toLocaleString()}`} />
         <StatCard label="Waiting Longest" icon={AlertCircle} tone="danger" value={oldestDays <= 0 ? '-' : `${oldestDays} d`} />
       </div>
 
-      <div className={cn('tw:grid tw:grid-cols-1 tw:gap-6', selectedVoucher && 'tw:lg:grid-cols-[2fr_1fr]')}>
+      <div className={cn('tw:grid tw:grid-cols-1 tw:gap-3', selectedVoucher && 'tw:lg:grid-cols-[2fr_1fr]')}>
         <Card className="tw:overflow-hidden">
           <CardHeader className="tw:flex-wrap tw:border-b tw:border-border tw:bg-page tw:py-3">
             <CardTitle>Approval Queue</CardTitle>

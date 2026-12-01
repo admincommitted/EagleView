@@ -277,7 +277,7 @@ export default function DutyListsMasterForm() {
   const lastShown = Math.min(page * pageData.limit, pageData.total);
 
   return (
-    <div className="tw:flex tw:h-full tw:min-w-0 tw:flex-col tw:gap-2.5">
+    <div className="tw:flex tw:h-full tw:min-w-0 tw:flex-col tw:gap-3">
       <Tabs value={kind} onValueChange={pickTab}>
         <TabsList className="tw:flex-wrap">
           {LISTS.map((each) => (

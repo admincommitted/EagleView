@@ -271,10 +271,10 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
       key: 'actions', header: '', align: 'right',
       cell: (row) => (
         <span className="tw:inline-flex tw:gap-1">
-          <Button variant="ghost" size="icon-sm" title="Edit" aria-label="Edit row" onClick={() => { const { id, ...values } = row; setForm({ ...blankRow(), ...values }); setEditId(id); }}><Edit2 /></Button>
-          <Button variant="ghost" size="icon-sm" className="tw:text-destructive" title="Remove" aria-label="Remove row"
+          <Button variant="link" size="sm" title="Edit" onClick={() => { const { id, ...values } = row; setForm({ ...blankRow(), ...values }); setEditId(id); }}><Edit2 /> Edit</Button>
+          <Button variant="link" size="sm" className="tw:text-destructive" title="Remove"
             onClick={() => { setRows((previous) => previous.filter((other) => other.id !== row.id)); if (editId === row.id) clearForm(); }}>
-            <Trash2 />
+            <Trash2 /> Remove
           </Button>
         </span>
       ),

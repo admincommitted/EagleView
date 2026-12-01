@@ -110,10 +110,10 @@ export default function PurchaseApproval() {
   if (!request) return null;
 
   return (
-    <div className="tw:flex tw:min-h-screen tw:justify-center tw:bg-page tw:p-3 tw:md:p-5">
-      <Card className="tw:w-full tw:max-w-[600px] tw:self-start">
-        <CardContent className="tw:gap-4 tw:p-4 tw:md:p-6">
-          <PageHeader icon={ShoppingCart} title="Purchase Approval" subtitle={`Req #${request.id}`} className="tw:border-b-2 tw:border-border tw:pb-3" />
+    <div className="tw:mx-auto tw:flex tw:w-full tw:min-w-0 tw:max-w-[600px] tw:flex-col tw:gap-3">
+      <PageHeader icon={ShoppingCart} title="Purchase Approval" subtitle={`Req #${request.id}`} />
+      <Card>
+        <CardContent className="tw:gap-4 tw:p-4">
 
           {successMessage && <Notice tone="success" icon={CheckCircle} title={successMessage} />}
 

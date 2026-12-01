@@ -6,7 +6,7 @@ import { AlertTriangle, Copy, Paperclip, RefreshCw, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label, Textarea } from '@/components/ui';
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, Textarea } from '@/components/ui';
 import { jobEntryApi } from '../jobEntryApi';
 
 const asText = (value) => (value === null || value === undefined ? '' : String(value));
@@ -145,8 +145,7 @@ export default function QueryResolutionDrawer({ isOpen, onClose, job, module = '
             </div>
           )}
 
-          <div className="tw:flex tw:flex-col tw:gap-2">
-            <Label htmlFor="query-reply" className={SECTION_LABEL}>Your reply / note</Label>
+          <Field label="Your reply / note" htmlFor="query-reply">
             <Textarea
               id="query-reply"
               className="tw:min-h-[120px] tw:p-3"
@@ -154,7 +153,7 @@ export default function QueryResolutionDrawer({ isOpen, onClose, job, module = '
               value={replyText}
               onChange={(event) => setReplyText(event.target.value)}
             />
-          </div>
+          </Field>
 
           <div className={cn(CARD, 'tw:flex tw:items-start tw:gap-2 tw:border-dashed tw:bg-background tw:text-muted-foreground')}>
             <Paperclip className="tw:mt-px tw:size-4 tw:shrink-0" />

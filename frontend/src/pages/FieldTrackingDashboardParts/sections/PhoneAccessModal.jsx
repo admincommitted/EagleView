@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
-import { Button, Checkbox, DataTable, Input, Modal } from '@/components/ui';
+import { Button, Checkbox, DataTable, Field, FieldGrid, Input, Modal } from '@/components/ui';
 import askConfirm from '@/components/common/askConfirm';
 import { cn } from '@/lib/utils';
 import { fieldTrackingApi } from '../fieldTrackingApi';
@@ -109,39 +109,39 @@ export default function PhoneAccessModal({ onClose }) {
               A field boy opens the new field app, enters his mobile number and this code once. His phone then gets its own key and can send only his location and tasks.
             </span>
             {isAdmin ? (
-              <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-                <Input
-                  data-allow-text
-                  aria-label="Office code"
-                  value={code}
-                  onChange={(event) => setCode(cleanCode(event.target.value))}
-                  placeholder="6-20 letters / digits"
-                  className="tw:h-8 tw:w-[220px] tw:font-mono tw:text-[14px] tw:tracking-wider"
-                />
-                <Button onClick={() => setCode(randomCode())}>New random code</Button>
-                <Button variant="default" disabled={busy || code.length < MIN_CODE_LENGTH} onClick={() => save({ code }, 'Office code saved')}>Save code</Button>
-                {settings.codeSet && <span className="tw:text-muted-foreground">Changing it does not disconnect phones already registered.</span>}
-              </div>
+              <FieldGrid>
+                <Field label="Office code" note={settings.codeSet ? 'Changing it does not disconnect phones already registered.' : undefined}>
+                  <Input
+                    data-allow-text
+                    value={code}
+                    onChange={(event) => setCode(cleanCode(event.target.value))}
+                    placeholder="6-20 letters / digits"
+                    className="tw:font-mono tw:tracking-wider"
+                  />
+                </Field>
+                <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
+                  <Button onClick={() => setCode(randomCode())}>New random code</Button>
+                  <Button variant="default" disabled={busy || code.length < MIN_CODE_LENGTH} onClick={() => save({ code }, 'Office code saved')}>Save code</Button>
+                </div>
+              </FieldGrid>
             ) : (
               <div>{settings.codeSet ? 'Set (ask the admin for it).' : <b className="tw:text-destructive">Not set yet - ask the admin.</b>}</div>
             )}
           </section>
 
-          <section className={cn('tw:rounded-lg tw:border tw:px-3 tw:py-2.5', settings.legacy ? 'tw:border-warning/40 tw:bg-warning/10' : 'tw:border-success/40 tw:bg-success/10')}>
-            <label className={cn('tw:m-0 tw:flex tw:items-start tw:gap-2', isAdmin ? 'tw:cursor-pointer' : 'tw:cursor-default')}>
-              <Checkbox
-                className="tw:mt-0.5"
-                checked={Boolean(settings.legacy)}
-                disabled={!isAdmin || busy}
-                onCheckedChange={(checked) => save({ legacy: checked === true }, checked === true ? 'Old field app allowed' : 'Old field app stopped')}
-              />
-              <span>
-                <b>Allow the old field app</b> (no office code)<br />
-                <span className="tw:text-muted-foreground">
-                  Keep this on until every field boy has the new app ({oldAppCount} of {settings.agents.length} not registered yet). While on, old phones keep working but get no one's location or phone number; turn it off after the switch.
-                </span>
-              </span>
-            </label>
+          <section className={cn('tw:flex tw:flex-col tw:gap-1 tw:rounded-lg tw:border tw:px-3 tw:pt-0.5 tw:pb-2.5', settings.legacy ? 'tw:border-warning/40 tw:bg-warning/10' : 'tw:border-success/40 tw:bg-success/10')}>
+            <FieldGrid>
+              <Field label="Allow the old field app (no office code)">
+                <Checkbox
+                  checked={Boolean(settings.legacy)}
+                  disabled={!isAdmin || busy}
+                  onCheckedChange={(checked) => save({ legacy: checked === true }, checked === true ? 'Old field app allowed' : 'Old field app stopped')}
+                />
+              </Field>
+            </FieldGrid>
+            <span className="tw:text-muted-foreground">
+              Keep this on until every field boy has the new app ({oldAppCount} of {settings.agents.length} not registered yet). While on, old phones keep working but get no one's location or phone number; turn it off after the switch.
+            </span>
           </section>
 
           <section className="tw:flex tw:flex-col tw:gap-1.5">

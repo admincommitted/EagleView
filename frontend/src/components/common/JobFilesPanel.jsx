@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Paperclip, Trash2, Upload } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, FileButton, Input, SelectBox } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { Button, Field, FileButton, fieldGridClass, gridSpan, Input, SelectBox } from '@/components/ui';
 import { askConfirm } from './askConfirm';
 import { sharedWidgetsApi } from './sharedWidgetsApi';
 
@@ -37,8 +38,8 @@ function FileRow({ link, details, size, savedAt, canRemove, removeTitle, busy, o
       <span className="tw:inline-flex tw:items-center tw:gap-2 tw:whitespace-nowrap tw:text-muted-foreground">
         {fileSize(size)}{savedAt ? ` - ${savedTime(savedAt)}` : ''}
         {canRemove && (
-          <Button variant="ghost" size="icon-sm" className="tw:text-destructive" disabled={busy} title={removeTitle} onClick={onRemove}>
-            <Trash2 />
+          <Button variant="link" size="sm" className="tw:text-destructive" disabled={busy} title={removeTitle} onClick={onRemove}>
+            <Trash2 /> Remove
           </Button>
         )}
       </span>
@@ -48,28 +49,36 @@ function FileRow({ link, details, size, savedAt, canRemove, removeTitle, busy, o
 
 function UploadForm({ form, docTypes, uploading, onChange, onSend, onCancel }) {
   return (
-    <div className="tw:mb-1.5 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-md tw:border tw:border-input tw:bg-page tw:p-2">
-      <FileButton accept={UPLOAD_TYPES} onFiles={(files) => onChange({ file: files[0] || null })}>
-        <Paperclip /> Choose file
-      </FileButton>
-      <span className="tw:max-w-[260px] tw:truncate tw:text-[11px] tw:normal-case">{form.file ? form.file.name : 'No file chosen'}</span>
-      <SelectBox
-        options={docTypes.length ? docTypes : ['Other']}
-        value={form.docType}
-        onValueChange={(docType) => onChange({ docType })}
-        className="tw:w-full tw:sm:w-auto"
-      />
-      <Input
-        className="tw:flex-[1_1_160px] tw:normal-case"
-        maxLength={200}
-        placeholder="Remarks (optional)"
-        value={form.remarks}
-        onChange={(event) => onChange({ remarks: event.target.value })}
-        data-allow-text=""
-      />
-      <Button variant="default" disabled={uploading} onClick={onSend}><Paperclip /> {uploading ? 'Uploading...' : 'Upload'}</Button>
-      <Button disabled={uploading} onClick={onCancel}>Cancel</Button>
-      <span className="tw:w-full tw:text-[10.5px] tw:text-muted-foreground">
+    <div className={cn(fieldGridClass(), 'tw:mb-1.5 tw:rounded-md tw:border tw:border-input tw:bg-page tw:p-2')}>
+      <div className="tw:flex tw:min-w-0 tw:items-end tw:gap-2 tw:pt-2">
+        <FileButton accept={UPLOAD_TYPES} onFiles={(files) => onChange({ file: files[0] || null })}>
+          <Paperclip /> Choose file
+        </FileButton>
+        <span className="tw:min-w-0 tw:truncate tw:pb-1 tw:text-[11px] tw:normal-case">{form.file ? form.file.name : 'No file chosen'}</span>
+      </div>
+      <Field label="Document type">
+        <SelectBox
+          options={docTypes.length ? docTypes : ['Other']}
+          value={form.docType}
+          onValueChange={(docType) => onChange({ docType })}
+          className="tw:w-full"
+        />
+      </Field>
+      <Field label="Remarks (optional)">
+        <Input
+          className="tw:normal-case"
+          maxLength={200}
+          placeholder="Remarks (optional)"
+          value={form.remarks}
+          onChange={(event) => onChange({ remarks: event.target.value })}
+          data-allow-text=""
+        />
+      </Field>
+      <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+        <Button variant="default" disabled={uploading} onClick={onSend}><Paperclip /> {uploading ? 'Uploading...' : 'Upload'}</Button>
+        <Button disabled={uploading} onClick={onCancel}>Cancel</Button>
+      </div>
+      <span className={cn(gridSpan(5), 'tw:text-[10.5px] tw:text-muted-foreground')}>
         PDF, picture, Excel, Word, CSV, text, ZIP or mail (.eml / .msg), up to 25 MB. These are kept with the job only - they are not sent to ICEGATE.
       </span>
     </div>

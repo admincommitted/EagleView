@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Search } from 'lucide-react';
 import TrackTimelineModal from './TrackTimelineModal';
 import { exportRowsToExcel } from './awbExcel';
 import { useOpenAwb } from './AirExportParts/airExport';
@@ -32,7 +33,7 @@ export default function SearchAirWaybill() {
   };
 
   return (
-    <AirExportPage activeTab="search" className="tw:pb-10">
+    <AirExportPage activeTab="search" icon={Search} title="Search Air Waybill">
       <SearchFilters
         filters={search.filters}
         setFilter={search.setFilter}

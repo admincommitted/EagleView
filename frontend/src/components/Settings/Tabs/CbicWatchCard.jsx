@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Landmark, Loader2, RefreshCw, Save, Send } from 'lucide-react';
+import { Landmark, Loader2, RefreshCw, Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Checkbox, DataTable, Field, FieldGrid, Input, Table, TableBody, TableCell, TableRow, Textarea } from '@/components/ui';
 import { settingsApi } from '../settingsApi';
+import { useSettingsSave } from '../settingsSave';
 import { CheckboxField } from './SettingsParts/CheckboxField';
 import { CornerToast } from './SettingsParts/Notices';
 import { SettingsCard } from './SettingsParts/SettingsCard';
@@ -128,6 +129,10 @@ export default function CbicWatchCard() {
 
   const errorOf = (error, fallback) => error.response?.data?.error || fallback;
 
+  const savedOff = status ? (status.sources || []).filter((source) => !source.on).map((source) => source.id).sort().join(',') : '';
+  const changed = Boolean(status) && (sendTo !== (status.to || '') || mailNew !== (status.on !== false) || pages !== (status.pages || '')
+    || [...offSources].sort().join(',') !== savedOff);
+  useSettingsSave(() => save(), { busy: busy === 'save', disabled: !changed });
   const save = async (extra = {}) => {
     const emails = sendTo.split(/[,;\s]+/).map((email) => email.trim()).filter(Boolean);
     const badEmails = emails.filter((email) => !EMAIL_PATTERN.test(email));
@@ -138,7 +143,6 @@ export default function CbicWatchCard() {
     setBusy('save');
     try {
       takeStatus(await settingsApi.saveCbicWatch({ to: emails.join(', '), on: mailNew, off: offSources, pages, ...extra }));
-      showNotice('Customs and trade updates saved ✅');
       return true;
     } catch (error) {
       showNotice(errorOf(error, 'Could not save'), 'error');
@@ -206,7 +210,6 @@ export default function CbicWatchCard() {
   ];
 
   const actions = [
-    { id: 'save', label: 'Save', icon: Save, variant: 'default', onClick: () => save() },
     { id: 'test', label: 'Send a test mail', icon: Send, onClick: sendTest },
     { id: 'testRates', label: 'Exchange-rate test mail', icon: Send, onClick: sendRatesTest, title: EXCHANGE_RATE_TITLE },
     { id: 'check', label: 'Check now', icon: RefreshCw, onClick: checkNow },
@@ -239,7 +242,7 @@ export default function CbicWatchCard() {
 
       <div className="tw:flex tw:flex-wrap tw:gap-2">
         {actions.map(({ id, label, icon: Icon, variant, onClick, title }) => (
-          <Button key={id} variant={variant} size="lg" disabled={Boolean(busy)} onClick={onClick} title={title}>
+          <Button key={id} variant={variant} disabled={Boolean(busy)} onClick={onClick} title={title}>
             {busy === id ? <Loader2 className="tw:animate-spin" /> : <Icon />}{label}
           </Button>
         ))}

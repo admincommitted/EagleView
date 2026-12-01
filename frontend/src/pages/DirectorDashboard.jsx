@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Activity, BarChart2, DollarSign, Package, Target, TrendingDown, TrendingUp } from 'lucide-react';
-import { SelectBox } from '@/components/ui';
+import { Page, PageHeader, SelectBox } from '@/components/ui';
 import { dashboardApi } from './DashboardParts/dashboardApi';
 import { MetricCard } from './DashboardParts/MetricCard';
 import { AgeingPanel, DebtorsPanel, LaneProfitPanel, LossJobsPanel, TopClientsPanel } from './DashboardParts/directorPanels';
@@ -59,20 +59,17 @@ export default function DirectorDashboard() {
   const jobs = mis?.jobs || [];
 
   return (
-    <div className="tw:mx-auto tw:flex tw:min-h-screen tw:max-w-[1600px] tw:flex-col tw:gap-6 tw:bg-page tw:p-4 tw:md:p-6">
-      <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <div>
-          <h2 className="tw:m-0 tw:flex tw:items-center tw:gap-2.5 tw:text-[22px] tw:font-extrabold tw:tracking-tight tw:text-foreground tw:md:text-[28px]">
-            <BarChart2 className="tw:size-7 tw:shrink-0 tw:text-primary" /> Director's MIS & Analytics
-          </h2>
-          <p className="tw:m-0 tw:mt-1 tw:text-sm tw:text-muted-foreground tw:md:ml-[38px]">Real-time business intelligence, profitability, and revenue leakage alerts.</p>
-        </div>
-        <SelectBox options={PERIODS} value={period} onValueChange={setPeriod} size="sm" className="tw:w-full tw:font-semibold tw:md:w-60" />
-      </div>
+    <Page>
+      <PageHeader
+        icon={BarChart2}
+        title="Director's MIS & Analytics"
+        subtitle="Real-time business intelligence, profitability, and revenue leakage alerts."
+        actions={<SelectBox options={PERIODS} value={period} onValueChange={setPeriod} size="sm" className="tw:w-full tw:font-semibold tw:sm:w-60" />}
+      />
 
       {loadError && <p role="alert" className="tw:m-0 tw:rounded-md tw:border tw:border-destructive/30 tw:bg-destructive/5 tw:px-3 tw:py-2 tw:text-entry tw:text-destructive">{loadError}</p>}
 
-      <div className="tw:grid tw:grid-cols-1 tw:gap-5 tw:sm:grid-cols-2 tw:lg:grid-cols-3 tw:xl:grid-cols-5">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-3 tw:xl:grid-cols-5">
         <MetricCard label="Total Revenue" value={money(kpis.revenue)} icon={DollarSign} tone="blue">
           <span className="tw:flex tw:items-center tw:gap-1 tw:text-success"><TrendingUp className="tw:size-3.5" /> +12% vs last month</span>
         </MetricCard>
@@ -90,7 +87,7 @@ export default function DirectorDashboard() {
         </MetricCard>
       </div>
 
-      <div className="tw:grid tw:grid-cols-1 tw:gap-6 tw:lg:grid-cols-2">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:lg:grid-cols-2">
         <LaneProfitPanel lanes={mis?.lanes || []} />
         <TopClientsPanel clients={mis?.topClients || []} totalRevenue={kpis.revenue} />
       </div>
@@ -98,10 +95,10 @@ export default function DirectorDashboard() {
       {/* "Revenue leakage" is shown as the jobs that cost more than they billed: an estimated cost is never stored. */}
       <LossJobsPanel jobs={jobs.filter((job) => job.profit < 0)} unlinked={mis?.unlinked} />
 
-      <div className="tw:grid tw:grid-cols-1 tw:gap-6 tw:lg:grid-cols-[1.2fr_1fr]">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:lg:grid-cols-[1.2fr_1fr]">
         <DebtorsPanel rows={overdueRows} />
         <AgeingPanel buckets={buckets} outstanding={outstanding} />
       </div>
-    </div>
+    </Page>
   );
 }

@@ -22,7 +22,7 @@ export default function PostAdvancePanel({ trip, masters, ledgers, onLedgersChan
   return (
     <Notice tone="warning" title={`Post the driver advance of ${money(trip.advanceToDriver)} on ${trip.lrNo}`}>
       <span className="tw:text-[11px]">This writes a real payment voucher, so the ledgers are picked rather than guessed.</span>
-      <FormFields fields={advanceFields(masters)} values={ledgers} className="tw:gap-3 tw:text-foreground tw:md:grid-cols-3"
+      <FormFields fields={advanceFields(masters)} values={ledgers} className="tw:text-foreground"
         onChange={(name, value) => onLedgersChange({ ...ledgers, [name]: value })} />
       <div className="tw:flex tw:flex-wrap tw:gap-3">
         <Button variant="success" disabled={posting} onClick={onPost}>{posting ? 'Posting...' : 'Post the voucher'}</Button>

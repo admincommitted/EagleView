@@ -1,4 +1,4 @@
-import { Loader2, MessageCircle, Save, Shield, TestTube2 } from 'lucide-react';
+import { Loader2, MessageCircle, Shield, TestTube2 } from 'lucide-react';
 import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Field, FieldGrid, Input, PasswordInput, SelectBox } from '@/components/ui';
 import { PROVIDERS } from '../whatsappOptions';
 
@@ -30,7 +30,7 @@ function ApprovedTemplateBox({ apiSettings, setApi }) {
 }
 
 function ApiConfiguration({ ctx }) {
-  const { apiSettings, handleSaveApi, savingApi, setApi } = ctx;
+  const { apiSettings, setApi } = ctx;
   const provider = apiSettings.whatsapp_provider;
   return (
     <Card>
@@ -62,9 +62,6 @@ function ApiConfiguration({ ctx }) {
           </Field>
         </FieldGrid>
         {(provider === 'msg91' || provider === 'meta') && <ApprovedTemplateBox apiSettings={apiSettings} setApi={setApi} />}
-        <Button variant="default" className="tw:self-start" onClick={handleSaveApi} disabled={savingApi}>
-          {savingApi ? <Loader2 className="tw:animate-spin" /> : <Save />}{savingApi ? 'Saving...' : 'Save API Settings'}
-        </Button>
       </CardContent>
     </Card>
   );

@@ -1,15 +1,17 @@
 import { CheckCircle2, ChevronLeft, ChevronRight, FileSpreadsheet, Printer, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, CardHeader, CardTitle, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { Badge, Button, Page, PageHeader, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import AirExportActionTabs from '../AirExportActionTabs';
 import { shortDateTime, stageLabel, STAGES } from './airExport';
 
-export function AirExportPage({ activeTab, showTabs = true, className, children }) {
+// Every air export / report screen: the shared page heading (when it has a title), the Air Export tabs, then its blocks.
+export function AirExportPage({ activeTab, showTabs = true, icon, title, subtitle, actions, className, children }) {
   return (
-    <div className="tw:flex tw:min-w-0 tw:flex-col">
+    <Page>
+      {title && <PageHeader icon={icon} title={title} subtitle={subtitle} actions={actions} />}
       {showTabs && <AirExportActionTabs activeTab={activeTab} />}
-      <div className={cn('tw:flex tw:min-w-0 tw:flex-col tw:gap-3 tw:py-3', className)}>{children}</div>
-    </div>
+      <div className={cn('tw:flex tw:min-w-0 tw:flex-col tw:gap-3', className)}>{children}</div>
+    </Page>
   );
 }
 
@@ -90,14 +92,6 @@ export function Pager({ page, pageCount, onPageChange, summary, className }) {
         <Button disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>Next <ChevronRight /></Button>
       </div>
     </div>
-  );
-}
-
-export function ReportHeader({ title }) {
-  return (
-    <CardHeader className="tw:flex-wrap tw:border-b tw:border-border tw:py-1.5">
-      <CardTitle className="tw:mr-auto tw:text-sm tw:text-foreground">{title}</CardTitle>
-    </CardHeader>
   );
 }
 

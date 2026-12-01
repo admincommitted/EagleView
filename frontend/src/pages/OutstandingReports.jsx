@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle, Download, FileText, IndianRupee, Mail, PieC
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, DataTable, Input, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { Badge, Button, DataTable, Input, Page, PageHeader, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { accountsApi } from './AccountsHubParts/accountsApi';
 import { SummaryCard } from './LedgerReportParts/ReportLayout';
 import { formatAmount, todayIso } from './LedgerReportParts/format';
@@ -154,27 +154,25 @@ export default function OutstandingReports() {
   const type = REPORT_TYPES[reportType];
 
   return (
-    <div className="tw:mx-auto tw:flex tw:w-full tw:max-w-[1400px] tw:min-w-0 tw:flex-col tw:gap-6 tw:p-3 tw:md:p-6">
-      <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <div className="tw:flex tw:items-center tw:gap-3">
-          <div className={cn('tw:flex tw:rounded-lg tw:p-3 tw:text-primary-foreground', type.icon)}><IndianRupee className="tw:size-6" /></div>
-          <div>
-            <h2 className="tw:m-0 tw:text-2xl tw:font-bold tw:text-foreground">{type.title}</h2>
-            <div className="tw:mt-1 tw:text-[13px] tw:text-muted-foreground">Bill-by-Bill Outstanding & Ageing Analysis</div>
-          </div>
-        </div>
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
-          <Tabs value={reportType} onValueChange={setReportType}>
-            <TabsList variant="pill">
-              <TabsTrigger value="receivable" className="tw:font-bold">Receivables</TabsTrigger>
-              <TabsTrigger value="payable" className="tw:font-bold">Payables</TabsTrigger>
-            </TabsList>
-          </Tabs>
-          <Button size="lg" onClick={exportExcel}><Download /> Export Excel</Button>
-        </div>
-      </div>
+    <Page className="tw:max-w-[1400px]">
+      <PageHeader
+        icon={IndianRupee}
+        title={type.title}
+        subtitle="Bill-by-Bill Outstanding & Ageing Analysis"
+        actions={(
+          <>
+            <Tabs value={reportType} onValueChange={setReportType}>
+              <TabsList variant="pill">
+                <TabsTrigger value="receivable" className="tw:font-bold">Receivables</TabsTrigger>
+                <TabsTrigger value="payable" className="tw:font-bold">Payables</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Button onClick={exportExcel}><Download /> Export Excel</Button>
+          </>
+        )}
+      />
 
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-6">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-6">
         <SummaryCard tone="dark" label="Total Outstanding" value={`₹ ${amountText(totalPending)}`} className="tw:sm:col-span-2">
           {basis ? <div className="tw:text-[10px] tw:opacity-85" title="How the open items were worked out">{basis}</div> : null}
           <div className="tw:mt-1 tw:flex tw:items-center tw:gap-1.5 tw:text-entry tw:opacity-80"><PieChart className="tw:size-3.5" /> Across {bills.length} pending bills</div>
@@ -198,6 +196,6 @@ export default function OutstandingReports() {
           stickyHeader={false}
         />
       </div>
-    </div>
+    </Page>
   );
 }

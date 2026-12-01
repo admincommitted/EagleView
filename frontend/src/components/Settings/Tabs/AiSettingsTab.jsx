@@ -1,8 +1,9 @@
 ﻿import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Cpu, Loader, Play, Save } from 'lucide-react';
+import { Cpu, Loader, Play } from 'lucide-react';
 import { Button, FileButton, Label } from '@/components/ui';
 import { settingsApi } from '../settingsApi';
+import { useSettingsSave } from '../settingsSave';
 import { SettingsCard, SettingsHeading } from './SettingsParts/SettingsCard';
 import { SettingsFields } from './SettingsParts/SettingsFields';
 
@@ -124,11 +125,12 @@ export default function AiSettingsTab() {
     setTestResult('');
   };
 
+  useSettingsSave(() => save(), { busy: saving, disabled: loading });
   const save = async () => {
     setSaving(true);
     try {
       await settingsApi.saveSettings(Object.fromEntries(SETTING_KEYS.map((key) => [key, settings[key]])));
-      toast.success('AI Configuration saved');
+      return true;
     } catch (error) {
       console.error(error);
       toast.error(`Not saved: ${error.response?.data?.error || error.message}`);
@@ -158,39 +160,34 @@ export default function AiSettingsTab() {
     }
   };
 
-  if (loading) return <div className="tw:p-8">Loading AI settings...</div>;
+  if (loading) return <div className="tw:p-4">Loading AI settings...</div>;
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-6 tw:p-4 tw:md:p-8">
+    <div className="tw:flex tw:flex-col tw:gap-3">
       <SettingsHeading icon={Cpu} title="Module-Wise AI Configuration" />
 
       <SettingsCard bodyClassName="tw:pt-3">
         <SettingsFields fields={KEY_FIELDS} values={settings} onChange={changeSetting} />
       </SettingsCard>
 
-      <div className="tw:flex tw:flex-wrap tw:gap-4">
+      <div className="tw:flex tw:flex-wrap tw:gap-2">
         {MODULES.map((module) => (
-          <Button key={module.id} size="lg" variant={activeModule === module.id ? 'default' : 'outline'} onClick={() => pickModule(module.id)}>
+          <Button key={module.id} variant={activeModule === module.id ? 'default' : 'outline'} onClick={() => pickModule(module.id)}>
             {module.label}
           </Button>
         ))}
       </div>
 
-      <SettingsCard bodyClassName="tw:pt-3"
-        footer={(
-          <Button variant="default" size="lg" onClick={save} disabled={saving}>
-            {saving ? <Loader className="tw:animate-spin" /> : <Save />}{saving ? 'Saving...' : 'Save Configuration'}
-          </Button>
-        )}>
+      <SettingsCard bodyClassName="tw:pt-3">
         <SettingsFields fields={moduleFields(activeModule)} values={settings} onChange={changeSetting} />
       </SettingsCard>
 
       <SettingsCard title="Test Configuration" className="tw:border-dashed tw:bg-page">
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-4">
-          <FileButton accept=".pdf" size="lg" onFiles={(files) => setSelectedFile(files[0])}>
+          <FileButton accept=".pdf" onFiles={(files) => setSelectedFile(files[0])}>
             {selectedFile ? selectedFile.name : 'Choose PDF File'}
           </FileButton>
-          <Button variant="default" size="lg" onClick={testExtraction} disabled={testing || !selectedFile}>
+          <Button variant="default" onClick={testExtraction} disabled={testing || !selectedFile}>
             {testing ? <Loader className="tw:animate-spin" /> : <Play />} Test Extraction
           </Button>
         </div>

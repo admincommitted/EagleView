@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Save, ShieldCheck } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { ShieldCheck } from 'lucide-react';
 import { settingsApi } from '../settingsApi';
+import { useSettingsSave } from '../settingsSave';
 import { StatusBanner } from './SettingsParts/Notices';
 import { SettingsCard, SettingsHeading } from './SettingsParts/SettingsCard';
 import { SettingsFields } from './SettingsParts/SettingsFields';
@@ -64,6 +64,7 @@ export default function SecuritySettingsTab() {
     else setValues((current) => ({ ...current, [name]: value }));
   };
 
+  useSettingsSave(() => save(), { busy });
   const save = async () => {
     const url = values.app_public_url.trim().replace(/\/+$/, '');
     if (url && !PUBLIC_URL_PATTERN.test(url)) {
@@ -79,8 +80,8 @@ export default function SecuritySettingsTab() {
     setBusy(true);
     try {
       await settingsApi.saveSettings({ app_public_url: url, office_ips: ips.join(', '), login_otp_outside: values.login_otp_outside });
-      toast.success('Security settings saved');
       load();
+      return true;
     } catch (error) {
       toast.error(error.response?.data?.error || 'Could not save');
     } finally {
@@ -89,7 +90,7 @@ export default function SecuritySettingsTab() {
   };
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-3.5 tw:p-1">
+    <div className="tw:flex tw:flex-col tw:gap-3">
       <SettingsHeading icon={ShieldCheck} title="Security"
         description="For EagleView opened from the internet (public IP / domain). Only an admin can save." />
       {connection && <ConnectionBanner connection={connection} />}
@@ -99,9 +100,6 @@ export default function SecuritySettingsTab() {
       <SettingsCard>
         <SettingsFields fields={OTP_FIELDS} values={{ loginOtp: values.login_otp_outside !== 'off' }} onChange={changeField} className="tw:pt-3" />
       </SettingsCard>
-      <div>
-        <Button variant="default" size="lg" onClick={save} disabled={busy}><Save /> {busy ? 'Saving…' : 'Save'}</Button>
-      </div>
     </div>
   );
 }

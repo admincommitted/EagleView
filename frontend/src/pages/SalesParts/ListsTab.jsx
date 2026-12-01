@@ -108,12 +108,12 @@ function LookupList({ kind, rows, canManage, onChange }) {
 export default function ListsTab({ meta, reloadMeta }) {
   const kinds = meta.lookupKinds || Object.keys(LIST_NAMES);
   return (
-    <div>
-      <Muted className="tw:mb-2.5 tw:text-entry">
+    <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3">
+      <Muted className="tw:text-entry">
         These lists fill the drop-downs on customers, contacts, lanes and (next) enquiries and quotations. Click a value to rename it; a value no longer used
         is switched off so old records keep it.
       </Muted>
-      <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] tw:gap-2.5">
+      <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] tw:gap-3">
         {kinds.map((kind) => <LookupList key={kind} kind={kind} rows={(meta.lookups || {})[kind] || []} canManage={meta.canManage} onChange={reloadMeta} />)}
       </div>
     </div>

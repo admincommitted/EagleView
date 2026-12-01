@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ArrowRightLeft, Save, UserPlus } from 'lucide-react';
-import { Badge, Button, Checkbox, DataTable, DateInput, Input, Modal, SelectBox } from '@/components/ui';
+import { Badge, Button, Checkbox, DataTable, DateInput, Field, FieldGrid, Input, Modal, SelectBox } from '@/components/ui';
 import { salesHubApi } from './salesApi';
 import { dmy, pairOptions } from './salesFormat';
-import { CheckGrid, FormField, Muted, Notice } from './salesWidgets';
-import { FORM_GRID } from './salesStyles';
+import { CheckGrid, Muted, Notice } from './salesWidgets';
 
 const EMPTY = {
   name: '', code: '', role: 'EXECUTIVE', designation: '', reportingToId: '', userId: '', mobile: '', whatsapp: '', phone: '', email: '', branchCodes: '',
@@ -41,14 +40,16 @@ export function MoveCustomersBox({ from, persons, onMoved }) {
   };
 
   return (
-    <div className={`${FORM_GRID.normal} tw:mt-2 tw:items-end`}>
-      <FormField label="Move his customers to" required>
+    <FieldGrid className="tw:mt-2">
+      <Field label="Move his customers to" required>
         <SelectBox clearable clearLabel="-" placeholder="-" value={toId} onValueChange={setToId} options={personOptions(persons)} />
-      </FormField>
-      <FormField label="Reason"><Input data-allow-text="" value={reason} onChange={(event) => setReason(event.target.value)} placeholder={`${from.name} left`} /></FormField>
-      <FormField label="From date"><DateInput value={fromDate} onValueChange={setFromDate} /></FormField>
-      <Button variant="default" disabled={!toId || busy} onClick={move}><ArrowRightLeft /> {busy ? 'Moving…' : 'Move customers'}</Button>
-    </div>
+      </Field>
+      <Field label="Reason"><Input data-allow-text="" value={reason} onChange={(event) => setReason(event.target.value)} placeholder={`${from.name} left`} /></Field>
+      <Field label="From date"><DateInput value={fromDate} onValueChange={setFromDate} /></Field>
+      <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+        <Button variant="default" disabled={!toId || busy} onClick={move}><ArrowRightLeft /> {busy ? 'Moving…' : 'Move customers'}</Button>
+      </div>
+    </FieldGrid>
   );
 }
 
@@ -100,38 +101,38 @@ export function PersonForm({ person, meta, persons, users, onClose, onSaved }) {
 
   return (
     <Modal open onClose={onClose} title={person ? `Sales person - ${person.name}` : 'New sales person'} width={820} footer={footer}>
-      <div className={FORM_GRID.normal}>
-        <FormField label="Name" required span={2}>{text('name')}</FormField>
-        <FormField label="Code" note="Left blank: SP001, SP002…"><Input value={form.code} onChange={(event) => set('code', event.target.value.toUpperCase())} /></FormField>
-        <FormField label="Role" required><SelectBox value={form.role} onValueChange={(value) => set('role', value)} options={pairOptions(meta.roles)} /></FormField>
-        <FormField label="Designation">{text('designation')}</FormField>
-        <FormField label="Reports to">
+      <FieldGrid>
+        <Field label="Name" required>{text('name')}</Field>
+        <Field label="Code" note="Left blank: SP001, SP002…"><Input value={form.code} onChange={(event) => set('code', event.target.value.toUpperCase())} /></Field>
+        <Field label="Role" required><SelectBox value={form.role} onValueChange={(value) => set('role', value)} options={pairOptions(meta.roles)} /></Field>
+        <Field label="Designation">{text('designation')}</Field>
+        <Field label="Reports to">
           <SelectBox clearable clearLabel="-" placeholder="-" value={form.reportingToId} onValueChange={(value) => set('reportingToId', value)} options={personOptions(others)} />
-        </FormField>
-        <FormField label="EagleView login" note="He then sees his own customers" span={2}>
+        </Field>
+        <Field label="EagleView login" note="He then sees his own customers">
           <SelectBox clearable clearLabel="- No login -" placeholder="- No login -" value={form.userId} onValueChange={pickUser} options={userOptions} />
-        </FormField>
-        <FormField label="Mobile">{text('mobile')}</FormField>
-        <FormField label="WhatsApp">{text('whatsapp', { placeholder: 'if not the mobile' })}</FormField>
-        <FormField label="Phone / ext">{text('phone')}</FormField>
-        <FormField label="E-mail" note="Quotations go out with this as reply-to">{text('email')}</FormField>
-        <FormField label="Joined"><DateInput value={form.joinDate} onValueChange={(value) => set('joinDate', value)} /></FormField>
-        <FormField label="Left on" note="A past date makes him inactive"><DateInput value={form.leaveDate} onValueChange={(value) => set('leaveDate', value)} /></FormField>
-        <FormField label="Status">
+        </Field>
+        <Field label="Mobile">{text('mobile')}</Field>
+        <Field label="WhatsApp">{text('whatsapp', { placeholder: 'if not the mobile' })}</Field>
+        <Field label="Phone / ext">{text('phone')}</Field>
+        <Field label="E-mail" note="Quotations go out with this as reply-to">{text('email')}</Field>
+        <Field label="Joined"><DateInput value={form.joinDate} onValueChange={(value) => set('joinDate', value)} /></Field>
+        <Field label="Left on" note="A past date makes him inactive"><DateInput value={form.leaveDate} onValueChange={(value) => set('leaveDate', value)} /></Field>
+        <Field label="Status">
           <SelectBox
             value={String(isActiveFlag(form.isActive))}
             onValueChange={(value) => set('isActive', Number(value))}
             options={[{ value: '1', label: 'Working' }, { value: '0', label: 'Left / inactive' }]}
           />
-        </FormField>
-        <FormField
+        </Field>
+        <Field
           label="Names written in iCAFFE (aliases)"
           span={3}
           note="Comma between names, as typed on dockets / party masters / debtor groups - e.g. DEEPAK, DEEPAK KR, Mr. Deepak Kumar"
         >
           {text('aliases')}
-        </FormField>
-      </div>
+        </Field>
+      </FieldGrid>
       <CheckGrid
         label="Branches he sells for"
         options={(meta.branches || []).map((branch) => [branch.code, `${branch.code} - ${branch.name}`])}
@@ -139,7 +140,9 @@ export function PersonForm({ person, meta, persons, users, onClose, onSaved }) {
         onChange={(codes) => set('branchCodes', codes.join(','))}
       />
       <CheckGrid label="Services he sells" options={meta.services || []} value={form.services} onChange={(codes) => set('services', codes.join(','))} />
-      <FormField label="Remarks">{text('remarks')}</FormField>
+      <FieldGrid>
+        <Field label="Remarks" span={5}>{text('remarks')}</Field>
+      </FieldGrid>
       {moveNeeded && person && (
         <Notice tone="warning">
           {person.name} is still the KAM of {moveNeeded.count} customer(s). Move them first, then save again.

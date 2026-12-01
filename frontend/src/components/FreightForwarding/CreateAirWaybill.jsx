@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { Plane } from 'lucide-react';
+import { Page, PageHeader } from '@/components/ui';
 import AirExportActionTabs from './AirExportActionTabs';
 import { COUNTRY_CURRENCY_MAP, loggedInUser, todayIso } from './awb/air/hooks/airWaybillData';
 import useAirMasters from './awb/air/hooks/useAirMasters';
@@ -87,10 +89,11 @@ const printDataOf = (ctx) => ({
 function CreateAirWaybillScreen({ freshScreen }) {
   const ctx = useAirWaybillScreen(freshScreen);
   return (
-    <div className="tw:relative tw:z-[1] tw:flex tw:min-w-0 tw:flex-col tw:bg-transparent">
+    <Page className="tw:relative tw:z-[1]">
       <div id="awb-print-data" className="tw:hidden" data-json={JSON.stringify(printDataOf(ctx))} />
+      <PageHeader icon={Plane} title="e-AWB (Air Waybill)" />
       <AirExportActionTabs activeTab="create" />
-      <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-4 tw:pt-1 tw:pb-10">
+      <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-3">
         <HeaderSection ctx={ctx} />
         <div className="tw:flex tw:min-w-0 tw:flex-col tw:overflow-hidden tw:rounded tw:border tw:border-input tw:bg-card">
           <PartiesSection ctx={ctx} />
@@ -102,7 +105,7 @@ function CreateAirWaybillScreen({ freshScreen }) {
         </div>
       </div>
       <DialogsSection ctx={ctx} />
-    </div>
+    </Page>
   );
 }
 

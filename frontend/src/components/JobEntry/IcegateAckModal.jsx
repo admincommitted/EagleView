@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
-import { Button, DataTable, Field, Input, Modal, SelectBox } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, Input, Modal, SelectBox } from '@/components/ui';
 import { jobEntryApi } from './jobEntryApi';
 
 const STATE_COLOUR = { accepted: 'tw:text-success', rejected: 'tw:text-destructive', pending: 'tw:text-warning', error: 'tw:text-destructive', unknown: 'tw:text-muted-foreground' };
@@ -154,19 +154,23 @@ export default function IcegateAckModal({ open, onClose, jobId, uniqueId, onResu
       )}
     >
       {!knownUniqueId && (
-        <div className="tw:grid tw:gap-1.5 tw:rounded-md tw:bg-warning/10 tw:px-2.5 tw:py-2 tw:text-entry tw:text-warning">
-          <div>
-            No ICEGATE Unique ID on this job. If the {documentKind} was sent to ICEGATE, type the Unique ID from the ICEGATE mail (for example
-            120823330511717112026{documentKind === 'SB' ? 'CACHE01' : 'CACHI01'}) and pick the ICEGATE ID it was sent with. A {documentKind} filed by
-            file upload has no Unique ID - read the ICEGATE mail / portal.
-          </div>
-          <Input value={typedUniqueId} onChange={(event) => setTypedUniqueId(event.target.value.replace(/\s+/g, ''))} placeholder="Unique ID from the ICEGATE mail"
-            aria-label="Unique ID" className="tw:h-[30px] tw:border-warning/50" />
+        <div className="tw:rounded-md tw:bg-warning/10 tw:px-2.5 tw:py-2 tw:text-entry tw:text-warning">
+          No ICEGATE Unique ID on this job. If the {documentKind} was sent to ICEGATE, type the Unique ID from the ICEGATE mail (for example
+          120823330511717112026{documentKind === 'SB' ? 'CACHE01' : 'CACHI01'}) and pick the ICEGATE ID it was sent with. A {documentKind} filed by
+          file upload has no Unique ID - read the ICEGATE mail / portal.
         </div>
       )}
-      <Field label="Ask as">
-        <SelectBox value={askAs} onValueChange={setAskAs} options={profileOptions} placeholder={defaultIdLabel} clearable clearLabel={defaultIdLabel} />
-      </Field>
+      <FieldGrid>
+        {!knownUniqueId && (
+          <Field label="Unique ID">
+            <Input value={typedUniqueId} onChange={(event) => setTypedUniqueId(event.target.value.replace(/\s+/g, ''))} placeholder="Unique ID from the ICEGATE mail"
+              className="tw:border-warning/50" />
+          </Field>
+        )}
+        <Field label="Ask as">
+          <SelectBox value={askAs} onValueChange={setAskAs} options={profileOptions} placeholder={defaultIdLabel} clearable clearLabel={defaultIdLabel} />
+        </Field>
+      </FieldGrid>
       {reply && <AnswerBox reply={reply} kind={documentKind} />}
       {!reply && knownUniqueId && (
         <div className="tw:text-entry tw:text-muted-foreground">No answer stored yet. Click "Ask ICEGATE now" - ICES usually answers within a few minutes of filing.</div>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Building, CheckCircle, FileText, Image as ImageIcon, Landmark, Link, Mail, MapPin, Save, Settings } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
-import { Button, Field, FileButton, Input, Separator, Textarea } from '@/components/ui';
+import { Button, Field, FileButton, Input, Page, PageHeader, Separator, Textarea } from '@/components/ui';
 import { replyOf, settingsApi } from '@/components/Settings/settingsApi';
 import SettingsNotice from '@/components/Settings/SettingsNotice';
 
@@ -319,25 +319,23 @@ export default function CompanySettings() {
   const panel = PANELS[activeTab];
   const PanelIcon = panel.icon;
   const busy = saving || loading;
-  const card = 'tw:mb-6 tw:rounded-lg tw:border tw:border-slate-200 tw:bg-card';
+  const card = 'tw:rounded-lg tw:border tw:border-slate-200 tw:bg-card';
 
   return (
-    <div className="tw:mx-auto tw:max-w-[1200px] tw:p-3 tw:font-['Segoe_UI'] tw:md:p-6">
-      <div className="tw:mb-6 tw:flex tw:flex-col tw:gap-4 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <div className="tw:flex tw:items-center tw:gap-3">
-          <div className="tw:rounded-lg tw:bg-slate-600 tw:p-3 tw:text-white"><Settings className="tw:size-6" /></div>
-          <div>
-            <h2 className="tw:m-0 tw:text-2xl tw:font-bold tw:text-slate-900">Company Settings</h2>
-            <div className="tw:mt-1 tw:text-[13px] tw:text-slate-500">Manage your branding, registered address, and compliance details</div>
-          </div>
-        </div>
-        <Button variant="default" size="lg" className="tw:h-10 tw:self-start tw:px-6 tw:text-sm tw:font-bold tw:md:self-auto" disabled={busy} onClick={handleSave}>
-          <Save className="tw:size-[18px]" /> {saving ? 'Saving...' : loading ? 'Loading...' : 'Save Settings'}
-        </Button>
-      </div>
+    <Page className="tw:max-w-[1200px] tw:font-['Segoe_UI']">
+      <PageHeader
+        icon={Settings}
+        title="Company Settings"
+        subtitle="Manage your branding, registered address, and compliance details"
+        actions={(
+          <Button variant="default" disabled={busy} onClick={handleSave}>
+            <Save /> {saving ? 'Saving...' : loading ? 'Loading...' : 'Save Settings'}
+          </Button>
+        )}
+      />
 
       {errors.length > 0 && (
-        <div className="tw:mb-5 tw:rounded-lg tw:border tw:border-red-200 tw:bg-red-50 tw:px-4.5 tw:py-3.5">
+        <div className="tw:rounded-lg tw:border tw:border-red-200 tw:bg-red-50 tw:px-4.5 tw:py-3.5">
           <div className="tw:mb-1.5 tw:text-[13px] tw:font-bold tw:text-red-800">Nothing was saved. Fix these first:</div>
           <ul className="tw:m-0 tw:pl-5 tw:text-[13px] tw:text-red-700">
             {errors.map((error, index) => <li key={index}>{error}</li>)}
@@ -345,7 +343,7 @@ export default function CompanySettings() {
         </div>
       )}
 
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:lg:grid-cols-[250px_1fr] tw:lg:gap-8">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:lg:grid-cols-[250px_1fr]">
         <nav className={cn(card, 'tw:flex tw:min-w-0 tw:overflow-x-auto tw:py-3 tw:lg:flex-col tw:lg:overflow-x-visible')}>
           {TABS.map((tab) => {
             const Icon = tab.icon;
@@ -369,7 +367,7 @@ export default function CompanySettings() {
         </nav>
 
         <div className="tw:min-w-0">
-          <div className={cn(card, 'tw:p-4 tw:md:p-6')}>
+          <div className={cn(card, 'tw:p-4')}>
             <h3 className={cn('tw:mt-0 tw:flex tw:items-center tw:gap-2 tw:text-slate-900', activeTab === 'invoice' ? 'tw:mb-2' : 'tw:mb-6')}>
               <PanelIcon className="tw:size-5 tw:text-blue-600" /> {panel.title}
             </h3>
@@ -420,6 +418,6 @@ export default function CompanySettings() {
           </div>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

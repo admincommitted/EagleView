@@ -61,7 +61,7 @@ export default function SphMasterForm() {
   ];
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-4 tw:lg:h-full tw:lg:min-h-0">
+    <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:h-full tw:lg:min-h-0">
       <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-end">
         <div className="tw:grid tw:grid-cols-3 tw:gap-3 tw:md:w-[420px]">
           <StatCard label="Total codes" value={records.length} tone="primary" />

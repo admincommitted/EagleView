@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ClipboardList } from 'lucide-react';
+import { Page, PageHeader } from '@/components/ui';
 import useMasterWaybill from './awb/master/hooks/useMasterWaybill';
 import PageTopSection from './awb/master/sections/PageTopSection';
 import HeaderSection from './awb/master/sections/HeaderSection';
@@ -15,9 +17,10 @@ function CreateMasterWaybillScreen({ freshScreen }) {
   const ctx = useMasterWaybill(freshScreen);
 
   return (
-    <div className="tw:relative tw:z-[1] tw:flex tw:flex-col tw:bg-transparent">
+    <Page className="tw:relative tw:z-[1]">
+      <PageHeader icon={ClipboardList} title="MAWB (Master AWB)" />
       <PageTopSection ctx={ctx} />
-      <div className="tw:flex tw:flex-1 tw:flex-col tw:gap-4 tw:pt-1 tw:pb-10">
+      <div className="tw:flex tw:flex-1 tw:flex-col tw:gap-3">
         <HeaderSection ctx={ctx} />
         <div className="tw:flex tw:flex-col tw:overflow-hidden tw:rounded tw:border tw:border-slate-400 tw:bg-card">
           <PartiesSection ctx={ctx} />
@@ -29,7 +32,7 @@ function CreateMasterWaybillScreen({ freshScreen }) {
         </div>
       </div>
       <DialogsSection ctx={ctx} />
-    </div>
+    </Page>
   );
 }
 

@@ -126,7 +126,7 @@ export default function QuoteChargesTable({ lines, deal, meta, editable, charges
     {
       key: 'remove',
       header: '',
-      cell: (line) => editable && <Button variant="ghost" size="icon-sm" aria-label="Remove line" className="tw:text-destructive" onClick={() => onRemove(line.key)}><X /></Button>,
+      cell: (line) => editable && <Button variant="ghost" size="sm" title="Remove line" className="tw:text-destructive" onClick={() => onRemove(line.key)}><X /> Remove</Button>,
     },
   ];
 

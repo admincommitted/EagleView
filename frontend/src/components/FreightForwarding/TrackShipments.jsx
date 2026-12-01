@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { Navigation } from 'lucide-react';
 import TrackTimelineModal from './TrackTimelineModal';
 import CustomerUpdatesModal from './CustomerUpdatesModal';
 import { exportRowsToExcel } from './awbExcel';
@@ -20,7 +21,7 @@ export default function TrackShipments() {
   const openRow = (row) => openAwb(row.documentType, row.documentType === 'HOUSE' ? row.hawbNumber : row.awbNumber);
 
   return (
-    <AirExportPage activeTab="track" className="tw:py-2 tw:pb-10">
+    <AirExportPage activeTab="track" icon={Navigation} title="Track Shipments">
       <TrackFilters filters={tracking.filters} setFilter={tracking.setFilter} pickLists={tracking.pickLists} onSearch={tracking.search} onClear={tracking.clear} />
       <TrackResults
         tracking={tracking}

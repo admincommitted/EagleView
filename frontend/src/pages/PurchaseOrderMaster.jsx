@@ -63,7 +63,7 @@ export default function PurchaseOrderMaster() {
   const finishEdit = () => { setEditingPo(null); setActiveTab(DASHBOARD_TAB.key); };
 
   return (
-    <div className="tw:flex tw:min-h-screen tw:min-w-0 tw:flex-col tw:gap-2 tw:bg-page tw:p-3 tw:md:p-5">
+    <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3">
       <PageHeader icon={ShoppingCart} title="Purchase Management" />
 
       <div className="glass-panel entry-lg tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:p-0">

@@ -7,7 +7,7 @@ import { downloadPdf, shortPdfName } from '@/utils/downloadPdf';
 import { localSigner, signPdf } from '@/utils/dscSigner';
 import { errorMessage } from '@/services/axiosInstance';
 import askConfirm from '@/components/common/askConfirm';
-import { Button, Checkbox, DataTable, DateInput, Field, FieldGrid, fieldGridClass, FileButton, Input, Label, Modal, SelectBox } from '@/components/ui';
+import { Button, Checkbox, DataTable, DateInput, Field, FieldGrid, fieldGridClass, FileButton, gridSpan, Input, Modal, SelectBox } from '@/components/ui';
 import { exportEntryApi } from '../../../exportEntryApi';
 import { answerOf } from '../answerOf';
 
@@ -367,13 +367,13 @@ export default function ESanchitDocsModal({
       key: 'actions', header: '',
       cell: (row) => (
         <span className="tw:inline-flex tw:gap-0.5">
-          <Button variant="ghost" size="icon-sm" title="Edit" aria-label="Edit document" onClick={() => editRow(row)}><Edit2 /></Button>
-          <Button variant="ghost" size="icon-sm" className="tw:text-primary" title="Copy to the form" aria-label="Copy document" onClick={() => copyRow(row)}><Copy /></Button>
-          <Button variant="ghost" size="icon-sm" className="tw:text-destructive" title="Remove" aria-label="Remove document" onClick={() => removeRow(row)}><Trash2 /></Button>
+          <Button variant="link" size="sm" title="Edit" onClick={() => editRow(row)}><Edit2 /> Edit</Button>
+          <Button variant="link" size="sm" className="tw:text-primary" title="Copy to the form" onClick={() => copyRow(row)}><Copy /> Copy</Button>
+          <Button variant="link" size="sm" className="tw:text-destructive" title="Remove" onClick={() => removeRow(row)}><Trash2 /> Remove</Button>
           {row.fileUrl && (
-            <Button variant="ghost" size="icon-sm" className="tw:text-success" aria-label="Download PDF"
+            <Button variant="link" size="sm" className="tw:text-success"
               title={`Download ${shortPdfName(row)}${row.signedOnly ? ' - upload it on e-Sanchit' : ''}`} onClick={() => downloadPdf(row)}>
-              <Download />
+              <Download /> PDF
             </Button>
           )}
         </span>
@@ -413,11 +413,14 @@ export default function ESanchitDocsModal({
     : 'Sign the attached PDFs with your DSC token (Local Signer, port 5050); the signed PDF is kept with the job. Then upload it on the e-Sanchit portal and enter the IRN';
   const signControls = askPin ? (
     <>
-      <Label className="tw:font-bold tw:text-primary">DSC token PIN</Label>
-      <Input type="password" className="tw:w-[110px]" value={pin} onChange={(event) => setPin(event.target.value)} autoFocus />
+      <Field label="DSC token PIN" className="tw:min-w-[220px]">
+        <Input type="password" value={pin} onChange={(event) => setPin(event.target.value)} autoFocus />
+      </Field>
       {(icegateProfiles || []).length > 1 && (
-        <SelectBox className="tw:w-[170px]" options={icegateProfiles.map((profile) => ({ value: String(profile.id), label: `${profile.loginId} (${profile.profileName})` }))}
-          value={selectedIcegateProfile} onValueChange={setSelectedIcegateProfile} />
+        <Field label="ICEGATE ID" className="tw:min-w-[220px]">
+          <SelectBox className="tw:w-full" options={icegateProfiles.map((profile) => ({ value: String(profile.id), label: `${profile.loginId} (${profile.profileName})` }))}
+            value={selectedIcegateProfile} onValueChange={setSelectedIcegateProfile} />
+        </Field>
       )}
       <Button variant="default" disabled={busy || !pin} onClick={signPending}><Upload /> {busy ? 'Signing...' : 'Sign with DSC'}</Button>
       <Button onClick={() => setAskPin(false)}>Cancel</Button>
@@ -478,11 +481,10 @@ export default function ESanchitDocsModal({
         <DocField label="Expiry date" name="expiryDate" form={form} onChange={setValue} date />
         <Field label="File type"><SelectBox options={['PDF']} value={form.fileType || 'PDF'} onValueChange={(type) => setValue('fileType', type)} /></Field>
         <Field label="Document for"><SelectBox options={DOC_FOR_OPTIONS} value={form.docFor} onValueChange={(docFor) => setValue('docFor', docFor)} /></Field>
-        <Label className="tw:mt-2 tw:min-h-[26px] tw:cursor-pointer tw:gap-1.5 tw:text-[11px] tw:font-semibold tw:whitespace-normal">
+        <Field label={<>Uploaded with another ICEGATE id {defaultIcegateId ? <span className="tw:font-normal tw:text-muted-foreground">(default {defaultIcegateId})</span> : null}</>}>
           <Checkbox checked={!!form.icegateDifferent}
             onCheckedChange={(checked) => setForm((previous) => ({ ...previous, icegateDifferent: checked === true, icegateId: checked === true ? previous.icegateId : '' }))} />
-          Uploaded with another ICEGATE id {defaultIcegateId ? <span className="tw:font-normal tw:text-muted-foreground">(default {defaultIcegateId})</span> : null}
-        </Label>
+        </Field>
         {form.icegateDifferent && (
           <Field label="ICEGATE ID">
             <Input data-allow-text="" placeholder="ICEGATE ID" maxLength={25} value={form.icegateId || ''} onChange={(event) => setValue('icegateId', event.target.value.toUpperCase())} />
@@ -491,15 +493,20 @@ export default function ESanchitDocsModal({
       </div>
       <p className="tw:m-0 tw:text-[10px] tw:text-warning tw:normal-case">A statement-level document (whole shipping bill) must use "Whole SB". Fields marked * are needed by ICEGATE.</p>
 
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        <Button variant="success" onClick={addOrUpdate}>{editId ? <><Save /> Update document</> : <><Plus /> Add document</>}</Button>
-        {editId && <Button onClick={() => { setEditId(null); setForm(freshForm()); }}>Cancel edit</Button>}
-        <span className="tw:h-[22px] tw:w-px tw:bg-border" />
-        <Input data-allow-text="" className="tw:w-[170px]" placeholder="Job no to copy from" value={jobRef} onChange={(event) => setJobRef(event.target.value)}
-          onKeyDown={(event) => { if (event.key === 'Enter') addByJobRef(); }} />
-        <Button variant="default" onClick={addByJobRef}><Plus /> Add by job no</Button>
-        <Button variant="secondary" title="Copy this item's documents (with IRN) to every item of the job" onClick={copyToAllItems}><Copy /> Copy to all items</Button>
-      </div>
+      <FieldGrid>
+        <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="success" onClick={addOrUpdate}>{editId ? <><Save /> Update document</> : <><Plus /> Add document</>}</Button>
+          {editId && <Button onClick={() => { setEditId(null); setForm(freshForm()); }}>Cancel edit</Button>}
+        </div>
+        <Field label="Job no to copy from">
+          <Input data-allow-text="" placeholder="Job no to copy from" value={jobRef} onChange={(event) => setJobRef(event.target.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') addByJobRef(); }} />
+        </Field>
+        <div className={cn(gridSpan(2), 'tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2')}>
+          <Button variant="default" onClick={addByJobRef}><Plus /> Add by job no</Button>
+          <Button variant="secondary" title="Copy this item's documents (with IRN) to every item of the job" onClick={copyToAllItems}><Copy /> Copy to all items</Button>
+        </div>
+      </FieldGrid>
 
       <DataTable columns={columns} rows={rows} selectedKey={editId} emptyText="No document yet - fill the form above and click Add document"
         containerClassName="tw:max-h-[230px] tw:rounded-lg tw:border tw:border-border" />

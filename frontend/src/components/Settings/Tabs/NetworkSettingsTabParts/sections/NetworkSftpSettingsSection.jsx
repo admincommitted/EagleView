@@ -1,6 +1,7 @@
 import { Globe, Network, Save, Server, ToggleRight, Wifi, X } from 'lucide-react';
 import { Badge, Button, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import { SettingsHeading } from '../../SettingsParts/SettingsCard';
 import { CHARGE_CODES, NETWORK_PRESETS } from '../helpers';
 import StepCard from './StepCard';
 import SftpCredentialsSection from './SftpCredentialsSection';
@@ -58,26 +59,15 @@ function EnvironmentCard({ environment, active, host, port, onSelect }) {
 }
 
 export default function NetworkSftpSettingsSection({ ctx }) {
-  const { activeEnv, dismissMessage, form, handleChange, handleEnvSwitch, handleNetworkSelect, handleSave, handleTestSftp, message, saving, selectedNetwork, setField, testing } = ctx;
+  const { activeEnv, dismissMessage, form, handleChange, handleEnvSwitch, handleNetworkSelect, handleTestSftp, message, selectedNetwork, setField, testing } = ctx;
   return (
     <>
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-        <div className="tw:flex tw:items-center tw:gap-2.5">
-          <Network className="tw:size-5.5 tw:shrink-0 tw:text-primary" />
-          <div>
-            <h3 className="tw:m-0 tw:text-[15px] tw:font-bold tw:text-foreground">Network / SFTP Settings</h3>
-            <p className="tw:m-0 tw:mt-0.5 tw:text-[11px] tw:text-muted-foreground">SFTP connection config for XFWB / XFHL / XFZB / XFFM transmission</p>
-          </div>
-        </div>
-        <div className="tw:flex tw:flex-wrap tw:gap-2">
+      <SettingsHeading icon={Network} title="Network / SFTP Settings" description="SFTP connection config for XFWB / XFHL / XFZB / XFFM transmission"
+        actions={(
           <Button onClick={handleTestSftp} disabled={testing}>
             <Wifi /> {testing ? 'Testing...' : `Test ${activeEnv === 'test' ? 'TEST' : 'PROD'} SFTP`}
           </Button>
-          <Button variant="default" onClick={handleSave} disabled={saving}>
-            <Save /> {saving ? 'Saving...' : 'Save All Settings'}
-          </Button>
-        </div>
-      </div>
+        )} />
 
       <MessageBanner message={message} onDismiss={dismissMessage} />
 
@@ -111,7 +101,7 @@ export default function NetworkSftpSettingsSection({ ctx }) {
           ))}
         </div>
         <p className="tw:m-0 tw:text-center tw:text-[10px] tw:text-muted-foreground">
-          Click to select → then press <strong>Save All Settings</strong> — active environment will be stored in database
+          Click to select → then press <strong>Save Changes</strong> (top right) — active environment will be stored in database
         </p>
       </StepCard>
 

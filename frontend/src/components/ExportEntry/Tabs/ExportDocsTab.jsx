@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { Copy, Edit, Link as LinkIcon, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Checkbox, DataTable, DateInput, Field, FieldGrid, fieldGridClass, FileButton, Input, Label, Section, SelectBox } from '@/components/ui';
+import { Button, Checkbox, DataTable, DateInput, Field, FieldGrid, fieldGridClass, FileButton, Input, Section, SelectBox } from '@/components/ui';
 import { useExportContext } from '../ExportContext';
 import { signPdf } from '../../../utils/dscSigner';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
@@ -162,14 +162,12 @@ function DocForm({ doc, setDoc, canClose, onClose, onSave, defaultIcegateId }) {
           <DocTextField label="PLACE OF ISSUE" value={doc.placeOfIssue} onValueChange={setField('placeOfIssue')} allowText />
           <DocDateField label="ISSUE DATE" value={doc.issueDate} onValueChange={setField('issueDate')} />
           <DocDateField label="EXPIRY DATE" value={doc.expiryDate} onValueChange={setField('expiryDate')} />
-          <Label className="tw:mt-2 tw:min-h-[26px] tw:cursor-pointer tw:gap-2 tw:text-[11px] tw:font-semibold tw:whitespace-normal">
+          <Field label={<>IS ICEGATE ID DIFFERENT? {defaultIcegateId && <span className="tw:text-[10px] tw:text-muted-foreground">(Default: {defaultIcegateId})</span>}</>}>
             <Checkbox checked={!!doc.isDiffId} onCheckedChange={(checked) => setField('isDiffId')(checked === true)} />
-            IS ICEGATE ID DIFFERENT? {defaultIcegateId && <span className="tw:text-[10px] tw:text-muted-foreground">(Default: {defaultIcegateId})</span>}
-          </Label>
-          <Label className="tw:mt-2 tw:min-h-[26px] tw:cursor-pointer tw:gap-2 tw:text-[11px] tw:font-semibold">
+          </Field>
+          <Field label="IS APPLICABLE?">
             <Checkbox checked={!!doc.isApplicable} onCheckedChange={(checked) => setField('isApplicable')(checked === true)} />
-            IS APPLICABLE?
-          </Label>
+          </Field>
           <Field label="FILE TYPE">
             <SelectBox options={['PDF']} value={doc.fileType} onValueChange={setField('fileType')} />
           </Field>
@@ -183,8 +181,9 @@ function DocForm({ doc, setDoc, canClose, onClose, onSave, defaultIcegateId }) {
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
           {showPinPrompt ? (
             <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-lg tw:border tw:border-primary/30 tw:bg-background tw:px-3 tw:py-1.5">
-              <span className="tw:text-xs tw:font-bold tw:text-primary">ENTER PIN:</span>
-              <Input type="password" placeholder="••••••••" autoFocus className="tw:w-24 tw:text-center tw:tracking-widest" value={tokenPin} onChange={(event) => setTokenPin(event.target.value)} />
+              <Field label="ENTER PIN" className="tw:min-w-[220px] tw:pt-0">
+                <Input type="password" placeholder="••••••••" autoFocus className="tw:tracking-widest" value={tokenPin} onChange={(event) => setTokenPin(event.target.value)} />
+              </Field>
               <Button variant="default" disabled={isUploading} onClick={uploadDocument}>{isUploading ? 'PROCESSING...' : 'CONFIRM & UPLOAD'}</Button>
               <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={() => setShowPinPrompt(false)}><X /></Button>
             </div>
@@ -243,11 +242,11 @@ export default function ExportDocsTab() {
       key: 'actions',
       header: 'Action',
       align: 'center',
-      width: '60px',
+      width: '150px',
       cell: (doc) => (
         <div className="tw:flex tw:justify-center tw:gap-1">
-          <Button variant="ghost" size="icon-sm" title="Edit" className="tw:text-primary" onClick={(event) => { event.stopPropagation(); openForm({ ...doc }); }}><Edit /></Button>
-          <Button variant="ghost" size="icon-sm" title="Duplicate" className="tw:text-success" onClick={(event) => { event.stopPropagation(); duplicateRow(doc.id); }}><Copy /></Button>
+          <Button variant="link" size="sm" title="Edit" className="tw:text-primary" onClick={(event) => { event.stopPropagation(); openForm({ ...doc }); }}><Edit /> Edit</Button>
+          <Button variant="link" size="sm" title="Duplicate" className="tw:text-success" onClick={(event) => { event.stopPropagation(); duplicateRow(doc.id); }}><Copy /> Duplicate</Button>
         </div>
       ),
     },

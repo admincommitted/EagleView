@@ -34,10 +34,10 @@ const lineValue = (item) => {
 const itemColumns = ({ isExBond, invoices, copyItemRow }) => [
   { key: 'edit', header: 'Edit', align: 'center', width: 30, cell: () => <Edit className="tw:inline tw:size-3.5 tw:text-primary" /> },
   {
-    key: 'copy', header: 'Copy', align: 'center', width: 30,
+    key: 'copy', header: 'Copy', align: 'center', width: 70,
     cell: (item) => (
-      <Button variant="ghost" size="icon-sm" title="Copy this item" onClick={(event) => { event.stopPropagation(); copyItemRow(item.id); }}>
-        <Copy className="tw:text-primary" />
+      <Button variant="link" size="sm" title="Copy this item" onClick={(event) => { event.stopPropagation(); copyItemRow(item.id); }}>
+        <Copy /> Copy
       </Button>
     ),
   },

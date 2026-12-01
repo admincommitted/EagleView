@@ -52,10 +52,10 @@ export default function PurchaseManagement() {
   };
 
   return (
-    <div className="tw:flex tw:min-h-screen tw:flex-col tw:gap-4 tw:bg-page tw:p-3 tw:md:p-5">
+    <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3">
       <PageHeader icon={ShoppingCart} title="Purchase Management" subtitle="Admin Module - Submit purchase requests for approval" />
 
-      <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-4 tw:lg:grid-cols-2">
+      <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-3 tw:lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle icon={<FileText />}>New Purchase Request</CardTitle></CardHeader>
           <CardContent>

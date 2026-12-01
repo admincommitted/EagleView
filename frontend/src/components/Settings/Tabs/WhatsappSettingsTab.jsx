@@ -1,4 +1,6 @@
 import { MessageCircle } from 'lucide-react';
+import { useSettingsSave } from '../settingsSave';
+import { SettingsHeading } from './SettingsParts/SettingsCard';
 import { cn } from '@/lib/utils';
 import useWhatsappSettingsTab from './WhatsappSettingsTabParts/useWhatsappSettingsTab';
 import { ChoiceButton } from './WhatsappSettingsTabParts/ChoiceButton';
@@ -9,9 +11,8 @@ import NotificationModeSection from './WhatsappSettingsTabParts/sections/Notific
 import AutoSentMessagesSection from './WhatsappSettingsTabParts/sections/AutoSentMessagesSection';
 import StatusTemplateSection from './WhatsappSettingsTabParts/sections/StatusTemplateSection';
 import ModuleNumbersSection from './WhatsappSettingsTabParts/sections/ModuleNumbersSection';
-import SaveAllBar from './WhatsappSettingsTabParts/sections/SaveAllBar';
 
-const SHARED_SECTIONS = [NotificationModeSection, AutoSentMessagesSection, StatusTemplateSection, ModuleNumbersSection, SaveAllBar];
+const SHARED_SECTIONS = [NotificationModeSection, AutoSentMessagesSection, StatusTemplateSection, ModuleNumbersSection];
 
 function ConnectionModeSwitch({ activeMode, onSwitch }) {
   return (
@@ -32,17 +33,10 @@ function ConnectionModeSwitch({ activeMode, onSwitch }) {
 
 export default function WhatsappSettingsTab() {
   const ctx = useWhatsappSettingsTab();
+  useSettingsSave(() => ctx.handleSaveAll(), { busy: ctx.savingAll });
   return (
-    <div className="tw:flex tw:w-full tw:flex-col tw:gap-4">
-      <div className="tw:flex tw:items-center tw:gap-2.5">
-        <span className="tw:flex tw:size-[38px] tw:shrink-0 tw:items-center tw:justify-center tw:rounded-lg tw:bg-success">
-          <MessageCircle className="tw:size-5.5 tw:text-white" />
-        </span>
-        <div>
-          <h3 className="tw:m-0 tw:text-base tw:font-bold tw:text-foreground">WhatsApp Notifications</h3>
-          <p className="tw:m-0 tw:text-[12px] tw:text-muted-foreground">QR Scan or API — Instant or Scheduled</p>
-        </div>
-      </div>
+    <div className="tw:flex tw:w-full tw:flex-col tw:gap-3">
+      <SettingsHeading icon={MessageCircle} title="WhatsApp Notifications" description="QR Scan or API — Instant or Scheduled" />
 
       <ConnectionModeSwitch activeMode={ctx.activeMode} onSwitch={ctx.handleModeSwitch} />
 

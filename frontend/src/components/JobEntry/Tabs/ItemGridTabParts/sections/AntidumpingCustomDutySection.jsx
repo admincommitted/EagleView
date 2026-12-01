@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { Fragment, useEffect, useId, useState } from 'react';
 import { CheckSquare } from 'lucide-react';
-import { Button, Checkbox, ComboInput, DataTable, Field, fieldGridClass, Input, Label, Modal, SelectBox } from '@/components/ui';
+import { Button, Checkbox, ComboInput, DataTable, Field, fieldGridClass, Input, Modal, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { jobEntryApi } from '../../../jobEntryApi';
 import EsanchitDocsPanel from '../../../EsanchitDocsPanel';
@@ -80,10 +80,9 @@ function AntiDumpingMasterLookup({ ritc, origin, onUse }) {
           From ADD master - CTH {cth}{origin ? `, origin ${origin}` : ''}: {forThisCountry} for this country / {rows.length} in all
         </b>
         {origin && (
-          <div className="tw:flex tw:items-center tw:gap-1">
+          <Field label="all countries" htmlFor={allCountriesId} className="tw:pt-0">
             <Checkbox id={allCountriesId} checked={showAllCountries} onCheckedChange={(checked) => setShowAllCountries(checked === true)} />
-            <Label htmlFor={allCountriesId}>all countries</Label>
-          </div>
+          </Field>
         )}
       </div>
       {shown.length
@@ -141,16 +140,17 @@ function AntiDumpingModal({ ctx }) {
           <SelectBox name="type" placeholder="Select" options={ANTIDUMPING_TYPES} value={tempAddData.type || ''} onValueChange={setField('type')} />
         </Field>
         {ADD_FIELDS.map((field) => (
-          <Field key={field.name} label={field.label} required={field.required}>
-            {controls(field)}
+          <Fragment key={field.name}>
+            <Field label={field.label} required={field.required}>
+              {controls(field)}
+            </Field>
             {field.withDifference && (
-              <div className="tw:flex tw:items-center tw:gap-1">
+              <Field label="Difference" htmlFor="add-difference">
                 <Checkbox id="add-difference" checked={tempAddData.difference !== false}
                   onCheckedChange={(checked) => setTempAddData({ ...tempAddData, difference: checked === true })} />
-                <Label htmlFor="add-difference">Difference</Label>
-              </div>
+              </Field>
             )}
-          </Field>
+          </Fragment>
         ))}
       </div>
     </Modal>

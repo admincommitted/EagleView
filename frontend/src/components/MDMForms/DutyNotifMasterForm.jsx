@@ -287,7 +287,7 @@ export default function DutyNotifMasterForm() {
     : details.length ? 'NO SERIAL MATCHES THE SEARCH.' : 'NO SERIAL NUMBERS ADDED YET.';
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-4 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row">
+    <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row">
       <Card className="tw:flex tw:max-h-[40vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[300px] tw:lg:shrink-0">
         <div className="tw:flex tw:flex-col tw:gap-2 tw:border-b tw:border-border tw:p-3">
           <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[13px] tw:font-bold tw:tracking-[0.5px] tw:text-head tw:uppercase">

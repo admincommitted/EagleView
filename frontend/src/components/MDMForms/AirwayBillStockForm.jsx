@@ -17,7 +17,7 @@ export default function AirwayBillStockForm() {
   const stock = useAwbStock();
 
   return (
-    <div className="tw:flex tw:h-full tw:flex-col tw:gap-2 tw:overflow-y-auto tw:p-2 tw:normal-case">
+    <div className="tw:flex tw:h-full tw:flex-col tw:gap-3 tw:overflow-y-auto tw:normal-case">
       <Tabs value={stock.activeTab} onValueChange={stock.changeTab} className="tw:gap-2">
         <TabsList className="tw:overflow-x-auto">
           {STOCK_TABS.map((tab) => <TabsTrigger key={tab.value} value={tab.value} className="tw:uppercase">{tab.label}</TabsTrigger>)}

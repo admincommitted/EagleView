@@ -1,9 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { Button, ComboInput, DateInput, Input } from '@/components/ui';
+import { Button, ComboInput, DateInput, Field, FieldGrid, Input } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { activeLookups } from '../salesFormat';
-import { CheckLabel, FormField, FormSection, Muted } from '../salesWidgets';
-import { FORM_GRID } from '../salesStyles';
+import { CheckField, FormSection, Muted } from '../salesWidgets';
 import { isOn, NEW_CONTACT } from './customerModel';
 
 const TEXT_FIELDS = [
@@ -28,18 +27,18 @@ function ContactCard({ contact, departments, onChange, onMakePrimary, onRemove }
   };
   return (
     <div className={cn('tw:mb-1.5 tw:rounded-md tw:border tw:border-border tw:p-2', isOn(contact.isActive) ? 'tw:bg-card' : 'tw:bg-muted')}>
-      <div className={FORM_GRID.narrow}>
+      <FieldGrid>
         {TEXT_FIELDS.map(([field, label, options = {}]) => (
-          <FormField key={field} label={label} required={options.required} span={options.span}>{box(field, options)}</FormField>
+          <Field key={field} label={label} required={options.required} span={options.span}>{box(field, options)}</Field>
         ))}
-      </div>
-      <div className="tw:mt-1.5 tw:flex tw:flex-wrap tw:items-center tw:gap-3.5">
-        <CheckLabel checked={contact.isPrimary} onCheckedChange={onMakePrimary}>Primary</CheckLabel>
-        <CheckLabel checked={contact.isDecisionMaker} onCheckedChange={(checked) => onChange('isDecisionMaker', checked)}>Decision maker</CheckLabel>
-        <CheckLabel checked={isOn(contact.sendQuotes)} onCheckedChange={(checked) => onChange('sendQuotes', checked)}>Gets quotations</CheckLabel>
-        <CheckLabel checked={isOn(contact.isActive)} onCheckedChange={(checked) => onChange('isActive', checked)}>Still there</CheckLabel>
-        <Button variant="destructive" className="tw:ml-auto" onClick={onRemove}><Trash2 /> Remove</Button>
-      </div>
+        <CheckField label="Primary" checked={contact.isPrimary} onCheckedChange={onMakePrimary} />
+        <CheckField label="Decision maker" checked={contact.isDecisionMaker} onCheckedChange={(checked) => onChange('isDecisionMaker', checked)} />
+        <CheckField label="Gets quotations" checked={isOn(contact.sendQuotes)} onCheckedChange={(checked) => onChange('sendQuotes', checked)} />
+        <CheckField label="Still there" checked={isOn(contact.isActive)} onCheckedChange={(checked) => onChange('isActive', checked)} />
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="destructive" onClick={onRemove}><Trash2 /> Remove</Button>
+        </div>
+      </FieldGrid>
     </div>
   );
 }

@@ -48,11 +48,11 @@ export default function GSTReports() {
   const activeReturn = RETURNS.find((item) => item.type === activeTab);
 
   return (
-    <div className="tw:mx-auto tw:flex tw:w-full tw:max-w-[1600px] tw:flex-col tw:gap-4 tw:p-2 tw:md:p-4">
+    <div className="tw:flex tw:w-full tw:min-w-0 tw:flex-col tw:gap-3">
       <style>{PRINT_ONLY_RETURN_CSS}</style>
 
       <PageHeader
-        className="tw:rounded-md tw:border tw:border-border tw:bg-page tw:px-4 tw:py-3 tw:print:hidden"
+        className="tw:print:hidden"
         icon={Receipt}
         title="GST Returns Dashboard"
         subtitle="GSTR-1, GSTR-2, and GSTR-3B Reconciliation"

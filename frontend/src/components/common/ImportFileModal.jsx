@@ -196,7 +196,7 @@ export default function ImportFileModal({ type, onImport, onClose, initialTab })
               <Textarea value={jsonText} onChange={editText(setJsonText)} placeholder={JSON_PLACEHOLDER} className={CODE_BOX} data-allow-text="" />
               <div className="tw:flex tw:gap-2">
                 <ParseButton loading={loading} disabled={!jsonText.trim()} label="🔍 Parse JSON" onClick={() => handleParse(jsonText, 'json')} className="tw:flex-1" />
-                <Button size="lg" title="Paste from the clipboard" onClick={pasteFromClipboard}><Clipboard /></Button>
+                <Button size="lg" title="Paste from the clipboard" onClick={pasteFromClipboard}><Clipboard /> Paste</Button>
               </div>
             </TabsContent>
 

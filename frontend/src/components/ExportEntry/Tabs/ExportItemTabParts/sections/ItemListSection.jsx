@@ -15,11 +15,11 @@ function itemColumns(ctx) {
   const { openItem, deleteListedItem, updateItem, openSchemeSearch, openRitcSearch, showCcr } = ctx;
   return [
     {
-      key: 'actions', header: 'Actions', headClassName: 'tw:w-[60px]',
+      key: 'actions', header: 'Actions',
       cell: (item, index) => (
         <span className="tw:inline-flex tw:gap-1">
-          <Button variant="ghost" size="icon-sm" title="Edit Item Details in Form" aria-label="Edit item" onClick={() => openItem(item)}><Edit2 /></Button>
-          <Button variant="ghost" size="icon-sm" className="tw:text-destructive" title="Delete Item" aria-label="Delete item" onClick={() => deleteListedItem(item, index)}><Trash2 /></Button>
+          <Button variant="link" size="sm" title="Edit Item Details in Form" onClick={() => openItem(item)}><Edit2 /> Edit</Button>
+          <Button variant="link" size="sm" className="tw:text-destructive" title="Delete Item" onClick={() => deleteListedItem(item, index)}><Trash2 /> Delete</Button>
         </span>
       ),
     },

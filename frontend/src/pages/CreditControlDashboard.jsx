@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { AlertTriangle, FileText, Mail, PhoneCall, Receipt, RefreshCcw, Scale, Settings } from 'lucide-react';
+import { AlertTriangle, FileText, Gauge, Mail, PhoneCall, Receipt, RefreshCcw, Scale, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, DateInput, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
+import { Button, DateInput, Page, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 import { SummaryCard } from './LedgerReportParts/ReportLayout';
 import { formatRupeesWhole } from './LedgerReportParts/format';
 import { useCreditControl } from './LedgerReportParts/creditControl/useCreditControl';
@@ -81,7 +81,7 @@ function ClientDetail({ credit, activeTab, onTabChange }) {
             </TabsTrigger>
           ))}
         </TabsList>
-        <div className="tw:min-h-[400px] tw:min-w-0 tw:p-3 tw:md:p-5">
+        <div className="tw:min-h-[400px] tw:min-w-0 tw:p-3 tw:md:p-4">
           <TabsContent value="invoices"><PendingInvoicesTab detail={detail} /></TabsContent>
           <TabsContent value="followups">
             <FollowUpsTab
@@ -119,28 +119,29 @@ export default function CreditControlDashboard() {
   const { kpis } = credit;
 
   return (
-    <div className="tw:mx-auto tw:flex tw:w-full tw:max-w-[1600px] tw:min-w-0 tw:flex-col tw:gap-5 tw:p-3 tw:md:p-5">
-      <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <div>
-          <h2 className="tw:m-0 tw:text-2xl tw:font-bold tw:text-foreground">Credit Control & Ageing Dashboard</h2>
-          <p className="tw:m-0 tw:mt-1 tw:text-[13px] tw:text-muted-foreground">Advanced Accounts Receivable CRM & Ledger Reconciliation</p>
-        </div>
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2.5">
-          <span title="Ageing as on"><DateInput wrapperClassName="tw:w-32" value={credit.asOn} onValueChange={credit.setAsOn} /></span>
-          {/* There is no outside ERP: these figures are the ledger in this system, so this re-reads it. */}
-          <Button size="lg" onClick={credit.load} disabled={credit.loading}>
-            <RefreshCcw /> {credit.loading ? 'Reading the ledger...' : 'Refresh from ledger'}
-          </Button>
-        </div>
-      </div>
+    <Page>
+      <PageHeader
+        icon={Gauge}
+        title="Credit Control & Ageing Dashboard"
+        subtitle="Advanced Accounts Receivable CRM & Ledger Reconciliation"
+        actions={(
+          <>
+            <span title="Ageing as on"><DateInput wrapperClassName="tw:w-32" value={credit.asOn} onValueChange={credit.setAsOn} /></span>
+            {/* There is no outside ERP: these figures are the ledger in this system, so this re-reads it. */}
+            <Button onClick={credit.load} disabled={credit.loading}>
+              <RefreshCcw /> {credit.loading ? 'Reading the ledger...' : 'Refresh from ledger'}
+            </Button>
+          </>
+        )}
+      />
 
-      <div className="tw:grid tw:grid-cols-1 tw:gap-5 tw:sm:grid-cols-2 tw:xl:grid-cols-4">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:xl:grid-cols-4">
         {KPI_CARDS.map((card) => (
           <SummaryCard key={card.label} label={card.label} tone={card.tone} value={kpis ? card.value(kpis) : '-'} note={kpis ? card.note(kpis) : ''} />
         ))}
       </div>
 
-      <div className="tw:flex tw:flex-col tw:gap-5 tw:lg:flex-row tw:lg:items-start">
+      <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:flex-row tw:lg:items-start">
         <ClientList
           clients={credit.clients}
           loading={credit.loading}
@@ -150,7 +151,7 @@ export default function CreditControlDashboard() {
           selectedId={credit.selectedId}
           onSelect={credit.setSelectedId}
         />
-        <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-5 tw:lg:flex-[2.5]">
+        <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3 tw:lg:flex-[2.5]">
           {credit.selectedClient && credit.detail ? (
             <ClientDetail credit={credit} activeTab={activeTab} onTabChange={setActiveTab} />
           ) : (
@@ -161,6 +162,6 @@ export default function CreditControlDashboard() {
           )}
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Search, Truck } from 'lucide-react';
+import { Plus, Search, Truck, X } from 'lucide-react';
 import { askConfirm } from '../components/common/askConfirm';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Card, CardDescription, CardHeader, CardTitle, Input, SelectBox } from '@/components/ui';
+import { Badge, Button, Card, CardDescription, CardHeader, CardTitle, Field, FieldGrid, Input, Page, SelectBox } from '@/components/ui';
 import AdvancedLRForm from './AdvancedLRForm';
 import { fleetApi, fleetMastersOrEmpty } from './PurchaseParts/fleetApi';
 import Notice from './PurchaseParts/Notice';
@@ -94,12 +94,12 @@ export default function FleetManagement() {
   const statusOptions = Object.entries(TRIP_STATUS).map(([status, { label }]) => ({ value: status, label: `${label}${counts[status] ? ` (${counts[status]})` : ''}` }));
 
   return (
-    <div className="tw:mx-auto tw:flex tw:max-w-[1400px] tw:flex-col tw:gap-5 tw:p-3 tw:md:p-6">
+    <Page>
       <PageHeader
         icon={Truck}
         title="Fleet & Transport Management (TMS)"
         subtitle="Trip sheets, Lorry Receipts, Driver Advances & Vehicle Profitability"
-        actions={<Button variant="default" size="lg" onClick={() => setShowNewTrip(!showNewTrip)}>{showNewTrip ? 'Close Form' : 'New Trip / Lorry Receipt'}</Button>}
+        actions={<Button variant="default" onClick={() => setShowNewTrip(!showNewTrip)}>{showNewTrip ? <><X /> Close Form</> : <><Plus /> New Trip / Lorry Receipt</>}</Button>}
       />
 
       {showNewTrip && (
@@ -114,18 +114,24 @@ export default function FleetManagement() {
       )}
 
       <Card className="tw:overflow-hidden">
-        <CardHeader className="tw:flex-col tw:items-stretch tw:border-b tw:border-border tw:py-4 tw:lg:flex-row tw:lg:items-center">
-          <div>
-            <CardTitle className="tw:text-sm">Dispatch Board</CardTitle>
-            <CardDescription className="tw:mt-1">{totalsText(totals)}</CardDescription>
-          </div>
-          <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-            <Input leftIcon={Search} data-allow-text="" className="tw:w-full tw:sm:w-[220px]" placeholder="LR / vehicle / driver / route"
-              value={search} onChange={(event) => setSearch(event.target.value)} />
-            <SelectBox className="tw:w-full tw:sm:w-44" placeholder="All statuses" clearable clearLabel="All statuses"
-              value={statusFilter} onValueChange={setStatusFilter} options={statusOptions} />
+        <CardHeader className="tw:flex-col tw:items-stretch tw:border-b tw:border-border tw:py-4">
+          <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+            <div>
+              <CardTitle className="tw:text-sm">Dispatch Board</CardTitle>
+              <CardDescription className="tw:mt-1">{totalsText(totals)}</CardDescription>
+            </div>
             <Badge variant="info" className="tw:text-[11px]">{counts.IN_TRANSIT || 0} in transit</Badge>
           </div>
+          <FieldGrid>
+            <Field label="Search">
+              <Input leftIcon={Search} data-allow-text="" placeholder="LR / vehicle / driver / route"
+                value={search} onChange={(event) => setSearch(event.target.value)} />
+            </Field>
+            <Field label="Status">
+              <SelectBox className="tw:w-full" placeholder="All statuses" clearable clearLabel="All statuses"
+                value={statusFilter} onValueChange={setStatusFilter} options={statusOptions} />
+            </Field>
+          </FieldGrid>
         </CardHeader>
         <TripBoardTable trips={trips} loading={loading} filtered={Boolean(search || statusFilter)}
           handlers={{ onStatus: setTripStatus, onPostAdvance: setAdvanceFor, onDelete: deleteTrip }} />
@@ -134,6 +140,6 @@ export default function FleetManagement() {
           An advance shows as posted only when a payment voucher was actually written for it.
         </div>
       </Card>
-    </div>
+    </Page>
   );
 }

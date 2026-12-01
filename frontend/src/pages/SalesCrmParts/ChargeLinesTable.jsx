@@ -82,8 +82,8 @@ export default function ChargeLinesTable({ lines, rates, onChangeLine, onRemoveL
       header: '',
       align: 'center',
       cell: (line) => (
-        <Button variant="ghost" size="icon" aria-label="Remove this charge line" onClick={() => onRemoveLine(line.id)} className="tw:text-destructive">
-          <Trash2 />
+        <Button variant="ghost" title="Remove this charge line" onClick={() => onRemoveLine(line.id)} className="tw:text-destructive">
+          <Trash2 /> Remove
         </Button>
       ),
     },

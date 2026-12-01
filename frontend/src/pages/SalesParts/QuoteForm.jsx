@@ -4,14 +4,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Copy, FileDown, Mail, Plus, Printer, RotateCcw, Save, Send, Trash2, Trophy, XCircle } from 'lucide-react';
-import { Button, DateInput, Input, Modal, NumberInput, SelectBox, Textarea } from '@/components/ui';
+import { Button, DateInput, Field, FieldGrid, Input, Modal, NumberInput, SelectBox, Textarea } from '@/components/ui';
 import askConfirm from '@/components/common/askConfirm';
 import { blobErrorMessage, downloadBlob } from '@/lib/download';
-import { cn } from '@/lib/utils';
 import { salesHubApi } from './salesApi';
 import { dmy, inr, labelsOf } from './salesFormat';
-import { DealBadge, FormField, FormSection, Muted, Notice } from './salesWidgets';
-import { FORM_GRID, QUOTE_STATUS } from './salesStyles';
+import { DealBadge, FormSection, Muted, Notice } from './salesWidgets';
+import { QUOTE_STATUS } from './salesStyles';
 import { autoQty, newLine, newLineKey, pdfFileName, round2, workLine } from './quoteMath';
 import { quoteHtml } from './quotePrint';
 import QuoteChargesTable from './QuoteChargesTable';
@@ -259,32 +258,32 @@ export default function QuoteForm({ id, meta, deal, onClose, onChanged, openQuot
       {quote.status === 'SUPERSEDED' && <Notice tone="neutral" className="tw:mb-2 tw:py-1 tw:text-[11.5px]">An older revision - kept for the record.</Notice>}
 
       <FormSection title="Quotation">
-        <div className={FORM_GRID.narrow}>
-          <FormField label="Date">{date('date')}</FormField>
-          <FormField label="Valid until">{date('validUntil')}</FormField>
-          <FormField label="Attention">{text('contactPerson')}</FormField>
-          <FormField label="E-mail">{text('email')}</FormField>
-          <FormField label="Sales person">
+        <FieldGrid>
+          <Field label="Date">{date('date')}</Field>
+          <Field label="Valid until">{date('validUntil')}</Field>
+          <Field label="Attention">{text('contactPerson')}</Field>
+          <Field label="E-mail">{text('email')}</Field>
+          <Field label="Sales person">
             <SelectBox {...PICK} value={quote.salesPersonId} disabled={!editable} onValueChange={(value) => setHeader('salesPersonId', value)} options={salesPersons.map((person) => ({ value: person.id, label: person.name }))} />
-          </FormField>
-          <FormField label="Incoterm"><SelectBox {...PICK} value={quote.incoterms} disabled={!editable} onValueChange={(value) => setHeader('incoterms', value)} options={meta.incoterms || []} /></FormField>
-          <FormField label="Carrier / line">{text('carrier')}</FormField>
-          <FormField label="Routing">{text('routing', { placeholder: 'e.g. via DXB' })}</FormField>
-          <FormField label="Transit time">{text('transitTime', { placeholder: 'e.g. 3-4 days' })}</FormField>
-          <FormField label="Frequency">{text('frequency', { placeholder: 'e.g. daily' })}</FormField>
-          <FormField label="Commodity" span={2}>{text('commodity')}</FormField>
-        </div>
-        <div className={cn(FORM_GRID.narrow, 'tw:mt-2')}>
-          <FormField label="Packages">{number('pkgs')}</FormField>
-          <FormField label="Gross wt (kg)">{number('grossWt')}</FormField>
-          <FormField label="Chargeable wt (kg)">{number('chargeableWt')}</FormField>
-          <FormField label="CBM">{number('cbm')}</FormField>
-          <FormField label="Containers">{text('containers', { upper: true, placeholder: '2x40HC' })}</FormField>
-          <FormField label="Cargo value">{number('cargoValue')}</FormField>
-          <FormField label="Value currency">
+          </Field>
+          <Field label="Incoterm"><SelectBox {...PICK} value={quote.incoterms} disabled={!editable} onValueChange={(value) => setHeader('incoterms', value)} options={meta.incoterms || []} /></Field>
+          <Field label="Carrier / line">{text('carrier')}</Field>
+          <Field label="Routing">{text('routing', { placeholder: 'e.g. via DXB' })}</Field>
+          <Field label="Transit time">{text('transitTime', { placeholder: 'e.g. 3-4 days' })}</Field>
+          <Field label="Frequency">{text('frequency', { placeholder: 'e.g. daily' })}</Field>
+          <Field label="Commodity">{text('commodity')}</Field>
+        </FieldGrid>
+        <FieldGrid className="tw:mt-2">
+          <Field label="Packages">{number('pkgs')}</Field>
+          <Field label="Gross wt (kg)">{number('grossWt')}</Field>
+          <Field label="Chargeable wt (kg)">{number('chargeableWt')}</Field>
+          <Field label="CBM">{number('cbm')}</Field>
+          <Field label="Containers">{text('containers', { upper: true, placeholder: '2x40HC' })}</Field>
+          <Field label="Cargo value">{number('cargoValue')}</Field>
+          <Field label="Value currency">
             <SelectBox {...PICK} value={quote.cargoCurrency} disabled={!editable} onValueChange={(value) => setHeader('cargoCurrency', value)} options={[...new Set(['INR', ...(meta.currencies || [])])]} />
-          </FormField>
-        </div>
+          </Field>
+        </FieldGrid>
       </FormSection>
 
       <FormSection title="Charges" actions={addButtons}>
@@ -309,14 +308,14 @@ export default function QuoteForm({ id, meta, deal, onClose, onChanged, openQuot
       </FormSection>
 
       <FormSection title="Terms and remarks">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-x-3 tw:gap-y-2 tw:md:grid-cols-3">
-          <FormField label="Terms & conditions (one per line)" className="tw:md:col-span-2">
+        <FieldGrid>
+          <Field label="Terms & conditions (one per line)" span={3}>
             <Textarea className="tw:min-h-[110px] tw:text-[11.5px]" disabled={!editable} value={quote.terms || ''} onChange={(event) => setHeader('terms', event.target.value)} />
-          </FormField>
-          <FormField label="Remarks on the quotation">
+          </Field>
+          <Field label="Remarks on the quotation" span={2}>
             <Textarea className="tw:min-h-[110px]" disabled={!editable} value={quote.remarks || ''} onChange={(event) => setHeader('remarks', event.target.value)} />
-          </FormField>
-        </div>
+          </Field>
+        </FieldGrid>
       </FormSection>
 
       {dialog?.kind === 'mail' && (

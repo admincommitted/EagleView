@@ -17,13 +17,13 @@ export default function InvoiceListSection({ ctx }) {
 
   const columns = [
     {
-      key: 'actions', header: 'Actions', align: 'center', width: 60,
+      key: 'actions', header: 'Actions', align: 'center', width: 100,
       cell: (invoice, index) => (
         <span className="tw:inline-flex tw:items-center tw:gap-2">
           <Edit className="tw:size-3.5 tw:text-foreground" />
-          <Button variant="ghost" size="icon-sm" title="Delete this invoice" aria-label="Delete this invoice" className="tw:text-destructive"
+          <Button variant="link" size="sm" title="Delete this invoice" className="tw:text-destructive"
             onClick={(event) => { event.stopPropagation(); deleteListedInvoice(invoice, index); }}>
-            <Trash2 />
+            <Trash2 /> Delete
           </Button>
         </span>
       ),

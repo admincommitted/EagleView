@@ -1,4 +1,4 @@
-import { Bell, Clock, Loader2, PlayCircle, Save, Zap } from 'lucide-react';
+import { Bell, Clock, Loader2, PlayCircle, Zap } from 'lucide-react';
 import { Button, Card, CardContent, CardHeader, CardTitle, Field, FieldGrid, Input, StatCard } from '@/components/ui';
 import { ChoiceButton, RadioDot } from '../ChoiceButton';
 import { NOTIFY_MODES } from '../whatsappOptions';
@@ -36,7 +36,7 @@ function QueueStats({ queueStats, flushing, onFlush }) {
 }
 
 export default function NotificationModeSection({ ctx }) {
-  const { flushing, handleFlushNow, handleSaveNotify, notifyMode, notifyTime, queueStats, savingNotify, setNotifyMode, setNotifyTime } = ctx;
+  const { flushing, handleFlushNow, notifyMode, notifyTime, queueStats, setNotifyMode, setNotifyTime } = ctx;
   return (
     <Card>
       <CardHeader><CardTitle icon={<Bell className="tw:text-warning" />}>Client Status Notification Mode</CardTitle></CardHeader>
@@ -62,10 +62,6 @@ export default function NotificationModeSection({ ctx }) {
         <QueueStats queueStats={queueStats} flushing={flushing} onFlush={handleFlushNow} />
 
         {queueStats.lastError && <div className="tw:text-[11px] tw:text-destructive">Last send error: {queueStats.lastError}</div>}
-        <Button variant="default" className="tw:self-start" onClick={handleSaveNotify} disabled={savingNotify}>
-          {savingNotify ? <Loader2 className="tw:animate-spin" /> : <Save />}
-          {savingNotify ? 'Saving...' : 'Save Notification Settings'}
-        </Button>
       </CardContent>
     </Card>
   );

@@ -26,7 +26,7 @@ function TripActions({ trip, handlers }) {
         <Button key={action.key} size="sm" variant={action.variant} onClick={action.onClick}>{action.label}</Button>
       ))}
       {!trip.advancePosted && trip.status !== 'DELIVERED' && (
-        <Button size="icon-sm" variant="ghost" className="tw:text-destructive" title="Delete" aria-label={`Delete ${trip.lrNo}`} onClick={() => handlers.onDelete(trip)}><Trash2 /></Button>
+        <Button size="sm" variant="ghost" className="tw:text-destructive" title="Delete" aria-label={`Delete ${trip.lrNo}`} onClick={() => handlers.onDelete(trip)}><Trash2 /> Delete</Button>
       )}
     </div>
   );

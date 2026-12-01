@@ -10,9 +10,9 @@ import PermissionsSection from './UserManagementFormParts/sections/PermissionsSe
 export default function UserManagementForm() {
   const ctx = useUserManagement();
   return (
-    <div className="tw:flex tw:flex-col tw:gap-4 tw:p-2 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row">
+    <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row">
       <UserDirectorySection ctx={ctx} />
-      <Card className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-4 tw:p-4 tw:md:p-6 tw:lg:overflow-y-auto">
+      <Card className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-4 tw:p-4 tw:lg:overflow-y-auto">
         <UserProfileHeader ctx={ctx} />
         <div className="tw:flex tw:flex-col tw:gap-4 tw:rounded-lg tw:border tw:border-border tw:bg-page tw:p-4">
           <UserDetailsSection ctx={ctx} />

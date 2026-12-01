@@ -116,7 +116,7 @@ export default function VendorMaster() {
 
   return (
     // master-screens: at most 4 boxes per line beside the record list, like the Masters menu
-    <div className="master-screens tw:flex tw:flex-col tw:gap-3 tw:px-3 tw:py-1.5">
+    <div className="master-screens tw:flex tw:min-w-0 tw:flex-col tw:gap-3">
       <PageHeader icon={Users} title="Vendor Master" subtitle="Suppliers and vendors for purchase orders" />
 
       <MasterPage

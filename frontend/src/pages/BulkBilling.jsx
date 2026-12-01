@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle, Eye, FileSpreadsheet, Filter, List, Settings } from 'lucide-react';
+import { CheckCircle, Eye, FileSpreadsheet, Filter, Layers, List, Settings } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
@@ -152,7 +152,7 @@ export default function BulkBilling() {
 
   return (
     <BillingPage className="tw:max-w-[1600px]">
-      <PageHeader title="Consolidated Batch Billing" subtitle="Generate Fortnightly/Monthly bulk invoices with detailed annexures" />
+      <PageHeader icon={Layers} title="Consolidated Batch Billing" subtitle="Generate Fortnightly/Monthly bulk invoices with detailed annexures" />
 
       <Panel>
         <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-5">
@@ -170,7 +170,7 @@ export default function BulkBilling() {
       </Panel>
 
       {unbilledJobs.length > 0 && viewMode === 'selection' && (
-        <div className="tw:flex tw:flex-col tw:gap-5 tw:lg:flex-row tw:lg:items-start">
+        <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:flex-row tw:lg:items-start">
           <Panel icon={List} title={`Unbilled Shipments (${unbilledJobs.length})`} className="tw:min-w-0 tw:lg:flex-[2]"
             actions={<Badge variant="info">{selectedJobs.length} Selected</Badge>}>
             <DataTable columns={jobColumns} rows={unbilledJobs} stickyHeader={false} className="tw:text-entry"
@@ -197,7 +197,7 @@ export default function BulkBilling() {
       )}
 
       {viewMode === 'preview' && (
-        <div className="tw:flex tw:flex-col tw:gap-5">
+        <div className="tw:flex tw:flex-col tw:gap-3">
           <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
             <Button size="lg" variant="secondary" onClick={() => setViewMode('selection')}>&larr; Back to Selection</Button>
             <Button size="lg" variant="success" onClick={processFinalBill}><CheckCircle /> Generate Final Invoice &amp; Annexure</Button>

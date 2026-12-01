@@ -1,12 +1,13 @@
 ﻿import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Building2, Database, RotateCcw, Save } from 'lucide-react';
+import { Building2, Database, RotateCcw } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
 import askConfirm from '@/components/common/askConfirm';
 import { readTokenUser } from '@/components/common/tokenUser';
 import { errorMessage } from '@/services/axiosInstance';
 import { getToken } from '@/services/session';
 import { settingsApi } from '../settingsApi';
+import { useSettingsSave } from '../settingsSave';
 import { StatusBanner } from './SettingsParts/Notices';
 import { SettingsHeading } from './SettingsParts/SettingsCard';
 import { SettingsFields } from './SettingsParts/SettingsFields';
@@ -60,10 +61,11 @@ function CompanyProfileCard() {
   const dirty = PROFILE_FIELDS.some((field) => String(form[field.name] || '') !== String(base[field.name] || ''));
   const changeField = (name, value) => setForm((current) => ({ ...current, [name]: value }));
 
+  useSettingsSave(() => save(), { busy: saving });
   const save = async () => {
     if (!String(form.companyName || '').trim()) {
       toast.error('Company name is required');
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -72,7 +74,7 @@ function CompanyProfileCard() {
       if (!result.success) throw new Error(result.error || 'Save failed');
       setForm(result.data);
       setBase(result.data);
-      toast.success('Company profile saved');
+      return true;
     } catch (error) {
       toast.error(`Not saved: ${error.response?.data?.error || error.message}`);
     } finally {
@@ -81,13 +83,12 @@ function CompanyProfileCard() {
   };
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-4">
+    <div className="tw:flex tw:flex-col tw:gap-3">
       <SettingsHeading icon={Building2} title="Company Profile" description="Your company details, used on reports and documents." />
       <SettingsFields fields={PROFILE_FIELDS} values={withSelectDefaults(form)} onChange={changeField} />
       <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2.5">
         <span className="tw:text-entry tw:text-muted-foreground">{dirty ? 'Changes not saved' : 'Saved'}</span>
-        <Button size="lg" onClick={() => setForm(base)} disabled={!dirty || saving}><RotateCcw /> RESET</Button>
-        <Button variant="default" size="lg" onClick={save} disabled={saving}><Save /> {saving ? 'SAVING...' : 'SAVE PROFILE'}</Button>
+        <Button onClick={() => setForm(base)} disabled={!dirty || saving}><RotateCcw /> Reset</Button>
       </div>
     </div>
   );
@@ -114,10 +115,10 @@ function BackupTools() {
   };
 
   return (
-    <div className="tw:mt-6 tw:flex tw:flex-col tw:gap-4 tw:border-t tw:border-border tw:pt-6">
+    <div className="tw:mt-4 tw:flex tw:flex-col tw:gap-3 tw:border-t tw:border-border tw:pt-4">
       <h4 className="tw:m-0 tw:text-[13px] tw:font-bold tw:text-head">Admin Tools</h4>
       {result && <StatusBanner tone={result.tone}>{result.message}</StatusBanner>}
-      <div className="tw:flex tw:flex-col tw:gap-4 tw:rounded-lg tw:border tw:border-border tw:bg-page tw:p-5 tw:md:flex-row tw:md:items-center">
+      <div className="tw:flex tw:flex-col tw:gap-4 tw:rounded-lg tw:border tw:border-border tw:bg-page tw:p-4 tw:md:flex-row tw:md:items-center">
         <div className="tw:flex-1">
           <div className="tw:mb-1 tw:flex tw:items-center tw:gap-2 tw:text-[15px] tw:font-bold">
             <Database className="tw:size-4.5 tw:text-primary" /> Complete System Backup
@@ -126,7 +127,7 @@ function BackupTools() {
             Copies the source code (Frontend + Backend, without node_modules) and a clean copy of the SQL database to the backups folder. Restricted to Admins.
           </div>
         </div>
-        <Button variant="default" size="lg" onClick={backup} disabled={backingUp}>{backingUp ? 'BACKING UP...' : 'TRIGGER FULL BACKUP'}</Button>
+        <Button variant="default" onClick={backup} disabled={backingUp}>{backingUp ? 'BACKING UP...' : 'TRIGGER FULL BACKUP'}</Button>
       </div>
     </div>
   );
@@ -135,7 +136,7 @@ function BackupTools() {
 export default function SystemSetupTab() {
   const [userRole] = useState(userRoleOf);
   return (
-    <Card className="tw:min-h-[500px] tw:p-4 tw:md:p-6">
+    <Card className="tw:p-4">
       <CompanyProfileCard />
       {userRole === 'admin' && <BackupTools />}
     </Card>

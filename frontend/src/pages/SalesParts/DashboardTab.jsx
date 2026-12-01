@@ -7,7 +7,7 @@ import {
   AlertTriangle, BarChart3, CalendarClock, CalendarDays, ClipboardCheck, Gift, HeartPulse, Hourglass, Inbox, IndianRupee, Info,
   Landmark, Package, RefreshCw, Send, Target, TrendingUp, Trophy, Users, Wallet,
 } from 'lucide-react';
-import { Button, SelectBox } from '@/components/ui';
+import { Button, Field, FieldGrid, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { salesHubApi } from './salesApi';
 import { crore, dmy, inr, monthName } from './salesFormat';
@@ -79,7 +79,7 @@ function BillingFigures({ figures }) {
   const kpi = figures.kpi;
   const month = monthName(figures.curMonth);
   return (
-    <div className="tw:mb-3.5 tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(210px,100%),1fr))] tw:gap-3">
+    <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(210px,100%),1fr))] tw:gap-3">
       <KpiCard label={`Billed FY ${figures.fyLabel} so far`} value={<Money amount={kpi.billedCy} />} icon={IndianRupee} tone="blue">
         <span><Delta growth={growthOf(kpi.billedCy, kpi.billedLyTo)} suffix={`vs ${crore(kpi.billedLyTo)} same days LY`} /></span>
         <span>Full last FY {crore(kpi.billedLy)}</span>
@@ -160,24 +160,28 @@ export default function DashboardTab({ meta, reloadMeta, goTab }) {
   const canOpenPerson = (member) => member.id && scope.options.some((option) => option.value === String(member.id));
 
   return (
-    <div>
-      <div className="tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+    <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3">
+      <div className="tw:flex tw:flex-col tw:gap-1.5">
         <div className="tw:min-w-0">
           <div className="tw:text-lg tw:font-extrabold tw:text-foreground">{scope.person ? scope.person.name : scope.label}</div>
           <Muted className="tw:text-[11.5px]">
             FY {figures.fyLabel} up to {dmy(figures.asOn)} · billing is sales less credit notes, incl. GST{scope.person ? ' · customers where he is the KAM, every branch' : ''}
           </Muted>
         </div>
-        <div className="tw:flex tw:w-full tw:flex-wrap tw:items-center tw:gap-1.5 tw:sm:ml-auto tw:sm:w-auto">
+        <FieldGrid>
           {scope.options.length > 1 && (
-            <SelectBox className="tw:w-full tw:sm:w-[220px]" value={scope.sel} onValueChange={pickPerson} options={scope.options} placeholder="Whose dashboard" />
+            <Field label="Whose dashboard">
+              <SelectBox className="tw:w-full" value={scope.sel} onValueChange={pickPerson} options={scope.options} placeholder="Whose dashboard" />
+            </Field>
           )}
-          <Button onClick={() => load()} disabled={busy}><RefreshCw /> {busy ? 'Reading…' : 'Refresh'}</Button>
-        </div>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button onClick={() => load()} disabled={busy}><RefreshCw /> {busy ? 'Reading…' : 'Refresh'}</Button>
+          </div>
+        </FieldGrid>
       </div>
 
       {figures.canManage && figures.noLogin > 0 && (
-        <Notice className="tw:mb-3.5 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-[10px]">
+        <Notice className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-[10px]">
           <Info className="tw:size-3.5" /> {figures.noLogin} sales person(s) have no EagleView login linked. Link it on the sales person (Sales persons tab) - then he sees only his own dashboard and customers.
           {goTab && <Button variant="ghost" className="tw:ml-auto" onClick={() => goTab('persons')}>Open sales persons</Button>}
         </Notice>
@@ -185,9 +189,9 @@ export default function DashboardTab({ meta, reloadMeta, goTab }) {
 
       <BillingFigures figures={figures} />
 
-      {deals && goTab && <div className="tw:mb-3.5"><DealFigures deals={deals} goTab={goTab} /></div>}
+      {deals && goTab && <DealFigures deals={deals} goTab={goTab} />}
 
-      <div className="tw:mb-3.5 tw:grid tw:grid-cols-1 tw:gap-3 tw:lg:grid-cols-[minmax(0,2.2fr)_minmax(260px,1fr)]">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:lg:grid-cols-[minmax(0,2.2fr)_minmax(260px,1fr)]">
         <Panel title="Billing month by month" icon={BarChart3} tone="blue" actions={<Muted>Rs lakh</Muted>}>
           <BillingChart months={figures.months} fyLabel={figures.fyLabel} />
         </Panel>
@@ -197,7 +201,7 @@ export default function DashboardTab({ meta, reloadMeta, goTab }) {
         </div>
       </div>
 
-      <div className="tw:mb-3.5 tw:grid tw:grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] tw:gap-3">
+      <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] tw:gap-3">
         <Panel title="Top customers this FY" icon={TrendingUp} tone="blue" flush>
           <CustomerList
             rows={figures.top}
@@ -235,7 +239,7 @@ export default function DashboardTab({ meta, reloadMeta, goTab }) {
       </div>
 
       {figures.team.length > 0 && (
-        <div className="tw:mb-3.5">
+        <div>
           <Panel title="Sales person by sales person" icon={Users} tone="violet" flush actions={<Muted>Click a name to open his dashboard</Muted>}>
             <TeamTable team={figures.team} billedTotal={kpi.billedCy} monthLabel={month} canOpen={canOpenPerson} onOpenPerson={pickPerson} />
           </Panel>

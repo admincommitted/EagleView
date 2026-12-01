@@ -3,7 +3,7 @@ import { Section } from '@/components/ui';
 
 /** The centred page column every billing screen sits in. */
 export function BillingPage({ className, children }) {
-  return <div className={cn('tw:mx-auto tw:flex tw:w-full tw:min-w-0 tw:flex-col tw:gap-4 tw:p-3 tw:md:p-6', className)}>{children}</div>;
+  return <div className={cn('tw:flex tw:w-full tw:min-w-0 tw:flex-col tw:gap-3', className)}>{children}</div>;
 }
 
 /** A bordered card with an optional icon title and header actions. */

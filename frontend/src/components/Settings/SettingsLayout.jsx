@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { Building, Calendar, Cpu, Globe, Hash, Mail, MessageCircle, Network, Settings, Shield } from 'lucide-react';
+import { Building, Calendar, Cpu, Globe, Hash, Loader2, Mail, MessageCircle, Network, Save, Settings, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui';
+import { Button, PageHeader } from '@/components/ui';
 import { usePermissions } from '../../utils/permissions';
 import CHAMasterTab from './Tabs/CHAMasterTab';
 import SequenceConfigTab from './Tabs/SequenceConfigTab';
@@ -17,6 +17,7 @@ import UlipSettingsTab from './Tabs/UlipSettingsTab';
 import SecuritySettingsTab from './Tabs/SecuritySettingsTab';
 import NumberSeriesTab from './Tabs/NumberSeriesTab';
 import IcegateProfileSettings from './IcegateProfileSettings';
+import { SettingsSaveContext, useSettingsSaveHost } from './settingsSave';
 
 const ACTIVE_TONES = {
   sky: 'tw:border-l-sky-700 tw:bg-sky-50 tw:text-sky-700',
@@ -102,17 +103,25 @@ export default function SettingsLayout() {
     if (firstAllowed) setActiveTab(firstAllowed.id);
   }, [activeTab, permissions.restricted]); // eslint-disable-line react-hooks/exhaustive-deps -- tabAllowed reads the same permissions
 
-  const ActiveScreen = ALL_TABS.find((tab) => tab.id === activeTab)?.Screen;
+  const active = ALL_TABS.find((tab) => tab.id === activeTab);
+  const ActiveScreen = active?.Screen;
+  const saving = useSettingsSaveHost();
+
+  // one Save Changes for every tab: it saves what the open tab shows (tabs of records - branches, CHA, financial
+  // years, number series - save each record in its own form, so the button is off there)
+  const saveButton = (
+    <Button variant="default" onClick={() => saving.saveAll(`${active?.label || 'Settings'} settings saved`)} disabled={saving.disabled || saving.busy}
+      title={saving.hasSavers ? `Save the ${active?.label || ''} settings` : 'This tab saves each record in its own form'}>
+      {saving.busy ? <Loader2 className="tw:animate-spin" /> : <Save />} {saving.busy ? 'Saving...' : 'Save Changes'}
+    </Button>
+  );
 
   return (
-    <div className="tw:box-border tw:flex tw:h-full tw:flex-col tw:bg-(--bg-app) tw:p-3 tw:md:p-6">
-      <div className="tw:mb-4 tw:flex tw:items-center tw:gap-3 tw:md:mb-6">
-        <Settings className="tw:size-6 tw:text-foreground" />
-        <h2 className="tw:m-0 tw:text-2xl tw:text-foreground">System Settings</h2>
-      </div>
+    <div className="tw:box-border tw:flex tw:h-full tw:flex-col tw:gap-3">
+      <PageHeader icon={Settings} title="System Settings" subtitle={active?.label} actions={saveButton} />
 
-      <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:gap-4 tw:overflow-hidden tw:lg:flex-row tw:lg:gap-8">
-        <nav className="tw:flex tw:min-h-0 tw:shrink-0 tw:gap-0.5 tw:overflow-x-auto tw:pb-3 tw:lg:w-[220px] tw:lg:flex-col tw:lg:overflow-x-visible tw:lg:overflow-y-auto">
+      <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:gap-3 tw:overflow-hidden tw:lg:flex-row tw:lg:gap-5">
+        <nav className="tw:flex tw:min-h-0 tw:shrink-0 tw:gap-0.5 tw:overflow-x-auto tw:pb-1 tw:lg:w-[210px] tw:lg:flex-col tw:lg:overflow-x-visible tw:lg:overflow-y-auto">
           {TAB_GROUPS.map((group, groupIndex) => {
             const visibleTabs = group.tabs.filter((tab) => tabAllowed(tab.id));
             return (
@@ -133,8 +142,10 @@ export default function SettingsLayout() {
           })}
         </nav>
 
-        <div className="tw:min-w-0 tw:flex-1 tw:overflow-y-auto tw:pb-4">
-          {ActiveScreen && <ActiveScreen />}
+        <div className="tw:min-w-0 tw:flex-1 tw:overflow-y-auto tw:pb-2">
+          <SettingsSaveContext.Provider value={saving.registry}>
+            {ActiveScreen && <ActiveScreen key={activeTab} />}
+          </SettingsSaveContext.Provider>
         </div>
       </div>
     </div>

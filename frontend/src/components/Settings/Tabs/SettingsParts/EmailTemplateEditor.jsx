@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Clock, Eye, Loader2, Save, Zap } from 'lucide-react';
+import { Clock, Eye, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Card, Field, FieldGrid, gridSpan, HtmlPreview, Input, partSpan, Switch, Textarea } from '@/components/ui';
 import { EMAIL_TYPES, fillWithSample, PREVIEW_FOOTER, PREVIEW_HEADER, SUBJECT_VARIABLES } from './emailTemplates';
@@ -52,7 +52,7 @@ function EmailPreview({ config }) {
 }
 
 /** Subject, sending mode and HTML body of one e-mail kind, with a live preview. */
-export function EmailTemplateEditor({ type, config, onChange, onSave, saving }) {
+export function EmailTemplateEditor({ type, config, onChange }) {
   const [showPreview, setShowPreview] = useState(true);
   const Icon = type.icon;
 
@@ -122,10 +122,7 @@ export function EmailTemplateEditor({ type, config, onChange, onSave, saving }) 
           )}
         </FieldGrid>
         <div className="tw:mt-1 tw:flex tw:flex-wrap tw:gap-2">
-          <Button variant="default" size="lg" onClick={onSave} disabled={saving}>
-            {saving ? <Loader2 className="tw:animate-spin" /> : <Save />}{saving ? 'Saving...' : 'Save This Template'}
-          </Button>
-          <Button size="lg" onClick={() => onChange('body', type.defaultBody || '')}>Reset to Default</Button>
+          <Button onClick={() => onChange('body', type.defaultBody || '')}>Reset to Default</Button>
         </div>
       </Card>
     </div>

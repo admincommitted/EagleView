@@ -2,14 +2,14 @@
 // menu (?item=) - or the accounts dashboard when no screen is open.
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, Plus, Save, Trash2, Pencil, Download, ArrowRightLeft, Lock, Unlock, RotateCcw, ChevronRight, Building2, CalendarDays } from 'lucide-react';
+import { Search, Plus, Save, Trash2, Pencil, Download, ArrowRightLeft, Lock, Unlock, RotateCcw, ArrowLeft, Building2, CalendarDays, Landmark } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
 import { cn } from '@/lib/utils';
 import { downloadBlob } from '@/lib/download';
 import { askConfirm } from '@/components/common/askConfirm';
 import {
   Button, Checkbox, DateInput, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-  FieldGrid, Input, NumberInput, SelectBox,
+  FieldGrid, Input, NumberInput, Page, PageHeader, SelectBox,
 } from '@/components/ui';
 import { useHoverOpen } from '@/components/AppHeader/useHoverOpen';
 import { canOpen } from '../utils/permissions';
@@ -93,39 +93,32 @@ export default function AccountsHub() {
   const open = (item) => { if (item.route) navigate(item.route); else setParams({ item: item.id }); };
   const goHome = () => setParams({});
   const quickItems = QUICK.map((quick) => ALL_ITEMS.find((item) => item.id === quick.id)).filter((item) => item && isAllowed(item));
-  const linkClass = 'tw:cursor-pointer tw:underline';
 
   return (
-    <div className="tw:min-h-full tw:bg-page tw:px-2 tw:pt-1 tw:pb-2">
-      <div className="tw:mb-1.5 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-4">
-        <div className="tw:min-w-0">
-          <h1 onClick={goHome} className="tw:m-0 tw:cursor-pointer tw:text-[1.35rem] tw:leading-tight tw:font-extrabold tw:tracking-[-0.5px] tw:text-foreground">
-            {active ? active.label : 'Accounts'}
-          </h1>
-          <p className="tw:mt-0.75 tw:mb-0 tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:text-[11.5px] tw:text-muted-foreground">
-            {active ? (
-              <>
-                <span onClick={goHome} className={linkClass} title="Back to Accounts home">Accounts</span>
-                <ChevronRight className="tw:size-3" />
-                <span onClick={goHome} className={linkClass} title={'Back to ' + active.section.title}>{active.section.title}</span>
-              </>
-            ) : 'Books, vouchers, bills and reports in one place.'}
+    <Page>
+      <PageHeader
+        icon={active ? active.section.icon : Landmark}
+        title={active ? active.label : 'Accounts'}
+        subtitle={(
+          <>
+            {active ? active.section.title + ' - ' + active.desc : 'Books, vouchers, bills and reports in one place.'}
             <ScopeBadges branch={activeBranch} year={activeYear} />
-          </p>
-        </div>
-        <div className="tw:flex tw:w-full tw:items-center tw:gap-2.5 tw:md:w-auto">
-          <Button
-            onClick={() => setSearchOpen(true)}
-            className="tw:h-8 tw:min-w-0 tw:flex-1 tw:justify-start tw:gap-2 tw:rounded-lg tw:border-input tw:text-[13px] tw:font-normal tw:text-muted-foreground tw:md:w-[320px] tw:md:flex-none"
-          >
-            <Search className="tw:size-4" />
-            <span className="tw:truncate">Search ledger, voucher or bill</span>
-          </Button>
-          <NewMenu items={quickItems} onPick={open} />
-        </div>
-      </div>
-
-      <div className="tw:mb-3 tw:border-t tw:border-input" />
+          </>
+        )}
+        actions={(
+          <>
+            {active && <Button onClick={goHome} title="Back to Accounts home"><ArrowLeft /> All Accounts</Button>}
+            <Button
+              onClick={() => setSearchOpen(true)}
+              className="tw:min-w-0 tw:flex-1 tw:justify-start tw:gap-2 tw:rounded-lg tw:border-input tw:text-[13px] tw:font-normal tw:text-muted-foreground tw:md:w-[320px] tw:md:flex-none"
+            >
+              <Search className="tw:size-4" />
+              <span className="tw:truncate">Search ledger, voucher or bill</span>
+            </Button>
+            <NewMenu items={quickItems} onPick={open} />
+          </>
+        )}
+      />
 
       {!scopeReady && active && <div className="tw:p-7.5 tw:text-center tw:text-[13px] tw:text-muted-foreground">Loading branch and year...</div>}
       {(scopeReady || !active) && (
@@ -134,7 +127,7 @@ export default function AccountsHub() {
         </div>
       )}
       <CommandSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
-    </div>
+    </Page>
   );
 }
 
@@ -147,8 +140,7 @@ function NewMenu({ items, onPick }) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="default"
-          size="lg"
-          className="tw:px-4.5 tw:font-semibold"
+          className="tw:font-semibold"
           {...hoverProps}
           onPointerDown={(event) => { if (event.pointerType === 'mouse' && open) event.preventDefault(); }}
         >
@@ -480,7 +472,7 @@ function MergeAccount() {
 
   return (
     <div className="tw:flex tw:max-w-[900px] tw:flex-col tw:gap-2.5">
-      <Box title="Merge Account" className="tw:bg-card">
+      <Box className="tw:bg-card">
         <div className="tw:mb-2.5 tw:text-entry tw:text-muted-foreground">
           Moves every voucher line of the first ledger to the second, adds its opening balance, then deletes the first ledger. Use it for duplicate accounts.
         </div>

@@ -271,7 +271,7 @@ export default function VoucherEntry() {
         </div>
       </div>
 
-      <div className="tw:flex tw:flex-col tw:gap-4 tw:md:flex-row">
+      <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row">
         <Field layout="col" label="Common Narration" className="tw:flex-1">
           <Textarea data-allow-text="" rows={3} value={narration} onChange={(event) => setNarration(event.target.value)} placeholder="Type narration here..." />
         </Field>

@@ -1,5 +1,5 @@
 import { Activity, X } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { Button, Page } from '@/components/ui';
 import useChartOfAccounts from './ChartOfAccountsParts/useChartOfAccounts';
 import { chartTabOf } from './ChartOfAccountsParts/chartTabs';
 import AccountingSection from './ChartOfAccountsParts/sections/AccountingSection';
@@ -22,7 +22,7 @@ const LIST_OF_TAB = {
 function EntryForm({ chart }) {
   const { activeTab, editMode, setShowForm } = chart;
   return (
-    <div className="tw:animate-in tw:fade-in-0 tw:slide-in-from-bottom-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-4 tw:md:p-8">
+    <div className="tw:animate-in tw:fade-in-0 tw:slide-in-from-bottom-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-4">
       <div className="tw:mb-6 tw:flex tw:items-center tw:justify-between tw:border-b tw:border-border/60 tw:pb-4">
         <h4 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-lg tw:text-slate-800">
           <Activity className="tw:size-5 tw:text-blue-500" /> {editMode ? 'Edit' : 'Create'} {chartTabOf(activeTab).entryLabel}
@@ -42,16 +42,16 @@ export default function ChartOfAccounts() {
   const chart = useChartOfAccounts();
   const MasterList = LIST_OF_TAB[chart.activeTab];
   return (
-    <div className="tw:flex tw:h-full tw:flex-col tw:bg-page">
-      <div className="tw:flex tw:flex-1 tw:flex-col tw:overflow-hidden tw:lg:flex-row">
+    <Page className="tw:h-full tw:min-h-0">
+      <ManageYourAccountingSection chart={chart} />
+      <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:overflow-hidden tw:rounded-lg tw:border tw:border-border tw:bg-page tw:lg:flex-row">
         <AccountingSection chart={chart} />
-        <div className="tw:min-w-0 tw:flex-1 tw:overflow-y-auto tw:p-4 tw:md:p-8">
-          <ManageYourAccountingSection chart={chart} />
+        <div className="tw:min-w-0 tw:flex-1 tw:overflow-y-auto tw:p-3">
           {chart.showForm
             ? <EntryForm chart={chart} />
             : MasterList && <div className="tw:animate-in tw:fade-in-0 tw:slide-in-from-bottom-2"><MasterList chart={chart} /></div>}
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

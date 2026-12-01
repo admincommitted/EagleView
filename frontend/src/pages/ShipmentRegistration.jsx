@@ -1,6 +1,7 @@
 // Shipment Registration - iCAFFE's Operation > Shipment Registration for the four divisions (Import Air, Import Sea,
 // Export Air, Export Sea), branch-wise. Route /freight/shipment/:div (ai, si, ae, se); backend routes/shipments.js.
-import { Button, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { ClipboardList } from 'lucide-react';
+import { Button, Page, PageHeader, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { ProvisionalSheet } from './AccountsHubParts/GstInvoiceDesk';
 import useShipment from './ShipmentParts/useShipment';
 import { DIVISION_BY_ROUTE, TABS } from './ShipmentParts/shipmentForm';
@@ -29,20 +30,17 @@ export default function ShipmentRegistration() {
   const docList = meta ? meta.docList[divisionInfo.side] : [];
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-[5px] tw:px-2.5 tw:py-1.5">
-      <div className="tw:flex tw:flex-wrap tw:items-baseline tw:gap-3">
-        <h2 className="tw:m-0 tw:text-[14px] tw:font-semibold">{divisionInfo.label || 'Shipment'} - Shipment Registration</h2>
-        <div className="tw:flex tw:flex-wrap tw:gap-1">
-          {Object.entries(DIVISION_BY_ROUTE).map(([routeKey, code]) => (
-            <Button key={routeKey} size="sm" variant={code === division ? 'default' : 'ghost'} onClick={() => form.goToDivision(routeKey)}>
-              {meta ? meta.divisions[code].label : code}
-            </Button>
-          ))}
-        </div>
-        <span className="tw:text-[11px] tw:text-muted-foreground tw:md:ml-auto">
-          Branch {branch || '-'}{shipmentId ? ' - docket ' + shipment.docketNo : ''}
-        </span>
-      </div>
+    <Page>
+      <PageHeader
+        icon={ClipboardList}
+        title={`${divisionInfo.label || 'Shipment'} - Shipment Registration`}
+        subtitle={`Branch ${branch || '-'}${shipmentId ? ' - docket ' + shipment.docketNo : ''}`}
+        actions={Object.entries(DIVISION_BY_ROUTE).map(([routeKey, code]) => (
+          <Button key={routeKey} variant={code === division ? 'default' : 'ghost'} onClick={() => form.goToDivision(routeKey)}>
+            {meta ? meta.divisions[code].label : code}
+          </Button>
+        ))}
+      />
 
       <div>
         <Tabs value={tab} onValueChange={setTab}>
@@ -77,6 +75,6 @@ export default function ShipmentRegistration() {
           )}
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

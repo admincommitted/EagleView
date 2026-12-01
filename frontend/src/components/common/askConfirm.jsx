@@ -7,7 +7,7 @@
 // safe answer. Only one window at a time: a question asked while one is open gets the safe answer at once (a double
 // click on Save must not stack two windows). Each window is drawn in its own React root on <body>, so it also works
 // outside the React tree and on top of an open dialog.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Dialog as DialogPrimitive } from 'radix-ui';
@@ -127,7 +127,9 @@ function ConfirmWindow({ container, title, message, note, okLabel, cancelLabel, 
 }
 
 /** A list to pick one from: click picks, Up / Down / Home / End / Page Up / Page Down move, double-click answers. */
-function ChoiceList({ id, choices, value, onValueChange, onPick, listRef, invalid }) {
+function ChoiceList({ id: givenId, choices, value, onValueChange, onPick, listRef, invalid }) {
+  const ownId = useId();
+  const id = givenId || ownId;
   const index = choices.findIndex((choice) => String(choice.value) === value);
   const rows = Math.min(8, Math.max(3, choices.length));
   const moveTo = (nextIndex) => onValueChange(String(choices[Math.max(0, Math.min(choices.length - 1, nextIndex))].value));
@@ -212,10 +214,13 @@ function TextWindow({ container, title, message, note, label, value, placeholder
       )}
     >
       {message ? <Message>{message}</Message> : <DialogDescription className="tw:sr-only">{title || 'Please type'}</DialogDescription>}
-      <Field label={label || (choiceList ? 'Pick one' : 'Value')} layout="col" labelClassName="tw:mb-0.5 tw:text-[11.5px] tw:font-bold tw:text-muted-foreground">
-        {choiceList ? (
+      {choiceList ? (
+        <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5">
+          <span className="tw:mb-0.5 tw:text-[11.5px] tw:font-bold tw:text-muted-foreground">{label || 'Pick one'}</span>
           <ChoiceList choices={choiceList} value={text} onValueChange={changeText} onPick={submit} listRef={fieldRef} invalid={!!problem} />
-        ) : (
+        </div>
+      ) : (
+        <Field label={label || 'Value'}>
           <Input
             ref={fieldRef}
             value={text}
@@ -226,8 +231,8 @@ function TextWindow({ container, title, message, note, label, value, placeholder
             onChange={(event) => changeText(upper ? event.target.value.toUpperCase() : event.target.value)}
             className="tw:h-8 tw:rounded-md tw:px-2.5 tw:text-[13px]"
           />
-        )}
-      </Field>
+        </Field>
+      )}
       {problem && <div role="alert" className="tw:text-entry tw:font-semibold tw:text-destructive">{problem}</div>}
       {note && <div className="tw:rounded-md tw:border tw:border-border tw:bg-page tw:px-2.5 tw:py-2 tw:text-[11.5px] tw:leading-relaxed tw:whitespace-pre-line tw:text-muted-foreground">{note}</div>}
     </AskWindow>

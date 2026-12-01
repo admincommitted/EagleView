@@ -1,12 +1,12 @@
 import { BellRing, Briefcase, CheckCircle, History, ShieldAlert } from 'lucide-react';
-import { Button, Field, Input, Modal, SelectBox } from '@/components/ui';
+import { Button, Field, FieldGrid, Input, Modal, SelectBox } from '@/components/ui';
 import DailyReportWindow from './DailyReportWindow';
 
 const ROLES = ['Fleet Driver', 'Doc Collection', 'Customs Clerk', 'Airport Runner', 'Other'];
 const PRIORITIES = ['Low', 'Normal', 'High', 'Urgent'];
 const AGENT_FIELDS = [
-  { key: 'name', label: 'Full Name *', placeholder: '' },
-  { key: 'phone', label: 'Phone Number *', placeholder: '+91 98765 43210' },
+  { key: 'name', label: 'Full Name', required: true, placeholder: '' },
+  { key: 'phone', label: 'Phone Number', required: true, placeholder: '+91 98765 43210' },
   { key: 'vehicleNumber', label: 'Vehicle Number', placeholder: 'DL 1C AA 1234' },
 ];
 
@@ -63,14 +63,16 @@ function AddAgentWindow({ agent, onChange, onAdd, onClose }) {
       title={<span className="tw:text-[20px] tw:font-extrabold">Add New Agent</span>}
       footer={actions(onClose, <Button size="lg" variant="default" onClick={onAdd}>Add Agent</Button>)}
     >
-      {AGENT_FIELDS.map((field) => (
-        <Field key={field.key} layout="col" label={field.label}>
-          <Input data-allow-text placeholder={field.placeholder} value={agent[field.key]} onChange={(event) => onChange({ ...agent, [field.key]: event.target.value })} />
+      <FieldGrid>
+        {AGENT_FIELDS.map((field) => (
+          <Field key={field.key} label={field.label} required={field.required}>
+            <Input data-allow-text placeholder={field.placeholder} value={agent[field.key]} onChange={(event) => onChange({ ...agent, [field.key]: event.target.value })} />
+          </Field>
+        ))}
+        <Field label="Role">
+          <SelectBox className="tw:w-full" value={agent.role} onValueChange={(role) => onChange({ ...agent, role })} options={ROLES} />
         </Field>
-      ))}
-      <Field layout="col" label="Role">
-        <SelectBox value={agent.role} onValueChange={(role) => onChange({ ...agent, role })} options={ROLES} />
-      </Field>
+      </FieldGrid>
     </Modal>
   );
 }
@@ -85,22 +87,25 @@ function DispatchWindow({ agents, dispatch, onChange, onDispatch, onClose }) {
       title={<WindowTitle icon={Briefcase} title="Global Dispatch" />}
       footer={actions(onClose, <Button size="lg" variant="default" onClick={onDispatch}>Dispatch Task</Button>)}
     >
-      <Field layout="col" label="Select Agent *">
-        <SelectBox
-          clearable
-          clearLabel="-- Choose Agent --"
-          placeholder="-- Choose Agent --"
-          value={dispatch.agentId}
-          onValueChange={(agentId) => onChange({ ...dispatch, agentId })}
-          options={agents.map((agent) => ({ value: String(agent.id), label: `${agent.name} (${agent.role})` }))}
-        />
-      </Field>
-      <Field layout="col" label="Task Title *">
-        <Input data-allow-text value={dispatch.title} onChange={(event) => onChange({ ...dispatch, title: event.target.value })} />
-      </Field>
-      <Field layout="col" label="Location / Destination">
-        <Input data-allow-text value={dispatch.location} onChange={(event) => onChange({ ...dispatch, location: event.target.value })} />
-      </Field>
+      <FieldGrid>
+        <Field label="Select Agent" required>
+          <SelectBox
+            className="tw:w-full"
+            clearable
+            clearLabel="-- Choose Agent --"
+            placeholder="-- Choose Agent --"
+            value={dispatch.agentId}
+            onValueChange={(agentId) => onChange({ ...dispatch, agentId })}
+            options={agents.map((agent) => ({ value: String(agent.id), label: `${agent.name} (${agent.role})` }))}
+          />
+        </Field>
+        <Field label="Task Title" required>
+          <Input data-allow-text value={dispatch.title} onChange={(event) => onChange({ ...dispatch, title: event.target.value })} />
+        </Field>
+        <Field label="Location / Destination">
+          <Input data-allow-text value={dispatch.location} onChange={(event) => onChange({ ...dispatch, location: event.target.value })} />
+        </Field>
+      </FieldGrid>
     </Modal>
   );
 }
@@ -115,15 +120,17 @@ function AssignTaskWindow({ agent, task, onChange, onAssign, onClose }) {
       title={<WindowTitle icon={Briefcase} title="Assign Task" subtitle={`Agent: ${agent?.name || ''}`} />}
       footer={actions(onClose, <Button size="lg" variant="default" onClick={onAssign}><CheckCircle /> Assign Now</Button>)}
     >
-      <Field layout="col" label="Task Title *">
-        <Input data-allow-text placeholder="e.g. Deliver LCL Cargo to Okhla" value={task.title} onChange={(event) => onChange({ ...task, title: event.target.value })} />
-      </Field>
-      <Field layout="col" label="Location (Optional)">
-        <Input data-allow-text placeholder="e.g. Connaught Place" value={task.location} onChange={(event) => onChange({ ...task, location: event.target.value })} />
-      </Field>
-      <Field layout="col" label="Priority">
-        <SelectBox value={task.priority} onValueChange={(priority) => onChange({ ...task, priority })} options={PRIORITIES} />
-      </Field>
+      <FieldGrid>
+        <Field label="Task Title" required>
+          <Input data-allow-text placeholder="e.g. Deliver LCL Cargo to Okhla" value={task.title} onChange={(event) => onChange({ ...task, title: event.target.value })} />
+        </Field>
+        <Field label="Location (Optional)">
+          <Input data-allow-text placeholder="e.g. Connaught Place" value={task.location} onChange={(event) => onChange({ ...task, location: event.target.value })} />
+        </Field>
+        <Field label="Priority">
+          <SelectBox className="tw:w-full" value={task.priority} onValueChange={(priority) => onChange({ ...task, priority })} options={PRIORITIES} />
+        </Field>
+      </FieldGrid>
     </Modal>
   );
 }
@@ -141,9 +148,11 @@ function SirenWindow({ agent, message, onChange, onSend, onClose }) {
       <div className="tw:rounded-lg tw:border-l-4 tw:border-destructive tw:bg-page tw:p-4">
         <p className="tw:m-0 tw:text-[14px] tw:leading-relaxed tw:font-medium tw:text-foreground">This action sends an emergency alert notification to the agent's device.</p>
       </div>
-      <Field layout="col" label="Message to display">
-        <Input data-allow-text className="tw:h-9 tw:text-[15px]" value={message} onChange={(event) => onChange(event.target.value)} />
-      </Field>
+      <FieldGrid>
+        <Field label="Message to display">
+          <Input data-allow-text value={message} onChange={(event) => onChange(event.target.value)} />
+        </Field>
+      </FieldGrid>
     </Modal>
   );
 }

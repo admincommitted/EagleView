@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Receipt } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
 import {
@@ -7,7 +8,7 @@ import {
 import { freightApi } from './freightApi';
 import { exportRowsToExcel } from './awbExcel';
 import { oneDecimal, twoDecimals } from './AirExportParts/airExport';
-import { AirExportPage, ReportButtons, ReportHeader } from './AirExportParts/widgets';
+import { AirExportPage, ReportButtons } from './AirExportParts/widgets';
 import { useReportPickLists } from './AirExportParts/useReportPickLists';
 import {
   commissionOf, CSR_COLUMNS, CSR_EXCEL_COLUMNS, itemValue, owesAirline, printCsr, statementKey, statementsOf, TOTAL_MONEY_KEYS,
@@ -150,9 +151,8 @@ export default function CsrStatement() {
   const print = () => report && printCsr(report, statements);
 
   return (
-    <AirExportPage activeTab="">
+    <AirExportPage activeTab="" icon={Receipt} title="CSR Statement (Cargo Sales Report)">
       <Card>
-        <ReportHeader title="CSR STATEMENT (CARGO SALES REPORT)" />
         <div className={cn(fieldGridClass(), 'tw:px-3 tw:pt-1 tw:pb-2')}>
           <Field label="CASS period">
             <SelectBox value={filters.period} onValueChange={setPeriod} options={periods.map((period) => ({ value: period.period, label: period.label }))} />

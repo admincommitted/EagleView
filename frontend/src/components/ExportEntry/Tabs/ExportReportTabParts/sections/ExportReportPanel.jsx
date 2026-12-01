@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Checkbox, Field, Input, Label } from '@/components/ui';
+import { Badge, Button, Checkbox, Field, FieldGrid, Input } from '@/components/ui';
 import { asList } from '../../../../../utils/asList';
 import { getParties } from '../../../../../utils/partiesCache';
 import { exportEntryApi } from '../../../exportEntryApi';
@@ -175,12 +175,14 @@ function MailBox({ reportName, mail, onChange, onSend, onClose }) {
         <b className="tw:text-entry">Send "{reportName}" by mail</b>
         <Button variant="ghost" size="icon-sm" title="Close" onClick={onClose}><X className="tw:size-[13px]" /></Button>
       </div>
-      <Field label="To (comma for more)">
-        <Input data-allow-text="" value={mail.to} onChange={(event) => onChange({ to: event.target.value })} />
-      </Field>
-      <Field label="Subject">
-        <Input data-allow-text="" value={mail.subject} onChange={(event) => onChange({ subject: event.target.value })} />
-      </Field>
+      <FieldGrid>
+        <Field label="To (comma for more)">
+          <Input data-allow-text="" value={mail.to} onChange={(event) => onChange({ to: event.target.value })} />
+        </Field>
+        <Field label="Subject">
+          <Input data-allow-text="" value={mail.subject} onChange={(event) => onChange({ subject: event.target.value })} />
+        </Field>
+      </FieldGrid>
       <Button variant="default" disabled={mail.sending} onClick={onSend}><Send /> {mail.sending ? 'Sending...' : 'Send'}</Button>
     </div>
   );
@@ -272,10 +274,9 @@ export default function ExportReportPanel({ ctx }) {
                 <Button size="sm" variant={landscape ? 'default' : 'outline'} onClick={() => setLandscape(true)}>Landscape</Button>
               </div>
             )}
-          <div className="tw:ml-auto tw:flex tw:items-center tw:gap-1">
+          <Field label="DRAFT mark" htmlFor={watermarkId} className="tw:ml-auto tw:pt-0">
             <Checkbox id={watermarkId} checked={watermark} onCheckedChange={(checked) => setWatermark(checked === true)} />
-            <Label htmlFor={watermarkId} className="tw:cursor-pointer">DRAFT mark</Label>
-          </div>
+          </Field>
         </div>
         <div className="tw:flex tw:flex-wrap tw:gap-1.5">
           <Button variant="default" className="tw:flex-1" onClick={onPrint}><Printer /> Print / PDF</Button>

@@ -239,8 +239,8 @@ export function UlipApiManager() {
           footer={(
             <div className="tw:flex tw:w-full tw:flex-wrap tw:justify-end tw:gap-2">
               <Button size="lg" onClick={clearForm} disabled={saving}><RotateCcw /> CLEAR</Button>
-              <Button variant={editId ? 'warning' : 'default'} size="lg" onClick={save} disabled={saving}>
-                {editId ? <Save /> : <Plus />} {saving ? 'SAVING...' : editId ? 'UPDATE API' : 'SAVE API'}
+              <Button variant={editId ? 'warning' : 'default'} onClick={save} disabled={saving}>
+                {editId ? <Save /> : <Plus />} {saving ? 'SAVING...' : editId ? 'UPDATE API' : 'ADD API'}
               </Button>
             </div>
           )}>

@@ -2,7 +2,7 @@
 // from iCAFFE. Search here; "Add to Party Master" copies the party (with its addresses / AD codes) into the Party master
 // so the job screens can use it.
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Database, Search, UserPlus } from 'lucide-react';
+import { CheckCircle2, Search, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge, Button, Card, DataTable, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { mastersFormApi } from './masterKit/masterRecordsApi';
@@ -133,11 +133,8 @@ export default function IcaffePartyDirectoryForm() {
   ];
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-4 tw:lg:h-full">
-      <Card className="tw:gap-2.5 tw:px-5 tw:py-4">
-        <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[15px] tw:font-bold tw:text-head tw:uppercase">
-          <Database className="tw:size-[18px] tw:text-primary" /> iCAFFE Party Directory
-        </h3>
+    <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:h-full">
+      <Card className="tw:gap-2.5 tw:p-4">
         <DirectoryStats stats={stats} />
         <FieldGrid>
           <Field label="Search">
@@ -151,7 +148,7 @@ export default function IcaffePartyDirectoryForm() {
         {message && <div className={cn('tw:text-entry tw:font-semibold', message.startsWith('Not') ? 'tw:text-destructive' : 'tw:text-success')}>{message}</div>}
       </Card>
 
-      <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:gap-4 tw:lg:flex-row">
+      <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:gap-3 tw:lg:flex-row">
         <Card className="tw:min-w-0 tw:overflow-hidden tw:p-0 tw:lg:flex-2 tw:lg:basis-[480px]">
           <DataTable columns={columns} rows={rows} selectedKey={selected?.id} onRowClick={setSelected}
             emptyText={busy ? '' : (query ? 'No match.' : 'Type a name to search.')} containerClassName="tw:h-full" />

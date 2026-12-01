@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle, Download, FileJson, Mail, Search } from 'lucide-react';
-import { Button, DataTable, Field, fieldGridClass, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { CheckCircle, Download, FileJson, Mail, Search, Send } from 'lucide-react';
+import { Button, DataTable, Field, fieldGridClass, Input, Page, PageHeader, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { exportEntryApi } from '@/components/ExportEntry/exportEntryApi';
 
@@ -81,57 +81,56 @@ export default function SubmitSbJob() {
   }, []);
 
   return (
-    <div className="glass-panel tw:flex tw:h-full tw:flex-col tw:p-0 tw:normal-case">
-      <div className="tw:rounded-t-xl tw:border-b tw:border-primary/25 tw:bg-primary/10 tw:px-4 tw:py-2">
-        <h2 className="tw:m-0 tw:text-[14px] tw:text-head tw:normal-case">Submit SB Job</h2>
-      </div>
-
-      <div className={cn(fieldGridClass(), 'tw:border-b tw:border-border tw:bg-page tw:px-4 tw:pt-1 tw:pb-3')}>
-        <div className="tw:flex tw:items-end tw:pt-2">
-          <Tabs value={submissionStatus} onValueChange={setSubmissionStatus}>
-            <TabsList variant="pill">
-              <TabsTrigger value="unsubmitted">UnSubmitted</TabsTrigger>
-              <TabsTrigger value="submitted">Submitted</TabsTrigger>
-            </TabsList>
-          </Tabs>
+    <Page className="tw:h-full tw:normal-case">
+      <PageHeader icon={Send} title="Submit SB Job" />
+      <div className="glass-panel tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:p-0">
+        <div className={cn(fieldGridClass(), 'tw:rounded-t-xl tw:border-b tw:border-border tw:bg-page tw:px-4 tw:pt-1 tw:pb-3')}>
+          <div className="tw:flex tw:items-end tw:pt-2">
+            <Tabs value={submissionStatus} onValueChange={setSubmissionStatus}>
+              <TabsList variant="pill">
+                <TabsTrigger value="unsubmitted">UnSubmitted</TabsTrigger>
+                <TabsTrigger value="submitted">Submitted</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+          <Field label="Job No">
+            <Input placeholder="JOB NO" value={jobNo} onChange={(event) => setJobNo(event.target.value)} />
+          </Field>
+          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+            <Button variant="default"><Search /> Search</Button>
+          </div>
+          <Field label="Icegate UserId">
+            <SelectBox className="tw:w-full" placeholder="Select" clearable clearLabel="Select" value={icegateUserId} onValueChange={setIcegateUserId} options={ICEGATE_USERS} />
+          </Field>
         </div>
-        <Field label="Job No">
-          <Input placeholder="JOB NO" value={jobNo} onChange={(event) => setJobNo(event.target.value)} />
-        </Field>
-        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
-          <Button variant="default"><Search /> Search</Button>
+
+        <div className="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:bg-page tw:p-2">
+          <div className="tw:overflow-hidden tw:rounded-sm tw:border tw:border-border tw:bg-background">
+            <DataTable
+              columns={jobColumns(selectedJobId)}
+              rows={tableRows}
+              className="tw:min-w-[900px]"
+              selectedKey={selectedJobId}
+              onRowClick={(row) => setSelectedJobId(row.id)}
+              emptyText="No export job"
+            />
+          </div>
         </div>
-        <Field label="Icegate UserId">
-          <SelectBox className="tw:w-full" placeholder="Select" clearable clearLabel="Select" value={icegateUserId} onValueChange={setIcegateUserId} options={ICEGATE_USERS} />
-        </Field>
-      </div>
 
-      <div className="tw:min-h-0 tw:flex-1 tw:overflow-auto tw:bg-page tw:p-2">
-        <div className="tw:overflow-hidden tw:rounded-sm tw:border tw:border-border tw:bg-background">
-          <DataTable
-            columns={jobColumns(selectedJobId)}
-            rows={tableRows}
-            className="tw:min-w-[900px]"
-            selectedKey={selectedJobId}
-            onRowClick={(row) => setSelectedJobId(row.id)}
-            emptyText="No export job"
-          />
+        <div className="tw:flex tw:flex-col tw:gap-2 tw:border-t tw:border-primary/25 tw:bg-primary/10 tw:p-3">
+          <ActionRow actions={FILE_ACTIONS} />
+          <ActionRow actions={GR_ACTIONS} />
+        </div>
+
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:border-t tw:border-destructive/25 tw:bg-destructive/10 tw:p-3">
+          <Button variant="secondary"><FileJson /> {'{Json}'}</Button>
+          <ActionRow actions={JSON_ACTIONS} />
+        </div>
+
+        <div className="tw:rounded-b-xl tw:bg-page tw:px-4 tw:py-1.5 tw:text-[11px] tw:font-medium tw:text-foreground">
+          Use Internet Explorer For Submission
         </div>
       </div>
-
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:border-t tw:border-primary/25 tw:bg-primary/10 tw:p-3">
-        <ActionRow actions={FILE_ACTIONS} />
-        <ActionRow actions={GR_ACTIONS} />
-      </div>
-
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:border-t tw:border-destructive/25 tw:bg-destructive/10 tw:p-3">
-        <Button variant="secondary"><FileJson /> {'{Json}'}</Button>
-        <ActionRow actions={JSON_ACTIONS} />
-      </div>
-
-      <div className="tw:rounded-b-xl tw:bg-page tw:px-4 tw:py-1.5 tw:text-[11px] tw:font-medium tw:text-foreground">
-        Use Internet Explorer For Submission
-      </div>
-    </div>
+    </Page>
   );
 }

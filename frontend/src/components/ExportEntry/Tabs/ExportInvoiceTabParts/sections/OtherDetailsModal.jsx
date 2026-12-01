@@ -1,4 +1,4 @@
-import { DateInput, Field, Input, Modal } from '@/components/ui';
+import { DateInput, Field, FieldGrid, Input, Modal } from '@/components/ui';
 
 const OTHER_DETAILS = [
   { label: 'Exporter Contract No', key: 'contractNo' }, { label: 'Contract Date', key: 'contractDate', date: true },
@@ -19,7 +19,7 @@ export default function OtherDetailsModal({ ctx }) {
       onOk={() => closeOtherDetails(true)}
       onClose={() => closeOtherDetails(false)}
     >
-      <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2">
+      <FieldGrid>
         {OTHER_DETAILS.map(({ label, key, date }) => (
           <Field key={key} label={label}>
             {date
@@ -27,7 +27,7 @@ export default function OtherDetailsModal({ ctx }) {
               : <Input data-allow-text="" maxLength={30} value={formData[key] || ''} onChange={(event) => setField(key, event.target.value.toUpperCase())} />}
           </Field>
         ))}
-      </div>
+      </FieldGrid>
     </Modal>
   );
 }

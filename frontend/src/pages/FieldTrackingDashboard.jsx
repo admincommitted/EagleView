@@ -1,4 +1,5 @@
 import 'leaflet/dist/leaflet.css';
+import { Page } from '@/components/ui';
 import useFieldTracking from './FieldTrackingDashboardParts/useFieldTracking';
 import DashboardHeader from './FieldTrackingDashboardParts/sections/DashboardHeader';
 import AgentSidebar from './FieldTrackingDashboardParts/sections/AgentSidebar';
@@ -23,11 +24,11 @@ export default function FieldTrackingDashboard() {
   const { selectedAgent, setSelectedAgent, setOpenWindow } = dashboard;
 
   return (
-    <div className="tw:mx-auto tw:flex tw:flex-col tw:p-3 tw:lg:h-[calc(100vh-140px)] tw:lg:overflow-hidden">
+    <Page className="tw:lg:h-[calc(100vh-140px)] tw:lg:overflow-hidden">
       <style>{MAP_CSS}</style>
       <DashboardHeader agents={dashboard.agents} loading={dashboard.loading} onRefresh={dashboard.fetchAgents} onOpenWindow={setOpenWindow} />
 
-      <div className="tw:grid tw:min-h-0 tw:flex-1 tw:grid-cols-1 tw:gap-4 tw:lg:grid-cols-[260px_1fr]">
+      <div className="tw:grid tw:min-h-0 tw:flex-1 tw:grid-cols-1 tw:gap-3 tw:lg:grid-cols-[260px_1fr]">
         <AgentSidebar
           loading={dashboard.loading}
           agents={dashboard.filteredAgents}
@@ -54,6 +55,6 @@ export default function FieldTrackingDashboard() {
       </div>
 
       <DashboardWindows dashboard={dashboard} />
-    </div>
+    </Page>
   );
 }

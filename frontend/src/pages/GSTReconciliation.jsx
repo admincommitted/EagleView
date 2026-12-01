@@ -81,7 +81,7 @@ export default function GSTReconciliation() {
   };
 
   return (
-    <div className="tw:mx-auto tw:flex tw:max-w-[1400px] tw:flex-col tw:gap-6 tw:p-3 tw:md:p-6">
+    <div className="tw:flex tw:min-w-0 tw:max-w-[1400px] tw:flex-col tw:gap-3">
       <PageHeader icon={CheckCircle} title="GSTR-2B Auto-Reconciliation"
         subtitle="Match portal JSON with Purchase Register to secure Input Tax Credit (ITC)" />
 

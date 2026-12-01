@@ -6,6 +6,7 @@ import {
   mailDate,
   mailLayout,
   mailMoney,
+  mailMoneyCell,
   mailNote,
   mailSection,
   mailSummary,
@@ -91,24 +92,34 @@ function priceSummary(items, historyByName) {
   return mailNote({ tone: costlier ? 'warning' : 'success', html: '<strong>Price check:</strong> ' + parts.join(', ') + '.' + difference });
 }
 
+// under the amount: the quantities added up ("3 items (2 different)" for 2 keyboards + 1 laptop); a quantity with a
+// fraction (kg, litres) cannot be counted as items, so then it says "Total qty 2.5 - 2 different items"
+function itemCountText(items) {
+  const lines = items.length;
+  const totalQty = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+  const different = lines === 1 ? '' : ` (${lines} different)`;
+  if (!Number.isInteger(totalQty)) return escapeHtml(`Total qty ${Number(totalQty.toFixed(3))} - ${lines} different item${lines === 1 ? '' : 's'}`);
+  return escapeHtml(`${totalQty} item${totalQty === 1 ? '' : 's'}${totalQty === lines ? '' : different}`);
+}
+
 function itemsTable(items, historyByName, po) {
   const rows = items.map((item) => [
     itemCell(item, historyByName[item.itemName]),
     escapeHtml(item.quantity),
-    escapeHtml(mailMoney(item.unitPrice)),
+    mailMoneyCell(item.unitPrice),
     `${escapeHtml(item.gstRate || 0)}%`,
-    `<strong>${escapeHtml(mailMoney(lineTotalOf(item)))}</strong>`,
+    `<strong>${mailMoneyCell(lineTotalOf(item))}</strong>`,
   ]);
   return mailTable({
     columns: [
       { label: 'Item & last purchase' },
-      { label: 'Qty', align: 'center' },
-      { label: 'Rate', align: 'right', nowrap: true },
-      { label: 'GST', align: 'center' },
-      { label: 'Amount', align: 'right', nowrap: true },
+      { label: 'Qty', align: 'center', width: 50 },
+      { label: 'Rate', align: 'right', nowrap: true, width: 110 },
+      { label: 'GST', align: 'center', width: 50 },
+      { label: 'Amount', align: 'right', nowrap: true, width: 120 },
     ],
     rows,
-    footer: [['Grand total', '', '', '', escapeHtml(mailMoney(po.totalAmount))]],
+    footer: [['Grand total', '', '', '', mailMoneyCell(po.totalAmount)]],
   });
 }
 
@@ -137,7 +148,7 @@ export function poApprovalMail({ po, vendor, items, historyByName, linkBase, dir
         highlight: {
           label: reminder ? 'Waiting for your decision' : 'Amount to approve',
           value: amount,
-          note: `${escapeHtml(items.length)} item${items.length === 1 ? '' : 's'}`,
+          note: itemCountText(items),
           tone: reminder ? 'warning' : 'brand',
         },
         facts: [

@@ -18,7 +18,7 @@ function QuoteActions({ quote, actions }) {
       )}
       {quote.status === 'APPROVED' && <Button variant="success" onClick={() => actions.onConvert(quote)}><Briefcase /> Link to Job</Button>}
       {quote.status !== 'CONVERTED' && (
-        <Button variant="ghost" size="icon" title="Delete" aria-label="Delete" className="tw:text-destructive" onClick={() => actions.onRemove(quote)}><Trash2 /></Button>
+        <Button variant="ghost" title="Delete" className="tw:text-destructive" onClick={() => actions.onRemove(quote)}><Trash2 /> Delete</Button>
       )}
     </div>
   );

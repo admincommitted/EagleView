@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
-import { Calendar, Download, IndianRupee, TrendingUp } from 'lucide-react';
-import { Badge, Button, StatCard } from '@/components/ui';
+import { Calendar, Download, IndianRupee, LayoutDashboard, TrendingUp } from 'lucide-react';
+import { Badge, Button, Page, PageHeader, StatCard } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
 import { dashboardApi } from './DashboardParts/dashboardApi';
 import { ExpiringWarranties } from './DashboardParts/ExpiringWarranties';
@@ -83,16 +83,19 @@ export default function AdminDashboard() {
     : NO_CATEGORY;
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-2 tw:px-3 tw:py-2">
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <h2 className="tw:m-0 tw:text-sm tw:font-semibold tw:text-foreground">Admin Dashboard</h2>
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <Badge variant="outline" className="tw:rounded-sm tw:bg-card tw:px-2 tw:text-[11px] tw:font-normal tw:text-muted-foreground">
-            Year-to-Date ({new Date().getFullYear()})
-          </Badge>
-          <Button variant="default" onClick={exportApprovedExpenses}><Download /> Export to Excel</Button>
-        </div>
-      </div>
+    <Page>
+      <PageHeader
+        icon={LayoutDashboard}
+        title="Admin Dashboard"
+        actions={(
+          <>
+            <Badge variant="outline" className="tw:rounded-sm tw:bg-card tw:px-2 tw:text-[11px] tw:font-normal tw:text-muted-foreground">
+              Year-to-Date ({new Date().getFullYear()})
+            </Badge>
+            <Button variant="default" onClick={exportApprovedExpenses}><Download /> Export to Excel</Button>
+          </>
+        )}
+      />
 
       {loading && <p className="tw:m-0 tw:flex tw:h-[200px] tw:items-center tw:justify-center tw:text-base tw:text-muted-foreground">Loading analytics...</p>}
 
@@ -104,7 +107,7 @@ export default function AdminDashboard() {
         <>
           <ExpiringWarranties assets={expiringAssets} emptyText="No items expiring soon. All warranties are safe!" />
 
-          <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] tw:gap-2">
+          <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] tw:gap-3">
             <StatCard tone="primary" icon={IndianRupee} label="Total Approved Expenses" value={wholeRupees(totalExpense)} />
             <StatCard tone="success" icon={Calendar} label={`${currentMonthName} Expenses`} value={wholeRupees(currentMonthExpense)} />
             <StatCard
@@ -120,12 +123,12 @@ export default function AdminDashboard() {
             />
           </div>
 
-          <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:lg:grid-cols-[2fr_1fr]">
+          <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:lg:grid-cols-[2fr_1fr]">
             <MonthTrendChart months={months} />
             <CategorySpendChart categories={categories} />
           </div>
         </>
       )}
-    </div>
+    </Page>
   );
 }

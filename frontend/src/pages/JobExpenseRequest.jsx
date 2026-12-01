@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { AlertCircle, FileText, FileUp, Search, Send } from 'lucide-react';
-import { Badge, Button, Checkbox, DataTable, Field, FieldGrid, FileButton, Input, NumberInput, SelectBox, Textarea } from '@/components/ui';
+import { AlertCircle, Banknote, FileText, FileUp, Search, Send } from 'lucide-react';
+import { Badge, Button, Checkbox, DataTable, Field, FieldGrid, FileButton, Input, NumberInput, Page, PageHeader, SelectBox, Textarea } from '@/components/ui';
 import useExpenseRequest from './FreightOpsParts/useExpenseRequest';
 
 const CURRENCIES = ['INR', 'USD'];
@@ -52,16 +52,17 @@ export default function JobExpenseRequest() {
   };
 
   return (
-    <div className="tw:mx-auto tw:max-w-[1200px] tw:p-5">
-      <div className="tw:mb-5">
-        <h2 className="tw:m-0 tw:text-[22px] tw:font-bold tw:text-foreground">Operations: Job Expense & Payment Request</h2>
-        <p className="tw:mt-1 tw:mb-0 tw:text-[13px] tw:text-muted-foreground">Request vendor payments or job expenses. Will be routed for approval automatically.</p>
-      </div>
+    <Page className="tw:max-w-[1200px]">
+      <PageHeader
+        icon={Banknote}
+        title="Operations: Job Expense & Payment Request"
+        subtitle="Request vendor payments or job expenses. Will be routed for approval automatically."
+      />
 
-      <div className="tw:flex tw:flex-col tw:gap-5 tw:lg:flex-row tw:lg:items-start">
+      <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:flex-row tw:lg:items-start">
         <div className="tw:min-w-0 tw:lg:flex-[1.5]">
           <Card title="New Payment Requisition" icon={FileText}>
-            <form onSubmit={handleSubmit} className="tw:flex tw:flex-col tw:gap-5 tw:p-5">
+            <form onSubmit={handleSubmit} className="tw:flex tw:flex-col tw:gap-5 tw:p-4">
               <FieldGrid>
                 <Field label="Link to Job / Shipment No *" note="Cost will be allocated to this job's P&L">
                   <Input data-allow-text leftIcon={Search} className="tw:bg-primary/5" placeholder="Search Job No. or AWB..." value={requestData.jobNo} onChange={(event) => setField('jobNo')(event.target.value)} />
@@ -114,7 +115,7 @@ export default function JobExpenseRequest() {
           </Card>
         </div>
 
-        <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-5 tw:lg:flex-1">
+        <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3 tw:lg:flex-1">
           <Card title="My Recent Requests">
             <DataTable columns={RECENT_COLUMNS} rows={recentRequests} emptyText="No pending request" />
           </Card>
@@ -127,6 +128,6 @@ export default function JobExpenseRequest() {
           </div>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

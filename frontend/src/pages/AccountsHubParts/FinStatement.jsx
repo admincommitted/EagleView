@@ -8,7 +8,7 @@ import { errorMessage } from '@/services/axiosInstance';
 import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import {
-  Button, DateInput, Field, FieldGrid, SelectBox, gridSpan,
+  Button, DateInput, Field, FieldGrid, Page, PageHeader, SelectBox,
   Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow,
 } from '@/components/ui';
 import { accountsApi } from './accountsApi';
@@ -344,28 +344,28 @@ export default function FinStatement({ mode = 'bs' }) {
   };
 
   return (
-    <div className="tw:mx-auto tw:max-w-[1600px] tw:p-2 tw:md:p-4">
-      <div className="tw:mb-3 tw:flex tw:flex-col tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:bg-page tw:px-4 tw:py-3">
-        <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
-          <div className="tw:rounded-md tw:bg-primary tw:p-2 tw:text-primary-foreground"><FileText className="tw:size-5" /></div>
-          <div className="tw:min-w-0">
-            <h2 className="tw:m-0 tw:text-lg tw:font-extrabold">{title}</h2>
-            <span className="tw:text-[11px] tw:text-muted-foreground">{subtitle} - {scopeText()}{data?.fy?.name ? ' | FY ' + data.fy.name : ''}</span>
-          </div>
-        </div>
+    <Page>
+      <PageHeader
+        icon={FileText}
+        title={title}
+        subtitle={`${subtitle} - ${scopeText()}${data?.fy?.name ? ' | FY ' + data.fy.name : ''}`}
+        actions={(
+          <>
+            <Button onClick={() => setOpen(openAt(roots, 'L'))} title="Open every group and ledger"><ChevronsUpDown /> Expand all</Button>
+            <Button onClick={() => setOpen(new Set())} title="Close every group"><ChevronsDownUp /> Collapse all</Button>
+            <Button onClick={load} disabled={busy}><RefreshCw className={cn(busy && 'tw:animate-spin')} /> {busy ? 'Loading...' : 'Refresh'}</Button>
+            <Button onClick={print} disabled={!data} title="Prints what is open on the screen"><Printer /> Print</Button>
+            <Button onClick={exportExcel} disabled={!data} title="Excel of what is open on the screen"><Download /> Excel</Button>
+          </>
+        )}
+      />
+      <div className="tw:rounded-lg tw:border tw:border-border tw:bg-page tw:px-4 tw:py-3">
         <FieldGrid>
           {mode !== 'bs' && <Field label="From"><DateInput value={from} onValueChange={setFrom} /></Field>}
           <Field label={mode === 'bs' ? 'As on' : 'To'}><DateInput value={to} onValueChange={setTo} /></Field>
           <Field label="Show" hint="How deep the statement opens - Print and Excel give the same">
             <SelectBox options={LEVELS} value={level} onValueChange={setLevel} />
           </Field>
-          <div className={cn(gridSpan(2), 'tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2')}>
-            <Button size="lg" onClick={() => setOpen(openAt(roots, 'L'))} title="Open every group and ledger"><ChevronsUpDown /> Expand all</Button>
-            <Button size="lg" onClick={() => setOpen(new Set())} title="Close every group"><ChevronsDownUp /> Collapse all</Button>
-            <Button size="lg" onClick={load} disabled={busy}><RefreshCw className={cn(busy && 'tw:animate-spin')} /> {busy ? 'Loading...' : 'Refresh'}</Button>
-            <Button size="lg" onClick={print} disabled={!data} title="Prints what is open on the screen"><Printer /> Print</Button>
-            <Button size="lg" onClick={exportExcel} disabled={!data} title="Excel of what is open on the screen"><Download /> Excel</Button>
-          </div>
         </FieldGrid>
       </div>
       {error && <div className="tw:p-2.5 tw:font-bold tw:text-destructive">Could not load: {error}</div>}
@@ -394,6 +394,6 @@ export default function FinStatement({ mode = 'bs' }) {
           {trial && <TrialBalanceTable trial={trial} open={open} onToggle={toggle} />}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

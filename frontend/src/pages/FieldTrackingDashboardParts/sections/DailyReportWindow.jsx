@@ -1,4 +1,4 @@
-import { Button, DateInput, Modal } from '@/components/ui';
+import { Button, DateInput, Field, FieldGrid, Modal } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
 function Tile({ icon, value, label, valueClass, className }) {
@@ -48,10 +48,14 @@ export default function DailyReportWindow({ reportDate, onDateChange, reportData
       description="Today's performance — details of every agent"
       className="tw:max-h-[85vh]"
     >
-      <div className="tw:flex tw:gap-2.5">
-        <DateInput wrapperClassName="tw:flex-1" value={reportDate} onValueChange={onDateChange} />
-        <Button variant="default" onClick={onGenerate} disabled={reportLoading}>{reportLoading ? '⏳ Loading…' : '🔍 Generate'}</Button>
-      </div>
+      <FieldGrid>
+        <Field label="Report Date">
+          <DateInput value={reportDate} onValueChange={onDateChange} />
+        </Field>
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="default" onClick={onGenerate} disabled={reportLoading}>{reportLoading ? '⏳ Loading…' : '🔍 Generate'}</Button>
+        </div>
+      </FieldGrid>
       {!reportData && !reportLoading && (
         <div className="tw:py-10 tw:text-center tw:text-muted-foreground">
           <div className="tw:mb-3 tw:text-[40px]">📊</div>

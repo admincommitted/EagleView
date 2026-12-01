@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BarChart3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
 import {
@@ -8,7 +9,7 @@ import {
 import { freightApi } from './freightApi';
 import { exportRowsToExcel } from './awbExcel';
 import { oneDecimal } from './AirExportParts/airExport';
-import { AirExportPage, ReportButtons, ReportHeader } from './AirExportParts/widgets';
+import { AirExportPage, ReportButtons } from './AirExportParts/widgets';
 import { useReportPickLists } from './AirExportParts/useReportPickLists';
 import {
   AWB_TYPE_OPTIONS, DATE_BASIS_OPTIONS, detailExcelColumns, docsLabel, groupLabel, GROUPS, initialFilters, printTonnage, quickRanges,
@@ -150,9 +151,8 @@ export default function TonnageReport({ embedded = false }) {
   const print = () => report && printTonnage(report);
 
   return (
-    <AirExportPage activeTab="" showTabs={!embedded} className={embedded ? 'tw:py-0' : undefined}>
+    <AirExportPage activeTab="" showTabs={!embedded} icon={BarChart3} title={embedded ? undefined : 'Tonnage Report - Air Export'}>
       <Card>
-        <ReportHeader title="TONNAGE REPORT - AIR EXPORT" />
         <div className={cn(fieldGridClass(), 'tw:px-3 tw:pt-1 tw:pb-2')}>
           <Field label="From"><DateInput value={filters.from} onValueChange={setFilter('from')} /></Field>
           <Field label="To"><DateInput value={filters.to} onValueChange={setFilter('to')} /></Field>

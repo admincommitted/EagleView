@@ -122,7 +122,7 @@ export default function DocumentSeriesMaster() {
   const shownRules = rules.filter((rule) => !branchFilter || rule.branchCode === branchFilter);
 
   return (
-    <div className="tw:mx-auto tw:flex tw:max-w-[1400px] tw:flex-col tw:gap-6 tw:p-3 tw:md:p-6">
+    <div className="tw:mx-auto tw:flex tw:w-full tw:min-w-0 tw:max-w-[1400px] tw:flex-col tw:gap-3">
       <PageHeader
         icon={Settings}
         title="Document Series & Numbering Master"
@@ -133,7 +133,7 @@ export default function DocumentSeriesMaster() {
           </>
         )}
         actions={(
-          <Button variant={isEditing ? 'secondary' : 'default'} size="lg" onClick={() => (isEditing ? setIsEditing(false) : startNew())}>
+          <Button variant={isEditing ? 'secondary' : 'default'} onClick={() => (isEditing ? setIsEditing(false) : startNew())}>
             {isEditing ? <><X /> Close</> : <><Plus /> New Series Rule</>}
           </Button>
         )}

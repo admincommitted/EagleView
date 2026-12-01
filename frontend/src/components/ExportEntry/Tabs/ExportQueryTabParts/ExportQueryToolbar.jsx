@@ -50,8 +50,8 @@ export default function ExportQueryToolbar({ jobs, filters, onFiltersChange, onS
           onValueChange={setFilter('searchTerm')}
           onSelect={(job) => setFilter('searchTerm')(job.jobNo)}
         />
-        <SelectBox className="tw:w-28 tw:shrink-0" value={filters.searchType} onValueChange={setFilter('searchType')} options={SEARCH_FIELD_OPTIONS} />
       </Field>
+      <Field label="Search In"><SelectBox className="tw:w-full" value={filters.searchType} onValueChange={setFilter('searchType')} options={SEARCH_FIELD_OPTIONS} /></Field>
       <Field label="From"><DateInput value={filters.fromDate} onValueChange={setFilter('fromDate')} /></Field>
       <Field label="To"><DateInput value={filters.toDate} onValueChange={setFilter('toDate')} /></Field>
       <Field label="Status"><SelectBox value={filters.status} onValueChange={setFilter('status')} options={STATUS_OPTIONS} /></Field>
@@ -60,7 +60,7 @@ export default function ExportQueryToolbar({ jobs, filters, onFiltersChange, onS
         <Button variant="default" onClick={onSearch}><Search /> Search</Button>
         {hasFilters(filters) && <Button onClick={() => onFiltersChange(NO_FILTERS)}>Clear</Button>}
       </div>
-      <div className={cn(gridSpan(4), BUTTON_CELL)}>
+      <div className={cn(gridSpan(3), BUTTON_CELL)}>
         <Button variant="success" onClick={onBulkLeoZip}><FolderOpen /> Bulk LEO Zip</Button>
         <Button variant="success" onClick={() => onAction('new')}><Plus /> New Job</Button>
         <Button variant="success" onClick={() => onAction('import-file', 'flat')}><FileText /> Read Flat File</Button>

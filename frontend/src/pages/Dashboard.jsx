@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Briefcase, CheckCircle, Clock, Search, TrendingDown, TrendingUp } from 'lucide-react';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DataTable, Input } from '@/components/ui';
+import { AlertTriangle, Briefcase, CheckCircle, Clock, LayoutDashboard, Plus, Search, TrendingDown, TrendingUp } from 'lucide-react';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DataTable, Input, Page, PageHeader } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
 import { dashboardApi } from './DashboardParts/dashboardApi';
 import { MetricCard } from './DashboardParts/MetricCard';
@@ -104,27 +104,28 @@ export default function Dashboard() {
   const shownJobs = recentJobs.filter((job) => matchesSearch(job, jobFilter));
 
   return (
-    <div className="tw:flex tw:min-h-full tw:flex-col tw:gap-4 tw:rounded-xl tw:bg-page tw:p-2 tw:2xl:gap-6">
-      <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <div>
-          <h1 className="tw:m-0 tw:text-[1.35rem] tw:leading-tight tw:font-extrabold tw:tracking-tight tw:text-foreground tw:2xl:text-[1.6rem]">Dashboard</h1>
-          <p className="tw:m-0 tw:mt-0.5 tw:text-[12px] tw:text-muted-foreground">Welcome back. Here is the operational overview.</p>
-        </div>
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
-          <Input
-            data-allow-text
-            leftIcon={Search}
-            value={jobFilter}
-            onChange={(event) => setJobFilter(event.target.value)}
-            placeholder="Search job no / importer / IGM"
-            className="tw:h-8 tw:w-full tw:sm:w-[250px]"
-          />
-          <Button size="lg" variant="default" onClick={() => navigate('/job-entry')}>+ New Job</Button>
-        </div>
-      </div>
+    <Page className="tw:min-h-full">
+      <PageHeader
+        icon={LayoutDashboard}
+        title="Dashboard"
+        subtitle="Welcome back. Here is the operational overview."
+        actions={(
+          <>
+            <Input
+              data-allow-text
+              leftIcon={Search}
+              value={jobFilter}
+              onChange={(event) => setJobFilter(event.target.value)}
+              placeholder="Search job no / importer / IGM"
+              className="tw:h-8 tw:w-full tw:sm:w-[250px]"
+            />
+            <Button variant="default" onClick={() => navigate('/job-entry')}><Plus /> New Job</Button>
+          </>
+        )}
+      />
 
       {summary && (
-        <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-4 tw:2xl:gap-5">
+        <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
           {STAT_TILES.map((tile) => (
             <MetricCard key={tile.label} label={tile.label} value={tile.value(summary)} icon={tile.icon} tone={tile.tone}>
               <Badge variant={tile.trendUp ? 'success' : 'danger'}>
@@ -150,6 +151,6 @@ export default function Dashboard() {
           />
         </CardContent>
       </Card>
-    </div>
+    </Page>
   );
 }

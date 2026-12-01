@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ArrowRightLeft, Plus, Users } from 'lucide-react';
-import { Button, DataTable, Modal } from '@/components/ui';
+import { Button, DataTable, FieldGrid, Modal } from '@/components/ui';
 import { salesHubApi } from './salesApi';
 import { dmy, labelsOf } from './salesFormat';
-import { CheckLabel, Muted } from './salesWidgets';
+import { CheckField, Muted } from './salesWidgets';
 import { MoveCustomersBox, PersonForm, UnmatchedNames } from './PersonForms';
 
 function personColumns(meta, onOpen, onMove) {
@@ -81,12 +81,14 @@ export default function PersonsTab({ meta, reloadMeta }) {
   const shown = persons.filter((person) => showLeft || person.isActive !== 0);
 
   return (
-    <div>
-      <div className="tw:mb-2.5 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        {meta.canManage && <Button variant="default" onClick={() => setOpenPerson('new')}><Plus /> Sales person</Button>}
-        <Button onClick={() => setShowNames(true)}><Users /> Names found in iCAFFE</Button>
-        <div className="tw:ml-auto"><CheckLabel checked={showLeft} onCheckedChange={setShowLeft}>Show those who left</CheckLabel></div>
-      </div>
+    <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3">
+      <FieldGrid>
+        <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2">
+          {meta.canManage && <Button variant="default" onClick={() => setOpenPerson('new')}><Plus /> Sales person</Button>}
+          <Button onClick={() => setShowNames(true)}><Users /> Names found in iCAFFE</Button>
+        </div>
+        <CheckField label="Show those who left" checked={showLeft} onCheckedChange={setShowLeft} />
+      </FieldGrid>
       <DataTable
         columns={personColumns(meta, setOpenPerson, setMovingFrom)}
         rows={shown}

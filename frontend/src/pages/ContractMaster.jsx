@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Handshake } from 'lucide-react';
 import { Card, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 import PageHeader from './PurchaseParts/PageHeader';
 import useContractEditor from './ContractMasterParts/useContractEditor';
@@ -21,9 +22,10 @@ export default function ContractMaster() {
   const { form, gstCharges } = editor;
 
   return (
-    <div className="master-screens tw:mx-auto tw:flex tw:max-w-[1600px] tw:flex-col tw:gap-5 tw:p-3 tw:md:p-5">
+    <div className="master-screens tw:mx-auto tw:flex tw:w-full tw:min-w-0 tw:max-w-[1600px] tw:flex-col tw:gap-3">
       <PageHeader
         className="tw:lg:items-start"
+        icon={Handshake}
         title="Customer Contract & Quotation Master"
         subtitle="Advanced level contract management for automated job billing"
         actions={(

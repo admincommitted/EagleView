@@ -4,7 +4,7 @@
 // On an amended job: that amendment - what changed, codes, file (unsigned / signed / direct to ICEGATE).
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Button, Checkbox, DataTable, DateInput, Field, Input, Label, Modal, SelectBox } from '@/components/ui';
+import { Button, Checkbox, DataTable, DateInput, Field, FieldGrid, Input, Label, Modal, SelectBox } from '@/components/ui';
 import askConfirm from '../common/askConfirm';
 import { api, dmy, ymd } from '../BeAmendment/beAmendApi';
 import AmendmentDetail, { StatusChip } from '../BeAmendment/AmendmentDetail';
@@ -171,29 +171,30 @@ function BeAmendWindow({ onClose, jobData, onOpenJob }) {
                   {currentSeries ? ` (${currentSeries.branchCode}/${currentSeries.division}, FY ${currentSeries.fyCode})` : ''}
                 </span>
               </div>
-              <div className="tw:grid tw:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] tw:gap-2">
-                <Field label="Filed BE No" layout="col">
+              <FieldGrid>
+                <Field label="Filed BE No">
                   <Input value={form.beNo} maxLength={7} onChange={(event) => setField('beNo', event.target.value.replace(/\D/g, ''))} />
                 </Field>
-                <Field label="BE Date" layout="col">
+                <Field label="BE Date">
                   <DateInput value={form.beDate} onValueChange={(day) => setField('beDate', day)} />
                 </Field>
-                <Field label="Request letter no" layout="col">
+                <Field label="Request letter no">
                   <Input value={form.reqLetterNo} maxLength={30} onChange={(event) => setField('reqLetterNo', event.target.value)} />
                 </Field>
-                <Field label="Request letter date" layout="col">
+                <Field label="Request letter date">
                   <DateInput value={form.reqLetterDate} onValueChange={(day) => setField('reqLetterDate', day)} />
                 </Field>
-                <Field label="ICEGATE ID" hint="Sender of the amendment file" layout="col">
+                <Field label="ICEGATE ID" hint="Sender of the amendment file">
                   <SelectBox value={profileId} onValueChange={setProfileId} options={profileOptions} placeholder={profiles.length ? 'Select...' : 'No ICEGATE ID set up'} />
                 </Field>
-              </div>
-              <Field label="Reason" layout="col">
-                <Input value={form.reason} maxLength={120} placeholder="e.g. PRIOR TO FINAL" onChange={(event) => setField('reason', event.target.value)} />
-              </Field>
-              <Field label="Codes (can be ticked later, from the changes)" layout="col">
+                <Field label="Reason" span={5}>
+                  <Input value={form.reason} maxLength={120} placeholder="e.g. PRIOR TO FINAL" onChange={(event) => setField('reason', event.target.value)} />
+                </Field>
+              </FieldGrid>
+              <div className="tw:flex tw:flex-col tw:gap-1">
+                <span className="tw:text-entry tw:font-semibold tw:text-muted-foreground">Codes (can be ticked later, from the changes)</span>
                 <CodeChoices codes={codes} ticked={form.codes} onToggle={toggleCode} />
-              </Field>
+              </div>
               <div className="tw:text-[11px] tw:text-muted-foreground">A copy of this job is made as the amended job. Make the changes there; the filed BE job stays as it is.</div>
               <div className="tw:flex tw:justify-end tw:gap-2">
                 {rows.length > 0 && <Button size="lg" disabled={busy} onClick={() => setShowNew(false)}>Cancel</Button>}

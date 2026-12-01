@@ -1,9 +1,8 @@
 import toast from 'react-hot-toast';
 import { Trash2 } from 'lucide-react';
-import { Button, ComboInput, DataTable, DateInput, Input, NumberInput, SelectBox, Textarea } from '@/components/ui';
+import { Button, ComboInput, DataTable, DateInput, Field, FieldGrid, Input, NumberInput, SelectBox, Textarea } from '@/components/ui';
 import { activeLookups, activePersons, dmy, inr, pairOptions } from '../salesFormat';
-import { CheckGrid, FormField, FormSection, Muted } from '../salesWidgets';
-import { FORM_GRID } from '../salesStyles';
+import { CheckGrid, FormSection, Muted } from '../salesWidgets';
 import LedgerPick from './LedgerPick';
 import { competitorNames } from './customerModel';
 
@@ -21,35 +20,37 @@ const countryOptions = (meta) => (meta.countries || []).map((country) => ({ valu
 function TextBox({ customer, set, field, upper, ...props }) {
   return <Input value={customer[field] ?? ''} onChange={(event) => set(field, upper ? event.target.value.toUpperCase() : event.target.value)} {...props} />;
 }
+TextBox.floatsLabel = true;
 
 function NumberBox({ customer, set, field, ...props }) {
   return <NumberInput value={customer[field]} onValueChange={(value) => set(field, value)} {...props} />;
 }
+NumberBox.floatsLabel = true;
 
 export function CustomerSection({ customer, set, meta }) {
   const box = { customer, set };
   return (
     <FormSection title="Customer">
-      <div className={FORM_GRID.normal}>
-        <FormField label="Name" required span={2}><TextBox {...box} field="name" /></FormField>
-        <FormField label="Status" required><SelectBox value={customer.status} onValueChange={(value) => set('status', value)} options={pairOptions(meta.statuses)} /></FormField>
-        <FormField label="Type"><SelectBox {...NONE} value={customer.customerType} onValueChange={(value) => set('customerType', value)} options={pairOptions(meta.customerTypes)} /></FormField>
-        <FormField label="Segment"><SelectBox {...NONE} value={customer.segment} onValueChange={(value) => set('segment', value)} options={pairOptions(meta.segments)} /></FormField>
-        <FormField label="Industry"><SelectBox {...NONE} value={customer.industry} onValueChange={(value) => set('industry', value)} options={lookupOptions(meta, 'INDUSTRY', customer.industry)} /></FormField>
-        <FormField label="Source"><SelectBox {...NONE} value={customer.source} onValueChange={(value) => set('source', value)} options={lookupOptions(meta, 'SOURCE', customer.source)} /></FormField>
-        <FormField label="Source detail" note="Who referred / which fair / which agent"><TextBox {...box} field="sourceDetail" /></FormField>
-        <FormField label="Branch"><SelectBox {...NONE} value={customer.branchCode} onValueChange={(value) => set('branchCode', value)} options={branchOptions(meta)} /></FormField>
-        <FormField label="First contact"><DateInput value={customer.firstContactDate} onValueChange={(value) => set('firstContactDate', value)} /></FormField>
-        <FormField label="Next review" note="Account review / visit due"><DateInput value={customer.nextReviewDate} onValueChange={(value) => set('nextReviewDate', value)} /></FormField>
-      </div>
+      <FieldGrid>
+        <Field label="Name" required><TextBox {...box} field="name" /></Field>
+        <Field label="Status" required><SelectBox value={customer.status} onValueChange={(value) => set('status', value)} options={pairOptions(meta.statuses)} /></Field>
+        <Field label="Type"><SelectBox {...NONE} value={customer.customerType} onValueChange={(value) => set('customerType', value)} options={pairOptions(meta.customerTypes)} /></Field>
+        <Field label="Segment"><SelectBox {...NONE} value={customer.segment} onValueChange={(value) => set('segment', value)} options={pairOptions(meta.segments)} /></Field>
+        <Field label="Industry"><SelectBox {...NONE} value={customer.industry} onValueChange={(value) => set('industry', value)} options={lookupOptions(meta, 'INDUSTRY', customer.industry)} /></Field>
+        <Field label="Source"><SelectBox {...NONE} value={customer.source} onValueChange={(value) => set('source', value)} options={lookupOptions(meta, 'SOURCE', customer.source)} /></Field>
+        <Field label="Source detail" note="Who referred / which fair / which agent"><TextBox {...box} field="sourceDetail" /></Field>
+        <Field label="Branch"><SelectBox {...NONE} value={customer.branchCode} onValueChange={(value) => set('branchCode', value)} options={branchOptions(meta)} /></Field>
+        <Field label="First contact"><DateInput value={customer.firstContactDate} onValueChange={(value) => set('firstContactDate', value)} /></Field>
+        <Field label="Next review" note="Account review / visit due"><DateInput value={customer.nextReviewDate} onValueChange={(value) => set('nextReviewDate', value)} /></Field>
+      </FieldGrid>
       {customer.status === 'LOST' && (
-        <div className={`${FORM_GRID.normal} tw:mt-2 tw:rounded-md tw:bg-muted tw:p-2`}>
-          <FormField label="Lost reason" required>
+        <FieldGrid className="tw:mt-2 tw:rounded-md tw:bg-muted tw:p-2">
+          <Field label="Lost reason" required>
             <SelectBox {...NONE} value={customer.lostReason} onValueChange={(value) => set('lostReason', value)} options={activeLookups(meta, 'LOST_REASON').map((lookup) => lookup.value)} />
-          </FormField>
-          <FormField label="Lost to (competitor)"><ComboInput options={competitorNames(meta)} value={customer.lostTo} onValueChange={(value) => set('lostTo', value)} /></FormField>
-          <FormField label="Lost on"><DateInput value={customer.lostDate} onValueChange={(value) => set('lostDate', value)} /></FormField>
-        </div>
+          </Field>
+          <Field label="Lost to (competitor)"><ComboInput options={competitorNames(meta)} value={customer.lostTo} onValueChange={(value) => set('lostTo', value)} /></Field>
+          <Field label="Lost on"><DateInput value={customer.lostDate} onValueChange={(value) => set('lostDate', value)} /></Field>
+        </FieldGrid>
       )}
       <div className="tw:mt-2.5">
         <CheckGrid label="Services it uses / can use" options={meta.services || []} value={customer.services} onChange={(codes) => set('services', codes.join(','))} />
@@ -71,8 +72,8 @@ export function SalesTeamSection({ customer, set, meta, isNew, kamChanged, kamRe
   const marketingNames = customer.figures?.marketingNames || [];
   return (
     <FormSection title="Sales team">
-      <div className={FORM_GRID.wide}>
-        <FormField label="KAM (main sales person)">
+      <FieldGrid>
+        <Field label="KAM (main sales person)">
           <SelectBox
             clearable
             clearLabel="- No KAM -"
@@ -82,13 +83,13 @@ export function SalesTeamSection({ customer, set, meta, isNew, kamChanged, kamRe
             onValueChange={(value) => set('kamId', value ? Number(value) : '')}
             options={persons.map((person) => ({ value: person.id, label: `${person.name}${person.role ? ` (${person.role.toLowerCase()})` : ''}` }))}
           />
-        </FormField>
+        </Field>
         {kamChanged && (
-          <FormField label="Why is the KAM changed?" required span={2}>
+          <Field label="Why is the KAM changed?" required>
             <Input value={kamReason} onChange={(event) => onKamReason(event.target.value)} placeholder="e.g. Deepak left, re-allocated to Atul" />
-          </FormField>
+          </Field>
         )}
-      </div>
+      </FieldGrid>
       <div className="tw:mt-2">
         <CheckGrid
           label="Other sales persons on this account"
@@ -120,34 +121,39 @@ export function LedgersSection({ customer, customerId, onPickMain, setRow, addRo
   };
   return (
     <FormSection title="Accounts ledgers" actions={<Muted>Billing is read from these ledgers</Muted>}>
-      <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] tw:gap-x-3 tw:gap-y-2">
-        <FormField label={customer.status === 'ACTIVE' ? 'Main ledger' : 'Main ledger (when it is billed)'} required={customer.status === 'ACTIVE'} span={2}>
+      <FieldGrid>
+        <Field label={customer.status === 'ACTIVE' ? 'Main ledger' : 'Main ledger (when it is billed)'} required={customer.status === 'ACTIVE'}>
           <LedgerPick ledgerId={customer.ledgerId} label={customer.ledgerName || ledger?.name || ''} keep={customerId} onPick={onPickMain} />
-        </FormField>
+        </Field>
         {ledger && (
-          <FormField label="Ledger group">
-            <div className="tw:pt-1 tw:text-entry">
-              {ledger.groupName}{ledger.creditDays ? ` · credit ${ledger.creditDays} days` : ''}{ledger.creditLimit ? ` · limit ${inr(ledger.creditLimit)}` : ''}{ledger.isBlacklisted ? ' · BLACKLISTED' : ''}
-            </div>
-          </FormField>
+          <Field label="Ledger group">
+            <Input
+              readOnly
+              value={`${ledger.groupName || ''}${ledger.creditDays ? ` · credit ${ledger.creditDays} days` : ''}${ledger.creditLimit ? ` · limit ${inr(ledger.creditLimit)}` : ''}${ledger.isBlacklisted ? ' · BLACKLISTED' : ''}`}
+            />
+          </Field>
         )}
-      </div>
+      </FieldGrid>
       <div className="tw:mt-2 tw:flex tw:flex-col tw:gap-1">
         <Muted className="tw:text-entry">Other ledgers of this customer (duty account, DO account, another state / GSTIN)</Muted>
         {otherLedgers.map((linked, index) => (
-          <div key={index} className="tw:flex tw:flex-col tw:gap-1.5 tw:sm:flex-row tw:sm:items-center">
-            <div className="tw:min-w-0 tw:flex-1 tw:text-entry">
-              {linked.name} <span className="tw:text-[10.5px] tw:text-muted-foreground">{[linked.gstin, linked.groupName].filter(Boolean).join(' · ')}</span>
+          <FieldGrid key={index}>
+            <Field label="Other ledger" note={[linked.gstin, linked.groupName].filter(Boolean).join(' · ') || undefined}>
+              <Input readOnly value={linked.name || ''} />
+            </Field>
+            <Field label="Billed for">
+              <SelectBox className="tw:w-full" value={linked.kind} onValueChange={(value) => setRow('ledgers', index, 'kind', value)} options={LEDGER_KINDS} />
+            </Field>
+            <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+              <Button variant="destructive" aria-label="Remove ledger" onClick={() => removeRow('ledgers', index)}><Trash2 /> Remove</Button>
             </div>
-            <div className="tw:flex tw:items-center tw:gap-1.5">
-              <SelectBox className="tw:w-full tw:sm:w-[220px]" value={linked.kind} onValueChange={(value) => setRow('ledgers', index, 'kind', value)} options={LEDGER_KINDS} />
-              <Button variant="destructive" size="icon" aria-label="Remove ledger" onClick={() => removeRow('ledgers', index)}><Trash2 /></Button>
-            </div>
-          </div>
+          </FieldGrid>
         ))}
-        <div className="tw:mt-1 tw:max-w-[520px]">
-          <LedgerPick all keep={customerId} onPick={addOther} />
-        </div>
+        <FieldGrid>
+          <Field label="Add another ledger">
+            <LedgerPick all keep={customerId} onPick={addOther} />
+          </Field>
+        </FieldGrid>
       </div>
     </FormSection>
   );
@@ -162,21 +168,21 @@ export function AddressSection({ customer, set, meta }) {
   };
   return (
     <FormSection title="Address and registration">
-      <div className={FORM_GRID.normal}>
-        <FormField label="Address" span={3}><TextBox {...box} field="address" /></FormField>
-        <FormField label="City"><TextBox {...box} field="city" /></FormField>
-        <FormField label="State"><TextBox {...box} field="state" /></FormField>
-        <FormField label="Country"><SelectBox {...NONE} value={customer.country} onValueChange={(value) => set('country', value)} options={countryOptions(meta)} /></FormField>
-        <FormField label="PIN"><TextBox {...box} field="pinCode" /></FormField>
-        <FormField label="GSTIN"><Input value={customer.gstin} maxLength={15} onChange={changeGstin} /></FormField>
-        <FormField label="PAN"><TextBox {...box} field="pan" upper maxLength={10} /></FormField>
-        <FormField label="IEC"><TextBox {...box} field="iec" upper maxLength={10} /></FormField>
-        <FormField label="Website"><TextBox {...box} field="website" /></FormField>
-        <FormField label="Office phone"><TextBox {...box} field="phone" /></FormField>
-        <FormField label="Office e-mail"><TextBox {...box} field="email" /></FormField>
-        <FormField label="Turnover"><SelectBox {...NONE} value={customer.turnoverBand} onValueChange={(value) => set('turnoverBand', value)} options={meta.turnover || []} /></FormField>
-        <FormField label="Employees"><TextBox {...box} field="employees" placeholder="e.g. 50-200" /></FormField>
-      </div>
+      <FieldGrid>
+        <Field label="Address" span={3}><TextBox {...box} field="address" /></Field>
+        <Field label="City"><TextBox {...box} field="city" /></Field>
+        <Field label="State"><TextBox {...box} field="state" /></Field>
+        <Field label="Country"><SelectBox {...NONE} value={customer.country} onValueChange={(value) => set('country', value)} options={countryOptions(meta)} /></Field>
+        <Field label="PIN"><TextBox {...box} field="pinCode" /></Field>
+        <Field label="GSTIN"><Input value={customer.gstin} maxLength={15} onChange={changeGstin} /></Field>
+        <Field label="PAN"><TextBox {...box} field="pan" upper maxLength={10} /></Field>
+        <Field label="IEC"><TextBox {...box} field="iec" upper maxLength={10} /></Field>
+        <Field label="Website"><TextBox {...box} field="website" /></Field>
+        <Field label="Office phone"><TextBox {...box} field="phone" /></Field>
+        <Field label="Office e-mail"><TextBox {...box} field="email" /></Field>
+        <Field label="Turnover"><SelectBox {...NONE} value={customer.turnoverBand} onValueChange={(value) => set('turnoverBand', value)} options={meta.turnover || []} /></Field>
+        <Field label="Employees"><TextBox {...box} field="employees" placeholder="e.g. 50-200" /></Field>
+      </FieldGrid>
     </FormSection>
   );
 }
@@ -194,14 +200,14 @@ const POTENTIAL_FIELDS = [
 export function PotentialSection({ customer, set, meta }) {
   return (
     <FormSection title="Potential and competition" actions={<Muted>Per month</Muted>}>
-      <div className={FORM_GRID.narrow}>
+      <FieldGrid>
         {POTENTIAL_FIELDS.map(([field, label, decimals]) => (
-          <FormField key={field} label={label}><NumberBox customer={customer} set={set} field={field} decimals={decimals} /></FormField>
+          <Field key={field} label={label}><NumberBox customer={customer} set={set} field={field} decimals={decimals} /></Field>
         ))}
-        <FormField label="Competitors working with it" span={2}>
+        <Field label="Competitors working with it" span={2}>
           <ComboInput options={competitorNames(meta)} value={customer.competitors} onValueChange={(value) => set('competitors', value)} placeholder="Comma between names" />
-        </FormField>
-      </div>
+        </Field>
+      </FieldGrid>
     </FormSection>
   );
 }
@@ -209,11 +215,11 @@ export function PotentialSection({ customer, set, meta }) {
 export function CreditSection({ customer, set, meta }) {
   return (
     <FormSection title="Credit asked by the customer" actions={<Muted>Approved terms are on the ledger</Muted>}>
-      <div className={FORM_GRID.normal}>
-        <FormField label="Terms"><SelectBox {...NONE} value={customer.creditTerm} onValueChange={(value) => set('creditTerm', value)} options={pairOptions(meta.creditTerms)} /></FormField>
-        <FormField label="Days asked"><NumberBox customer={customer} set={set} field="creditDaysAsked" decimals={0} /></FormField>
-        <FormField label="Limit asked (Rs)"><NumberBox customer={customer} set={set} field="creditLimitAsked" /></FormField>
-      </div>
+      <FieldGrid>
+        <Field label="Terms"><SelectBox {...NONE} value={customer.creditTerm} onValueChange={(value) => set('creditTerm', value)} options={pairOptions(meta.creditTerms)} /></Field>
+        <Field label="Days asked"><NumberBox customer={customer} set={set} field="creditDaysAsked" decimals={0} /></Field>
+        <Field label="Limit asked (Rs)"><NumberBox customer={customer} set={set} field="creditLimitAsked" /></Field>
+      </FieldGrid>
     </FormSection>
   );
 }
@@ -221,7 +227,11 @@ export function CreditSection({ customer, set, meta }) {
 export function RemarksSection({ customer, set }) {
   return (
     <FormSection title="Remarks">
-      <Textarea className="tw:min-h-[60px]" value={customer.remarks} onChange={(event) => set('remarks', event.target.value)} />
+      <FieldGrid>
+        <Field label="Remarks" span={5}>
+          <Textarea className="tw:min-h-[60px]" value={customer.remarks} onChange={(event) => set('remarks', event.target.value)} />
+        </Field>
+      </FieldGrid>
     </FormSection>
   );
 }

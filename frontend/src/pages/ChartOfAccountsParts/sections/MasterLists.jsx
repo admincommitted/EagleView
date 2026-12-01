@@ -4,8 +4,8 @@ import { cn } from '@/lib/utils';
 import { Button, DataTable } from '@/components/ui';
 
 const PANEL = 'tw:rounded-xl tw:border tw:border-border tw:bg-card';
-const TREE_PANEL = cn(PANEL, 'tw:min-h-[400px] tw:p-5');
-const CARD_GRID = 'tw:grid tw:grid-cols-1 tw:gap-5 tw:sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))]';
+const TREE_PANEL = cn(PANEL, 'tw:min-h-[400px] tw:p-4');
+const CARD_GRID = 'tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))]';
 // on a mouse screen the edit / delete buttons show when the row is pointed at; always shown on touch screens
 const SHOW_ON_HOVER = 'tw:md:opacity-0 tw:md:transition-opacity tw:md:group-hover:opacity-100';
 const SYSTEM_BADGE = 'tw:inline-flex tw:items-center tw:gap-1 tw:rounded-xl tw:bg-indigo-100 tw:font-bold tw:text-indigo-700';
@@ -184,7 +184,7 @@ export function TdsNaturesTable({ chart }) {
   );
 }
 
-const MASTER_CARD = cn(PANEL, 'tw:group tw:relative tw:p-5');
+const MASTER_CARD = cn(PANEL, 'tw:group tw:relative tw:p-4');
 
 export function CategoryCards({ chart }) {
   const categories = chart.masterData.costCategories.filter((category) => matches(category.name, chart.searchQuery));

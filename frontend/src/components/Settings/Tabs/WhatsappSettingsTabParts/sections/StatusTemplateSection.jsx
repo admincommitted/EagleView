@@ -1,5 +1,5 @@
-import { CheckCircle, Loader2, MessageCircle, Users } from 'lucide-react';
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, FieldGrid, partSpan, Textarea } from '@/components/ui';
+import { MessageCircle, Users } from 'lucide-react';
+import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, FieldGrid, partSpan, Textarea } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { ChoiceButton } from '../ChoiceButton';
 import { SAMPLE_TEMPLATES, TEMPLATE_VARIABLES, previewHtml } from '../whatsappOptions';
@@ -48,7 +48,7 @@ function WhatsappPreview({ template }) {
 }
 
 export default function StatusTemplateSection({ ctx }) {
-  const { handleSaveTemplate, savingTemplate, setTemplate, template } = ctx;
+  const { setTemplate, template } = ctx;
   return (
     <Card>
       <CardHeader className="tw:flex-col tw:items-start tw:gap-1">
@@ -70,11 +70,6 @@ export default function StatusTemplateSection({ ctx }) {
             <WhatsappPreview template={template} />
           </div>
         </FieldGrid>
-
-        <Button variant="default" className="tw:self-start" onClick={handleSaveTemplate} disabled={savingTemplate}>
-          {savingTemplate ? <Loader2 className="tw:animate-spin" /> : <CheckCircle />}
-          {savingTemplate ? 'Saving...' : 'Save Template'}
-        </Button>
       </CardContent>
     </Card>
   );

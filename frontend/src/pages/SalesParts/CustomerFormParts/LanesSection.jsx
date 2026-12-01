@@ -1,9 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { Button, ComboInput, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Button, ComboInput, Field, FieldGrid, Input, NumberInput, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { pairOptions } from '../salesFormat';
-import { CheckLabel, FormField, FormSection, Muted } from '../salesWidgets';
-import { FORM_GRID } from '../salesStyles';
+import { CheckField, FormSection, Muted } from '../salesWidgets';
 import { competitorNames, isOn, NEW_LANE } from './customerModel';
 
 const NONE = { clearable: true, clearLabel: '-', placeholder: '-' };
@@ -25,39 +24,39 @@ function LaneCard({ lane, meta, onChange, onRemove }) {
 
   return (
     <div className={cn('tw:mb-1.5 tw:rounded-md tw:border tw:border-border tw:p-2', isOn(lane.isActive) ? 'tw:bg-card' : 'tw:bg-muted')}>
-      <div className={FORM_GRID.narrow}>
-        <FormField label="Service" required>{select('service', pairOptions(meta.services))}</FormField>
-        <FormField label="From (port / city)" required>{upperText('origin', 'DEL, INNSA1…')}</FormField>
-        <FormField label="From country">{select('originCountry', countryCodes)}</FormField>
-        <FormField label="To (port / city)" required>{upperText('destination', 'FRA, USNYC…')}</FormField>
-        <FormField label="To country">{select('destinationCountry', countryCodes)}</FormField>
-        <FormField label="Commodity">{text('commodity')}</FormField>
-        <FormField label="HS code">{text('hsCode')}</FormField>
-        <FormField label="Incoterm">{select('incoterm', meta.incoterms || [])}</FormField>
-        {/SEA/.test(service) && <FormField label="Container" required={/FCL/.test(service)}>{select('containerType', meta.containerTypes || [])}</FormField>}
-        <FormField label="Shipments / month">{number('shipmentsPerMonth')}</FormField>
-        <FormField label="Volume / shipment">{number('volumePerShipment')}</FormField>
-        <FormField label="Unit">{select('volumeUnit', pairOptions(meta.volumeUnits))}</FormField>
-        <FormField label="Moved now by">
+      <FieldGrid>
+        <Field label="Service" required>{select('service', pairOptions(meta.services))}</Field>
+        <Field label="From (port / city)" required>{upperText('origin', 'DEL, INNSA1…')}</Field>
+        <Field label="From country">{select('originCountry', countryCodes)}</Field>
+        <Field label="To (port / city)" required>{upperText('destination', 'FRA, USNYC…')}</Field>
+        <Field label="To country">{select('destinationCountry', countryCodes)}</Field>
+        <Field label="Commodity">{text('commodity')}</Field>
+        <Field label="HS code">{text('hsCode')}</Field>
+        <Field label="Incoterm">{select('incoterm', meta.incoterms || [])}</Field>
+        {/SEA/.test(service) && <Field label="Container" required={/FCL/.test(service)}>{select('containerType', meta.containerTypes || [])}</Field>}
+        <Field label="Shipments / month">{number('shipmentsPerMonth')}</Field>
+        <Field label="Volume / shipment">{number('volumePerShipment')}</Field>
+        <Field label="Unit">{select('volumeUnit', pairOptions(meta.volumeUnits))}</Field>
+        <Field label="Moved now by">
           <ComboInput options={competitorNames(meta)} value={lane.currentVendor || ''} onValueChange={(value) => onChange('currentVendor', value)} />
-        </FormField>
-        <FormField label="Their rate">{number('currentRate')}</FormField>
-        <FormField label="Target rate">{number('targetRate')}</FormField>
-        <FormField label="Currency">
+        </Field>
+        <Field label="Their rate">{number('currentRate')}</Field>
+        <Field label="Target rate">{number('targetRate')}</Field>
+        <Field label="Currency">
           <SelectBox value={lane.rateCurrency || 'INR'} onValueChange={(value) => onChange('rateCurrency', value)} options={currencies} />
-        </FormField>
-        <FormField label="Rate per">{text('rateBasis', { placeholder: 'kg, container, shipment', 'data-allow-text': '' })}</FormField>
-        <FormField label="Status">
+        </Field>
+        <Field label="Rate per">{text('rateBasis', { placeholder: 'kg, container, shipment', 'data-allow-text': '' })}</Field>
+        <Field label="Status">
           <SelectBox value={lane.status || 'OPEN'} onValueChange={(value) => onChange('status', value)} options={LANE_STATUSES} />
-        </FormField>
-        <FormField label="Remarks" span={2}>{text('remarks')}</FormField>
-      </div>
-      <div className="tw:mt-1.5 tw:flex tw:flex-wrap tw:items-center tw:gap-3.5">
-        <CheckLabel checked={lane.isDg} onCheckedChange={(checked) => onChange('isDg', checked)}>Dangerous goods</CheckLabel>
-        <CheckLabel checked={lane.isTempControlled} onCheckedChange={(checked) => onChange('isTempControlled', checked)}>Temperature controlled</CheckLabel>
-        <CheckLabel checked={isOn(lane.isActive)} onCheckedChange={(checked) => onChange('isActive', checked)}>Running</CheckLabel>
-        <Button variant="destructive" className="tw:ml-auto" onClick={onRemove}><Trash2 /> Remove</Button>
-      </div>
+        </Field>
+        <Field label="Remarks" span={2}>{text('remarks')}</Field>
+        <CheckField label="Dangerous goods" checked={lane.isDg} onCheckedChange={(checked) => onChange('isDg', checked)} />
+        <CheckField label="Temperature controlled" checked={lane.isTempControlled} onCheckedChange={(checked) => onChange('isTempControlled', checked)} />
+        <CheckField label="Running" checked={isOn(lane.isActive)} onCheckedChange={(checked) => onChange('isActive', checked)} />
+        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="destructive" onClick={onRemove}><Trash2 /> Remove</Button>
+        </div>
+      </FieldGrid>
     </div>
   );
 }

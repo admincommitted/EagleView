@@ -217,15 +217,15 @@ export default function PaymentReceiptEntry() {
         actions={(
           <>
             <SelectBox className="tw:min-w-[180px] tw:font-bold" options={PAYMENT_VOUCHER_TYPES} value={voucherType} onValueChange={setVoucherType} />
-            <Button size="lg" variant="default" onClick={save} disabled={posting}><Save /> {posting ? 'Posting...' : 'Post Voucher'}</Button>
+            <Button variant="default" onClick={save} disabled={posting}><Save /> {posting ? 'Posting...' : 'Post Voucher'}</Button>
           </>
         )} />
 
       {loadError && <Notice tone="warning">{loadError}</Notice>}
       <AttachmentList inline title="Attached:" docs={attachments.docs} onRemove={(id) => attachments.setDocs(attachments.docs.filter((doc) => doc.id !== id))} />
 
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:lg:grid-cols-3">
-        <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-4 tw:lg:col-span-2">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:lg:grid-cols-3">
+        <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3 tw:lg:col-span-2">
           <Panel icon={FileText} title="Voucher Profile"
             actions={<CheckOption checked={enableForex} onCheckedChange={setEnableForex} icon={Globe} label="Enable Multi-Currency (Forex)" labelClassName="tw:text-primary" />}>
             <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-4">

@@ -84,8 +84,8 @@ export default function useNetworkSettingsTab() {
       if (privateKey && !isMasked(privateKey)) settings.sftp_private_key = privateKey;
 
       const { status, body } = await replyOf(settingsApi.saveSettings(settings));
-      if (status < 300 && body.success) showMsg(`✅ Settings saved! Active environment: ${form.sftp_active_env.toUpperCase()} (${activeHost})`, 'success');
-      else showMsg(body.error || 'Save failed', 'error');
+      if (status < 300 && body.success) return true;
+      showMsg(body.error || 'Save failed', 'error');
     } catch (error) {
       showMsg('Error: ' + error.message, 'error');
     } finally {

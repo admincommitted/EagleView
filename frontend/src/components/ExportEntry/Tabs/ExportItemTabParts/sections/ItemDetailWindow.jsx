@@ -82,11 +82,11 @@ export default function ItemDetailWindow({ which, onClose, formData, setFormData
       cell: (row) => <DetailControl field={field} value={row[field.key]} onChange={(value) => setRowValue(row._id, field.key, value)} />,
     })),
     {
-      key: 'remove', header: '', width: 40,
+      key: 'remove', header: '', width: 80,
       cell: (row) => (
-        <Button variant="ghost" size="icon-sm" className="tw:text-destructive" title="Remove row" aria-label="Remove row"
+        <Button variant="link" size="sm" className="tw:text-destructive" title="Remove row"
           onClick={() => setRows((previous) => previous.filter((other) => other._id !== row._id))}>
-          <Trash2 />
+          <Trash2 /> Remove
         </Button>
       ),
     },

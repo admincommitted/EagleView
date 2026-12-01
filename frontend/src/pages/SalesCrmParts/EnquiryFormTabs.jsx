@@ -1,5 +1,5 @@
 import { Anchor, Clock, MapPin, Plane } from 'lucide-react';
-import { DateInput, Field, Input, NumberInput, SearchSelect, SelectBox, Textarea } from '@/components/ui';
+import { DateInput, Field, FieldGrid, Input, NumberInput, SearchSelect, SelectBox, Textarea } from '@/components/ui';
 
 const INCOTERMS = ['FOB', 'EXW', 'FCA', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'];
 const CONTAINER_TYPES = [
@@ -22,9 +22,9 @@ function Heading({ icon: Icon, children }) {
   );
 }
 
-function TextField({ label, name, form, setField, className, labelClassName, ...inputProps }) {
+function TextField({ label, name, form, setField, ...inputProps }) {
   return (
-    <Field label={label} layout="col" className={className} labelClassName={labelClassName}>
+    <Field label={label}>
       <Input value={form[name]} onChange={(event) => setField(name, event.target.value)} {...inputProps} />
     </Field>
   );
@@ -33,16 +33,16 @@ function TextField({ label, name, form, setField, className, labelClassName, ...
 export function ClientTab({ form, setField, parties, onPickParty }) {
   return (
     <div className="tw:flex tw:flex-col tw:gap-6">
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-2">
+      <FieldGrid>
         <TextField label="Enquiry Ref (Auto)" name="enquiryNo" form={form} setField={setField} readOnly />
-        <Field label="Date of Enquiry" layout="col">
+        <Field label="Date of Enquiry">
           <DateInput value={form.date} onValueChange={(date) => setField('date', date)} />
         </Field>
-      </div>
+      </FieldGrid>
       <div>
         <Heading>Prospect / Client Info</Heading>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-2">
-          <Field label="Existing customer (optional - links the enquiry to their ledger)" layout="col" className="tw:md:col-span-2">
+        <FieldGrid>
+          <Field label="Existing customer (optional - links the enquiry to their ledger)">
             <SearchSelect
               options={parties.map((party) => ({ value: String(party.id), label: party.name }))}
               value={form.partyLedgerId}
@@ -50,12 +50,12 @@ export function ClientTab({ form, setField, parties, onPickParty }) {
               placeholder="-- new prospect, not in the ledger --"
             />
           </Field>
-          <TextField label="Company Name" name="clientName" form={form} setField={setField} placeholder="e.g. Apex Global Exports" className="tw:md:col-span-2" />
+          <TextField label="Company Name" name="clientName" form={form} setField={setField} placeholder="e.g. Apex Global Exports" />
           <TextField label="Contact Person" name="contactPerson" form={form} setField={setField} placeholder="Full Name" />
           <TextField label="Designation" name="designation" form={form} setField={setField} placeholder="e.g. Logistics Manager" />
           <TextField label="Email ID" name="email" form={form} setField={setField} type="email" placeholder="email@domain.com" />
           <TextField label="Phone / Mobile" name="phone" form={form} setField={setField} placeholder="+91..." />
-        </div>
+        </FieldGrid>
       </div>
     </div>
   );
@@ -67,33 +67,33 @@ export function RoutingTab({ form, setField, mode }) {
     <div className="tw:flex tw:flex-col tw:gap-6">
       <div>
         <Heading icon={MODE_ICONS[mode]}>Route & Terms ({mode} Freight)</Heading>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-2">
+        <FieldGrid>
           <TextField label={isAir ? 'Origin Airport' : 'Port of Loading (POL)'} name="origin" form={form} setField={setField} placeholder="e.g. Nhava Sheva (INNSA)" />
           <TextField label={isAir ? 'Dest Airport' : 'Port of Discharge (POD)'} name="destination" form={form} setField={setField} placeholder="e.g. Jebel Ali (AEJEA)" />
-          <Field label="Incoterms" layout="col">
+          <Field label="Incoterms">
             <SelectBox options={INCOTERMS} value={form.incoterms} onValueChange={(value) => setField('incoterms', value)} />
           </Field>
-          <Field label="Readiness Date" layout="col">
+          <Field label="Readiness Date">
             <DateInput value={form.readinessDate} onValueChange={(date) => setField('readinessDate', date)} />
           </Field>
-        </div>
+        </FieldGrid>
       </div>
       <div>
         <Heading>Cargo Details</Heading>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-3">
-          <TextField label="Commodity / Cargo Type" name="commodity" form={form} setField={setField} placeholder="e.g. Pharmaceuticals, General Cargo, Haz..." className="tw:md:col-span-3" />
+        <FieldGrid>
+          <TextField label="Commodity / Cargo Type" name="commodity" form={form} setField={setField} placeholder="e.g. Pharmaceuticals, General Cargo, Haz..." />
           {mode === 'Sea' && (
-            <Field label="Container Size/Type" layout="col">
+            <Field label="Container Size/Type">
               <SelectBox options={CONTAINER_TYPES} value={form.containerType} onValueChange={(value) => setField('containerType', value)} />
             </Field>
           )}
-          <Field label="Gross Wt. (Kgs)" layout="col">
+          <Field label="Gross Wt. (Kgs)">
             <NumberInput value={form.weight} onValueChange={(value) => setField('weight', value)} placeholder="Total Weight" />
           </Field>
-          <Field label={`Volume (${isAir ? 'Vol. Wt.' : 'CBM'})`} layout="col">
+          <Field label={`Volume (${isAir ? 'Vol. Wt.' : 'CBM'})`}>
             <NumberInput value={form.volume} onValueChange={(value) => setField('volume', value)} placeholder="Total Volume" />
           </Field>
-        </div>
+        </FieldGrid>
       </div>
     </div>
   );
@@ -109,14 +109,16 @@ export function CommercialsTab({ form, setField }) {
         <p className="tw:m-0 tw:mb-4 tw:text-entry tw:text-warning">
           Provide target rates to help the Pricing Desk negotiate better Buy Rates with shipping lines/airlines.
         </p>
-        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-2">
-          <TextField label="Client's Target Rate (FCY)" name="targetRate" form={form} setField={setField} placeholder="e.g. USD 1200 / TEU" data-allow-text="" labelClassName="tw:text-warning" />
-          <TextField label="Current Competitor" name="competitor" form={form} setField={setField} placeholder="e.g. DSV or Kuehne+Nagel" labelClassName="tw:text-warning" />
-        </div>
+        <FieldGrid>
+          <TextField label="Client's Target Rate (FCY)" name="targetRate" form={form} setField={setField} placeholder="e.g. USD 1200 / TEU" data-allow-text="" />
+          <TextField label="Current Competitor" name="competitor" form={form} setField={setField} placeholder="e.g. DSV or Kuehne+Nagel" />
+        </FieldGrid>
       </div>
-      <Field label="Sales Remarks / Special Instructions" layout="col">
-        <Textarea rows={4} value={form.remarks} onChange={(event) => setField('remarks', event.target.value)} placeholder="Client requires 14 days free time at destination..." />
-      </Field>
+      <FieldGrid>
+        <Field label="Sales Remarks / Special Instructions" span={5}>
+          <Textarea rows={4} value={form.remarks} onChange={(event) => setField('remarks', event.target.value)} placeholder="Client requires 14 days free time at destination..." />
+        </Field>
+      </FieldGrid>
     </div>
   );
 }

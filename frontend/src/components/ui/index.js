@@ -40,3 +40,4 @@ export {
 export { PasswordInput } from './password-input'
 export { Slider } from './slider'
 export { HtmlPreview } from './html-preview'
+export { Page, PageHeader } from './page-header'

@@ -2,7 +2,7 @@
 import { AlertTriangle, Edit2, List, Plus, RefreshCw, Save, ShieldCheck, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Card, DataTable, Field, FieldGrid, NumberInput, SelectBox } from '@/components/ui';
+import { Badge, Button, Card, DataTable, Field, FieldGrid, NumberInput, Page, PageHeader, SelectBox } from '@/components/ui';
 import { mastersFormApi } from './masterKit/masterRecordsApi';
 import { askDelete } from './switchRow';
 
@@ -146,23 +146,21 @@ export default function PenaltyRulesMasterForm() {
   ];
 
   return (
-    <div className="tw:flex tw:min-h-full tw:flex-col tw:gap-5 tw:rounded-xl tw:bg-page tw:p-3 tw:normal-case tw:md:p-6">
-      <Card className="tw:flex tw:flex-col tw:gap-3 tw:px-5 tw:py-4 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <div className="tw:flex tw:items-center tw:gap-3">
-          <span className="tw:rounded-lg tw:bg-destructive/10 tw:p-2"><AlertTriangle className="tw:size-6 tw:text-destructive" /></span>
-          <div>
-            <h2 className="tw:m-0 tw:text-lg tw:text-foreground">Penalty & Demurrage Config Master</h2>
-            <p className="tw:m-0 tw:text-entry tw:text-muted-foreground">Configure Free Days and Slab Rates for Financial Calculations</p>
+    <Page className="tw:normal-case">
+      <PageHeader
+        icon={AlertTriangle}
+        title="Penalty & Demurrage Config Master"
+        subtitle="Configure Free Days and Slab Rates for Financial Calculations"
+        actions={(
+          <div className="tw:flex tw:gap-2 tw:rounded-lg tw:bg-muted tw:p-1">
+            <Button variant={view === 'list' ? 'outline' : 'ghost'} onClick={() => setView('list')}><List /> Directory</Button>
+            <Button variant={view === 'form' ? 'outline' : 'ghost'} onClick={newRule}><Plus /> New Rule</Button>
           </div>
-        </div>
-        <div className="tw:flex tw:gap-2 tw:rounded-lg tw:bg-muted tw:p-1">
-          <Button size="lg" variant={view === 'list' ? 'outline' : 'ghost'} onClick={() => setView('list')}><List /> Directory</Button>
-          <Button size="lg" variant={view === 'form' ? 'outline' : 'ghost'} onClick={newRule}><Plus /> New Rule</Button>
-        </div>
-      </Card>
+        )}
+      />
 
       {view === 'list' && (
-        <div className="tw:flex tw:flex-col tw:gap-4">
+        <div className="tw:flex tw:flex-col tw:gap-3">
           <Card className="tw:flex tw:flex-col tw:gap-3 tw:px-4 tw:py-3 tw:lg:flex-row tw:lg:items-center tw:lg:gap-8">
             <FilterButtons label="Trade" options={TRADE_FILTERS} value={tradeFilter} onChange={setTradeFilter} />
             <FilterButtons label="Mode" options={MODE_FILTERS} value={modeFilter} onChange={setModeFilter} />
@@ -172,7 +170,7 @@ export default function PenaltyRulesMasterForm() {
       )}
 
       {view === 'form' && (
-        <Card className="tw:p-4 tw:md:p-6">
+        <Card className="tw:p-4">
           <form onSubmit={saveRule} className="tw:flex tw:flex-col tw:gap-4">
             <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
               <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[15px] tw:font-bold tw:tracking-[0.5px] tw:text-head tw:uppercase">
@@ -218,6 +216,6 @@ export default function PenaltyRulesMasterForm() {
           </form>
         </Card>
       )}
-    </div>
+    </Page>
   );
 }

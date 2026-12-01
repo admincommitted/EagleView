@@ -84,7 +84,11 @@ export default function SvbLoadingInvoiceSection({ ctx }) {
       </Modal>
 
       <Modal open={isOtherInfoModalOpen} title="Other Relevant Information" width={500} {...closeOnly(setIsOtherInfoModalOpen)}>
-        <Textarea name="otherRelevantInform" value={form.otherRelevantInform ?? ''} onChange={handleInvoiceFieldChange} className="tw:h-[150px] tw:resize-none" />
+        <FieldGrid>
+          <Field label="Other Relevant Information" span={5}>
+            <Textarea name="otherRelevantInform" value={form.otherRelevantInform ?? ''} onChange={handleInvoiceFieldChange} className="tw:h-[150px] tw:resize-none" />
+          </Field>
+        </FieldGrid>
       </Modal>
 
       <Modal open={isConditionsModalOpen} title="Conditions of Restrictions Attached with Sale" width={600} {...closeOnly(setIsConditionsModalOpen)}>

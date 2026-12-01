@@ -117,11 +117,11 @@ export default function LicenseTab() {
     { key: 'eoQty', header: 'EO Qty', width: 'tw:w-[64px]', cell: numberCell('eoQty') },
     { key: 'eoVal', header: 'EO Val', width: 'tw:w-[74px]', cell: numberCell('eoVal') },
     {
-      key: 'actions', header: '', width: 'tw:w-[64px]', className: 'tw:whitespace-nowrap',
+      key: 'actions', header: '', width: 'tw:w-[150px]', className: 'tw:whitespace-nowrap',
       cell: (row) => (
         <div className="tw:flex tw:gap-1">
-          <Button size="icon-sm" title="Another licence row for this item" onClick={() => addRow(row)}><Plus /></Button>
-          {row.srNo > 1 && <Button size="icon-sm" variant="destructive" title="Remove this licence row" onClick={() => removeRow(row)}><X /></Button>}
+          <Button variant="link" size="sm" title="Another licence row for this item" onClick={() => addRow(row)}><Plus /> Add row</Button>
+          {row.srNo > 1 && <Button variant="link" size="sm" className="tw:text-destructive" title="Remove this licence row" onClick={() => removeRow(row)}><X /> Remove</Button>}
         </div>
       ),
     },

@@ -1,4 +1,4 @@
-import { Badge, Card, CardContent, CardHeader, CardTitle, Checkbox, Field, Label } from '@/components/ui';
+import { Badge, Card, CardContent, CardHeader, CardTitle, Checkbox, Field, fieldGridClass, Section } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { dmy } from './salesFormat';
 
@@ -22,12 +22,6 @@ export function DealBadge({ status, variants, labels }) {
   return <Badge variant={variants[status] || 'neutral'}>{labels?.[status] || status}</Badge>;
 }
 
-const SPAN = { 2: 'tw:sm:col-span-2', 3: 'tw:sm:col-span-2 tw:lg:col-span-3' };
-
-export function FormField({ span, className, ...props }) {
-  return <Field layout="col" labelClassName="tw:whitespace-normal" className={cn(SPAN[span], className)} {...props} />;
-}
-
 export function Muted({ className, children }) {
   return <div className={cn('tw:text-[11px] tw:text-muted-foreground', className)}>{children}</div>;
 }
@@ -45,7 +39,7 @@ export function Notice({ tone = 'info', className, children, ...props }) {
 
 const splitCodes = (value) => new Set((Array.isArray(value) ? value : String(value || '').split(',')).map((code) => code.trim()).filter(Boolean));
 
-/** Tick boxes for picking several codes; options are [code, label] pairs, onChange gets the ticked codes. */
+/** Tick boxes for picking several codes, one grid cell each; options are [code, label] pairs, onChange gets the ticked codes. */
 export function CheckGrid({ label, options, value, onChange, disabled }) {
   const ticked = splitCodes(value);
   const toggle = (code) => {
@@ -54,26 +48,22 @@ export function CheckGrid({ label, options, value, onChange, disabled }) {
     onChange([...next]);
   };
   return (
-    <div className="tw:flex tw:flex-col tw:gap-1">
-      {label && <Label className="tw:whitespace-normal tw:font-semibold tw:text-muted-foreground">{label}</Label>}
-      <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(180px,100%),1fr))] tw:gap-x-2.5 tw:gap-y-1">
-        {options.map(([code, text]) => (
-          <Label key={code} className={cn('tw:cursor-pointer tw:whitespace-normal', !ticked.has(code) && 'tw:text-muted-foreground')}>
-            <Checkbox disabled={disabled} checked={ticked.has(code)} onCheckedChange={() => toggle(code)} />
-            {text}
-          </Label>
-        ))}
-      </div>
-    </div>
+    <Section title={label} bodyClassName={fieldGridClass()}>
+      {options.map(([code, text]) => (
+        <Field key={code} label={text} labelClassName={cn(!ticked.has(code) && 'tw:text-muted-foreground')}>
+          <Checkbox disabled={disabled} checked={ticked.has(code)} onCheckedChange={() => toggle(code)} />
+        </Field>
+      ))}
+    </Section>
   );
 }
 
-export function CheckLabel({ checked, onCheckedChange, disabled, children }) {
+/** One tick box as a cell of a field grid, as high as the other boxes; onCheckedChange gets true / false. */
+export function CheckField({ label, checked, onCheckedChange, disabled }) {
   return (
-    <Label className="tw:cursor-pointer tw:whitespace-normal">
+    <Field label={label}>
       <Checkbox checked={Boolean(checked)} onCheckedChange={(value) => onCheckedChange(value === true)} disabled={disabled} />
-      {children}
-    </Label>
+    </Field>
   );
 }
 

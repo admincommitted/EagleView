@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Button, DataTable, Field, Modal, Textarea } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, Modal, Textarea } from '@/components/ui';
 import { purchaseApi } from './purchaseApi';
 import FilePicker from './FilePicker';
 import FormFields from './FormFields';
@@ -94,14 +94,15 @@ function DiscardDialog({ asset, onClose, onSaved }) {
   return (
     <Modal open title="Discard / Scrap Asset" width={DIALOG_WIDTH} onClose={onClose}
       footer={<DialogButton variant="destructive" label="Discard Asset" onClick={discard} />}>
-      <div className="tw:flex tw:flex-col tw:gap-3">
-        <Field label="Reason for Discarding" required layout="col" labelClassName="tw:text-destructive">
+      <FieldGrid>
+        <Field label="Reason for Discarding" required labelClassName="tw:text-destructive">
           <Textarea required rows={4} data-allow-text="" placeholder="Damaged beyond repair, sold, etc." value={reason} onChange={(event) => setReason(event.target.value)} />
         </Field>
-        <Field label="Attach Photo for Record (Optional)" layout="col">
+        {/* an upload area, not a box: its label stays above it, on a line of its own */}
+        <Field label="Attach Photo for Record (Optional)" layout="col" span={5}>
           <FilePicker accept="image/*,application/pdf" file={photo} onFile={setPhoto} />
         </Field>
-      </div>
+      </FieldGrid>
     </Modal>
   );
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { CheckCircle, Download, Loader, Shield } from 'lucide-react';
-import { Button, Checkbox, Field, Input, Label, Modal, SelectBox } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { Button, Checkbox, Field, FieldGrid, fieldGridClass, gridSpan, Input, Modal, SelectBox } from '@/components/ui';
 import { defaultIcegateId, rememberIcegateId } from './IcegateIdPickModal';
 import { sharedWidgetsApi } from './sharedWidgetsApi';
 
@@ -20,14 +21,14 @@ const profileOption = (profile, chaCode) => ({
 
 function AmendmentFields({ amendmentType, onTypeChange, amendReason, onReasonChange, disabled }) {
   return (
-    <div className="tw:grid tw:gap-2.5 tw:rounded-md tw:border tw:border-dashed tw:border-input tw:bg-page tw:p-3">
-      <Field label="Amendment Type" layout="col">
+    <FieldGrid className={cn(gridSpan(5), 'tw:rounded-md tw:border tw:border-dashed tw:border-input tw:bg-page tw:p-3')}>
+      <Field label="Amendment Type">
         <SelectBox options={AMENDMENT_TYPES} value={amendmentType} onValueChange={onTypeChange} disabled={disabled} className="tw:w-full" />
       </Field>
-      <Field label="Amendment Reason" layout="col" required>
+      <Field label="Amendment Reason" required>
         <Input value={amendReason} onChange={(event) => onReasonChange(event.target.value)} disabled={disabled} required placeholder="Enter reason for amendment" data-allow-text="" />
       </Field>
-    </div>
+    </FieldGrid>
   );
 }
 
@@ -120,8 +121,8 @@ export default function IcegateSubmitModal({ chaCode, onSubmit, onClose, loading
       {fetching && <p className="tw:m-0 tw:p-5 tw:text-center tw:text-muted-foreground">Loading profiles...</p>}
       {!fetching && error && <p className="tw:m-0 tw:rounded-md tw:bg-destructive/10 tw:p-3 tw:text-[13px] tw:text-destructive">{error}</p>}
       {showForm && (
-        <form id={FORM_ID} onSubmit={handleSubmit} className="tw:grid tw:gap-4">
-          <Field label="Select ICEGATE ID (Digital Signature Profile)" layout="col">
+        <form id={FORM_ID} onSubmit={handleSubmit} className={fieldGridClass()}>
+          <Field label="Select ICEGATE ID (Digital Signature Profile)">
             <SelectBox
               options={profiles.map((profile) => profileOption(profile, chaCode))}
               value={selectedId}
@@ -132,12 +133,11 @@ export default function IcegateSubmitModal({ chaCode, onSubmit, onClose, loading
           </Field>
 
           {allowAmendment ? (
-            <div className="tw:flex tw:items-center tw:gap-2">
+            <Field label="Filing an Amendment (SCMTR / Custom Declaration)" htmlFor="icegate-amendment">
               <Checkbox id="icegate-amendment" checked={isAmendment} onCheckedChange={(checked) => setIsAmendment(checked === true)} disabled={loading} />
-              <Label htmlFor="icegate-amendment" className="tw:cursor-pointer tw:font-semibold">Filing an Amendment (SCMTR / Custom Declaration)</Label>
-            </div>
+            </Field>
           ) : (
-            <p className="tw:m-0 tw:rounded-md tw:border tw:border-dashed tw:border-input tw:bg-page tw:p-2.5 tw:text-entry tw:text-muted-foreground">
+            <p className={cn(gridSpan(5), 'tw:m-0 tw:rounded-md tw:border tw:border-dashed tw:border-input tw:bg-page tw:p-2.5 tw:text-entry tw:text-muted-foreground')}>
               Amending a BE? ICEGATE takes an amendment only as the CACHI01_A file - close this and use <strong>ACTIONS &gt; BE Amendment File</strong>.
             </p>
           )}
@@ -152,7 +152,7 @@ export default function IcegateSubmitModal({ chaCode, onSubmit, onClose, loading
             />
           )}
 
-          <Field label="🔑 DSC Token PIN" layout="col" note="Required to digitally sign the JSON (same mechanism as ICEGATE Common Signer Utility)">
+          <Field label="🔑 DSC Token PIN" note="Required to digitally sign the JSON (same mechanism as ICEGATE Common Signer Utility)">
             <Input
               type="password"
               placeholder="Enter your USB token PIN"

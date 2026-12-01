@@ -2,8 +2,8 @@
 // quotations; the sales team; the pick lists. The older Sales CRM screen at /sales-crm reads the same tables.
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Building2, FileText, Inbox, LayoutDashboard, ListChecks, Users } from 'lucide-react';
-import { Badge, Button, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { Building2, FileText, Inbox, LayoutDashboard, ListChecks, TrendingUp, Users } from 'lucide-react';
+import { Button, Page, PageHeader, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { salesHubApi } from './SalesParts/salesApi';
 import { Muted, Notice } from './SalesParts/salesWidgets';
 import CustomersTab from './SalesParts/CustomersTab';
@@ -107,12 +107,9 @@ export default function Sales() {
   };
 
   return (
-    <div className="tw:min-h-[calc(100vh-60px)] tw:bg-page tw:px-2 tw:py-3 tw:sm:px-4">
-      <div className="tw:mb-2.5 tw:flex tw:flex-wrap tw:items-baseline tw:gap-3">
-        <h2 className="tw:m-0 tw:text-[22px] tw:font-extrabold tw:text-foreground">Sales</h2>
-        {meta && whoAmI(meta) && <Badge variant="info" className="tw:text-[11.5px]">{whoAmI(meta)}</Badge>}
-      </div>
-      <Tabs value={tab} onValueChange={goTab} className="tw:mb-3">
+    <Page>
+      <PageHeader icon={TrendingUp} title="Sales" subtitle={(meta && whoAmI(meta)) || undefined} />
+      <Tabs value={tab} onValueChange={goTab}>
         <TabsList variant="line" className="tw:w-full tw:flex-wrap tw:justify-start tw:border-b tw:border-border">
           {shownTabs.map(({ key, label, icon: Icon }) => (
             <TabsTrigger key={key} value={key} className="tw:font-bold"><Icon /> {label}</TabsTrigger>
@@ -120,6 +117,6 @@ export default function Sales() {
         </TabsList>
       </Tabs>
       {renderTab()}
-    </div>
+    </Page>
   );
 }

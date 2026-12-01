@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { Checkbox, Label, NumberInput, SelectBox } from '@/components/ui';
+import { Checkbox, Field, NumberInput, SelectBox } from '@/components/ui';
 import { asList } from '../../../../utils/asList';
 import { useExportContext } from '../../ExportContext';
 import { useMasterList } from '../../useExportCalc';
@@ -153,10 +153,9 @@ export default function RodtepTab() {
       <SchemeSummary
         title="RoDTEP"
         actions={(
-          <div className="tw:flex tw:items-center tw:gap-1">
+          <Field label="Show all items" htmlFor={showAllId} className="tw:pt-0">
             <Checkbox id={showAllId} checked={showAll} onCheckedChange={(checked) => setShowAll(checked === true)} />
-            <Label htmlFor={showAllId} className="tw:cursor-pointer">Show all items</Label>
-          </div>
+          </Field>
         )}
       >
         <span>Claimed: <b>{claimedRows.length}</b> of {rows.length}</span>

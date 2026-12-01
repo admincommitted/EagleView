@@ -1,6 +1,6 @@
 import { FileText, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Card } from '@/components/ui';
+import { Button, Card, Page, PageHeader } from '@/components/ui';
 import useDSRTemplateMaster from './DSRTemplateMasterParts/useDSRTemplateMaster';
 import TemplateConfigurationSection from './DSRTemplateMasterParts/sections/TemplateConfigurationSection';
 import DatabaseFieldSelectorSection from './DSRTemplateMasterParts/sections/DatabaseFieldSelectorSection';
@@ -39,27 +39,30 @@ export default function DSRTemplateMaster() {
   const dsr = useDSRTemplateMaster();
 
   return (
-    <div className="master-screens tw:flex tw:flex-col tw:gap-4 tw:p-3 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row tw:lg:p-4">
-      <TemplateList templates={dsr.templates} activeId={dsr.activeId} onSelect={dsr.setActiveId} onAdd={dsr.handleAddTemplate} />
+    <Page className="master-screens tw:lg:h-full tw:lg:min-h-0">
+      <PageHeader icon={FileText} title="DSR Template Settings" />
+      <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:min-h-0 tw:lg:flex-1 tw:lg:flex-row">
+        <TemplateList templates={dsr.templates} activeId={dsr.activeId} onSelect={dsr.setActiveId} onAdd={dsr.handleAddTemplate} />
 
-      <TemplateConfigurationSection
-        template={dsr.activeTemplate}
-        onUpdate={dsr.handleUpdateActive}
-        onDelete={dsr.handleDeleteTemplate}
-        onSave={dsr.handleSaveTemplate}
-        onOpenFieldSelector={() => dsr.setIsModalOpen(true)}
-        columnHandlers={{
-          onAddColumn: dsr.handleAddColumn,
-          onMoveColumn: dsr.handleMoveColumn,
-          onUpdateColumn: dsr.handleUpdateColumn,
-          onRemoveColumn: dsr.handleRemoveColumn,
-        }}
-        colorRuleHandlers={{
-          onAddColorRule: dsr.handleAddColorRule,
-          onUpdateColorRule: dsr.handleUpdateColorRule,
-          onRemoveColorRule: dsr.handleRemoveColorRule,
-        }}
-      />
+        <TemplateConfigurationSection
+          template={dsr.activeTemplate}
+          onUpdate={dsr.handleUpdateActive}
+          onDelete={dsr.handleDeleteTemplate}
+          onSave={dsr.handleSaveTemplate}
+          onOpenFieldSelector={() => dsr.setIsModalOpen(true)}
+          columnHandlers={{
+            onAddColumn: dsr.handleAddColumn,
+            onMoveColumn: dsr.handleMoveColumn,
+            onUpdateColumn: dsr.handleUpdateColumn,
+            onRemoveColumn: dsr.handleRemoveColumn,
+          }}
+          colorRuleHandlers={{
+            onAddColorRule: dsr.handleAddColorRule,
+            onUpdateColorRule: dsr.handleUpdateColorRule,
+            onRemoveColorRule: dsr.handleRemoveColorRule,
+          }}
+        />
+      </div>
 
       <DatabaseFieldSelectorSection
         open={dsr.isModalOpen}
@@ -69,6 +72,6 @@ export default function DSRTemplateMaster() {
         selectedFieldIds={dsr.selectedFieldIds}
         onToggleField={dsr.handleToggleField}
       />
-    </div>
+    </Page>
   );
 }

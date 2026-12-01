@@ -114,7 +114,7 @@ export default function EnquiriesTab({ meta, deal, goTab }) {
   const statusLabels = labelsOf(deal.enquiryStatus);
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-2.5">
+    <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3">
       {summary && <PipelineFigures summary={summary} onOpenEnquiries={() => setFilter('status', 'OPEN')} goTab={goTab} />}
       <DealFilters
         meta={meta}
@@ -126,7 +126,7 @@ export default function EnquiriesTab({ meta, deal, goTab }) {
         onSearch={() => load()}
         onFilter={setFilter}
       >
-        <Button variant="default" className="tw:sm:ml-auto" onClick={() => setOpenEnquiry('new')}><Plus /> New enquiry</Button>
+        <Button variant="default" onClick={() => setOpenEnquiry('new')}><Plus /> New enquiry</Button>
       </DealFilters>
       <DataTable
         columns={enquiryColumns(statusLabels)}

@@ -1,10 +1,10 @@
 import { cn } from '@/lib/utils';
-import { DateInput, Field, Input, NumberInput, SelectBox, Textarea } from '@/components/ui';
+import { DateInput, Field, FieldGrid, Input, NumberInput, SelectBox, Textarea } from '@/components/ui';
 
 /**
  * field: { name, label, kind: 'text' | 'email' | 'number' | 'date' | 'select' | 'textarea', required, placeholder,
  *          options, clearLabel (select with an empty choice), rows, maxLength, readOnly, upper, clean(text),
- *          note, className (the Field), labelClassName, controlClassName }
+ *          note, span (columns of the field grid, default 1), className (the Field), labelClassName, controlClassName }
  * onChange(name, value) gets the plain value of every kind of box.
  */
 function FieldControl({ id, field, value, onChange, inputRef }) {
@@ -30,23 +30,23 @@ function FieldControl({ id, field, value, onChange, inputRef }) {
   );
 }
 
-export function FormField({ field, value, onChange, layout = 'col', labelWidth, inputRef }) {
+/** One box of a field grid, with its label floating on the box border. */
+export function FormField({ field, value, onChange, inputRef }) {
   return (
-    <Field label={field.label} required={field.required} note={field.note} layout={layout} labelWidth={labelWidth}
+    <Field label={field.label} required={field.required} note={field.note} span={field.span}
       className={field.className} labelClassName={field.labelClassName}>
       <FieldControl inputRef={inputRef} field={field} value={value} onChange={onChange} />
     </Field>
   );
 }
 
-/** A grid of form fields driven by a config array; `className` sets the grid columns. */
-export default function FormFields({ fields, values, onChange, className, layout, labelWidth, inputRefs = {} }) {
+/** The fields of a config array on one field grid (as many equal boxes per line as its width holds, at most 5). */
+export default function FormFields({ fields, values, onChange, className, inputRefs = {} }) {
   return (
-    <div className={cn('tw:grid tw:grid-cols-1 tw:gap-2', className)}>
+    <FieldGrid className={className}>
       {fields.map((field) => (
-        <FormField key={field.name} field={field} value={values[field.name]} onChange={onChange}
-          layout={layout} labelWidth={labelWidth} inputRef={inputRefs[field.name]} />
+        <FormField key={field.name} field={field} value={values[field.name]} onChange={onChange} inputRef={inputRefs[field.name]} />
       ))}
-    </div>
+    </FieldGrid>
   );
 }

@@ -1,7 +1,7 @@
 import { Download, Edit, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { downloadBlob } from '@/lib/download';
-import { Button, DataTable, DateInput, Field, Input, Modal, Tabs, TabsList, TabsTrigger, Textarea } from '@/components/ui';
+import { Button, DataTable, DateInput, Field, FieldGrid, Input, Modal, SelectBox, Textarea } from '@/components/ui';
 
 const ETP_FIELDS = [
   { key: 'JobNo', label: 'Job No', required: true },
@@ -13,13 +13,15 @@ const ETP_FIELDS = [
   { key: 'PortOfDischarge', label: 'Port Of Discharge', required: true },
   { key: 'CarrierNumber', label: 'Carrier Number', required: true },
   { key: 'BondCode', label: 'Bond Code', required: true },
-  { key: 'BondNumber', label: 'Bond Number', required: true, wide: true },
+  { key: 'BondNumber', label: 'Bond Number', required: true },
   { key: 'BondDate', label: 'Bond Date', required: true, isDate: true },
   { key: 'BondSite', label: 'Bond Site', required: true },
   { key: 'ExpTransShippmentDate', label: 'Exp.Trans. Shippment Date', isDate: true },
   { key: 'ExpTransShippmentNo', label: 'Exp.Trans Shippment No.' },
   { key: 'AirWayBillNo', label: 'Airway Bill No.' },
 ];
+
+const SEARCH_BY_OPTIONS = [{ value: 'CODE', label: 'Code' }, { value: 'DESCRIPTION', label: 'Description' }];
 
 const NFEI_CATEGORIES = [
   { code: '04', desc: 'CURRENCY CHEST' },
@@ -46,15 +48,15 @@ function EtpModal({ ctx }) {
 
   return (
     <Modal open={isEtpModalOpen} title="ETP Master Details" width={800} onClose={() => setIsEtpModalOpen(false)} footer={footer} closeOnOutside={false}>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:md:grid-cols-3">
-        {ETP_FIELDS.map(({ key, label, required, isDate, wide }) => (
-          <Field key={key} label={label} required={required} layout="col" className={cn(wide && 'tw:md:col-span-3')}>
+      <FieldGrid>
+        {ETP_FIELDS.map(({ key, label, required, isDate }) => (
+          <Field key={key} label={label} required={required}>
             {isDate
               ? <DateInput required={required} value={etpDetails[key] || ''} onValueChange={setEtpField(key)} />
               : <Input required={required} value={etpDetails[key] || ''} onChange={(event) => setEtpField(key)(event.target.value)} />}
           </Field>
         ))}
-      </div>
+      </FieldGrid>
       <div className="tw:flex tw:flex-wrap tw:justify-center tw:gap-3">
         <Button variant="success" onClick={saveEtp}><Save /> SAVE</Button>
         <Button variant="success" onClick={saveEtp}><Edit /> UPDATE</Button>
@@ -84,15 +86,14 @@ function NfeiCategoryModal({ ctx }) {
 
   return (
     <Modal open={isCategoryModalOpen} title="Select NFEI Category" width={480} onClose={() => setIsCategoryModalOpen(false)}>
-      <Field label="Search by">
-        <Tabs value={searchBy} onValueChange={setField('catSearch')}>
-          <TabsList variant="pill">
-            <TabsTrigger value="CODE">Code</TabsTrigger>
-            <TabsTrigger value="DESCRIPTION">Description</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </Field>
-      <Input name="enterFilter" placeholder="Type to filter..." value={exportData.enterFilter || ''} onChange={handleChange} />
+      <FieldGrid>
+        <Field label="Search by">
+          <SelectBox className="tw:w-full" value={searchBy} onValueChange={setField('catSearch')} options={SEARCH_BY_OPTIONS} />
+        </Field>
+        <Field label="Filter">
+          <Input name="enterFilter" placeholder="Type to filter..." value={exportData.enterFilter || ''} onChange={handleChange} />
+        </Field>
+      </FieldGrid>
       <DataTable columns={columns} rows={rows} rowKey="code" onRowClick={pickCategory} rowTitle="Click to select"
         containerClassName="tw:h-[320px] tw:rounded-sm tw:border tw:border-border" />
     </Modal>
@@ -110,9 +111,11 @@ function FactoryAddressModal({ ctx }) {
   );
   return (
     <Modal open={isFactoryAddressModalOpen} title="Address" width={500} onClose={close} footer={footer} closeOnOutside={false}>
-      <Field label="Address" layout="col">
-        <Textarea rows={5} className="tw:resize-none" value={exportData.factoryAddress || ''} onChange={(event) => setField('factoryAddress')(event.target.value)} />
-      </Field>
+      <FieldGrid>
+        <Field label="Address" span={5}>
+          <Textarea rows={5} className="tw:resize-none" value={exportData.factoryAddress || ''} onChange={(event) => setField('factoryAddress')(event.target.value)} />
+        </Field>
+      </FieldGrid>
     </Modal>
   );
 }
@@ -122,13 +125,15 @@ function MarksNoModal({ ctx }) {
   const close = () => setIsMarksNoModalOpen(false);
   return (
     <Modal open={isMarksNoModalOpen} title="MARKS & NUMBERS" width={600} onClose={close} footer={<Button variant="default" onClick={close}>OK</Button>}>
-      <Field label="Marks & Numbers (Customs Flat File)" layout="col">
-        <Textarea name="autoField_16" rows={6} placeholder="Enter Marks & Numbers here..." value={exportData.autoField_16 || ''} onChange={handleChange} />
-      </Field>
-      <Field label="Checklist Display Only (Not in Flat File)" layout="col">
-        <Textarea name="thisDisplayOnlyInChecklistNotInCustomFlatFile" rows={6} placeholder="Additional Marks info for Checklist..."
-          value={exportData.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''} onChange={handleChange} />
-      </Field>
+      <FieldGrid>
+        <Field label="Marks & Numbers (Customs Flat File)" span={5}>
+          <Textarea name="autoField_16" rows={6} placeholder="Enter Marks & Numbers here..." value={exportData.autoField_16 || ''} onChange={handleChange} />
+        </Field>
+        <Field label="Checklist Display Only (Not in Flat File)" span={5}>
+          <Textarea name="thisDisplayOnlyInChecklistNotInCustomFlatFile" rows={6} placeholder="Additional Marks info for Checklist..."
+            value={exportData.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''} onChange={handleChange} />
+        </Field>
+      </FieldGrid>
     </Modal>
   );
 }

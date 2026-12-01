@@ -25,14 +25,14 @@ export default function SwStatementModal({ ctx }) {
 
   const columns = [
     {
-      key: 'edit', header: 'Edit', width: 40, align: 'center',
+      key: 'edit', header: 'Edit', width: 60, align: 'center',
       cell: (statement) => (
-        <Button variant="ghost" size="icon-sm" title="Edit" aria-label="Edit statement" onClick={() => { handleFormChange('tempSwStmt', statement); removeStatement(statement); }}><Edit2 /></Button>
+        <Button variant="link" size="sm" title="Edit" onClick={() => { handleFormChange('tempSwStmt', statement); removeStatement(statement); }}><Edit2 /> Edit</Button>
       ),
     },
     {
-      key: 'remove', header: 'Remove', width: 50, align: 'center',
-      cell: (statement) => <Button variant="ghost" size="icon-sm" className="tw:text-destructive" title="Remove" aria-label="Remove statement" onClick={() => removeStatement(statement)}><Trash2 /></Button>,
+      key: 'remove', header: 'Remove', width: 80, align: 'center',
+      cell: (statement) => <Button variant="link" size="sm" className="tw:text-destructive" title="Remove" onClick={() => removeStatement(statement)}><Trash2 /> Remove</Button>,
     },
     { key: 'statementFor', header: 'Statement For' },
     { key: 'typeCode', header: 'Type Code' },

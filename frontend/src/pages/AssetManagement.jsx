@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Package, Search } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Card, CardContent, CardHeader, CardTitle, Input, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { Badge, Card, CardContent, CardHeader, CardTitle, Input, Page, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
 import AssetDialog from './PurchaseParts/AssetDialogs';
 import PageHeader from './PurchaseParts/PageHeader';
@@ -83,7 +83,7 @@ export default function AssetManagement() {
   const tab = TABS.find((entry) => entry.value === activeTab);
 
   return (
-    <div className="tw:flex tw:min-h-screen tw:flex-col tw:gap-4 tw:bg-page tw:p-3 tw:md:p-5">
+    <Page>
       <PageHeader icon={Package} title="Asset & Stock Management" subtitle="Goods Receipt Note (GRN) and Asset Assignment" />
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -113,7 +113,7 @@ export default function AssetManagement() {
               value={assetSearch} onChange={(event) => setAssetSearch(event.target.value)} />
           </div>
           <Card>
-            <CardContent className="tw:p-3 tw:md:p-5">
+            <CardContent className="tw:p-3 tw:md:p-4">
               <AssetDirectoryTable assets={shownAssets} onOpenDialog={(kind, asset) => setDialog({ kind, asset })} />
             </CardContent>
           </Card>
@@ -121,6 +121,6 @@ export default function AssetManagement() {
       ))}
 
       {dialog && <AssetDialog dialog={dialog} onClose={() => setDialog(null)} onSaved={dialogSaved} />}
-    </div>
+    </Page>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus, Search, Users } from 'lucide-react';
-import { Button, Card, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
+import { Button, Card, Page, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
 import AdvancedEnquiryForm from './AdvancedEnquiryForm';
 import AdvancedQuoteForm from './AdvancedQuoteForm';
 import LeadCard from './SalesCrmParts/LeadCard';
@@ -36,22 +36,20 @@ export default function SalesCRM() {
   };
 
   return (
-    <div className="tw:mx-auto tw:flex tw:max-w-[1400px] tw:flex-col tw:gap-5 tw:p-3 tw:md:p-6">
-      <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-center tw:md:justify-between">
-        <div className="tw:flex tw:items-center tw:gap-3">
-          <div className="tw:rounded-lg tw:bg-primary tw:p-3 tw:text-primary-foreground"><Users className="tw:size-6" /></div>
-          <div>
-            <h2 className="tw:m-0 tw:text-2xl tw:font-bold tw:text-foreground">Sales & CRM</h2>
-            <div className="tw:mt-1 tw:text-[13px] tw:text-muted-foreground">Manage leads, quotations, and procurement buy-rates</div>
-          </div>
-        </div>
-        <div className="tw:flex tw:flex-wrap tw:gap-3">
-          <Button size="lg" variant={showSearch ? 'default' : 'outline'} onClick={() => setShowSearch((shown) => !shown)}>
-            <Search /> Search Leads{search || statusFilter ? ' (on)' : ''}
-          </Button>
-          <Button size="lg" variant="default" onClick={() => setShowEnquiryForm(true)}><Plus /> New Lead / Enquiry</Button>
-        </div>
-      </div>
+    <Page className="tw:mx-auto tw:w-full tw:max-w-[1400px]">
+      <PageHeader
+        icon={Users}
+        title="Sales & CRM"
+        subtitle="Manage leads, quotations, and procurement buy-rates"
+        actions={(
+          <>
+            <Button variant={showSearch ? 'default' : 'outline'} onClick={() => setShowSearch((shown) => !shown)}>
+              <Search /> Search Leads{search || statusFilter ? ' (on)' : ''}
+            </Button>
+            <Button variant="default" onClick={() => setShowEnquiryForm(true)}><Plus /> New Lead / Enquiry</Button>
+          </>
+        )}
+      />
 
       {showSearch && (
         <LeadSearchPanel
@@ -72,17 +70,17 @@ export default function SalesCRM() {
       {showEnquiryForm && <AdvancedEnquiryForm onClose={() => setShowEnquiryForm(false)} onSaved={afterEnquiry} />}
       {showQuoteForm && <AdvancedQuoteForm lead={selectedLead} quote={editQuote} onClose={closeQuoteForm} onSaved={afterQuote} />}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="tw:gap-5">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="tw:gap-3">
         <TabsList variant="line" className="tw:w-full tw:flex-wrap tw:justify-start tw:border-b tw:border-border">
           <TabsTrigger value="leads" className="tw:font-bold">Pipeline &amp; Leads (Enquiries){leadCounts ? ` (${leads.length})` : ''}</TabsTrigger>
           <TabsTrigger value="quotes" className="tw:font-bold">Quotations &amp; Conversions{quotes.length ? ` (${quotes.length})` : ''}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="leads">
-          <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(400px,100%),1fr))] tw:gap-5">
-            {loading && <div className="tw:p-6 tw:text-[13px] tw:text-muted-foreground">Loading leads...</div>}
+          <div className="tw:grid tw:grid-cols-[repeat(auto-fill,minmax(min(400px,100%),1fr))] tw:gap-3">
+            {loading && <div className="tw:p-4 tw:text-[13px] tw:text-muted-foreground">Loading leads...</div>}
             {!loading && !leads.length && (
-              <Card className="tw:p-8 tw:text-center tw:text-[13px] tw:text-muted-foreground">
+              <Card className="tw:p-4 tw:text-center tw:text-[13px] tw:text-muted-foreground">
                 {search || statusFilter ? 'No lead matches that search.' : 'No enquiry recorded yet. Use "New Lead / Enquiry" to add the first one.'}
               </Card>
             )}
@@ -113,6 +111,6 @@ export default function SalesCRM() {
           />
         </TabsContent>
       </Tabs>
-    </div>
+    </Page>
   );
 }

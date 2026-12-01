@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, FileText, Search } from 'lucide-react';
+import { Database, Download, FileText, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { downloadCsv } from '@/lib/download';
@@ -91,9 +91,7 @@ export default function ExportData() {
   };
 
   return (
-    <AirExportPage activeTab="export-data" className="tw:gap-4 tw:px-4 tw:pb-10">
-      <h2 className="tw:m-0 tw:text-xl tw:font-bold tw:tracking-tight tw:text-foreground">EXPORT DATA</h2>
-
+    <AirExportPage activeTab="export-data" icon={Database} title="Export Data">
       <Card>
         <CardContent className={cn(fieldGridClass(), 'tw:px-4 tw:pt-2 tw:pb-4')}>
           <Field label="FILE TYPE" required><SelectBox value={filters.fileType} onValueChange={setFilter('fileType')} options={FILE_TYPE_OPTIONS} /></Field>

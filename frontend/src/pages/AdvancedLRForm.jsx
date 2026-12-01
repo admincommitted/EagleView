@@ -9,7 +9,7 @@ import Notice from './PurchaseParts/Notice';
 import { blankLorryReceipt, freightOf, freightWarnings, lorryReceiptTabs, lorryReceiptToSave } from './PurchaseParts/lorryReceiptForm';
 
 function FormSection({ section, values, onChange }) {
-  const fields = <FormFields fields={section.fields} values={values} onChange={onChange} className={`tw:gap-4 ${section.grid}`} />;
+  const fields = <FormFields fields={section.fields} values={values} onChange={onChange} />;
   if (section.tone) {
     return <Notice tone={section.tone} title={section.title}><span className="tw:text-[11px]">{section.note}</span>{fields}</Notice>;
   }

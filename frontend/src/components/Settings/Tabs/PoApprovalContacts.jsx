@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Save, ShoppingCart } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { ShoppingCart } from 'lucide-react';
 import { settingsApi } from '../settingsApi';
+import { useSettingsSave } from '../settingsSave';
 import { CornerToast } from './SettingsParts/Notices';
 import { SettingsCard } from './SettingsParts/SettingsCard';
 import { SettingsFields } from './SettingsParts/SettingsFields';
@@ -53,19 +53,20 @@ export default function PoApprovalContacts() {
 
   const changeField = (name, value) => setContacts((current) => ({ ...current, [name]: value }));
 
+  useSettingsSave(() => save(), { busy: saving });
   const save = async () => {
     const emails = contacts.email.split(/[,;]/).map((email) => email.trim()).filter(Boolean);
     const badEmails = emails.filter((email) => !EMAIL_PATTERN.test(email));
-    if (badEmails.length) { showNotice(`Not an e-mail id: ${badEmails.join(', ')}`, 'error'); return; }
+    if (badEmails.length) { showNotice(`Not an e-mail id: ${badEmails.join(', ')}`, 'error'); return false; }
     const digits = contacts.phone.replace(/\D/g, '');
-    if (contacts.phone.trim() && (digits.length < 10 || digits.length > 15)) { showNotice('WhatsApp number: 10 digits, or with country code', 'error'); return; }
+    if (contacts.phone.trim() && (digits.length < 10 || digits.length > 15)) { showNotice('WhatsApp number: 10 digits, or with country code', 'error'); return false; }
     const linkBase = contacts.linkBase.trim().replace(/\/+$/, '');
-    if (linkBase && !LINK_BASE_PATTERN.test(linkBase)) { showNotice('Link address like http://192.168.1.20:5001', 'error'); return; }
+    if (linkBase && !LINK_BASE_PATTERN.test(linkBase)) { showNotice('Link address like http://192.168.1.20:5001', 'error'); return false; }
     setSaving(true);
     try {
       await settingsApi.saveSettings({ PO_DIRECTOR_EMAIL: emails.join(', '), PO_DIRECTOR_PHONE: contacts.phone.trim(), PO_APPROVAL_LINK_BASE: linkBase });
       setContacts((current) => ({ ...current, email: emails.join(', '), linkBase }));
-      showNotice('Purchase Order approval contacts saved ✅');
+      return true;
     } catch (error) {
       showNotice(error.response?.data?.error || 'Could not save', 'error');
     } finally {
@@ -75,12 +76,7 @@ export default function PoApprovalContacts() {
 
   return (
     <SettingsCard icon={ShoppingCart} title="Purchase Order approval"
-      description="Who gets the approval request (with Approve / Reject / Hold links) when a PO is sent for approval."
-      footer={(
-        <Button variant="default" size="lg" onClick={save} disabled={saving}>
-          {saving ? <Loader2 className="tw:animate-spin" /> : <Save />}{saving ? 'Saving...' : 'Save PO approval contacts'}
-        </Button>
-      )}>
+      description="Who gets the approval request (with Approve / Reject / Hold links) when a PO is sent for approval.">
       <CornerToast notice={notice} />
       <SettingsFields fields={contactFields(modulePhone)} values={contacts} onChange={changeField} />
     </SettingsCard>

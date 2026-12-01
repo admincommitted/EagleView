@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Search } from 'lucide-react';
+import { FileBarChart, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Card, CardContent, CardTitle, DataTable, DateInput, Field, fieldGridClass, SelectBox, Table, TableBody, TableCell, TableRow } from '@/components/ui';
 import { freightApi } from './freightApi';
@@ -108,9 +108,7 @@ export default function ForwarderTransactionsReport() {
   };
 
   return (
-    <AirExportPage activeTab="forwarder-report" className="tw:gap-4 tw:px-4">
-      <h2 className="tw:m-0 tw:text-xl tw:font-bold tw:tracking-tight tw:text-foreground">Forwarder Transactions Report</h2>
-
+    <AirExportPage activeTab="forwarder-report" icon={FileBarChart} title="Forwarder Transactions Report">
       <Card>
         <CardContent className={cn(fieldGridClass(), 'tw:px-4 tw:pt-2 tw:pb-4')}>
           <Field label="Company Name">

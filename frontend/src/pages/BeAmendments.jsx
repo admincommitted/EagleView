@@ -1,9 +1,9 @@
 // Customs > BE Amendments - register of BE amendments (iCAFFE "Submit BE Amend"): Not sent / Sent / All, search, and one
 // amendment at a time on the right: changes, codes, file (unsigned, signed with the DSC token, or mailed to ICEGATE).
 import { useCallback, useEffect, useState } from 'react';
-import { Search, Settings, X } from 'lucide-react';
+import { FileText, Search, Settings, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Button, DataTable, DateInput, Field, fieldGridClass, Input, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { Button, DataTable, DateInput, Field, fieldGridClass, Input, Page, PageHeader, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { beAmendApi } from '../components/BeAmendment/beAmendApi';
 import AmendmentDetail from '../components/BeAmendment/AmendmentDetail';
@@ -75,20 +75,25 @@ export default function BeAmendments() {
   };
 
   return (
-    <div className="tw:flex tw:h-full tw:flex-col tw:gap-2.5 tw:bg-page tw:px-4 tw:py-3">
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
-        <h2 className="tw:m-0 tw:text-[16px] tw:text-foreground">BE Amendments</h2>
-        <Tabs value={tab} onValueChange={changeTab}>
-          <TabsList variant="pill">
-            {LIST_TABS.map((listTab) => (
-              <TabsTrigger key={listTab.value} value={listTab.value} className="tw:font-semibold">
-                {listTab.label} <span className="tw:font-medium tw:opacity-75">{tabCount(listTab.value, counts)}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        <Button className="tw:ml-auto" onClick={() => setShowSettings((shown) => !shown)}><Settings /> Settings</Button>
-      </div>
+    <Page className="tw:h-full">
+      <PageHeader
+        icon={FileText}
+        title="BE Amendments"
+        actions={(
+          <>
+            <Tabs value={tab} onValueChange={changeTab}>
+              <TabsList variant="pill">
+                {LIST_TABS.map((listTab) => (
+                  <TabsTrigger key={listTab.value} value={listTab.value} className="tw:font-semibold">
+                    {listTab.label} <span className="tw:font-medium tw:opacity-75">{tabCount(listTab.value, counts)}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            <Button onClick={() => setShowSettings((shown) => !shown)}><Settings /> Settings</Button>
+          </>
+        )}
+      />
 
       <form onSubmit={(event) => { event.preventDefault(); load(); }} className={fieldGridClass()}>
         <Field label="Search">
@@ -127,6 +132,6 @@ export default function BeAmendments() {
           </div>
         )}
       </div>
-    </div>
+    </Page>
   );
 }

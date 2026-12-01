@@ -275,7 +275,7 @@ export default function useWhatsappSettingsTab() {
         ...apiPart,
       });
       await settingsApi.whatsappRestartScheduler();
-      showToast('All WhatsApp settings saved! ✅');
+      return true;
     } catch (error) {
       showToast(failText(error, 'Failed to save'), 'error');
     } finally {
