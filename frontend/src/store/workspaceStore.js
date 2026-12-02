@@ -122,7 +122,8 @@ export const useWorkspaceStore = create((set, get) => ({
   connectSocket: (token) => {
     const claims = tokenClaims(token);
     if (!token || Object.keys(claims).length === 0) return () => {};
-    const socket = io(window.location.origin, { auth: { token } });
+    // websocket first: the long-polling start would keep one of the browser's few connections to the server busy
+    const socket = io(window.location.origin, { transports: ['websocket', 'polling'], auth: { token } });
     socket.on('connect', () => {
       socket.emit('user_connected', { token, userId: claims.id || claims.userId || 'User', email: claims.email, username: claims.username });
     });

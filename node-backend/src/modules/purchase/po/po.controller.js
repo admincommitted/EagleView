@@ -8,10 +8,11 @@ const requestInfoOf = (req) => ({
   hostname: req.hostname,
   origin: req.headers.origin,
   localPort: req.socket && req.socket.localPort,
+  user: req.user, // the logged-in user (id, email, username, role) - saved as the PO's creator
 });
 
 export async function listPurchaseOrders(req, res) {
-  ApiResponse.send(res, await poService.listPurchaseOrders());
+  ApiResponse.send(res, await poService.listPurchaseOrders(req.query));
 }
 
 export async function createPurchaseOrder(req, res) {
@@ -81,7 +82,7 @@ export function publicConfirmHandler(req, res) {
 export async function decideFromPortal(req, res) {
   const approver = {
     role: String((req.user && req.user.role) || '').toLowerCase(),
-    actorName: (req.user && (req.user.username || req.user.email)) || 'USER',
+    actorName: (req.user && (req.user.email || req.user.username)) || 'USER',
   };
   ApiResponse.send(res, await poService.decideFromPortal(req.params.id, req.body, approver));
 }

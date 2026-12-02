@@ -82,8 +82,9 @@ async function describeTable(Model) {
   }
 }
 
-async function registerDbColumns(Model) {
-  const columns = await describeTable(Model);
+// knownColumns (optional): the table's column names already read (startup reads all tables in one query)
+async function registerDbColumns(Model, knownColumns) {
+  const columns = knownColumns ? Object.fromEntries([...knownColumns].map((column) => [column, true])) : await describeTable(Model);
   if (!columns) return [];
   const extra = Object.keys(columns).filter(
     (column) =>

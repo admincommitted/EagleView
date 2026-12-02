@@ -20,6 +20,8 @@ export const purchaseApi = {
   deleteVendor: (id) => deleteData(`/po/vendors/${id}`),
 
   purchaseOrders: () => getData('/po'),
+  /** One page of POs: { page, pageSize, search, status, branch } -> { rows, total, page, pageSize } (sent as query params). */
+  purchaseOrderPage: (params, config) => getData('/po', { ...config, params }),
   purchaseOrder: (id) => getData(`/po/${id}`),
   createPurchaseOrder: (formData) => postData('/po', formData),
   updatePurchaseOrder: (id, formData) => putData(`/po/${id}`, formData),

@@ -16,7 +16,6 @@ const DAY_MS = 86400000;
 // a "30JAN" date more than this far ahead belongs to last year (a January file read in December)
 const FUTURE_DATE_LIMIT_MS = 40 * DAY_MS;
 // Descartes FAQ Q23: poll at most once per 5 minutes
-const DEFAULT_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
 const SSH_ALGORITHMS = {
   cipher: ['aes256-gcm@openssh.com', 'aes128-gcm@openssh.com', 'aes256-ctr', 'aes192-ctr', 'aes128-ctr'],
@@ -308,34 +307,10 @@ async function downloadAndProcessFsu() {
   });
 }
 
-let fsuPollingInterval = null;
-
-async function runInitialPoll() {
-  try {
-    const result = await downloadAndProcessFsu();
-    console.log('[FSU] Initial poll:', result);
-  } catch (e) {
-    console.warn('[FSU] Initial poll error:', e.message);
-  }
+/** One FSU download (the cron job runs it every 5 minutes - Descartes allows one download per 5 minutes). */
+async function pollFsuOnce() {
+  const result = await downloadAndProcessFsu();
+  if (!result.skipped && (result.processed || result.error)) console.log('[FSU] Poll result:', result);
 }
 
-async function runScheduledPoll() {
-  try {
-    const result = await downloadAndProcessFsu();
-    if (!result.skipped) console.log('[FSU] Poll result:', result);
-  } catch (err) {
-    console.warn('[FSU] Poll error:', err.message);
-  }
-}
-
-function startFsuPolling(intervalMs = DEFAULT_POLL_INTERVAL_MS) {
-  if (fsuPollingInterval) return;
-
-  console.log(`[FSU] Auto-tracking polling started (every ${intervalMs / 60000} min)`);
-  runInitialPoll();
-  fsuPollingInterval = setInterval(runScheduledPoll, intervalMs);
-  // the poll must not keep the process alive when the server shuts down
-  if (fsuPollingInterval.unref) fsuPollingInterval.unref();
-}
-
-export { startFsuPolling, downloadAndProcessFsu, getSftpStatus };
+export { pollFsuOnce, downloadAndProcessFsu, getSftpStatus };

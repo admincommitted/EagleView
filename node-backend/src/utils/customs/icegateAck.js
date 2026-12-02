@@ -20,8 +20,6 @@ const ACK_TIMEOUT_MS = 30000;
 const MAX_ACK_TEXT = 200000;
 const MAX_SB_ACK_TEXT = 20000;
 const MAX_LOGGED_ERRORS = 10;
-const TEN_MINUTES_MS = 10 * 60 * 1000;
-const FIRST_POLL_DELAY_MS = 90 * 1000;
 const POLL_LOOKBACK_MS = 3 * 24 * 3600 * 1000;
 const POLL_BATCH_SIZE = 25;
 const AUTO_CHECK_AUTHOR = 'ICEGATE (auto check)';
@@ -572,13 +570,5 @@ async function pollPendingAnswers(helpers) {
   }
 }
 
-// every 10 minutes: jobs filed through the API in the last 3 days with no final answer yet
-let pollTimer = null;
-function startAckPolling(helpers, everyMs = TEN_MINUTES_MS) {
-  const run = () => pollPendingAnswers(helpers);
-  setTimeout(run, FIRST_POLL_DELAY_MS);
-  pollTimer = setInterval(run, everyMs);
-  return pollTimer;
-}
-
-export { checkJobAck, checkSbAck, startAckPolling };
+// the cron job (every 10 minutes): jobs filed through the API in the last 3 days with no final answer yet
+export { checkJobAck, checkSbAck, pollPendingAnswers };

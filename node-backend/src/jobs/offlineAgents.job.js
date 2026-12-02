@@ -2,7 +2,6 @@ import { Op } from 'sequelize';
 import { FieldAgent } from '../models/index.js';
 import { toField } from '../sockets/liveBus.js';
 
-const OFFLINE_CHECK_INTERVAL_MS = 2 * 60 * 1000;
 const OFFLINE_AFTER_MS = 5 * 60 * 1000;
 const MINUTE_MS = 60000;
 // an agent silent for a day or more is marked Offline without an alert
@@ -20,8 +19,9 @@ const findSilentAgents = () =>
     },
   });
 
-// alert once and mark the agent Offline; the next location from the phone sets the status again
-async function markSilentAgentsOffline(app) {
+// the cron job (every 2 minutes): field agents whose phone has sent nothing for 5 minutes - alert the office once and
+// mark them Offline; the next location from the phone sets the status again
+export async function markSilentAgentsOffline(app) {
   try {
     const silentAgents = await findSilentAgents();
     const io = app.get('io');
@@ -43,8 +43,3 @@ async function markSilentAgentsOffline(app) {
   }
 }
 
-/** Field agents whose phone has sent nothing for 5 minutes: alert the office and mark them Offline. */
-export function startOfflineAgentAlertJob(app) {
-  setInterval(() => markSilentAgentsOffline(app), OFFLINE_CHECK_INTERVAL_MS);
-  console.log('[OfflineAlert] Monitoring started -- alerts every 2 min');
-}

@@ -1,25 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { getUser } from '../utils/permissions';
 import { askConfirm } from '../components/common/askConfirm';
 import { errorMessage } from '@/services/axiosInstance';
-import { ActionMenu, Badge, DataTable } from '@/components/ui';
+import { ActionMenu, Badge, DataTable, PAGE_SIZE_OPTIONS, Pagination } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
-import Pager from './PurchaseParts/Pager';
-import { PAGE_SIZES } from './PurchaseParts/purchaseFormat';
 import PoDecisionModal from './PurchaseParts/PoDecisionModal';
 import { poDashboardColumns } from './PurchaseParts/poDashboardColumns';
 import { poMenuItems, poRowActions, poViewPath } from './PurchaseParts/poRowActions';
 
 const PAGE_SIZE_KEY = 'poDash.perPage';
+// typing in the search box asks the server once the typing pauses, not on every key
+const SEARCH_DELAY_MS = 300;
 
 function readPageSize() {
   try {
     const saved = Number(localStorage.getItem(PAGE_SIZE_KEY));
-    return PAGE_SIZES.includes(saved) ? saved : PAGE_SIZES[0];
+    return PAGE_SIZE_OPTIONS.includes(saved) ? saved : PAGE_SIZE_OPTIONS[0];
   } catch {
-    return PAGE_SIZES[0];
+    return PAGE_SIZE_OPTIONS[0];
   }
 }
 
@@ -31,41 +31,68 @@ function keepPageSize(size) {
   }
 }
 
-const matchesFilters = (po, searchTerm, statusFilter, branchFilter) => {
-  const query = searchTerm.toLowerCase();
-  const vendor = po.Vendor ? po.Vendor.vendorName.toLowerCase() : '';
-  const poNumber = po.poNumber ? po.poNumber.toLowerCase() : '';
-  return (vendor.includes(query) || poNumber.includes(query))
-    && (statusFilter === 'All' || po.status === statusFilter)
-    && (branchFilter === 'All' || po.branch === branchFilter);
-};
+/** The search text, passed on only after it has not changed for a moment. */
+function useSettledValue(value, delayMs) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
+  return settled;
+}
 
+/**
+ * The PO list of Purchase Management. The page, page size and filters are kept in state and sent to GET /api/po as
+ * query parameters; the server filters, counts and returns only that page (not every PO).
+ */
 export default function PODashboard({ externalSearchTerm = '', externalStatusFilter = 'All', externalBranchFilter = 'All', onEditPo }) {
-  const [purchaseOrders, setPurchaseOrders] = useState([]);
+  const [pageData, setPageData] = useState({ rows: [], total: 0 });
   const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(readPageSize);
   const [deciding, setDeciding] = useState(null);
   const [rowMenu, setRowMenu] = useState(null);
+  const latestRequest = useRef(0);
   const navigate = useNavigate();
+  const search = useSettledValue(externalSearchTerm.trim(), SEARCH_DELAY_MS);
 
   // An admin or a Director (the PO approver) approves, rejects or holds a PO from this list.
   const role = String(getUser().role || '').toLowerCase();
   const canDecide = role === 'admin' || role === 'director';
   const isDirector = role === 'director';
 
-  const loadPurchaseOrders = async () => {
+  const loadPurchaseOrders = useCallback(async () => {
+    const request = ++latestRequest.current; // a slower answer of an earlier page / filter is dropped
+    setLoading(true);
     try {
-      setPurchaseOrders(await purchaseApi.purchaseOrders());
+      const answer = await purchaseApi.purchaseOrderPage({
+        page,
+        pageSize,
+        search: search || undefined,
+        status: externalStatusFilter,
+        branch: externalBranchFilter,
+      });
+      if (request !== latestRequest.current) return;
+      setPageData({ rows: answer.rows || [], total: answer.total || 0 });
+      if (answer.page && answer.page !== page) setPage(answer.page); // e.g. the last page emptied by a delete
     } catch (error) {
-      console.error(errorMessage(error));
+      if (request === latestRequest.current) toast.error('Could not load the POs: ' + errorMessage(error));
+    } finally {
+      if (request === latestRequest.current) setLoading(false);
     }
-    setLoading(false);
-  };
-  useEffect(() => { loadPurchaseOrders(); }, []);
-  useEffect(() => { setCurrentPage(1); }, [externalSearchTerm, externalStatusFilter, externalBranchFilter]);
+  }, [page, pageSize, search, externalStatusFilter, externalBranchFilter]);
 
-  const changePageSize = (size) => { setPageSize(size); setCurrentPage(1); keepPageSize(size); };
+  // other filters: start again at page 1 - set while rendering, so the server is asked once (not for the old page first)
+  const filterKey = [search, externalStatusFilter, externalBranchFilter].join('|');
+  const [shownFilterKey, setShownFilterKey] = useState(filterKey);
+  if (shownFilterKey !== filterKey) {
+    setShownFilterKey(filterKey);
+    setPage(1);
+  }
+
+  useEffect(() => { loadPurchaseOrders(); }, [loadPurchaseOrders]);
+
+  const changePageSize = (size) => { setPageSize(size); setPage(1); keepPageSize(size); };
 
   // the popup says where the request goes (Settings > Purchase Order approval / WhatsApp)
   const approvalContactNote = async () => {
@@ -108,12 +135,7 @@ export default function PODashboard({ externalSearchTerm = '', externalStatusFil
     }
   };
 
-  const filtered = purchaseOrders.filter((po) => matchesFilters(po, externalSearchTerm, externalStatusFilter, externalBranchFilter));
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const page = Math.min(currentPage, totalPages); // a delete can remove the last page
-  const firstIndex = (page - 1) * pageSize;
-  const pageRows = filtered.slice(firstIndex, firstIndex + pageSize);
-
+  const firstRowNumber = (page - 1) * pageSize + 1;
   const rowHandlers = {
     canDecide,
     isDirector,
@@ -122,7 +144,7 @@ export default function PODashboard({ externalSearchTerm = '', externalStatusFil
     onResend: resendToDirector,
     onDelete: deletePurchaseOrder,
   };
-  const columns = poDashboardColumns({ firstRowNumber: firstIndex + 1, ...rowHandlers });
+  const columns = poDashboardColumns({ firstRowNumber, ...rowHandlers });
   // right-click on a row: the same labelled actions as the row's buttons, like the Import job list
   const openRowMenu = (po, event) => setRowMenu({
     x: event.clientX,
@@ -133,15 +155,15 @@ export default function PODashboard({ externalSearchTerm = '', externalStatusFil
   return (
     <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-3">
       <span className="tw:text-entry tw:font-bold tw:text-muted-foreground">
-        Total POs Found: <Badge variant="info" className="tw:text-[11px]">{filtered.length}</Badge>
+        Total POs Found: <Badge variant="info" className="tw:text-[11px]">{pageData.total}</Badge>
       </span>
 
-      {loading ? <p>Loading...</p> : (
-        <DataTable columns={columns} rows={pageRows} onRowContextMenu={openRowMenu}
-          emptyText="No Purchase Orders match your search." className="tw:text-entry" />
-      )}
-      {!loading && filtered.length > 0 && (
-        <Pager page={page} totalPages={totalPages} pageSize={pageSize} total={filtered.length} onPage={setCurrentPage} onPageSize={changePageSize} />
+      <DataTable columns={columns} rows={pageData.rows} onRowContextMenu={openRowMenu}
+        emptyText={loading ? 'Loading...' : 'No Purchase Orders match your search.'}
+        className={loading ? 'tw:text-entry tw:opacity-60' : 'tw:text-entry'} />
+      {pageData.total > 0 && (
+        <Pagination page={page} pageSize={pageSize} total={pageData.total} disabled={loading}
+          onPageChange={setPage} onPageSizeChange={changePageSize} />
       )}
 
       {rowMenu && <ActionMenu key={`${rowMenu.x}-${rowMenu.y}`} open position={rowMenu} items={rowMenu.items} onOpenChange={(open) => !open && setRowMenu(null)} />}

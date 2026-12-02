@@ -15,6 +15,12 @@ const PurchaseOrder = sequelize.define('PurchaseOrder', {
   actionAt: { type: DataTypes.DATE },
   // 1 for the first approval request, +1 each time the PO is modified: older e-mail links stop working
   approvalRound: { type: DataTypes.INTEGER, defaultValue: 1 },
+  // who raised the PO (the logged-in user) - gets the approved / rejected / on-hold mail
+  createdById: { type: DataTypes.INTEGER },
+  createdByName: { type: DataTypes.STRING },
+  createdByEmail: { type: DataTypes.STRING },
+  // the EagleView address the PO was raised from: the "Open PO" button of that mail points there
+  appUrl: { type: DataTypes.STRING },
 });
 
 export default PurchaseOrder;

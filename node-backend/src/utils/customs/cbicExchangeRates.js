@@ -28,9 +28,6 @@ const IST_OFFSET_MS = 330 * 60000;
 const RATE_EPSILON = 1e-9;
 const NOTIFICATION_SETTING_KEY = 'cbic_exrate_notn';
 const AUTO_SETTING_KEY = 'cbic_exrate_auto';
-const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
-const TEN_MINUTES_MS = 10 * 60 * 1000;
-const FIRST_SYNC_DELAY_MS = 60 * 1000;
 const HISTORY_NOTIFICATIONS_TO_READ = 8;
 
 async function post(path, body) {
@@ -424,17 +421,8 @@ async function runPromoteCheck() {
   }
 }
 
-// ICEGATE every 6 hours (rates change on the 1st / 3rd Thursday evening), first 1 minute after start; the switch to a
-// notification that has come into force is checked every 10 minutes from the history (so it happens at midnight)
-let syncTimer = null,
-  promoteTimer = null;
-function startAutoSync(everyMs = SIX_HOURS_MS, promoteMs = TEN_MINUTES_MS) {
-  setTimeout(runAutoSync, FIRST_SYNC_DELAY_MS);
-  syncTimer = setInterval(runAutoSync, everyMs);
-  promoteTimer = setInterval(runPromoteCheck, promoteMs);
-  if (promoteTimer.unref) promoteTimer.unref();
-  return syncTimer;
-}
+// cron jobs: runAutoSync asks ICEGATE every 6 hours (rates change on the 1st / 3rd Thursday evening), runPromoteCheck
+// switches to a notification that has come into force (every 10 minutes, from the history - so it happens at midnight)
 
 export {
   listNotifications,
@@ -443,7 +431,8 @@ export {
   syncNow,
   lastSync,
   autoEnabled,
-  startAutoSync,
+  runAutoSync,
+  runPromoteCheck,
   BASE,
   todayIST,
   storeNotification,

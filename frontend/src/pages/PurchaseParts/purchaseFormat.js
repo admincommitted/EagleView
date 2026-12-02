@@ -7,7 +7,7 @@ export const PO_STATUS_FILTERS = [
   { value: 'Approved', label: 'APPROVED' },
   { value: 'Rejected', label: 'REJECTED' },
   { value: 'Hold', label: 'HOLD' },
-];
+];  
 
 const asNumber = (value) => Number(value) || 0;
 
@@ -63,9 +63,6 @@ export function poItemProblem(item) {
   if (isBlank(item.gstRate) || Number(item.gstRate) > 100) return 'the GST rate must be 0 to 100';
   return '';
 }
-
-export const PAGE_SIZES = [10, 25, 50, 100];
-
 /** The items of approved POs that are not in stock yet, one row per item. */
 export const pendingInwardRows = (approvedPOs) =>
   approvedPOs.flatMap((po) => (po.items || []).filter((item) => !item.isReceived).map((item) => ({ item, po })));

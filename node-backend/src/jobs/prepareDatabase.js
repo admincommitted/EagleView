@@ -10,7 +10,7 @@ import { ready as settingsTablesReady } from '../utils/common/settingsStore.js';
 import { migrateBeFields } from '../utils/db/beFieldsMigrate.js';
 import { ensureJobIndexes, optimizeDb } from '../utils/db/dbIndexes.js';
 import { ensureFieldColumns, registerDbColumns } from '../utils/db/dynamicColumns.js';
-import { ensureColumns } from '../utils/db/ensureColumns.js';
+import { allTableColumns, ensureColumns } from '../utils/db/ensureColumns.js';
 import { allowManyNullsInUniques } from '../utils/db/sqlServer.js';
 import * as knownFormFieldColumns from '../utils/db/formFieldColumns.js';
 
@@ -51,11 +51,12 @@ async function prepareSettingsTables() {
   }
 }
 
-// add-only column sync (sync({ alter: true }) would rebuild tables on every start)
-async function addMissingColumns() {
+// add-only column sync (sync({ alter: true }) would rebuild tables on every start); the columns of all tables come
+// from one query, so only a really missing column costs a statement
+async function addMissingColumns(columnsByTable) {
   for (const model of Object.values(sequelize.models)) {
     try {
-      await ensureColumns(model);
+      await ensureColumns(model, columnsByTable);
     } catch (error) {
       console.warn('[DB] ensureColumns', model.name, error.message);
     }
@@ -63,7 +64,7 @@ async function addMissingColumns() {
 }
 
 // create the known Import / Export form field columns, then load every extra column into its model
-async function addFormFieldColumns() {
+async function addFormFieldColumns(columnsByTable) {
   try {
     for (const [modelName, fields] of Object.entries(KNOWN_FORM_FIELD_COLUMNS)) {
       const model = sequelize.models[modelName];
@@ -71,7 +72,10 @@ async function addFormFieldColumns() {
     }
     for (const modelName of FORM_FIELD_MODELS) {
       const model = sequelize.models[modelName];
-      if (model) await registerDbColumns(model);
+      if (!model) continue;
+      // the column names read at startup (a column just added for a form field is registered by ensureFieldColumns)
+      const known = columnsByTable && columnsByTable.get(String(model.getTableName().tableName || model.getTableName()).toLowerCase());
+      await registerDbColumns(model, known ? [...known.values()] : undefined);
     }
   } catch (error) {
     console.warn('[DB] form field columns:', error.message);
@@ -115,12 +119,14 @@ async function syncTableAndColumns(model, label) {
 export async function prepareDatabase() {
   prepareSettingsTables();
   try {
-    await addMissingColumns();
-    await addFormFieldColumns();
+    const columnsByTable = await allTableColumns(sequelize);
+    await addMissingColumns(columnsByTable);
+    await addFormFieldColumns(columnsByTable);
   } catch (error) {
     console.warn('[DB] ensureColumns warning:', error.message);
   }
-  await moveBeFieldsToColumns();
+  // a one-time move of old data: it runs in the background, the server does not wait for it
+  moveBeFieldsToColumns();
   await prepareIndexes();
   for (const [model, label] of LATE_SYNC_TABLES) syncTableAndColumns(model, label);
 }

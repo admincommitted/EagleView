@@ -19,8 +19,13 @@ export const authHeaders = () => {
 
 const axiosInstance = axios.create({ baseURL: API_BASE_URL });
 
+// a GET (reading data) that has no answer after 2 minutes fails with a message instead of leaving the screen loading
+// for ever (the database gives up after the same time); saves, uploads and filings keep no limit
+const READ_TIMEOUT_MS = 120000;
+
 axiosInstance.interceptors.request.use((config) => {
   Object.assign(config.headers, authHeaders(), branchHeaders());
+  if (String(config.method || 'get').toLowerCase() === 'get' && !config.timeout) config.timeout = READ_TIMEOUT_MS;
   return config;
 });
 
@@ -38,6 +43,8 @@ axiosInstance.interceptors.response.use(
 
 // The server's own message ({ error } or { message }) when it sent one, else the network / axios text.
 export const errorMessage = (error) =>
-  error.response?.data?.error || error.response?.data?.message || error.message;
+  error.response?.data?.error ||
+  error.response?.data?.message ||
+  (error.code === 'ECONNABORTED' ? 'The server did not answer in time - please try again' : error.message);
 
 export default axiosInstance;

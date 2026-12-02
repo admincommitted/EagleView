@@ -1,5 +1,7 @@
-// Watches the IMAP mailbox of every ICEGATE profile (IMAP IDLE) and files the LEO copy / first copy / gate pass PDFs
-// that arrive for a Shipping Bill under uploads/final_docs (ExportFinalDoc).
+// Checks the IMAP mailbox of every ICEGATE profile every 2 minutes (cron job, src/jobs/index.js) and files the LEO
+// copy / first copy / gate pass PDFs that arrive for a Shipping Bill under uploads/final_docs (ExportFinalDoc).
+// Each check connects, reads only the mails that came since the last check, and disconnects - no connection stays
+// open, and a mailbox that cannot be reached is tried again at the next check (not every 10 seconds).
 import fs from 'node:fs';
 import path from 'node:path';
 import imaps from 'imap-simple';
@@ -7,7 +9,7 @@ import mailparser from 'mailparser';
 import { Op } from 'sequelize';
 import { UPLOADS_DIR } from '../config/env.js';
 import { ExportFinalDoc, IcegateProfile } from '../models/index.js';
-import { rejectUnauthorized } from '../utils/integrations/tls.js';
+import { rejectUnauthorized, trustedCa } from '../utils/integrations/tls.js';
 
 const { simpleParser } = mailparser;
 
@@ -15,10 +17,7 @@ const FINAL_DOCS_DIR = path.join(UPLOADS_DIR, 'final_docs');
 const FINAL_DOCS_URL = '/uploads/final_docs/';
 const DEFAULT_IMAP_HOST = 'imap.gmail.com';
 const DEFAULT_IMAP_PORT = 993;
-const IMAP_AUTH_TIMEOUT_MS = 10000;
-const KEEPALIVE_INTERVAL_MS = 10000;
-const KEEPALIVE_IDLE_INTERVAL_MS = 300000;
-const RECONNECT_DELAY_MS = 10000;
+const IMAP_TIMEOUT_MS = 15000;
 // mails already marked read elsewhere are still picked up
 const LOOK_BACK_DAYS = 3;
 const ALL_FOLDERS = ['INBOX', '[Gmail]/All Mail'];
@@ -27,8 +26,6 @@ const SEEN_FLAG = '\\Seen';
 
 const SB_NO_IN_SUBJECT = /(?:SB|S\/?B)\s*NO[:.\s]*(\d{7})/i;
 const SEVEN_DIGITS = /(\d{7})/;
-
-let activeConnections = [];
 
 const isPdf = (attachment) =>
   attachment.contentType === 'application/pdf' || attachment.filename.toLowerCase().endsWith('.pdf');
@@ -108,84 +105,97 @@ const imapConfigOf = (profile) => ({
     host: profile.imapHost || DEFAULT_IMAP_HOST,
     port: profile.imapPort || DEFAULT_IMAP_PORT,
     tls: true,
-    authTimeout: IMAP_AUTH_TIMEOUT_MS,
-    tlsOptions: { rejectUnauthorized },
-    keepalive: {
-      interval: KEEPALIVE_INTERVAL_MS,
-      idleInterval: KEEPALIVE_IDLE_INTERVAL_MS,
-      forceNoop: true,
-    },
+    authTimeout: IMAP_TIMEOUT_MS,
+    connTimeout: IMAP_TIMEOUT_MS,
+    tlsOptions: { rejectUnauthorized, servername: profile.imapHost || DEFAULT_IMAP_HOST, ...(trustedCa ? { ca: trustedCa } : {}) },
+    keepalive: false,
   },
 });
 
-async function messageIdOfHeader(headerMessage) {
+// message id and subject from the small header part of a search result
+async function headerOf(headerMessage) {
   const header = headerMessage.parts.find((part) => part.which === HEADER_FIELDS);
-  if (!header || !header.body) return null;
+  if (!header || !header.body) return { messageId: null, subject: '' };
   try {
-    return (await simpleParser(header.body)).messageId;
+    const parsed = await simpleParser(header.body);
+    return { messageId: parsed.messageId || null, subject: parsed.subject || '' };
   } catch {
-    return null;
+    return { messageId: null, subject: '' };
   }
 }
 
-async function startIdleListener(profile, targetFolder) {
-  const config = imapConfigOf(profile);
-  let connection;
-
-  // headers first; only a mail not filed yet is fetched in full
-  const fetchRecent = async () => {
-    if (!connection || connection.imap.state !== 'authenticated') return;
-    try {
-      const since = new Date();
-      since.setDate(since.getDate() - LOOK_BACK_DAYS);
-      const headerMessages = await connection.search([['SINCE', since]], { bodies: [HEADER_FIELDS], markSeen: false });
-      if (!headerMessages || headerMessages.length === 0) return;
-
-      for (const headerMessage of headerMessages) {
-        const uid = headerMessage.attributes.uid;
-        const messageId = await messageIdOfHeader(headerMessage);
-        if (messageId && (await ExportFinalDoc.findOne({ where: { messageId } }))) continue;
-
-        const fullMessages = await connection.search([['UID', uid]], { bodies: [''], markSeen: false });
-        if (fullMessages && fullMessages.length > 0) await processEmail(connection, fullMessages[0]);
-      }
-    } catch (error) {
-      console.error(`[EmailListener] Search error in ${targetFolder}:`, error.message);
-    }
+// the file names of the PDF parts in a mail's BODYSTRUCTURE (null = the server sent no structure: look at the mail)
+function pdfNamesOf(struct) {
+  if (!struct) return null;
+  const names = [];
+  const walk = (part) => {
+    if (Array.isArray(part)) return part.forEach(walk);
+    if (!part || typeof part !== 'object') return;
+    const name = String((part.disposition && part.disposition.params && part.disposition.params.filename) || (part.params && part.params.name) || '');
+    const isPdf = (String(part.type).toLowerCase() === 'application' && String(part.subtype).toLowerCase() === 'pdf') || name.toLowerCase().endsWith('.pdf');
+    if (isPdf) names.push(name || 'document.pdf');
   };
+  walk(struct);
+  return names;
+}
 
-  const connectAndIdle = async () => {
-    try {
-      connection = await imaps.connect(config);
-      activeConnections.push(connection);
+// the same tests saveFinalDocuments makes, from the subject and the PDF names only: a mail is downloaded only when it
+// can hold a LEO / first copy / gate pass of a Shipping Bill that is not filed yet (so not most of a mailbox, and not
+// the many mails whose document is already filed from another mail)
+function mayHoldNewFinalDocument(subject, pdfNames, filed) {
+  if (pdfNames === null) return true;
+  return pdfNames.some((name) => {
+    const sbNo = sbNoFromSubject(subject) || (name.match(SEVEN_DIGITS) || [])[1];
+    const docType = documentTypeOf(subject, name);
+    return Boolean(sbNo) && docType !== 'OTHER' && !filed.documents.has(sbNo + '|' + docType);
+  });
+}
 
-      connection.imap.on('error', (error) => {
-        console.error(`[EmailListener] Connection error on ${targetFolder}:`, error.message);
-      });
-      connection.on('error', (error) => {
-        console.error(`[EmailListener] ImapSimple wrapper error on ${targetFolder}:`, error.message);
-      });
-      connection.imap.on('end', () => {
-        console.log(`[EmailListener] Connection dropped for ${targetFolder}. Reconnecting in 10s...`);
-        setTimeout(connectAndIdle, RECONNECT_DELAY_MS);
-      });
-
-      await connection.openBox(targetFolder);
-      console.log(`[EmailListener] 📡 LIVE Watching ${targetFolder} for ${profile.imapEmail}`);
-
-      await fetchRecent();
-
-      connection.imap.on('mail', async () => {
-        console.log(`[EmailListener] 🔔 PING: New mail arrived in ${targetFolder}!`);
-        await fetchRecent();
-      });
-    } catch (error) {
-      console.error(`[EmailListener] Failed to start IDLE for ${targetFolder}:`, error.message);
-      setTimeout(connectAndIdle, RECONNECT_DELAY_MS);
-    }
+// what is filed already, read once per check: the message ids, and every Shipping Bill + document type
+async function filedFinalDocuments() {
+  const rows = await ExportFinalDoc.findAll({ attributes: ['messageId', 'sbNo', 'docType'], raw: true });
+  return {
+    messageIds: new Set(rows.map((row) => row.messageId).filter(Boolean)),
+    documents: new Set(rows.map((row) => row.sbNo + '|' + row.docType)),
   };
+}
 
-  await connectAndIdle();
+// the highest mail UID already read per mailbox folder ("<profile id>|<folder>"), so a check reads only new mails
+const lastUidRead = new Map();
+// the error each folder failed with last time: logged once, not at every check
+const failingFolders = new Map();
+
+async function checkFolder(profile, folder, key, filed) {
+  const connection = await imaps.connect(imapConfigOf(profile));
+  connection.on('error', () => {}); // a dropped connection is retried at the next check
+  try {
+    const box = await connection.openBox(folder);
+    const uidValidity = String(box.uidvalidity);
+    const known = lastUidRead.get(key);
+    const fromUid = known && known.uidValidity === uidValidity ? known.uid : 0;
+    const since = new Date();
+    since.setDate(since.getDate() - LOOK_BACK_DAYS);
+    const criteria = fromUid ? [['SINCE', since], ['UID', `${fromUid + 1}:*`]] : [['SINCE', since]];
+    const headerMessages = (await connection.search(criteria, { bodies: [HEADER_FIELDS], struct: true, markSeen: false })) || [];
+    let highestUid = fromUid;
+    for (const headerMessage of headerMessages) {
+      const uid = headerMessage.attributes.uid;
+      if (uid <= fromUid) continue; // "N:*" also returns the newest mail when nothing newer came
+      highestUid = Math.max(highestUid, uid);
+      const { messageId, subject } = await headerOf(headerMessage);
+      if (messageId && filed.messageIds.has(messageId)) continue;
+      if (!mayHoldNewFinalDocument(subject, pdfNamesOf(headerMessage.attributes.struct), filed)) continue;
+      const fullMessages = await connection.search([['UID', uid]], { bodies: [''], markSeen: false });
+      if (fullMessages && fullMessages.length > 0) await processEmail(connection, fullMessages[0]);
+    }
+    lastUidRead.set(key, { uidValidity, uid: highestUid });
+  } finally {
+    try {
+      connection.end();
+    } catch {
+      // already closed
+    }
+  }
 }
 
 // imapFolder: ALL (inbox + Gmail's All Mail), a comma list, or one folder
@@ -200,38 +210,38 @@ function foldersOf(profile) {
   return [folderSetting];
 }
 
-export async function runEmailListener() {
-  console.log('[EmailListener] Starting Real-Time IMAP IDLE engine...');
-  try {
-    const profiles = await IcegateProfile.findAll({
-      where: {
-        imapEmail: { [Op.not]: null, [Op.ne]: '' },
-        imapAppPassword: { [Op.not]: null, [Op.ne]: '' },
-      },
-    });
-
-    if (profiles.length === 0) {
-      console.log('[EmailListener] No profiles configured. Listener waiting.');
-      return;
+/** The cron job: every mailbox folder of every ICEGATE profile with an IMAP login, one after the other. */
+export async function checkFinalDocMails() {
+  const profiles = await IcegateProfile.findAll({
+    where: {
+      imapEmail: { [Op.not]: null, [Op.ne]: '' },
+      imapAppPassword: { [Op.not]: null, [Op.ne]: '' },
+    },
+  });
+  if (!profiles.length) return;
+  const filed = await filedFinalDocuments();
+  for (const profile of profiles) {
+    for (const folder of foldersOf(profile)) {
+      const key = profile.id + '|' + folder;
+      try {
+        await checkFolder(profile, folder, key, filed);
+        if (failingFolders.has(key)) console.log(`[EmailListener] ${profile.imapEmail} ${folder}: reachable again`);
+        failingFolders.delete(key);
+      } catch (error) {
+        const message = error.message || String(error);
+        if (failingFolders.get(key) !== message) console.warn(`[EmailListener] ${profile.imapEmail} ${folder}: ${message}`);
+        failingFolders.set(key, message);
+      }
     }
-
-    for (const profile of profiles) {
-      for (const targetFolder of foldersOf(profile)) startIdleListener(profile, targetFolder);
-    }
-  } catch (error) {
-    console.error('[EmailListener] General Error:', error.message);
   }
 }
 
-export async function restartEmailListeners() {
-  console.log('[EmailListener] Restarting email listeners due to profile update...');
-  for (const connection of activeConnections) {
-    try {
-      connection.end();
-    } catch {
-      // already closed
-    }
-  }
-  activeConnections = [];
-  await runEmailListener();
+/** An ICEGATE profile's mail settings changed: forget what was read and check now. */
+export function restartEmailListeners() {
+  lastUidRead.clear();
+  failingFolders.clear();
+  return checkFinalDocMails();
 }
+
+/** The older name of the check. */
+export const runEmailListener = checkFinalDocMails;

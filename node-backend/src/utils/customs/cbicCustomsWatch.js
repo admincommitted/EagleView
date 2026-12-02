@@ -44,7 +44,6 @@ const ATTACH_MAX = 15 * 1024 * 1024;
 const DIGEST_OVER = 8;
 const TICK_MS = 10 * 60 * 1000; // CBIC latest updates
 const HOURLY_MS = 60 * 60 * 1000; // the other sources
-const FIRST_CHECK_DELAY_MS = 2 * 60 * 1000;
 const RUN_EARLY_MARGIN_MS = 60000;
 const MAX_REDIRECTS = 5;
 const MAX_ISSUER_DOWNLOADS = 3;
@@ -1237,20 +1236,9 @@ async function status() {
   };
 }
 
-let timer = null;
-function start() {
-  const run = async () => {
-    try {
-      if ((await settings()).on) await checkNow({ auto: true });
-    } catch (e) {
-      console.warn('[Trade updates]', e.message);
-    }
-  };
-  const firstRun = setTimeout(run, FIRST_CHECK_DELAY_MS);
-  if (firstRun.unref) firstRun.unref();
-  timer = setInterval(run, TICK_MS);
-  if (timer.unref) timer.unref();
-  return timer;
+/** The cron job (every 10 minutes): checks the sources that are due, when the watch is switched on in Settings. */
+async function autoCheck() {
+  if ((await settings()).on) await checkNow({ auto: true });
 }
 
 // hooks for the test scripts
@@ -1276,4 +1264,4 @@ const _test = {
   },
 };
 
-export { latest, checkNow, sendTest, status, start, settings, recipients, K };
+export { latest, checkNow, sendTest, status, autoCheck, settings, recipients, K };

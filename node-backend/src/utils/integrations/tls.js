@@ -4,6 +4,7 @@
 //   - set ALLOW_INSECURE_TLS=true in node-backend/.env to switch the check off.
 // Run `node tools/check_tls.js` to test the servers first.
 import https from 'node:https';
+import tls from 'node:tls';
 import '../../config/env.js';
 
 const insecure =
@@ -13,6 +14,16 @@ const insecure =
 if (insecure) console.warn('[TLS] ALLOW_INSECURE_TLS=true - certificate checks are OFF for ICEGATE / ULIP / IMAP.');
 
 const rejectUnauthorized = !insecure;
-const httpsAgent = new https.Agent({ rejectUnauthorized });
 
-export { rejectUnauthorized, httpsAgent };
+// Node's own CA list plus the ones Windows trusts (Node 22.15+ / 23.5+); older Node: Node's own list only
+function trustedCaList() {
+  try {
+    return [...new Set([...tls.getCACertificates('default'), ...tls.getCACertificates('system')])];
+  } catch {
+    return undefined;
+  }
+}
+const trustedCa = trustedCaList();
+const httpsAgent = new https.Agent({ rejectUnauthorized, ...(trustedCa ? { ca: trustedCa } : {}) });
+
+export { rejectUnauthorized, httpsAgent, trustedCa };
