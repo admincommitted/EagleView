@@ -1,8 +1,8 @@
 import { PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Checkbox, DataTable, Field, Input, Section, SelectBox, fieldGridClass } from '@/components/ui';
+import { Button, Checkbox, DataTable, Field, Input, Section, SelectBox } from '@/components/ui';
 import { CTX_TYPES } from '../partyMasterData';
-import { ButtonCell, CheckField } from './formBits';
+import { ButtonCell, CheckField, PARTY_FLEX_ROW } from './formBits';
 
 // ICEGATE takes 35 characters per address line and city
 const ICEGATE_LINE = 35;
@@ -51,11 +51,11 @@ export default function PartyAddressSection({ ctx }) {
   const stateOptions = [...new Set(statesOf(addressFormData.country).map((state) => state.stateName).filter(Boolean))];
   const countryOptions = globalLocations.map((location) => ({ value: location.code, label: `${location.code} - ${location.name}` }));
 
-  const textField = (field, label, placeholder, { required, limitToLine, value, onChange, note, ...input } = {}) => {
+  const textField = (field, label, placeholder, { required, limitToLine, value, onChange, note, className, ...input } = {}) => {
     const text = value ?? addressFormData[field] ?? '';
     const atLimit = limitToLine && text.length >= ICEGATE_LINE;
     return (
-      <Field label={label} required={required} note={note}>
+      <Field label={label} required={required} note={note} className={className}>
         <Input data-allow-text="" required={required} placeholder={placeholder} value={text}
           maxLength={limitToLine ? ICEGATE_LINE : undefined} title={atLimit ? 'Max 35 characters reached!' : undefined}
           className={cn(atLimit && 'tw:ring-2 tw:ring-destructive/50')}
@@ -68,56 +68,62 @@ export default function PartyAddressSection({ ctx }) {
   );
 
   return (
-    <Section title="Party Address" bodyClassName={fieldGridClass()}>
-      <Field label="Sr. No" required>
-        <Input required data-allow-text="" placeholder="SR. NO" value={addressFormData.branchSrNo || ''}
-          onChange={(event) => setAddressField('branchSrNo', event.target.value)} />
-      </Field>
-      <CheckField label="Default" labelClassName="tw:font-bold" checked={addressFormData.default} onCheckedChange={(checked) => setAddressField('default', checked)} />
-      {textField('branchName', 'Branch Name', 'BRANCH NAME', { value: addressFormData.branchName || addressFormData.branch || '' })}
-      {textField('contactPerson', 'Contact', 'CONTACT PERSON')}
+    <Section title="Party Address">
+      <div className={PARTY_FLEX_ROW}>
+        <Field label="Sr. No" required className="tw:w-[76px] tw:shrink-0">
+          <Input required data-allow-text="" placeholder="SR. NO" value={addressFormData.branchSrNo || ''}
+            onChange={(event) => setAddressField('branchSrNo', event.target.value)} />
+        </Field>
+        <CheckField label="Default" labelClassName="tw:font-bold" checked={addressFormData.default} onCheckedChange={(checked) => setAddressField('default', checked)} />
+        {textField('branchName', 'Branch Name', 'BRANCH NAME', { value: addressFormData.branchName || addressFormData.branch || '', className: 'tw:min-w-[130px] tw:flex-1' })}
+        {textField('contactPerson', 'Contact', 'CONTACT PERSON', { className: 'tw:min-w-[120px] tw:flex-1' })}
+        {textField('address1', 'Address1', 'ADDRESS LINE 1', { required: true, limitToLine: true, className: 'tw:min-w-[165px] tw:flex-[1.35]' })}
+        {textField('address2', 'Address2', 'ADDRESS LINE 2', { limitToLine: true, className: 'tw:min-w-[150px] tw:flex-[1.2]' })}
+      </div>
 
-      {textField('address1', 'Address1', 'ADDRESS LINE 1', { required: true, limitToLine: true })}
-      {textField('address2', 'Address2', 'ADDRESS LINE 2', { limitToLine: true })}
-      {textField('city', 'City', 'CITY', { required: true, limitToLine: true, note: (addressFormData.city || '').length > 17 && CITY_NOTE })}
+      <div className={PARTY_FLEX_ROW}>
+        {textField('city', 'City', 'CITY', { required: true, limitToLine: true, note: (addressFormData.city || '').length > 17 && CITY_NOTE, className: 'tw:min-w-[115px] tw:flex-1' })}
+        <Field label="Country" required className="tw:min-w-[135px] tw:flex-[1.1]">
+          <SelectBox options={countryOptions} value={addressFormData.country || ''} onValueChange={setAddressCountry} placeholder="SELECT COUNTRY" clearable clearLabel="SELECT COUNTRY" />
+        </Field>
+        <Field label="State" required className="tw:min-w-[125px] tw:flex-1">
+          <SelectBox options={stateOptions} value={addressFormData.state || ''} onValueChange={(value) => setAddressField('state', value)} placeholder="SELECT STATE" clearable clearLabel="SELECT STATE" />
+        </Field>
+        {textField('pinCode', 'Pin', 'PIN CODE', {
+          required: true, onChange: setAddressPin, maxLength: isIndia ? 6 : 9,
+          title: 'India: 6 digits (ICEGATE). Other countries: up to 9 (AWB / IATA EDI)',
+          className: 'tw:w-[86px] tw:shrink-0',
+        })}
+        <Field label="CTX Type" className="tw:min-w-[115px] tw:flex-[0.9]">
+          <SelectBox required options={CTX_TYPES} value={addressFormData.ctxType || ''} onValueChange={(value) => setAddressField('ctxType', value)} placeholder="Select" />
+        </Field>
+        <Field label="CTX State" className="tw:min-w-[160px] tw:flex-[1.1]">
+          <SelectBox options={stateOptions} value={addressFormData.ctxState || ''} onValueChange={setAddressCtxState} placeholder="SELECT" clearable clearLabel="SELECT" />
+          <Input data-allow-text="" placeholder="CODE" aria-label="CTX State Code" className="tw:w-[54px] tw:shrink-0" value={addressFormData.ctxCode || ''} onChange={(event) => setAddressField('ctxCode', event.target.value)} />
+        </Field>
+      </div>
 
-      <Field label="Country" required>
-        <SelectBox options={countryOptions} value={addressFormData.country || ''} onValueChange={setAddressCountry} placeholder="SELECT COUNTRY" clearable clearLabel="SELECT COUNTRY" />
-      </Field>
-      <Field label="State" required>
-        <SelectBox options={stateOptions} value={addressFormData.state || ''} onValueChange={(value) => setAddressField('state', value)} placeholder="SELECT STATE" clearable clearLabel="SELECT STATE" />
-      </Field>
-      {textField('pinCode', 'Pin', 'PIN CODE', {
-        required: true, onChange: setAddressPin, maxLength: isIndia ? 6 : 9,
-        title: 'India: 6 digits (ICEGATE). Other countries: up to 9 (AWB / IATA EDI)',
-      })}
+      <div className={PARTY_FLEX_ROW}>
+        {textField('regNo', 'Reg. No', 'REG. NO', { required: true, value: addressFormData.regNo || addressFormData.gstin || '', className: 'tw:min-w-[130px] tw:flex-1' })}
+        {textField('phone', 'Phone', 'PHONE NO.', { className: 'tw:w-[105px] tw:shrink-0' })}
+        {textField('mobile', 'Mobile', 'MOBILE NO.', { className: 'tw:w-[105px] tw:shrink-0' })}
+        {textField('fax', 'Fax', 'FAX NO.', { className: 'tw:w-[86px] tw:shrink-0' })}
+        {textField('email', 'Email1', 'EMAIL ID 1', { className: 'tw:min-w-[135px] tw:flex-[1.1]' })}
+        {textField('email2', 'Email2', 'EMAIL ID 2', { className: 'tw:min-w-[135px] tw:flex-[1.1]' })}
+        {textField('website', 'Website', 'WEBSITE', { className: 'tw:min-w-[125px] tw:flex-1' })}
+      </div>
 
-      <Field label="CTX Type">
-        <SelectBox required options={CTX_TYPES} value={addressFormData.ctxType || ''} onValueChange={(value) => setAddressField('ctxType', value)} placeholder="Select" />
-      </Field>
-      <Field label="CTX State">
-        <SelectBox options={stateOptions} value={addressFormData.ctxState || ''} onValueChange={setAddressCtxState} placeholder="SELECT" clearable clearLabel="SELECT" />
-        <Input data-allow-text="" placeholder="CODE" aria-label="CTX State Code" className="tw:w-[60px] tw:shrink-0" value={addressFormData.ctxCode || ''} onChange={(event) => setAddressField('ctxCode', event.target.value)} />
-      </Field>
-      {textField('regNo', 'Reg. No', 'REG. NO', { required: true, value: addressFormData.regNo || addressFormData.gstin || '' })}
-
-      {textField('phone', 'Phone', 'PHONE NO.')}
-      {textField('mobile', 'Mobile', 'MOBILE NO.')}
-      {textField('fax', 'Fax', 'FAX NO.')}
-
-      {textField('email', 'Email1', 'EMAIL ID 1')}
-      {textField('email2', 'Email2', 'EMAIL ID 2')}
-      {textField('website', 'Website', 'WEBSITE')}
-
-      {textField('tanNo', 'TAN No', 'PARTY TAN NO')}
-      {textField('unlocCity', 'UNLOC City', 'UNLOC CODE CITY')}
-      {flagField('disabled', 'Disabled')}
-      {flagField('sez', 'Sez')}
-      {flagField('gstExempted', 'GST Exempted')}
-      {textField('sezWarehouseCode', 'SEZ Warehouse Code', 'SEZ WAREHOUSE CODE')}
-      <ButtonCell>
-        <Button variant="default" onClick={saveAddress}><PlusCircle /> {isEditingAddress ? 'Update' : 'Add'}</Button>
-      </ButtonCell>
+      <div className={PARTY_FLEX_ROW}>
+        {textField('tanNo', 'TAN No', 'PARTY TAN NO', { className: 'tw:w-[98px] tw:shrink-0' })}
+        {textField('unlocCity', 'UNLOC City', 'UNLOC CODE CITY', { className: 'tw:w-[98px] tw:shrink-0' })}
+        {textField('sezWarehouseCode', 'SEZ Warehouse Code', 'SEZ WAREHOUSE CODE', { className: 'tw:w-[140px] tw:shrink-0' })}
+        {flagField('disabled', 'Disabled')}
+        {flagField('sez', 'Sez')}
+        {flagField('gstExempted', 'GST Exempted')}
+        <ButtonCell className="tw:ml-auto">
+          <Button variant="default" size="sm" onClick={saveAddress}><PlusCircle /> {isEditingAddress ? 'Update' : 'Add'}</Button>
+        </ButtonCell>
+      </div>
     </Section>
   );
 }
@@ -138,6 +144,6 @@ export function PartyAddressTable({ ctx }) {
   ];
   return (
     <DataTable columns={columns} rows={addresses} rowKey={(_, index) => index} className="tw:min-w-[2200px]"
-      emptyText="No branch addresses saved for this party." containerClassName="tw:min-h-[200px] tw:rounded-lg tw:border tw:border-border" />
+      emptyText="No branch addresses saved for this party." containerClassName="tw:min-h-[140px] tw:rounded-lg tw:border tw:border-border" />
   );
 }

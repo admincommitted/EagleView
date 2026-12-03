@@ -1,31 +1,47 @@
 import { cn } from '@/lib/utils';
-import { Checkbox, Field, Input } from '@/components/ui';
+import { Checkbox, Field, Input, Label } from '@/components/ui';
 
-// the bordered box that holds the form fields of a tab, as on every master page
+export const PARTY_GRID_5 =
+  'tw:grid tw:grid-cols-2 tw:items-start tw:gap-x-2 tw:gap-y-1.5 tw:sm:grid-cols-3 tw:lg:grid-cols-5';
+
+export const PARTY_FLEX_ROW =
+  'tw:flex tw:flex-wrap tw:items-start tw:gap-x-2 tw:gap-y-1.5';
+
+// the compact bordered box that holds the form fields of a tab
 export function FormBox({ className, children }) {
-  return <div className={cn('tw:flex tw:flex-col tw:gap-4 tw:rounded-lg tw:border tw:border-border tw:bg-page tw:p-4', className)}>{children}</div>;
+  return <div className={cn('tw:flex tw:flex-col tw:gap-2.5 tw:rounded-lg tw:border tw:border-border tw:bg-page tw:p-2.5', className)}>{children}</div>;
 }
 
-// a tick box drawn as one grid cell with its label inside
-export function CheckField({ label, checked, onCheckedChange, title, labelClassName }) {
+// an auto-width inline tick box aligned level with the 26px floating boxes beside it
+export function CheckField({ label, checked, onCheckedChange, title, className, labelClassName }) {
   return (
-    <Field label={label} labelClassName={labelClassName}>
-      <Checkbox title={title} checked={Boolean(checked)} onCheckedChange={(value) => onCheckedChange(value === true)} />
-    </Field>
+    <div className={cn('tw:flex tw:w-auto tw:shrink-0 tw:items-center tw:pt-2', className)}>
+      <Label
+        title={title}
+        className={cn('tw:h-[26px] tw:w-auto tw:cursor-pointer tw:gap-1.5 tw:px-0.5 tw:normal-case', labelClassName)}
+      >
+        <Checkbox checked={Boolean(checked)} onCheckedChange={(value) => onCheckedChange(value === true)} />
+        {label}
+      </Label>
+    </div>
   );
 }
 
 // a text box bound to one key of a record
-export function RecordTextField({ label, field, record, onChange, required, inputClassName, span, ...input }) {
+export function RecordTextField({ label, field, record, onChange, required, className, inputClassName, span, ...input }) {
   return (
-    <Field label={label} required={required} span={span}>
+    <Field label={label} required={required} span={span} className={className}>
       <Input data-allow-text="" required={required} className={inputClassName} value={record[field] || ''}
         onChange={(event) => onChange(field, event.target.value)} {...input} />
     </Field>
   );
 }
 
-// a button that sits in a cell of a line of fields, level with the boxes
-export function ButtonCell({ children }) {
-  return <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">{children}</div>;
+// a button that sits inline in a row of fields, aligned with the 26px boxes
+export function ButtonCell({ className, children }) {
+  return (
+    <div className={cn('tw:flex tw:w-auto tw:shrink-0 tw:items-center tw:pt-2', className)}>
+      <div className="tw:flex tw:h-[26px] tw:items-center tw:gap-1.5">{children}</div>
+    </div>
+  );
 }

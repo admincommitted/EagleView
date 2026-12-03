@@ -1,6 +1,6 @@
 import { PlusCircle } from 'lucide-react';
-import { Button, DataTable, Section, fieldGridClass } from '@/components/ui';
-import { ButtonCell, FormBox, RecordTextField } from './formBits';
+import { Button, DataTable, Section } from '@/components/ui';
+import { ButtonCell, FormBox, PARTY_GRID_5, RecordTextField } from './formBits';
 
 // in reading order, line by line
 const AD_CODE_FIELDS = [
@@ -47,7 +47,7 @@ function AccountPanel({ title, fields, record, onChange, onAdd, columns, rows, o
   return (
     <>
       <FormBox>
-        <Section title={title} bodyClassName={fieldGridClass()}>
+        <Section title={title} bodyClassName={PARTY_GRID_5}>
           {fields.map(({ field, label, placeholder, required, optional }) => (
             <RecordTextField key={field} field={field} label={label} placeholder={placeholder} required={required} record={record} onChange={onChange}
               inputClassName={optional ? 'tw:bg-success/5 tw:uppercase' : 'tw:uppercase'} />
@@ -65,7 +65,7 @@ function AccountPanel({ title, fields, record, onChange, onAdd, columns, rows, o
 export default function OtherDetailsSection({ ctx }) {
   const { selectedParty, adCodeFormData, setAdCodeField, addAdCode, removeAdCode, drawbackFormData, setDrawbackField, addDrawback, removeDrawback } = ctx;
   return (
-    <div className="tw:flex tw:flex-col tw:gap-4">
+    <div className="tw:flex tw:flex-col tw:gap-2.5">
       <AccountPanel title="AD Code Details" fields={AD_CODE_FIELDS} record={adCodeFormData} onChange={setAdCodeField} onAdd={addAdCode}
         columns={AD_CODE_COLUMNS} rows={selectedParty?.adCodes || []} onRemove={removeAdCode} />
       <AccountPanel title="Drawback A/C Details" fields={DRAWBACK_FIELDS} record={drawbackFormData} onChange={setDrawbackField} onAdd={addDrawback}

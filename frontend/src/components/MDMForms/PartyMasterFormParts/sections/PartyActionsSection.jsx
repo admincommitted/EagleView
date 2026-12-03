@@ -15,19 +15,19 @@ function KycStatus({ party }) {
 export default function PartyActionsSection({ ctx }) {
   const { selectedParty, setSelectedParty, deleteParty, openKycVault, saveParty, savingParty } = ctx;
   return (
-    <div className="tw:flex tw:flex-col tw:gap-2">
+    <div className="tw:flex tw:flex-col tw:gap-1">
       <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
         <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[15px] tw:font-bold tw:tracking-[0.5px] tw:text-head tw:uppercase">
           <span className="tw:h-[18px] tw:w-2 tw:rounded tw:bg-primary" />
           <Users className="tw:size-5 tw:text-primary" /> Unified Party Master
         </h3>
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <Button variant="outline" size="lg" onClick={openKycVault}><FileLock2 /> KYC Vault</Button>
-          <Button variant="destructive" size="lg" onClick={deleteParty}>Delete</Button>
-          <Button variant="default" size="lg" onClick={saveParty} disabled={savingParty} aria-busy={savingParty}>
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
+          <Button variant="outline" onClick={openKycVault}><FileLock2 /> KYC Vault</Button>
+          <Button variant="destructive" onClick={deleteParty}>Delete</Button>
+          <Button variant="default" onClick={saveParty} disabled={savingParty} aria-busy={savingParty}>
             <Save /> {savingParty ? 'Saving...' : 'Save'}
           </Button>
-          <Button variant="secondary" size="lg" onClick={() => setSelectedParty(null)}>New / Clear</Button>
+          <Button variant="secondary" onClick={() => setSelectedParty(null)}>New / Clear</Button>
         </div>
       </div>
       <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-6 tw:gap-y-1 tw:text-[11px] tw:text-muted-foreground">

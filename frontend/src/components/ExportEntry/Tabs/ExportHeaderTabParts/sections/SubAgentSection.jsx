@@ -1,4 +1,4 @@
-import { Field, fieldGridClass, Input, Section, SelectBox } from '@/components/ui';
+import { Field, Input, Section, SelectBox } from '@/components/ui';
 import { PartySelect } from '../helpers';
 
 export default function SubAgentSection({ ctx }) {
@@ -7,7 +7,7 @@ export default function SubAgentSection({ ctx }) {
   const flagBox = <SelectBox size="sm" className="tw:w-[56px]" options={['Y', 'N']} value={subAgentFlag} onValueChange={setField('subAgentFlag')} />;
 
   return (
-    <Section title="SubAgent Details" actions={flagBox} bodyClassName={fieldGridClass(2)}>
+    <Section title="SubAgent Details" actions={flagBox} bodyClassName="tw:grid tw:grid-cols-1 tw:items-start tw:gap-x-1.5 tw:gap-y-1.5 tw:sm:grid-cols-2">
       {subAgentFlag === 'Y' && (
         <>
           <Field label="SubAgent Name">

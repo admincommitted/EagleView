@@ -14,7 +14,7 @@ const directoryDetail = (row) => {
 function PartyRow({ name, detail, selected, waiting, onPick }) {
   return (
     <Button variant="ghost" size="block" onClick={onPick}
-      className={cn('tw:flex-col tw:items-start tw:gap-0.5 tw:rounded-none tw:border-0 tw:border-b tw:border-l-[3px] tw:border-b-border tw:border-l-transparent tw:px-3 tw:py-2 tw:text-[11px] tw:font-medium tw:text-foreground',
+      className={cn('tw:flex-col tw:items-start tw:gap-0.5 tw:rounded-none tw:border-0 tw:border-b tw:border-l-[3px] tw:border-b-border tw:border-l-transparent tw:px-2.5 tw:py-1.5 tw:text-[11px] tw:font-medium tw:text-foreground',
         selected && 'tw:border-l-primary tw:bg-primary/10 tw:font-semibold tw:text-primary',
         waiting && 'tw:cursor-wait')}>
       <span>{name}</span>
@@ -30,8 +30,8 @@ export default function SearchPartySection({ ctx }) {
     : `${matchedCount.toLocaleString('en-IN')} parties`;
 
   return (
-    <Card className="tw:flex tw:max-h-[40vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[300px] tw:lg:shrink-0">
-      <div className="tw:flex tw:flex-col tw:gap-2 tw:border-b tw:border-border tw:p-3">
+    <Card className="tw:flex tw:max-h-[40vh] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0 tw:lg:max-h-none tw:lg:w-[270px] tw:lg:shrink-0">
+      <div className="tw:flex tw:flex-col tw:gap-1.5 tw:border-b tw:border-border tw:p-2.5">
         <h3 className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-[13px] tw:font-bold tw:tracking-[0.5px] tw:text-head tw:uppercase">
           <Search className="tw:size-4 tw:text-primary" /> Search Party
         </h3>

@@ -20,15 +20,15 @@ const TABS = [
 export default function PartyMasterForm() {
   const ctx = usePartyMasterForm();
   return (
-    <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row">
+    <div className="tw:flex tw:flex-col tw:gap-2.5 tw:lg:h-full tw:lg:min-h-0 tw:lg:flex-row">
       <SearchPartySection ctx={ctx} />
-      <Card className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-4 tw:p-4 tw:lg:overflow-y-auto">
+      <Card className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-2.5 tw:p-3 tw:lg:overflow-y-auto">
         <PartyActionsSection ctx={ctx} />
-        <Tabs value={ctx.activeTab} onValueChange={ctx.setActiveTab} className="tw:flex-1 tw:gap-4">
+        <Tabs value={ctx.activeTab} onValueChange={ctx.setActiveTab} className="tw:flex-1 tw:gap-2.5">
           <TabsList variant="line" className="tw:w-full tw:flex-wrap tw:justify-start tw:border-b tw:border-border">
             {TABS.map((tab) => <TabsTrigger key={tab.value} value={tab.value} className="tw:text-[11px]">{tab.label}</TabsTrigger>)}
           </TabsList>
-          <TabsContent value="details" className="tw:flex tw:flex-col tw:gap-4">
+          <TabsContent value="details" className="tw:flex tw:flex-col tw:gap-2.5">
             <FormBox>
               <PartyDetailsSection ctx={ctx} />
               <PartyAddressSection ctx={ctx} />

@@ -40,7 +40,7 @@ export function PortCodeInput({ name, exportData, setExportData }) {
       maxLength={6}
       title="Port code (can be typed)"
       aria-invalid={Boolean(code) && code.length !== 5 && code.length !== 6}
-      className="tw:w-[60px] tw:flex-none"
+      className="tw:w-[50px] tw:flex-none"
       value={code}
       onChange={(event) => { const typed = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); setExportData((prev) => ({ ...prev, [name]: typed })); }}
     />

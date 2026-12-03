@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
-import { Button, ComboInput, DateInput, Field, fieldGridClass, FlagInput, Input, Section, SelectBox } from '@/components/ui';
-import { BUTTON_CELL, TextField } from '../helpers';
+import { Button, ComboInput, DateInput, Field, FlagInput, Input, Section, SelectBox } from '@/components/ui';
+import { TextField } from '../helpers';
 import { includesText, UQC_LIST } from '../headerLists';
 
 const NO_YES = ['No', 'Yes'];
@@ -27,51 +27,51 @@ const isoDay = (value) => {
   return match ? `${match[1]}-${match[2]}-${match[3]}` : '';
 };
 
-// in screen order, five to a row; `special` boxes are drawn by the section itself
+// 12-track grid (col-span-2 = standard 6 per row, col-span-1 = half width for short weights / units)
 const fieldsFor = (text) => [
-  { name: 'autoField_17', label: 'Total Loose Pkgs' },
-  { name: 'autoField_18', label: 'Gross Wt.' },
-  { name: 'autoField_19', label: 'Net Wt.' },
-  { name: 'grWtUnit', special: 'uqc' },
-  { name: 'sealType', special: 'sealType' },
-  { name: 'autoField_20', label: text.units },
-  { name: 'autoField_21', label: text.unitPkgs },
-  { name: 'transshipperCode', label: 'TransShipper Cd', placeholder: 'TRANSSHIPPER CODE' },
-  { name: 'gatewayPort', special: 'gatewayPort' },
-  { name: 'warehouseCode', label: 'Warehouse Code', placeholder: 'WAREHOUSE CODE' },
-  { name: 'autoField_22', label: text.masterNo, placeholder: text.masterNo.toUpperCase() },
-  { name: 'autoField_23', label: text.masterDate, special: 'date' },
-  { name: 'autoField_24', label: text.houseNo, placeholder: text.houseNo.toUpperCase() },
-  { name: 'autoField_25', label: text.houseDate, special: 'date' },
-  { name: 'carrierName', special: 'carrier' },
-  { name: 'sbNumber', special: 'sbNumber' },
-  { name: 'autoField_26', special: 'sbDate' },
-  { name: 'epCopyNo', label: 'EP Copy No', placeholder: 'EP COPY NO' },
-  { name: 'autoField_27', label: 'EP Copy Date', special: 'date' },
-  { name: 'grnNo', label: 'GRN No', placeholder: 'GRN NO' },
-  { name: 'poNo', label: 'PO No.', placeholder: 'PO NO.' },
-  { name: 'serviceType', label: 'Service Type', placeholder: 'SERVICE TYPE' },
-  { name: 'headDesc', label: 'Head Desc', placeholder: 'HEAD DESC' },
-  { name: 'referenceNo1', label: 'Refernce No1', placeholder: 'REFERENCE NO1' },
-  { name: 'packingDetails', special: 'packing' },
-  { name: 'containerDetails', special: 'containers' },
-  { name: 'referenceNo2', label: 'Refernce No2', placeholder: 'REFERENCE NO2' },
-  { name: 'etpDetails', special: 'etp' },
+  { name: 'autoField_17', label: 'Total Loose Pkgs', className: 'tw:lg:col-span-2' },
+  { name: 'autoField_18', label: 'Gross Wt.', className: 'tw:lg:col-span-1' },
+  { name: 'autoField_19', label: 'Net Wt.', className: 'tw:lg:col-span-1' },
+  { name: 'grWtUnit', special: 'uqc', className: 'tw:lg:col-span-1' },
+  { name: 'sealType', special: 'sealType', className: 'tw:lg:col-span-2' },
+  { name: 'autoField_20', label: text.units, className: 'tw:lg:col-span-2' },
+  { name: 'autoField_21', label: text.unitPkgs, className: 'tw:lg:col-span-2' },
+  { name: 'transshipperCode', label: 'TransShipper Cd', placeholder: 'TRANSSHIPPER CODE', className: 'tw:lg:col-span-2' },
+  { name: 'gatewayPort', special: 'gatewayPort', className: 'tw:lg:col-span-2' },
+  { name: 'warehouseCode', label: 'Warehouse Code', placeholder: 'WAREHOUSE CODE', className: 'tw:lg:col-span-2' },
+  { name: 'autoField_22', label: text.masterNo, placeholder: text.masterNo.toUpperCase(), className: 'tw:lg:col-span-2' },
+  { name: 'autoField_23', label: text.masterDate, special: 'date', className: 'tw:lg:col-span-2' },
+  { name: 'autoField_24', label: text.houseNo, placeholder: text.houseNo.toUpperCase(), className: 'tw:lg:col-span-2' },
+  { name: 'autoField_25', label: text.houseDate, special: 'date', className: 'tw:lg:col-span-2' },
+  { name: 'carrierName', special: 'carrier', className: 'tw:lg:col-span-2' },
+  { name: 'sbNumber', special: 'sbNumber', className: 'tw:lg:col-span-2' },
+  { name: 'autoField_26', special: 'sbDate', className: 'tw:lg:col-span-2' },
+  { name: 'epCopyNo', label: 'EP Copy No', placeholder: 'EP COPY NO', className: 'tw:lg:col-span-2' },
+  { name: 'autoField_27', label: 'EP Copy Date', special: 'date', className: 'tw:lg:col-span-2' },
+  { name: 'grnNo', label: 'GRN No', placeholder: 'GRN NO', className: 'tw:lg:col-span-2' },
+  { name: 'poNo', label: 'PO No.', placeholder: 'PO NO.', className: 'tw:lg:col-span-2' },
+  { name: 'serviceType', label: 'Service Type', placeholder: 'SERVICE TYPE', className: 'tw:lg:col-span-2' },
+  { name: 'headDesc', label: 'Head Desc', placeholder: 'HEAD DESC', className: 'tw:lg:col-span-2' },
+  { name: 'referenceNo1', label: 'Refernce No1', placeholder: 'REFERENCE NO1', className: 'tw:lg:col-span-2' },
+  { name: 'packingDetails', special: 'packing', className: 'tw:lg:col-span-3' },
+  { name: 'containerDetails', special: 'containers', className: 'tw:lg:col-span-3' },
+  { name: 'referenceNo2', label: 'Refernce No2', placeholder: 'REFERENCE NO2', className: 'tw:lg:col-span-4' },
+  { name: 'etpDetails', special: 'etp', className: 'tw:lg:col-span-2' },
 ];
 
-function WindowSwitch({ label, flag, onFlagChange, onOpen, buttonText, title }) {
+function WindowSwitch({ label, flag, onFlagChange, onOpen, buttonText, title, className }) {
   return (
-    <Field label={label}>
-      <SelectBox options={YES_NO_SWITCH} value={flag === 'Y' ? 'Y' : 'N'} onValueChange={onFlagChange} />
+    <Field label={label} className={className}>
+      <SelectBox className="tw:w-[54px] tw:shrink-0" options={YES_NO_SWITCH} value={flag === 'Y' ? 'Y' : 'N'} onValueChange={onFlagChange} />
       <Button size="sm" variant="secondary" title={title} onClick={onOpen}>{buttonText}</Button>
     </Field>
   );
 }
 
-function UqcField({ label, name, ctx }) {
+function UqcField({ label, name, ctx, className }) {
   const { exportData, setField, uqcs } = ctx;
   return (
-    <Field label={label}>
+    <Field label={label} className={className}>
       <ComboInput placeholder="UQC" options={uqcs} {...UQC_LIST} value={exportData[name] || ''} onValueChange={setField(name)} onSelect={(uqc) => setField(name)(uqc.uqcCode)} />
     </Field>
   );
@@ -87,71 +87,73 @@ function specialFieldsFor(ctx, text) {
   const carrierName = (carrier) => (isSea ? carrier.vesselName : carrier.name);
 
   return {
-    uqc: <UqcField label="Unit" name="grWtUnit" ctx={ctx} />,
-    sealType: (
-      <Field label="Seal Type [A/S/W]">
+    uqc: (className) => <UqcField label="Unit" name="grWtUnit" ctx={ctx} className={className} />,
+    sealType: (className) => (
+      <Field label="Seal Type [A/S/W]" className={className}>
         <SelectBox clearable clearLabel="Select" placeholder="Select" className="tw:w-full" options={SEAL_TYPES} value={exportData.sealType || ''} onValueChange={setField('sealType')} />
       </Field>
     ),
-    gatewayPort: (
-      <Field label="Gateway Port">
+    gatewayPort: (className) => (
+      <Field label="Gateway Port" className={className}>
         <ComboInput placeholder="GATEWAY PORT" options={indianPorts} getValue={(port) => port.portCode} getLabel={(port) => port.portName}
           filter={(port, query) => includesText(port.portName, query) || includesText(port.portCode, query)}
           value={exportData.gatewayPort || ''} onValueChange={setField('gatewayPort')} onSelect={(port) => setField('gatewayPort')(port.portCode)} />
       </Field>
     ),
-    date: (name, label) => (
-      <Field label={label}>
+    date: (name, label, className) => (
+      <Field label={label} className={className}>
         <DateInput name={name} value={exportData[name] || ''} onChange={handleChange} />
       </Field>
     ),
-    carrier: (
-      <Field label={text.carrier}>
+    carrier: (className) => (
+      <Field label={text.carrier} className={className}>
         <ComboInput placeholder={text.carrier.toUpperCase()} options={isSea ? vessels : airlines} getValue={carrierName} getLabel={() => ''}
           filter={(carrier, query) => includesText(carrierName(carrier), query)}
           value={exportData.carrierName || ''} onValueChange={setField('carrierName')} onSelect={(carrier) => setField('carrierName')(carrierName(carrier))} />
       </Field>
     ),
     // one SB No for the whole system: SB Track / ICEGATE fill sbNo, the job list and dashboard read it
-    sbNumber: (
-      <Field label="SB Number">
+    sbNumber: (className) => (
+      <Field label="SB Number" className={className}>
         <Input name="sbNumber" placeholder="SB NUMBER" maxLength={10} value={exportData.sbNo || exportData.sbNumber || ''}
           onChange={(event) => { const sbNo = event.target.value.replace(/\D/g, ''); setExportData((prev) => ({ ...prev, sbNo, sbNumber: sbNo })); }} />
       </Field>
     ),
-    sbDate: (
-      <Field label="SB Date">
+    sbDate: (className) => (
+      <Field label="SB Date" className={className}>
         <DateInput name="autoField_26" value={isoDay(exportData.autoField_26 || exportData.sbDate)}
           onValueChange={(sbDate) => setExportData((prev) => ({ ...prev, autoField_26: sbDate, sbDate }))} />
       </Field>
     ),
-    packing: (
-      <WindowSwitch label="Packing Details" flag={packingFlag} onFlagChange={changePackingFlag} onOpen={() => setIsPackingModalOpen(true)}
+    packing: (className) => (
+      <WindowSwitch label="Packing Details" className={className} flag={packingFlag} onFlagChange={changePackingFlag} onOpen={() => setIsPackingModalOpen(true)}
         title="Open packing details" buttonText={packingList.length ? `${packingList.length} row(s)` : 'Open'} />
     ),
-    containers: (
-      <WindowSwitch label={isSea ? 'Container Details' : 'ULD Details'} flag={containerFlag} onFlagChange={changeContainerFlag} onOpen={() => setIsContainerModalOpen(true)}
+    containers: (className) => (
+      <WindowSwitch label={isSea ? 'Container Details' : 'ULD Details'} className={className} flag={containerFlag} onFlagChange={changeContainerFlag} onOpen={() => setIsContainerModalOpen(true)}
         title="Open the list" buttonText={containerList.length ? `${containerList.length} ${isSea ? 'cont.' : 'ULD'}` : 'Open'} />
     ),
-    etp: (
-      <Field label="ETP Details">
+    etp: (className) => (
+      <Field label="ETP Details" className={className}>
         <FlagInput value={etpFlag} onValueChange={changeEtpFlag} />
       </Field>
     ),
   };
 }
 
-// the checklist-only text is a long free text, so it takes the rest of the line
+// Marks No + Show Marks button share one track so row 1 stays compact, followed by Checklist Only
 function MarksFields({ exportData, handleChange, setIsMarksNoModalOpen }) {
   return (
     <>
-      <Field label="Marks No">
-        <Input name="autoField_16" value={exportData.autoField_16 || ''} onChange={handleChange} />
-      </Field>
-      <div className={BUTTON_CELL}>
-        <Button variant="default" onClick={() => setIsMarksNoModalOpen(true)}>Show Marks No</Button>
+      <div className="tw:flex tw:items-start tw:gap-1.5 tw:col-span-2 tw:sm:col-span-2 tw:lg:col-span-3">
+        <Field label="Marks No" className="tw:min-w-0 tw:flex-1">
+          <Input name="autoField_16" value={exportData.autoField_16 || ''} onChange={handleChange} />
+        </Field>
+        <div className="tw:flex tw:h-[34px] tw:shrink-0 tw:items-center tw:pt-2">
+          <Button variant="default" size="sm" onClick={() => setIsMarksNoModalOpen(true)}>Show Marks</Button>
+        </div>
       </div>
-      <Field label="Checklist Only (Not in Flat File)" span={3}>
+      <Field label="Checklist Only (Not in Flat File)" className="tw:col-span-2 tw:sm:col-span-4 tw:lg:col-span-3">
         <Input name="thisDisplayOnlyInChecklistNotInCustomFlatFile" className="tw:text-muted-foreground" title="Shown only on the checklist, not sent to Customs"
           placeholder="THIS DISPLAY ONLY IN CHECKLIST NOT IN CUSTOM FLAT FILE." value={exportData.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''} onChange={handleChange} />
       </Field>
@@ -164,26 +166,26 @@ export default function Sb2DetailsSection({ ctx }) {
   const text = MODE_TEXT[shipmentMode] || MODE_TEXT.OTHER;
   const specialFields = specialFieldsFor(ctx, text);
   const drawField = ({ special, ...field }) => {
-    if (special === 'date') return specialFields.date(field.name, field.label);
-    if (special) return specialFields[special];
+    if (special === 'date') return specialFields.date(field.name, field.label, field.className);
+    if (special) return specialFields[special](field.className);
     return <TextField {...field} exportData={exportData} onChange={handleChange} />;
   };
 
   return (
-    <Section title="SB2 Details" bodyClassName={fieldGridClass()}>
+    <Section title="SB2 Details" bodyClassName="tw:grid tw:grid-cols-2 tw:items-start tw:gap-x-1.5 tw:gap-y-1.5 tw:sm:grid-cols-4 tw:lg:grid-cols-12">
       {/* goes to the SB JSON as stuffModel.sampleAccompanied */}
-      <Field label="Sample Accomp.">
+      <Field label="Sample Accomp." className="tw:lg:col-span-2">
         <SelectBox className="tw:w-full" options={NO_YES} value={/^Y/i.test(String(exportData.autoField_32 || '')) ? 'Yes' : 'No'} onValueChange={setField('autoField_32')} />
       </Field>
-      <Field label="Factory Stuffed">
+      <Field label="Factory Stuffed" className="tw:lg:col-span-2">
         <SelectBox className="tw:w-full" options={NO_YES} value={factoryStuffed} onValueChange={changeFactoryStuffed} />
       </Field>
-      <Field label="Nature Of Cargo" required>
+      <Field label="Nature Of Cargo" required className="tw:lg:col-span-2">
         <SelectBox required clearable clearLabel="Select" placeholder="Select" className="tw:w-full" options={shipmentMode === 'AIR' ? PACKAGED_CARGO : SEA_CARGO}
           value={exportData.natureOfCargo || ''} onValueChange={setField('natureOfCargo')} />
       </Field>
-      <TextField label="Total Packages" name="autoField_14" exportData={exportData} onChange={handleChange} />
-      <UqcField label="Unit" name="pkgsUnit" ctx={ctx} />
+      <TextField label="Total Packages" name="autoField_14" className="tw:lg:col-span-2" exportData={exportData} onChange={handleChange} />
+      <UqcField label="Unit" name="pkgsUnit" ctx={ctx} className="tw:lg:col-span-1" />
 
       <MarksFields exportData={exportData} handleChange={handleChange} setIsMarksNoModalOpen={setIsMarksNoModalOpen} />
 
