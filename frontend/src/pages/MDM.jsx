@@ -34,6 +34,7 @@ import SphMasterForm from '../components/MDMForms/SphMasterForm';
 import ESanchitMasterForm from '../components/MDMForms/ESanchitMasterForm';
 import StatusMasterForm from '../components/MDMForms/StatusMasterForm';
 import UserManagementForm from '../components/MDMForms/UserManagementForm';
+import DepartmentMasterForm from '../components/MDMForms/DepartmentMasterForm';
 import TactMasterForm from '../components/MDMForms/TactMasterForm';
 import PenaltyRulesMasterForm from '../components/MDMForms/PenaltyRulesMasterForm';
 import IcegateCredentialsNotice from './MastersParts/IcegateCredentialsNotice';
@@ -44,6 +45,7 @@ const MASTER_FORMS = {
   'tact-compliance': { Form: TactMasterForm, ownHeader: true },
   'penalty-rules': { Form: PenaltyRulesMasterForm, ownHeader: true },
   party: { Form: PartyMasterForm, title: 'Unified Party Master', icon: Users },
+  department: { Form: DepartmentMasterForm, title: 'Department Master', icon: Building2 },
   users: { Form: UserManagementForm, title: 'User Management', icon: UserCog },
   country: { Form: CountryMasterForm, title: 'Country Master', icon: Globe },
   port: { Form: PortMasterForm, title: 'Unified Port & CHA Master', icon: Anchor },

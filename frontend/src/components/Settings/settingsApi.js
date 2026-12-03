@@ -47,6 +47,8 @@ export const settingsApi = {
   systemBackup: () => postData('/auth/system-backup'),
   sendTestEmail: (to, smtp) => postData('/email/test', { to, smtp }),
   whatsappModuleNumbers: () => getData('/whatsapp/module-numbers'),
+  departments: (params) => getData('/masters/departments', { params }),
+  updateDepartment: (id, department) => putData(`/masters/departments/${id}`, department),
 
   cbicWatch: () => getData('/settings/cbic-watch'),
   saveCbicWatch: (watch) => postData('/settings/cbic-watch', watch),

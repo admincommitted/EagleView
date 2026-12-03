@@ -83,6 +83,7 @@ export const NAV_MENU = [
           heading: 'Core Masters',
           links: [
             { label: 'Unified Party Master', to: '/master/party' },
+            { label: 'Department Master', to: '/master/department' },
             { label: 'Contract & Quotation Master', to: '/master/contract-master', tone: 'success' },
             { label: 'User Management', to: '/master/users' },
             { label: 'Country Master', to: '/master/country' },

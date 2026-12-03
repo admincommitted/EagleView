@@ -51,7 +51,7 @@ export const actionTime = (po) => po.actionAt || po.updatedAt;
 
 export const vendorName = (po) => po.Vendor?.vendorName || 'N/A';
 
-export const blankItem = () => ({ itemName: '', quantity: 1, unitPrice: 0, gstRate: 0 });
+export const blankItem = () => ({ itemName: '', departmentId: '', department: '', employeeName: '', quantity: 1, unitPrice: 0, gstRate: 0 });
 
 const isBlank = (value) => value === '' || value == null;
 

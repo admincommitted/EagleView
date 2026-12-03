@@ -81,10 +81,10 @@ export default function MainLayout() {
     <div className="app-container">
       <AppHeader ref={headerRef} />
 
-      <main className={`main-content animate-fade-in ${isHrModule ? 'hr-module-page' : 'tw:pb-[30px]'}`}>
+      <main className={`main-content animate-fade-in ${isHrModule ? 'hr-module-page' : 'tw:mb-6'}`}>
         <SharedDataLists />
         {location.pathname !== DASHBOARD_PATH && <BackButton />}
-        <div key={moduleOf(location.pathname)} className="tw:h-full tw:animate-screen-in">
+        <div key={moduleOf(location.pathname)} className={`${isHrModule ? 'tw:h-full' : 'page-stage'} tw:animate-screen-in`}>
           {blockedModule
             ? <NoAccessNotice module={blockedModule} canOpenDashboard={permissions.canView('Live Overview')} />
             : <Outlet />}

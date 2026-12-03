@@ -107,6 +107,7 @@ import Bond from './Bond.js';
 import ChatMessage from './ChatMessage.js';
 import { CustomerContract, ContractFreightRate, ContractCharge, ContractTransportRate } from './Contract.js';
 import CurrencyRateHistory from './CurrencyRateHistory.js';
+import Department from './Department.js';
 import DocumentSeries from './DocumentSeries.js';
 import Drawback from './Drawback.js';
 import DsrTemplate from './DsrTemplate.js';
@@ -268,6 +269,8 @@ function definePurchaseAssociations() {
   Vendor.hasMany(PurchaseOrder, { foreignKey: 'VendorID' });
   PurchaseOrder.hasMany(POItem, { foreignKey: 'PO_ID', as: 'items' });
   POItem.belongsTo(PurchaseOrder, { foreignKey: 'PO_ID' });
+  POItem.belongsTo(Department, { foreignKey: 'departmentId', as: 'Department' });
+  Department.hasMany(POItem, { foreignKey: 'departmentId', as: 'poItems' });
 }
 
 function defineAccountAssociations() {
@@ -454,6 +457,7 @@ export {
   ContractCharge,
   ContractTransportRate,
   CurrencyRateHistory,
+  Department,
   DocumentSeries,
   Drawback,
   DsrTemplate,

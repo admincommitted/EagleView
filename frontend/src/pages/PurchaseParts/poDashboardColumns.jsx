@@ -23,10 +23,18 @@ function ItemsCell({ po }) {
   const items = po.items || [];
   const firstItemName = items.length ? items[0].itemName : 'No Items';
   const moreText = items.length > 1 ? `(+${items.length - 1} more)` : '';
+  const depts = [...new Set(items.map((item) => item.department).filter(Boolean))];
   return (
-    <div className="tw:max-w-[220px] tw:truncate tw:text-muted-foreground" title={`${firstItemName}${moreText ? ` ${moreText}` : ''}`}>
-      {firstItemName}
-      {moreText && <i className="tw:ml-1">{moreText}</i>}
+    <div className="tw:max-w-[240px]">
+      <div className="tw:truncate tw:text-muted-foreground" title={`${firstItemName}${moreText ? ` ${moreText}` : ''}`}>
+        {firstItemName}
+        {moreText && <i className="tw:ml-1">{moreText}</i>}
+      </div>
+      {depts.length > 0 && (
+        <div className="tw:truncate tw:text-[10px] tw:font-semibold tw:text-primary" title={depts.join(', ')}>
+          {depts.join(', ')}
+        </div>
+      )}
     </div>
   );
 }

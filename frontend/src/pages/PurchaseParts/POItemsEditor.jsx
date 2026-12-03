@@ -1,17 +1,15 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, ComboInput, DataTable, Field, Input, NumberInput } from '@/components/ui';
+import { Button, ComboInput, DataTable, Field, Input, NumberInput, SelectBox } from '@/components/ui';
 import { purchaseApi } from './purchaseApi';
 import { TotalsBar } from './POItemsTable';
 import { blankItem, itemsTotals, lineAmounts, poItemProblem, rupees, ukDate } from './purchaseFormat';
 
 const MIN_SEARCH_LENGTH = 2;
-// item name | quantity | unit price | GST % | GST amount | line total | buttons - on one line from lg (the number
-// boxes about half a normal field), 3 per line on a tablet, 2 on a phone
 const ENTRY_LINE =
-  'tw:grid tw:grid-cols-2 tw:items-start tw:gap-x-3 tw:gap-y-1.5 tw:sm:grid-cols-3 tw:lg:grid-cols-[minmax(0,3.5fr)_repeat(5,minmax(0,1fr))_auto]';
+  'tw:grid tw:grid-cols-2 tw:items-end tw:gap-x-1.5 tw:gap-y-1.5 tw:sm:grid-cols-4 tw:lg:grid-cols-[minmax(115px,1.15fr)_minmax(100px,1.05fr)_minmax(95px,0.95fr)_56px_minmax(92px,0.9fr)_54px_minmax(88px,0.85fr)_minmax(98px,0.95fr)_auto]';
 const serverFiltered = () => true;
 
 /** The item being typed in the entry line; editAt is the index of the line it replaces (-1 = a new line). */
@@ -33,7 +31,9 @@ function SuggestionOption({ suggestion }) {
 function itemColumns({ editAt, onEdit, onRemove }) {
   return [
     { key: 'srNo', header: 'Sr. No.', align: 'center', width: 50, className: 'tw:font-bold tw:text-muted-foreground', cell: (item, index) => index + 1 },
-    { key: 'itemName', header: 'Item Name', className: 'tw:min-w-[200px] tw:whitespace-normal tw:font-semibold' },
+    { key: 'itemName', header: 'Item Name', className: 'tw:min-w-[180px] tw:whitespace-normal tw:font-semibold' },
+    { key: 'department', header: 'Department', cell: (item) => item.department || '-' },
+    { key: 'employeeName', header: 'Employee Name', cell: (item) => item.employeeName || '-' },
     { key: 'quantity', header: 'Quantity', align: 'right' },
     { key: 'unitPrice', header: 'Unit Price (₹)', align: 'right', cell: (item) => rupees(item.unitPrice) },
     { key: 'gstRate', header: 'GST Rate (%)', align: 'right', cell: (item) => `${Number(item.gstRate) || 0}%` },
@@ -52,14 +52,26 @@ function itemColumns({ editAt, onEdit, onRemove }) {
 }
 
 /**
- * The items of a new PO: an entry line (a typed item name offers the earlier purchases of that item) that adds or
+ * The items of a new PO: an entry line (Item Name -> Department -> Employee Name + qty/rate/GST) that adds or
  * updates a line of the table under it, then the GST and grand totals.
  */
-export default function POItemsEditor({ items, onItemsChange, draft, onDraftChange }) {
+export default function POItemsEditor({ items, onItemsChange, draft, onDraftChange, departments = [] }) {
   const [suggestions, setSuggestions] = useState([]);
   const itemNameBox = useRef(null);
   const { item, editAt } = draft;
   const editing = editAt >= 0;
+
+  const deptOptions = useMemo(() => {
+    const opts = departments.map((d) => ({
+      value: String(d.id),
+      label: d.code ? `${d.code} — ${d.name}` : d.name,
+    }));
+    // preserve a historical department if editing an older PO whose department was later deactivated
+    if (item.departmentId && !opts.some((o) => o.value === String(item.departmentId))) {
+      opts.push({ value: String(item.departmentId), label: item.department || `Dept #${item.departmentId}` });
+    }
+    return opts;
+  }, [departments, item.departmentId, item.department]);
 
   const searchHistory = async (query) => {
     if (!query || query.length < MIN_SEARCH_LENGTH) { setSuggestions([]); return; }
@@ -77,12 +89,24 @@ export default function POItemsEditor({ items, onItemsChange, draft, onDraftChan
     setSuggestions([]);
   };
 
+  const pickDepartment = (deptId) => {
+    const found = departments.find((d) => String(d.id) === String(deptId));
+    changeItem({
+      departmentId: deptId,
+      department: found ? found.name : item.department,
+    });
+  };
+
   // after the entry line has been re-drawn, so the box searches for its new text
   const focusItemName = () => setTimeout(() => itemNameBox.current?.focus(), 0);
   const clearLine = () => { onDraftChange(newItemDraft()); setSuggestions([]); };
   const saveLine = () => {
     const problem = poItemProblem(item);
     if (problem) { toast.error(capitalised(problem)); return; }
+    if (departments.length && !item.departmentId && !item.department) {
+      toast.error('Select the department');
+      return;
+    }
     onItemsChange(editing ? items.map((line, index) => (index === editAt ? item : line)) : [...items, item]);
     clearLine();
     focusItemName();
@@ -94,7 +118,7 @@ export default function POItemsEditor({ items, onItemsChange, draft, onDraftChan
     saveLine();
   };
 
-  const editLine = (index) => { onDraftChange({ item: { ...items[index] }, editAt: index }); focusItemName(); };
+  const editLine = (index) => { onDraftChange({ item: { ...blankItem(), ...items[index] }, editAt: index }); focusItemName(); };
   const removeLine = (index) => {
     onItemsChange(items.filter((_, itemIndex) => itemIndex !== index));
     if (editAt === index) clearLine();
@@ -106,13 +130,12 @@ export default function POItemsEditor({ items, onItemsChange, draft, onDraftChan
 
   return (
     <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
-      {/* the entry line is one line on a wide screen: the item name wider, the 5 number boxes narrow, then the buttons */}
       <div onKeyDown={saveOnEnter}>
         <div className={ENTRY_LINE}>
-          <Field label="Item Name" required className="tw:col-span-2 tw:sm:col-span-3 tw:lg:col-span-1">
+          <Field label="Item Name" required className="tw:col-span-2 tw:sm:col-span-2 tw:lg:col-span-1">
             <ComboInput
               ref={itemNameBox}
-              placeholder="Type 2+ letters for earlier purchases..."
+              placeholder="Item name (2+ letters)..."
               value={item.itemName}
               options={suggestions}
               filter={serverFiltered}
@@ -123,24 +146,42 @@ export default function POItemsEditor({ items, onItemsChange, draft, onDraftChan
               onFocus={() => searchHistory(item.itemName)}
             />
           </Field>
-          <Field label="Quantity" required>
+          <Field label="Department" required={departments.length > 0} className="tw:col-span-1">
+            <SelectBox
+              clearable
+              placeholder="Select..."
+              className="tw:w-full"
+              options={deptOptions}
+              value={item.departmentId ? String(item.departmentId) : ''}
+              onValueChange={pickDepartment}
+            />
+          </Field>
+          <Field label="Employee Name" className="tw:col-span-1">
+            <Input
+              data-allow-text=""
+              placeholder="Employee..."
+              value={item.employeeName || ''}
+              onChange={(event) => changeItem({ employeeName: event.target.value })}
+            />
+          </Field>
+          <Field label="Qty" required>
             <NumberInput align="right" value={item.quantity} onValueChange={(quantity) => changeItem({ quantity })} />
           </Field>
-          <Field label="Unit Price (₹)" required>
+          <Field label="Unit Price" required>
             <NumberInput align="right" value={item.unitPrice} onValueChange={(unitPrice) => changeItem({ unitPrice })} />
           </Field>
-          <Field label="GST Rate (%)" required>
+          <Field label="GST %" required>
             <NumberInput align="right" placeholder="%" value={item.gstRate} onValueChange={(gstRate) => changeItem({ gstRate })} />
           </Field>
           <Field label="GST Amt"><Input readOnly tabIndex={-1} className="tw:text-right" value={rupees(lineTotals.gst)} /></Field>
-          <Field label="Line Total"><Input readOnly tabIndex={-1} className="tw:text-right tw:font-bold" value={rupees(lineTotals.total)} /></Field>
-          <div className="tw:col-span-2 tw:flex tw:min-w-0 tw:flex-nowrap tw:items-end tw:gap-2 tw:pt-2 tw:sm:col-span-3 tw:lg:col-span-1">
+          <Field label="Total"><Input readOnly tabIndex={-1} className="tw:text-right tw:font-bold" value={rupees(lineTotals.total)} /></Field>
+          <div className="tw:col-span-2 tw:flex tw:min-w-0 tw:flex-nowrap tw:items-center tw:gap-1 tw:pt-2 tw:sm:col-span-4 tw:lg:col-span-1">
             <Button variant="default" title={editing ? `Save the changes to item ${editAt + 1}` : 'Add this item to the PO'} onClick={saveLine}>
-              <Plus /> {editing ? 'Update Item' : 'Add Item'}
+              <Plus /> {editing ? 'Update' : 'Add'}
             </Button>
             {(editing || item.itemName) && (
-              <Button title={editing ? 'Stop editing - the item stays as it was' : 'Clear the entry line'} onClick={clearLine}>
-                <X /> {editing ? 'Cancel Edit' : 'Clear'}
+              <Button size="icon" title={editing ? 'Stop editing - the item stays as it was' : 'Clear the entry line'} onClick={clearLine}>
+                <X />
               </Button>
             )}
           </div>

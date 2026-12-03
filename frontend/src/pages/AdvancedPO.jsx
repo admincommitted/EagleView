@@ -20,6 +20,9 @@ const withCurrent = (options, value) => (value && !options.includes(value) ? [..
 /** A saved PO's item lines in the shape the item editor and the create request use. */
 const editableItems = (po) => (po.items || []).map((item) => ({
   itemName: item.itemName,
+  departmentId: item.departmentId ? String(item.departmentId) : '',
+  department: item.department || item.Department?.name || '',
+  employeeName: item.employeeName || '',
   quantity: Number(item.quantity) || 0,
   unitPrice: Number(item.unitPrice) || 0,
   gstRate: Number(item.gstRate) || 0,
@@ -73,6 +76,7 @@ export default function AdvancedPO({ editPo = null, onEditSaved, onCancelEdit })
   const [loadingPo, setLoadingPo] = useState(editing);
   const [saving, setSaving] = useState(false);
   const [branches, setBranches] = useState([]);
+  const [departments, setDepartments] = useState([]);
 
   const loadVendors = async () => {
     try {
@@ -93,8 +97,17 @@ export default function AdvancedPO({ editPo = null, onEditSaved, onCancelEdit })
         console.error('Failed to fetch branches', errorMessage(error));
       }
     };
+    const loadDepartments = async () => {
+      try {
+        const list = await purchaseApi.departments();
+        setDepartments(Array.isArray(list) ? list : []);
+      } catch (error) {
+        console.error('Failed to fetch departments', errorMessage(error));
+      }
+    };
     loadVendors();
     loadBranches();
+    loadDepartments();
   }, []);
 
   useEffect(() => {
@@ -225,7 +238,7 @@ export default function AdvancedPO({ editPo = null, onEditSaved, onCancelEdit })
         </Section>
 
         <Section title="Items *">
-          <POItemsEditor items={items} onItemsChange={setItems} draft={itemDraft} onDraftChange={setItemDraft} />
+          <POItemsEditor items={items} onItemsChange={setItems} draft={itemDraft} onDraftChange={setItemDraft} departments={departments} />
         </Section>
 
         <Section title="Quotation & Remarks" bodyClassName={fieldGridClass()}>

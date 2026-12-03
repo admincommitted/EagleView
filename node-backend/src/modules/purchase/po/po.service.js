@@ -1,6 +1,6 @@
 import { Op } from 'sequelize';
 import { ApiError, BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../core/http/index.js';
-import { POItem, PurchaseOrder, User, Vendor, sequelize } from '../../../models/index.js';
+import { Department, POItem, PurchaseOrder, User, Vendor, sequelize } from '../../../models/index.js';
 import { ensureColumns } from '../../../utils/db/ensureColumns.js';
 import { sendMail } from '../../../utils/integrations/mailer.js';
 import { sendMessage as sendWhatsappMessage } from '../../../utils/integrations/WhatsappWebService.js';
@@ -58,9 +58,9 @@ async function syncAddOnly(model) {
   }
 }
 
-/** Startup: creates the vendor / PO tables and adds missing columns (add-only, never rebuilds a table). */
+/** Startup: creates the vendor / department / PO tables and adds missing columns (add-only, never rebuilds a table). */
 export function initPurchaseOrderTables() {
-  return Promise.all([Vendor, PurchaseOrder, POItem].map(syncAddOnly));
+  return Promise.all([Vendor, Department, PurchaseOrder, POItem].map(syncAddOnly));
 }
 
 const PAGE_SIZES = [25, 50, 100, 200, 500];
@@ -167,14 +167,81 @@ async function purchaseHistoryByName(items, poId) {
   return historyByName;
 }
 
+const EMAIL_ADDRESS_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const splitList = (value) =>
+  String(value || '')
+    .split(/[,;]/)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+async function itemDepartmentsOf(items) {
+  const deptIds = [...new Set((items || []).map((item) => Number(item.departmentId)).filter(Boolean))];
+  const deptNames = [...new Set((items || []).map((item) => String(item.department || '').trim()).filter(Boolean))];
+  const conditions = [
+    ...(deptIds.length ? [{ id: { [Op.in]: deptIds } }] : []),
+    ...(deptNames.length ? [{ name: { [Op.in]: deptNames } }] : []),
+  ];
+  if (!conditions.length) return [];
+  return Department.findAll({ where: { [Op.or]: conditions } });
+}
+
+/**
+ * Resolves approval e-mails and WhatsApp numbers from the departments on the PO items.
+ * Falls back to global PO Director settings only when no department contact is configured.
+ */
+async function resolveApprovalContacts(items) {
+  const departments = await itemDepartmentsOf(items);
+  const emails = [];
+  const seenEmails = new Set();
+  const phones = [];
+  const seenPhones = new Set();
+
+  for (const dept of departments) {
+    for (const addr of splitList(dept.head_email)) {
+      const lower = addr.toLowerCase();
+      if (EMAIL_ADDRESS_RE.test(addr) && !seenEmails.has(lower)) {
+        seenEmails.add(lower);
+        emails.push(addr);
+      }
+    }
+    for (const num of splitList(dept.head_number)) {
+      if (!seenPhones.has(num)) {
+        seenPhones.add(num);
+        phones.push(num);
+      }
+    }
+  }
+
+  if (!emails.length) {
+    for (const addr of splitList(await directorEmail())) {
+      const lower = addr.toLowerCase();
+      if (EMAIL_ADDRESS_RE.test(addr) && !seenEmails.has(lower)) {
+        seenEmails.add(lower);
+        emails.push(addr);
+      }
+    }
+  }
+  if (!phones.length) {
+    const fallbackPhone = await directorPhone();
+    for (const num of splitList(fallbackPhone)) {
+      if (!seenPhones.has(num)) {
+        seenPhones.add(num);
+        phones.push(num);
+      }
+    }
+  }
+  return { emails, phones };
+}
+
 // the approval e-mail of a PO (kind: new / reminder / updated): { subject, html } with the price history of every item
 /**
- * The approval request mail (kind: new / reminder / updated) to EVERY director e-mail id in Settings, one mail each:
+ * The approval request mail (kind: new / reminder / updated) to department head e-mail(s) (or fallback director e-mail):
  * the Approve / Reject / Hold links of a mail are signed for its own id, so the PO later shows which id decided (not
- * all of them). Returns the note the screen shows; no director e-mail id saved: nothing is sent.
+ * all of them). Returns the note the screen shows; no e-mail id saved: nothing is sent.
  */
-async function sendApprovalMails({ po, vendor, items, linkBase, kind = 'new' }) {
-  const recipients = (await directorEmail()).split(',').map((address) => address.trim()).filter(Boolean);
+async function sendApprovalMails({ po, vendor, items, linkBase, kind = 'new', emails }) {
+  const recipients = emails && emails.length ? emails : (await resolveApprovalContacts(items)).emails;
   if (!recipients.length) return NO_DIRECTOR_EMAIL;
   const company = await ourGst().catch(() => null);
   const historyByName = await purchaseHistoryByName(items, po.id);
@@ -229,12 +296,6 @@ async function mailCreatorAboutDecision(poId, { decidedBy, note }) {
   }
 }
 
-async function requireDirectorPhone() {
-  const phone = await directorPhone();
-  if (!phone) throw new Error(NO_DIRECTOR_PHONE);
-  return phone;
-}
-
 async function approvalLinkContext(requestInfo) {
   const networkAddress = networkAddressOf(requestInfo.hostname);
   const origin = frontendOriginOf(requestInfo.origin, networkAddress);
@@ -242,13 +303,26 @@ async function approvalLinkContext(requestInfo) {
   return { origin, linkBase };
 }
 
-async function sendApprovalWhatsapp({ po, vendor, items, backendUrl, kind = 'new' }) {
+async function sendApprovalWhatsapp({ po, vendor, items, backendUrl, kind = 'new', phones }) {
   try {
-    const phone = await requireDirectorPhone();
+    const targets = phones && phones.length ? phones : (await resolveApprovalContacts(items)).phones;
+    if (!targets.length) throw new Error(NO_DIRECTOR_PHONE);
     const itemsString = items.map(approvalWhatsappItemLine).join('\n');
-    const message = approvalWhatsappText({ po, vendor, itemsString, backendUrl, directorPhone: phone, kind });
-    const waStatus = await sendWhatsappMessage(phone, message);
-    return { note: 'WhatsApp sent to ' + phone, waStatus };
+    const sent = [];
+    const failed = [];
+    let lastStatus = null;
+    for (const phone of targets) {
+      try {
+        const message = approvalWhatsappText({ po, vendor, itemsString, backendUrl, directorPhone: phone, kind });
+        lastStatus = await sendWhatsappMessage(phone, message);
+        sent.push(phone);
+      } catch (err) {
+        console.error('WhatsApp send error:', err);
+        failed.push(`${phone} FAILED: ${err.message}`);
+      }
+    }
+    const note = [sent.length && 'WhatsApp sent to ' + sent.join(', '), failed.length && 'WhatsApp ' + failed.join('; ')].filter(Boolean).join('; ');
+    return { note, waStatus: lastStatus };
   } catch (error) {
     console.error('WhatsApp block error:', error);
     return { note: 'WhatsApp NOT sent: ' + error.message };
@@ -256,19 +330,37 @@ async function sendApprovalWhatsapp({ po, vendor, items, backendUrl, kind = 'new
 }
 
 async function createItems(poId, items, transaction) {
+  const deptIds = [...new Set(items.map((item) => Number(item.departmentId)).filter(Boolean))];
+  const deptById = new Map();
+  if (deptIds.length) {
+    const depts = await Department.findAll({ where: { id: { [Op.in]: deptIds } }, transaction });
+    for (const dept of depts) deptById.set(dept.id, dept);
+  }
+  const saved = [];
   for (const item of items) {
-    await POItem.create(
+    const departmentId = item.departmentId ? Number(item.departmentId) : null;
+    const deptRow = departmentId ? deptById.get(departmentId) : null;
+    const rawDept = item.department || item.Department?.name || '';
+    const department = deptRow ? deptRow.name : (rawDept ? String(rawDept).trim() : null);
+    const rawEmp = item.employeeName ?? item.employee_name ?? '';
+    const employeeName = rawEmp ? String(rawEmp).trim() : null;
+    const created = await POItem.create(
       {
-      PO_ID: poId,
-      itemName: item.itemName,
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      gstRate: item.gstRate || 0,
-      gstAmount: lineAmounts(item).gstAmount,
+        PO_ID: poId,
+        itemName: item.itemName,
+        departmentId: deptRow ? deptRow.id : departmentId,
+        department,
+        employeeName,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        gstRate: item.gstRate || 0,
+        gstAmount: lineAmounts(item).gstAmount,
       },
       { transaction },
     );
+    saved.push(created.get({ plain: true }));
   }
+  return saved;
 }
 
 /**
@@ -294,12 +386,13 @@ export async function createPurchaseOrder(form, quoteFile, requestInfo) {
     ...(await creatorOf(requestInfo.user)),
     appUrl: requestInfo.origin || null,
   });
-  await createItems(po.id, parsedItems);
+  const savedItems = await createItems(po.id, parsedItems);
 
   const vendor = await Vendor.findByPk(vendorId);
   const { linkBase: backendUrl } = await approvalLinkContext(requestInfo);
-  const mailNote = await sendApprovalMails({ po, vendor, items: parsedItems, linkBase: backendUrl });
-  const whatsapp = await sendApprovalWhatsapp({ po, vendor, items: parsedItems, backendUrl });
+  const contacts = await resolveApprovalContacts(savedItems);
+  const mailNote = await sendApprovalMails({ po, vendor, items: savedItems, linkBase: backendUrl, emails: contacts.emails });
+  const whatsapp = await sendApprovalWhatsapp({ po, vendor, items: savedItems, backendUrl, phones: contacts.phones });
   const message = 'PO ' + po.poNumber + ' sent for approval: ' + mailNote + '; ' + whatsapp.note;
   return { success: true, message, waStatus: whatsapp.waStatus };
 }
@@ -416,7 +509,7 @@ function assertLinkIsGenuine(po, query) {
 async function linkedPurchaseOrder(poId, query) {
   const isKnownAction = typeof query.action === 'string' && Object.hasOwn(LINK_ACTIONS, query.action);
   if (!isKnownAction) throw new BadRequestError('Invalid action');
-  const po = await PurchaseOrder.findByPk(poId, { include: [{ model: Vendor }] });
+  const po = await PurchaseOrder.findByPk(poId, { include: [{ model: Vendor }, { model: POItem, as: 'items' }] });
   if (!po) throw new NotFoundError('Purchase Order not found');
   assertLinkIsGenuine(po, query);
   if (DECIDED_STATUSES.includes(po.status)) {
@@ -508,8 +601,9 @@ export async function resendApprovalRequest(poId, requestInfo) {
   }
   const { linkBase } = await approvalLinkContext(requestInfo);
   const items = po.items || [];
-  const mailNote = await sendApprovalMails({ po, vendor: po.Vendor, items, linkBase, kind: 'reminder' });
-  const whatsapp = await sendApprovalWhatsapp({ po, vendor: po.Vendor, items, backendUrl: linkBase, kind: 'reminder' });
+  const contacts = await resolveApprovalContacts(items);
+  const mailNote = await sendApprovalMails({ po, vendor: po.Vendor, items, linkBase, kind: 'reminder', emails: contacts.emails });
+  const whatsapp = await sendApprovalWhatsapp({ po, vendor: po.Vendor, items, backendUrl: linkBase, kind: 'reminder', phones: contacts.phones });
   return { success: true, message: 'PO ' + po.poNumber + ' resent: ' + mailNote + '; ' + whatsapp.note };
 }
 
@@ -529,7 +623,7 @@ export async function updatePurchaseOrder(poId, form, quoteFile, requestInfo) {
   const parsedItems = JSON.parse(items || '[]');
   if (!parsedItems.length) throw new BadRequestError('Add at least one item', { body: { success: false, message: 'Add at least one item' } });
 
-  await sequelize.transaction(async (transaction) => {
+  const savedItems = await sequelize.transaction(async (transaction) => {
     Object.assign(po, {
       VendorID: vendorId,
       justification,
@@ -548,19 +642,27 @@ export async function updatePurchaseOrder(poId, form, quoteFile, requestInfo) {
     });
     await po.save({ transaction });
     await POItem.destroy({ where: { PO_ID: po.id }, transaction });
-    await createItems(po.id, parsedItems, transaction);
+    return createItems(po.id, parsedItems, transaction);
   });
 
   const vendor = await Vendor.findByPk(vendorId);
   const { linkBase } = await approvalLinkContext(requestInfo);
-  const mailNote = await sendApprovalMails({ po, vendor, items: parsedItems, linkBase, kind: 'updated' });
-  const whatsapp = await sendApprovalWhatsapp({ po, vendor, items: parsedItems, backendUrl: linkBase, kind: 'updated' });
+  const contacts = await resolveApprovalContacts(savedItems);
+  const mailNote = await sendApprovalMails({ po, vendor, items: savedItems, linkBase, kind: 'updated', emails: contacts.emails });
+  const whatsapp = await sendApprovalWhatsapp({ po, vendor, items: savedItems, backendUrl: linkBase, kind: 'updated', phones: contacts.phones });
   const message = 'PO ' + po.poNumber + ' modified and sent for approval again: ' + mailNote + '; ' + whatsapp.note;
   return { success: true, message };
 }
 
-/** Where an approval request goes (shown in the Resend popup): the director's e-mail(s) and WhatsApp number. */
-export async function approvalContact() {
+/** Where an approval request goes (department-wise when poId is given, else global fallback). */
+export async function approvalContact(poId) {
+  if (poId) {
+    const po = await PurchaseOrder.findByPk(poId, { include: [{ model: POItem, as: 'items' }] });
+    if (po) {
+      const { emails, phones } = await resolveApprovalContacts(po.items || []);
+      return { email: emails.join(', '), phone: phones.join(', ') };
+    }
+  }
   return { email: await directorEmail(), phone: (await directorPhone()) || '' };
 }
 

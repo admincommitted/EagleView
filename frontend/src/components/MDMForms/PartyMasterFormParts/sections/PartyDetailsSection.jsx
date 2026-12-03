@@ -1,6 +1,6 @@
 import { CheckCircle2, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, Field, Input, Section, SelectBox, fieldGridClass } from '@/components/ui';
+import { Button, Checkbox, Field, Input, Label, Section, SelectBox, fieldGridClass } from '@/components/ui';
 import { mercView } from '../dgftMatch';
 import { CLASS_OPTIONS, MERC_OPTIONS, PARTY_FLAGS } from '../partyMasterData';
 import { ButtonCell, CheckField, RecordTextField } from './formBits';
@@ -21,8 +21,16 @@ export default function PartyDetailsSection({ ctx }) {
 
   return (
     <>
-      <Section title="Party Type" bodyClassName={fieldGridClass()}>
-        {PARTY_FLAGS.map((flag) => <CheckField key={flag.key} label={flag.label} checked={formData[flag.key]} onCheckedChange={(checked) => setFormField(flag.key, checked)} />)}
+      <Section title="Party Type" bodyClassName="tw:flex-row tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:py-1">
+        {PARTY_FLAGS.map((flag) => (
+          <Label key={flag.key} className="tw:cursor-pointer tw:gap-1.5 tw:normal-case">
+            <Checkbox
+              checked={Boolean(formData[flag.key])}
+              onCheckedChange={(checked) => setFormField(flag.key, checked === true)}
+            />
+            {flag.label}
+          </Label>
+        ))}
       </Section>
 
       <Section title="Party Details" bodyClassName={fieldGridClass()}>

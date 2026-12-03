@@ -19,9 +19,9 @@ export async function createPurchaseOrder(req, res) {
   ApiResponse.send(res, await poService.createPurchaseOrder(req.body, req.file, requestInfoOf(req)));
 }
 
-/** GET /api/po/approval-contact - the e-mail / WhatsApp an approval request goes to. */
+/** GET /api/po/approval-contact - the e-mail / WhatsApp an approval request goes to (department-wise when poId is given). */
 export async function approvalContact(req, res) {
-  ApiResponse.send(res, await poService.approvalContact());
+  ApiResponse.send(res, await poService.approvalContact(req.query.poId));
 }
 
 /** PUT /api/po/:id - the PO changed before the director decided; a new approval request goes out. */

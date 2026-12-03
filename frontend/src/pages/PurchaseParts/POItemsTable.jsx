@@ -26,12 +26,19 @@ function itemColumns(itemHeader, showReceived) {
     {
       key: 'itemName', header: itemHeader, className: cn(PLAIN_CELL, 'tw:whitespace-normal'),
       cell: (item) => (
-        <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <b>{item.itemName}</b>
-          {showReceived && item.isReceived && (
-            <span className="tw:rounded-full tw:border tw:border-success tw:px-1.5 tw:text-[10px] tw:font-bold tw:text-success">RECEIVED</span>
+        <div className="tw:flex tw:flex-col tw:gap-0.5">
+          <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+            <b>{item.itemName}</b>
+            {showReceived && item.isReceived && (
+              <span className="tw:rounded-full tw:border tw:border-success tw:px-1.5 tw:text-[10px] tw:font-bold tw:text-success">RECEIVED</span>
+            )}
+          </span>
+          {(item.department || item.employeeName) && (
+            <span className="tw:text-[10px] tw:text-muted-foreground">
+              {[item.department && `Dept: ${item.department}`, item.employeeName && `Emp: ${item.employeeName}`].filter(Boolean).join(' · ')}
+            </span>
           )}
-        </span>
+        </div>
       ),
     },
     { key: 'quantity', header: 'Qty', align: 'center', className: PLAIN_CELL },

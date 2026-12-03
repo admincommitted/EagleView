@@ -120,23 +120,30 @@ function progressLine(look, po) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;"><tr>${cells}</tr></table>`;
 }
 
+const distinctItemField = (items, key) =>
+  [...new Set((items || []).map((item) => String(item[key] || '').trim()).filter(Boolean))].join(', ');
+
 function itemsTable(items, po) {
   return mailTable({
     columns: [
       { label: 'Item' },
-      { label: 'Qty', align: 'center', width: 50 },
-      { label: 'Rate', align: 'right', nowrap: true, width: 110 },
-      { label: 'GST', align: 'center', width: 50 },
-      { label: 'Amount', align: 'right', nowrap: true, width: 120 },
+      { label: 'Department', width: 105 },
+      { label: 'Employee', width: 105 },
+      { label: 'Qty', align: 'center', width: 45 },
+      { label: 'Rate', align: 'right', nowrap: true, width: 95 },
+      { label: 'GST', align: 'center', width: 45 },
+      { label: 'Amount', align: 'right', nowrap: true, width: 100 },
     ],
     rows: items.map((item) => [
       `<strong>${escapeHtml(item.itemName)}</strong>`,
+      escapeHtml(item.department || '-'),
+      escapeHtml(item.employeeName || '-'),
       escapeHtml(item.quantity),
       mailMoneyCell(item.unitPrice),
       `${escapeHtml(item.gstRate || 0)}%`,
       `<strong>${mailMoneyCell(lineTotalOf(item))}</strong>`,
     ]),
-    footer: [['Grand total', '', '', '', mailMoneyCell(po.totalAmount)]],
+    footer: [['Grand total', '', '', '', '', '', mailMoneyCell(po.totalAmount)]],
   });
 }
 
@@ -171,6 +178,8 @@ export function poDecisionMail({ po, vendor, items, decidedBy, note, poLink, com
           { label: 'Amount', value: amount },
           { label: 'Vendor', value: vendor && vendor.vendorName },
           { label: 'Vendor GSTIN', value: vendor && vendor.gstNumber },
+          { label: 'Department', value: distinctItemField(items, 'department') },
+          { label: 'Employee', value: distinctItemField(items, 'employeeName') },
           { label: 'Branch', value: po.branch },
           { label: 'Category', value: po.category },
           { label: 'Priority', value: po.priority || 'Normal' },

@@ -257,6 +257,7 @@ const GROUPS = [
         ],
         forms: [
           F('Party Master', 'Unified Party Master', ['/master/party']),
+          F('Department Master', 'Department Master', ['/master/department']),
           F('Contract Master', 'Contract & Quotation Master', ['/master/contract-master']),
           F('Country Master', 'Country Master', ['/master/country']),
           F('Port & CHA Master', 'Unified Port & CHA Master', ['/master/port']),

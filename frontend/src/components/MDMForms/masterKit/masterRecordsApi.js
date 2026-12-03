@@ -12,6 +12,11 @@ export const masterRecordsApi = {
   update: (resource, id, record) => putData(`/masters/${resource}/${id}`, record),
   remove: (resource, id) => deleteData(`/masters/${resource}/${id}`),
   setActive: (resource, id, isActive) => putData(`/masters/${resource}/${id}`, { isActive }),
+  // Department Master
+  departments: (params) => getData('/masters/departments', { params }),
+  createDepartment: (department) => postData('/masters/departments', department),
+  updateDepartment: (id, department) => putData(`/masters/departments/${id}`, department),
+  deleteDepartment: (id) => deleteData(`/masters/departments/${id}`),
 };
 
 // a master form's other calls (lookups, imports ...) - append at the end; several forms add to this object
@@ -81,6 +86,11 @@ export const mastersFormApi = {
   dutyListRows: (kind, params) => getData(`/tariff/dutylists/${kind}`, { params }),
   saveDutyListRow: (kind, row) => (row.id ? putData(`/tariff/dutylists/${kind}/${row.id}`, row) : postData(`/tariff/dutylists/${kind}`, row)),
   setDutyListRowActive: (kind, id, isActive) => putData(`/tariff/dutylists/${kind}/${id}/active`, { isActive }),
+  // Department Master
+  departments: (params) => getData('/masters/departments', { params }),
+  createDepartment: (department) => postData('/masters/departments', department),
+  updateDepartment: (id, department) => putData(`/masters/departments/${id}`, department),
+  deleteDepartment: (id) => deleteData(`/masters/departments/${id}`),
 };
 
 export { getData, postData, putData, deleteData };

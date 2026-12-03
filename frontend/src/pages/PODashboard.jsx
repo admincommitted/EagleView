@@ -94,10 +94,10 @@ export default function PODashboard({ externalSearchTerm = '', externalStatusFil
 
   const changePageSize = (size) => { setPageSize(size); setPage(1); keepPageSize(size); };
 
-  // the popup says where the request goes (Settings > Purchase Order approval / WhatsApp)
-  const approvalContactNote = async () => {
+  // the popup says where the request goes (department-wise from PO items, else global Settings)
+  const approvalContactNote = async (poId) => {
     try {
-      const contact = await purchaseApi.approvalContact();
+      const contact = await purchaseApi.approvalContact(poId);
       return [
         'E-mail: ' + (contact?.email || 'not set in Settings - no e-mail is sent'),
         'WhatsApp: ' + (contact?.phone || 'not set - no WhatsApp is sent'),
@@ -108,7 +108,7 @@ export default function PODashboard({ externalSearchTerm = '', externalStatusFil
   };
 
   const resendToDirector = async (po) => {
-    const note = await approvalContactNote();
+    const note = await approvalContactNote(po.id);
     if (!(await askConfirm({ title: 'Resend PO', message: 'Resend approval request to Director via Email & WhatsApp?', note, okLabel: 'Resend' }))) return;
     try {
       const reply = await purchaseApi.resendPurchaseOrder(po.id);

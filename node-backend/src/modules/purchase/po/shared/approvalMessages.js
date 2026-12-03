@@ -36,6 +36,9 @@ function priceChange(item, history) {
 
 const TONE_TEXT = { danger: '#b91c1c', success: '#15803d', muted: '#64748b' };
 
+const distinctItemField = (items, key) =>
+  [...new Set((items || []).map((item) => String(item[key] || '').trim()).filter(Boolean))].join(', ');
+
 // the item name, then a small grey line with the last purchase and the price change
 function itemCell(item, history) {
   const name = `<div style="font-weight:700;">${escapeHtml(item.itemName)}</div>`;
@@ -105,6 +108,8 @@ function itemCountText(items) {
 function itemsTable(items, historyByName, po) {
   const rows = items.map((item) => [
     itemCell(item, historyByName[item.itemName]),
+    escapeHtml(item.department || '-'),
+    escapeHtml(item.employeeName || '-'),
     escapeHtml(item.quantity),
     mailMoneyCell(item.unitPrice),
     `${escapeHtml(item.gstRate || 0)}%`,
@@ -113,13 +118,15 @@ function itemsTable(items, historyByName, po) {
   return mailTable({
     columns: [
       { label: 'Item & last purchase' },
-      { label: 'Qty', align: 'center', width: 50 },
-      { label: 'Rate', align: 'right', nowrap: true, width: 110 },
-      { label: 'GST', align: 'center', width: 50 },
-      { label: 'Amount', align: 'right', nowrap: true, width: 120 },
+      { label: 'Department', width: 105 },
+      { label: 'Employee', width: 105 },
+      { label: 'Qty', align: 'center', width: 45 },
+      { label: 'Rate', align: 'right', nowrap: true, width: 95 },
+      { label: 'GST', align: 'center', width: 45 },
+      { label: 'Amount', align: 'right', nowrap: true, width: 100 },
     ],
     rows,
-    footer: [['Grand total', '', '', '', mailMoneyCell(po.totalAmount)]],
+    footer: [['Grand total', '', '', '', '', '', mailMoneyCell(po.totalAmount)]],
   });
 }
 
@@ -154,6 +161,8 @@ export function poApprovalMail({ po, vendor, items, historyByName, linkBase, dir
         facts: [
           { label: 'Vendor', value: vendor && vendor.vendorName },
           { label: 'Vendor GSTIN', value: vendor && vendor.gstNumber },
+          { label: 'Department', value: distinctItemField(items, 'department') },
+          { label: 'Employee', value: distinctItemField(items, 'employeeName') },
           { label: 'Date', value: mailDate(po.date || po.createdAt) },
           { label: 'Branch', value: po.branch },
           { label: 'Category', value: po.category },
@@ -194,8 +203,10 @@ export function poApprovalMail({ po, vendor, items, historyByName, linkBase, dir
   };
 }
 
-export const approvalWhatsappItemLine = (item) =>
-  `▫️ *${item.itemName}* (Qty: ${item.quantity} @ ₹${Number(item.unitPrice).toFixed(2)})`;
+export const approvalWhatsappItemLine = (item) => {
+  const meta = [item.department && `Dept: ${item.department}`, item.employeeName && `Emp: ${item.employeeName}`].filter(Boolean).join(', ');
+  return `▫️ *${item.itemName}*${meta ? ` [${meta}]` : ''} (Qty: ${item.quantity} @ ₹${Number(item.unitPrice).toFixed(2)})`;
+};
 
 const whatsappTitle = (kind) => {
   if (kind === 'reminder') return '🔁 REMINDER: ';
@@ -248,12 +259,18 @@ const pageShell = (title, inner) => `<!DOCTYPE html>
 
 const pageHead = (title) => `<div class="head">${mailBrandHtml()}<h1>${escapeHtml(title)}</h1></div>`;
 
-const poFacts = (po) => `<div class="facts">
+const poFacts = (po) => {
+  const department = distinctItemField(po.items, 'department');
+  const employee = distinctItemField(po.items, 'employeeName');
+  return `<div class="facts">
   <div><span>PO number</span><b>${escapeHtml(po.poNumber)}</b></div>
   <div><span>Amount</span><b>${escapeHtml(mailMoney(po.totalAmount))}</b></div>
   <div><span>Vendor</span><b>${escapeHtml((po.Vendor && po.Vendor.vendorName) || '-')}</b></div>
   <div><span>Status now</span><b>${escapeHtml(po.status)}</b></div>
+  ${department ? `<div><span>Department</span><b>${escapeHtml(department)}</b></div>` : ''}
+  ${employee ? `<div><span>Employee</span><b>${escapeHtml(employee)}</b></div>` : ''}
 </div>`;
+};
 
 /** Opened from the e-mail: nothing is changed yet - the director confirms with the button (a POST). */
 export function confirmActionPage(po, action) {
