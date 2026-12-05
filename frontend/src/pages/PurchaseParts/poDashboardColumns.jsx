@@ -19,22 +19,27 @@ function SubmittedCell({ po }) {
   );
 }
 
+const uniqueItemValues = (po, pick) =>
+  [...new Set((po.items || []).map(pick).map((value) => String(value || '').trim()).filter(Boolean))];
+
+function ListTextCell({ values, className }) {
+  if (!values.length) return <span className="tw:text-muted-foreground">-</span>;
+  const text = values.join(', ');
+  return (
+    <div className={cn('tw:max-w-[150px] tw:truncate', className)} title={text}>
+      {text}
+    </div>
+  );
+}
+
 function ItemsCell({ po }) {
   const items = po.items || [];
   const firstItemName = items.length ? items[0].itemName : 'No Items';
   const moreText = items.length > 1 ? `(+${items.length - 1} more)` : '';
-  const depts = [...new Set(items.map((item) => item.department).filter(Boolean))];
   return (
-    <div className="tw:max-w-[240px]">
-      <div className="tw:truncate tw:text-muted-foreground" title={`${firstItemName}${moreText ? ` ${moreText}` : ''}`}>
-        {firstItemName}
-        {moreText && <i className="tw:ml-1">{moreText}</i>}
-      </div>
-      {depts.length > 0 && (
-        <div className="tw:truncate tw:text-[10px] tw:font-semibold tw:text-primary" title={depts.join(', ')}>
-          {depts.join(', ')}
-        </div>
-      )}
+    <div className="tw:max-w-[220px] tw:truncate tw:text-muted-foreground" title={`${firstItemName}${moreText ? ` ${moreText}` : ''}`}>
+      {firstItemName}
+      {moreText && <i className="tw:ml-1">{moreText}</i>}
     </div>
   );
 }
@@ -89,6 +94,14 @@ export function poDashboardColumns({ firstRowNumber, ...actions }) {
     { key: 'submitted', header: 'Submitted On', cell: (po) => <SubmittedCell po={po} /> },
     { key: 'vendor', header: 'Vendor', className: 'tw:font-semibold', cell: vendorName },
     { key: 'items', header: 'Items', cell: (po) => <ItemsCell po={po} /> },
+    {
+      key: 'department', header: 'Department',
+      cell: (po) => <ListTextCell values={uniqueItemValues(po, (item) => item.department || item.Department?.name)} className="tw:font-medium tw:text-primary" />,
+    },
+    {
+      key: 'employee', header: 'Employee',
+      cell: (po) => <ListTextCell values={uniqueItemValues(po, (item) => item.employeeName)} />,
+    },
     { key: 'branch', header: 'Branch', cell: (po) => <Badge variant="outline" className="tw:rounded-sm tw:text-[11px] tw:font-normal">{po.branch}</Badge> },
     { key: 'totalAmount', header: 'Total Amount', align: 'right', className: 'tw:font-bold', cell: (po) => rupeesGrouped(po.totalAmount) },
     { key: 'status', header: 'Status', className: 'tw:min-w-[150px] tw:whitespace-normal', cell: (po) => <StatusCell po={po} /> },

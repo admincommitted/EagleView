@@ -12,9 +12,16 @@ import POItemsTable from './PurchaseParts/POItemsTable';
 import { canBeDecided, decisionActions } from './PurchaseParts/poDecisions';
 import { actionTime, localDateTime, vendorName } from './PurchaseParts/purchaseFormat';
 
+const uniqueItemText = (po, pick) =>
+  [...new Set((po.items || []).map(pick).map((value) => String(value || '').trim()).filter(Boolean))].join(', ');
+
 function poDetails(po) {
+  const departments = uniqueItemText(po, (item) => item.department || item.Department?.name);
+  const employees = uniqueItemText(po, (item) => item.employeeName);
   const details = [
     { label: 'Vendor', value: vendorName(po) },
+    ...(departments ? [{ label: 'Department', value: departments }] : []),
+    ...(employees ? [{ label: 'Employee', value: employees }] : []),
     { label: 'Branch', value: po.branch },
     { label: 'Priority', value: po.priority },
     { label: 'Status', value: po.status },

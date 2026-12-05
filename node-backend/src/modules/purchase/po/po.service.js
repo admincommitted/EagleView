@@ -86,8 +86,9 @@ function poListWhere({ search, status, branch }) {
  *   newest first, as { rows, total, page, pageSize } - the database filters and counts, the screen gets one page
  */
 export async function listPurchaseOrders(query = {}) {
+  const itemInclude = [{ model: Department, as: 'Department', attributes: ['id', 'name'] }];
   if (query.page === undefined) {
-    return PurchaseOrder.findAll({ include: [Vendor, { model: POItem, as: 'items' }], order: [['createdAt', 'DESC']] });
+    return PurchaseOrder.findAll({ include: [Vendor, { model: POItem, as: 'items', include: itemInclude }], order: [['createdAt', 'DESC']] });
   }
   const pageSize = PAGE_SIZES.includes(Number(query.pageSize)) ? Number(query.pageSize) : PAGE_SIZES[0];
   const where = poListWhere(query);
@@ -104,7 +105,7 @@ export async function listPurchaseOrders(query = {}) {
     offset: (page - 1) * pageSize,
     subQuery: false,
   });
-  const items = orders.length ? await POItem.findAll({ where: { PO_ID: orders.map((po) => po.id) }, order: [['id', 'ASC']] }) : [];
+  const items = orders.length ? await POItem.findAll({ where: { PO_ID: orders.map((po) => po.id) }, include: itemInclude, order: [['id', 'ASC']] }) : [];
   const rows = orders.map((po) => ({ ...po.get({ plain: true }), items: items.filter((item) => item.PO_ID === po.id).map((item) => item.get({ plain: true })) }));
   return { rows, total, page, pageSize };
 }
@@ -468,7 +469,12 @@ export async function searchItemHistory(searchValue) {
 }
 
 export async function getPurchaseOrder(poId) {
-  const po = await PurchaseOrder.findByPk(poId, { include: [{ model: POItem, as: 'items' }, { model: Vendor }] });
+  const po = await PurchaseOrder.findByPk(poId, {
+    include: [
+      { model: POItem, as: 'items', include: [{ model: Department, as: 'Department', attributes: ['id', 'name'] }] },
+      { model: Vendor },
+    ],
+  });
   if (!po) throw new NotFoundError('PO not found', errorBody('PO not found'));
   return po;
 }
