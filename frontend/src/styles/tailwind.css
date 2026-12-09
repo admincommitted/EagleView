@@ -416,3 +416,21 @@
   .master-screens .field-grid { --field-cols: 4; }
   .master-screens .field-part-3, .master-screens .field-part-2 { grid-column: 1 / -1 !important; }
 }
+
+/* Plain entry screen (.plain-entry on the screen, e.g. Export Entry): white cards on the normal page grey like the
+   other pages, black box borders and black section headings - no theme tint. The theme colour stays on the filled
+   buttons, the open tab and the focus ring. A mandatory box keeps its red line. */
+.plain-entry {
+  --lg-page: var(--bg-main, #f4f7f9);
+  --lg-panel: var(--bg-main, #f4f7f9);
+  --page: #ffffff;
+  --lg-line: #d4d4d8;
+  --border: #d4d4d8;
+  --lg-box-line: #3f3f46;
+  --input: #3f3f46;
+  --input-hover: #000000;
+  --lg-head: #111111;
+  --head: #111111;
+  --secondary-foreground: #111111;
+  --accent-foreground: #111111;
+}

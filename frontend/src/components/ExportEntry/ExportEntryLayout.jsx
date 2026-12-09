@@ -180,7 +180,7 @@ function ExportEntryScreen() {
     .filter((tab) => allowedTabs.includes(tab.key));
 
   return (
-    <div className="compact-fields tw:flex tw:h-full tw:min-w-0 tw:flex-col">
+    <div className="compact-fields plain-entry tw:flex tw:h-full tw:min-w-0 tw:flex-col">
       <ExportHeaderBar
         actionItems={actionItems}
         onNewJob={confirmNewJob}

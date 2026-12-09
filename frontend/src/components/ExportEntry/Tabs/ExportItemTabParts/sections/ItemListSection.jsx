@@ -1,72 +1,47 @@
-import { Edit2, FileSpreadsheet, FileText, PlusCircle, Search, Trash2 } from 'lucide-react';
+import { Edit2, FileSpreadsheet, FileText, PlusCircle, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { perUnit } from '@/utils/cbicExchange';
-import { Button, FileButton, Input, NumberInput, SelectBox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
+import { Button, FileButton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
 import { invoiceSerialOf } from '../itemForm';
 
 const CONTROL_SELECTOR = 'button, input, select, svg, [role="combobox"]';
-const PMV_TYPES = ['%', 'M'];
+const shown = (value) => (value === undefined || value === null || value === '' ? '-' : value);
 
-function SearchButton({ title, onClick }) {
-  return <Button variant="ghost" size="icon-sm" tabIndex={-1} title={title} aria-label={title} onClick={onClick}><Search /></Button>;
-}
-
+// The list only shows the items: Edit (or a click on the row) opens one in the form below, Save / Modify there
+// writes the change back - nothing is typed in the list itself (as on the import Items tab).
 function itemColumns(ctx) {
-  const { openItem, deleteListedItem, updateItem, openSchemeSearch, openRitcSearch, showCcr } = ctx;
+  const { openItem, deleteListedItem, showCcr } = ctx;
   return [
     {
       key: 'actions', header: 'Actions',
       cell: (item, index) => (
         <span className="tw:inline-flex tw:gap-1">
-          <Button variant="link" size="sm" title="Edit Item Details in Form" onClick={() => openItem(item)}><Edit2 /> Edit</Button>
+          <Button variant="secondary" size="sm" title="Open this item in the form below to edit it" onClick={() => openItem(item)}><Edit2 /> Edit</Button>
           <Button variant="link" size="sm" className="tw:text-destructive" title="Delete Item" onClick={() => deleteListedItem(item, index)}><Trash2 /> Delete</Button>
         </span>
       ),
     },
     { key: 'invSr', header: 'Inv Sr', align: 'center', cell: (item) => item.invSr || 1 },
     { key: 'itemSr', header: 'Item Sr', align: 'center', cell: (item, index) => item.itemSr || index + 1 },
-    {
-      key: 'scheme', header: 'Scheme Code',
-      cell: (item) => (
-        <span className="tw:flex tw:w-[120px] tw:items-center tw:gap-0.5">
-          <Input data-allow-text="" value={item.scheme || ''} onChange={(event) => updateItem(item.id, 'scheme', event.target.value)} />
-          <SearchButton title="Search scheme codes" onClick={() => openSchemeSearch(item.id)} />
-        </span>
-      ),
-    },
+    { key: 'scheme', header: 'Scheme Code', cell: (item) => shown(item.scheme) },
     {
       key: 'ritc', header: 'RITC Code',
       cell: (item) => (
-        <span className="tw:flex tw:w-[170px] tw:items-center tw:gap-0.5">
-          <Input data-allow-text="" value={item.ritc || ''} onChange={(event) => updateItem(item.id, 'ritc', event.target.value)} />
-          <SearchButton title="Search RITC" onClick={() => openRitcSearch(item.id)} />
-          <Button size="sm" variant="default" title="Compulsory Compliance Requirements" onClick={() => showCcr(item)}>CCRs</Button>
+        <span className="tw:inline-flex tw:items-center tw:gap-1.5">
+          <span className="tw:tabular-nums">{shown(item.ritc)}</span>
+          {item.ritc && <Button size="sm" variant="default" title="Compulsory Compliance Requirements" onClick={() => showCcr(item)}>CCRs</Button>}
         </span>
       ),
     },
     {
       key: 'desc', header: 'Description',
-      cell: (item) => (
-        <Input data-allow-text="" className="tw:w-[200px]" maxLength={120} title="Max 120 characters (Maps to DescOfGoods 1, 2, 3 in Schema)"
-          value={item.desc || ''} onChange={(event) => updateItem(item.id, 'desc', event.target.value)} />
-      ),
+      cell: (item) => <span className="tw:block tw:max-w-[320px] tw:truncate" title={item.desc || ''}>{shown(item.desc)}</span>,
     },
-    { key: 'qty', header: 'Qty', cell: (item) => <NumberInput className="tw:w-[60px]" value={item.qty ?? ''} onValueChange={(qty) => updateItem(item.id, 'qty', qty)} /> },
-    {
-      key: 'uqc', header: 'UQC',
-      cell: (item) => <Input data-allow-text="" className="tw:w-[50px]" value={item.uqc || item.unit || ''} onChange={(event) => updateItem(item.id, 'uqc', event.target.value.toUpperCase())} />,
-    },
-    { key: 'price', header: 'Unit Price', cell: (item) => <NumberInput className="tw:w-[80px]" value={item.price ?? item.rate ?? ''} onValueChange={(price) => updateItem(item.id, 'price', price)} /> },
-    { key: 'total', header: 'Total Value', cell: (item) => <Input readOnly tabIndex={-1} className="tw:w-[90px]" value={item.totalFc || item.total || ''} /> },
-    {
-      key: 'pmv', header: 'PMV',
-      cell: (item) => (
-        <span className="tw:flex tw:items-center tw:gap-1">
-          <SelectBox className="tw:w-[52px]" placeholder="%" options={PMV_TYPES} value={item.pmvType} onValueChange={(type) => updateItem(item.id, 'pmvType', type)} />
-          <NumberInput className="tw:w-[60px]" value={item.pmv ?? ''} onValueChange={(pmv) => updateItem(item.id, 'pmv', pmv)} />
-        </span>
-      ),
-    },
+    { key: 'qty', header: 'Qty', align: 'right', cell: (item) => shown(item.qty) },
+    { key: 'uqc', header: 'UQC', align: 'center', cell: (item) => shown(item.uqc || item.unit) },
+    { key: 'price', header: 'Unit Price', align: 'right', cell: (item) => shown(item.price ?? item.rate) },
+    { key: 'total', header: 'Total Value', align: 'right', cell: (item) => shown(item.totalFc || item.total) },
+    { key: 'pmv', header: 'PMV', align: 'right', cell: (item) => (item.pmv ? `${item.pmv} ${item.pmvType || '%'}` : '-') },
   ];
 }
 
@@ -134,7 +109,7 @@ export default function ItemListSection({ ctx }) {
           <TableHeader sticky>
             <TableRow className="tw:hover:bg-transparent">
               {columns.map((column) => (
-                <TableHead key={column.key} className={cn(column.align === 'center' && 'tw:text-center', column.headClassName)}>
+                <TableHead key={column.key} className={cn(column.align === 'center' && 'tw:text-center', column.align === 'right' && 'tw:text-right', column.headClassName)}>
                   {column.header}
                 </TableHead>
               ))}
@@ -154,7 +129,7 @@ export default function ItemListSection({ ctx }) {
                 onClick={(event) => openOnRowClick(event, item)}
               >
                 {columns.map((column) => (
-                  <TableCell key={column.key} className={cn('tw:py-0.5', column.align === 'center' && 'tw:text-center')}>{column.cell(item, index)}</TableCell>
+                  <TableCell key={column.key} className={cn('tw:py-0.5', column.align === 'center' && 'tw:text-center', column.align === 'right' && 'tw:text-right tw:tabular-nums')}>{column.cell(item, index)}</TableCell>
                 ))}
               </TableRow>
             ))}
