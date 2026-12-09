@@ -42,10 +42,10 @@ const IGM_GRID_COLUMNS = [
   { key: 'lineNo', header: 'Line No.' },
 ];
 
-function JobField({ jobData, onChange, name, fallback, label, title, date, placeholder, required }) {
+function JobField({ jobData, onChange, name, fallback, label, title, date, placeholder, required, half }) {
   const box = { name, required, value: jobData[name] || jobData[fallback] || '', onChange };
   return (
-    <Field label={title ? <span title={title}>{label}</span> : label} required={required}>
+    <Field label={title ? <span title={title}>{label}</span> : label} required={required} half={half}>
       {date ? <DateInput {...box} /> : <Input {...box} placeholder={placeholder} />}
     </Field>
   );
@@ -110,23 +110,23 @@ export default function IgmDetailsSection({ ctx }) {
           ))}
 
           <JobField {...fieldProps} name="inwardDate" fallback="autoField_17" label="Inward Date" date required={igmRequired} />
-          <Field label={<span title={isExBond ? 'Packages released from the warehouse by this Ex-Bond' : undefined}>{isExBond ? 'Pkg Released' : 'Total Pkg'}</span>} required>
+          <Field half label={<span title={isExBond ? 'Packages released from the warehouse by this Ex-Bond' : undefined}>{isExBond ? 'Pkg Released' : 'Total Pkg'}</span>} required>
             <NumberInput name="totalPkg" required placeholder="TOTAL PKG" value={jobData.totalPkg || ''} onValueChange={setJobKey('totalPkg')} />
           </Field>
-          <Field label="Pkg Code" required>
+          <Field half label="Pkg Code" required>
             <ComboInput name="pkg" required placeholder="PKG" options={PACKAGE_CODES} value={jobData.pkg || ''} onValueChange={setJobKey('pkg')} />
           </Field>
-          <Field label={<span title={isExBond ? 'Gross weight released from the warehouse by this Ex-Bond' : undefined}>{isExBond ? 'Wt Released' : 'Gross Wt.'}</span>} required>
+          <Field half label={<span title={isExBond ? 'Gross weight released from the warehouse by this Ex-Bond' : undefined}>{isExBond ? 'Wt Released' : 'Gross Wt.'}</span>} required>
             <NumberInput name="grossWt" required placeholder="GROSS WT" value={jobData.grossWt || ''} onValueChange={setJobKey('grossWt')} />
           </Field>
-          <Field label="Wt. Unit" required>
+          <Field half label="Wt. Unit" required>
             <ComboInput name="grossWtUnit" required placeholder="KGS" options={masters?.uqcs || []} getValue={(uqc) => uqc.uqcCode} getLabel={(uqc) => uqc.description}
               value={jobData.grossWtUnit || ''} onValueChange={setJobKey('grossWtUnit')} />
           </Field>
           <JobField {...fieldProps} name="autoField_18" label="Bulk shipment" />
 
           <JobField {...fieldProps} name="marksAndNumbers1" fallback="marks1" label="Marks & No." placeholder="MARKS & NO" required={igmRequired} />
-          <JobField {...fieldProps} name="lineNo" label="Line No" placeholder="LINE NO" />
+          <JobField half {...fieldProps} name="lineNo" label="Line No" placeholder="LINE NO" />
         </FieldGrid>
 
         {transportMode === 'S' && (

@@ -268,7 +268,7 @@ export default function PartyRow({
             <Input autoComplete="off" maxLength={35} value={state} required={required(state)} placeholder="State / province" className="tw:uppercase" onChange={(event) => setField('state')(event.target.value)} />
           </Field>
 
-          <RequiredBox required={required(country)}>
+          <RequiredBox required={required(country)} className="field-half">
             <Field label="Country" required={isMandatory}>
               <FieldAutocomplete
                 listType="country"
@@ -281,7 +281,7 @@ export default function PartyRow({
             </Field>
           </RequiredBox>
 
-          <Field label="ZIP" required={isMandatory}>
+          <Field half label="ZIP" required={isMandatory}>
             <Input autoComplete="off" maxLength={9} value={zipCode} required={required(zipCode)} placeholder="ZIP / postcode" className="tw:uppercase" onChange={(event) => setField('zip')(event.target.value)} />
           </Field>
 

@@ -217,7 +217,7 @@ function JobEntryScreen() {
   };
 
   return (
-    <div className="tw:flex tw:h-full tw:min-w-0 tw:flex-col">
+    <div className="compact-fields tw:flex tw:h-full tw:min-w-0 tw:flex-col">
       {aiExtract.isAiLoading && <AiExtractOverlay />}
 
       <JobHeaderBar

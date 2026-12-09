@@ -55,7 +55,7 @@ function AwbNumberBoxes({ ctx, label, airline, onSuffixBlur }) {
 
   return (
     <>
-      <Field label={`${label} Prefix`} required>
+      <Field half label="Prefix" required>
         <NumberInput decimals={0} maxLength={3} value={awbPrefix} onValueChange={setAwbPrefix} placeholder="prefix" required={!awbPrefix}
           className="tw:font-semibold tw:tracking-wider" />
       </Field>
@@ -112,7 +112,7 @@ function HawbStockBox({ ctx }) {
       <Field label="HAWB NO" required>
         <Input value={hawbNumber ?? ''} onChange={(event) => setHawbNumber(event.target.value)} placeholder="e.g. DEL001" required />
       </Field>
-      <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+      <div className="field-half tw:flex tw:items-end tw:gap-2 tw:pt-2">
         <DropList
           open={Boolean(showHawbDrop)}
           onClose={() => setShowHawbDrop(false)}
@@ -192,7 +192,7 @@ function IataAgentCard({ ctx, fillAgentOci }) {
                 placeholder="IATA AGENT NAME..."
               />
             </Field>
-            <Field label="Code">
+            <Field half label="Code">
               <Input autoComplete="off" value={agentDetails.code ?? ''} onChange={setAgentField('code')} className="tw:uppercase" />
             </Field>
             <Field label="Place">

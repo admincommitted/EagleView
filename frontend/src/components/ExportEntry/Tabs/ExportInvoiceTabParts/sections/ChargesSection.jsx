@@ -106,7 +106,7 @@ function ThirdPartyPanel({ ctx }) {
           <Field label="Address 1">{textBox('tpAddress1')}</Field>
           <Field label="Address 2">{textBox('tpAddress2')}</Field>
           <Field label="City">{textBox('tpCity')}</Field>
-          <Field label="Pin">{textBox('tpPin')}</Field>
+          <Field half label="Pin">{textBox('tpPin')}</Field>
           <Field label="Country">
             <ComboInput placeholder="COUNTRY" options={countries} getValue={(country) => country.name} filter={countryMatches} renderOption={countryOption}
               value={formData.tpCntry} onValueChange={(name) => setField('tpCntry', name)}

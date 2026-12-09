@@ -7,12 +7,12 @@ const itemParticulars = (headerOrigin) => [
   { name: 'brandName', label: 'Brand', maxLength: 20, required: true, placeholder: 'N.A. when none', title: 'Mandatory on every item - type N.A. when the goods have no brand' },
   { name: 'model', label: 'Model', maxLength: 20, required: true, placeholder: 'N.A. when none', title: 'Mandatory - N.A. when none' },
   { name: 'endUse', label: 'End use', maxLength: 20, required: true, placeholder: 'e.g. GNX200', title: 'ICEGATE end-use code, e.g. GNX200 (general), GNX100...' },
-  { name: 'countryOfOrigin', label: 'Country of origin', maxLength: 2, placeholder: headerOrigin || 'CC', title: `Two-letter code; blank = the country of origin on the Job Header (${headerOrigin || '-'})` },
+  { name: 'countryOfOrigin', label: 'Origin Ctry', maxLength: 2, half: true, placeholder: headerOrigin || 'CC', title: `Two-letter code; blank = the country of origin on the Job Header (${headerOrigin || '-'})` },
   { name: 'genericDesc', label: 'Generic description', maxLength: 60, span: 2, title: 'Generic name of the goods for ICEGATE (60 characters)' },
   { name: 'manufacturer', label: 'Manufacturer', maxLength: 50 },
   { name: 'accessories', label: 'Accessories', maxLength: 2000, span: 2, placeholder: 'accessories supplied with the item, if any' },
-  { name: 'sourceCountry', label: 'Source country', maxLength: 2, placeholder: 'CC', title: 'Country the goods were bought from, when different' },
-  { name: 'transitCountry', label: 'Transit country', maxLength: 2, placeholder: 'CC' },
+  { name: 'sourceCountry', label: 'Source Ctry', maxLength: 2, half: true, placeholder: 'CC', title: 'Country the goods were bought from, when different' },
+  { name: 'transitCountry', label: 'Transit Ctry', maxLength: 2, half: true, placeholder: 'CC' },
 ];
 
 const ITEM_ACTIONS = [
@@ -33,7 +33,7 @@ export default function AdditionalDetailsSection({ ctx }) {
     <>
       <Section title="Item Particulars (ICEGATE)" bodyClassName={fieldGridClass()}>
         {itemParticulars(headerOrigin).map((particular) => (
-          <Field key={particular.name} label={particular.label} required={particular.required} span={particular.span}>
+          <Field key={particular.name} label={particular.label} required={particular.required} span={particular.span} half={particular.half}>
             <Input name={particular.name} maxLength={particular.maxLength} required={particular.required} placeholder={particular.placeholder}
               title={particular.title} defaultValue={selectedItem[particular.name] || ''} className="tw:uppercase"
               onBlur={particular.name === 'model' ? () => askItemHistory(false) : undefined} />
@@ -42,15 +42,15 @@ export default function AdditionalDetailsSection({ ctx }) {
       </Section>
 
       <Section title="Additional Details" bodyClassName={fieldGridClass()}>
-        <PopupFlagField label="Policy Para" name="policyParaFlag"
+        <PopupFlagField half label="Policy Para" name="policyParaFlag"
           defaultValue={selectedItem.policyParaFlag || ''} onOpen={openPolicyParaModal} />
-        <PopupFlagField label="Customs Notn Exempting Central Excise Flag (C)" name="exciseFlag"
+        <PopupFlagField label="Central Excise Exempt (C)" name="exciseFlag"
           defaultValue={selectedItem.exciseFlag || ''} />
-        <PopupFlagField label="Print Gen Desc." name="printGenDescFlag" defaultValue={selectedItem.printGenDescFlag || ''} />
-        <PopupFlagField label="Previous BE" name="previousBeFlag"
+        <PopupFlagField half label="Print Gen Desc" name="printGenDescFlag" defaultValue={selectedItem.printGenDescFlag || ''} />
+        <PopupFlagField half label="Previous BE" name="previousBeFlag"
           defaultValue={selectedItem.previousBeFlag || ''} onOpen={openPreviousBeModal} />
-        <PopupFlagField label="FOC" name="foc" defaultValue={selectedItem.foc || 'N'} />
-        <Field label="Add In Middle"
+        <PopupFlagField half label="FOC" name="foc" defaultValue={selectedItem.foc || 'N'} />
+        <Field half label="Add In Middle"
           note={addInMiddle === 'Y' && <span className="tw:text-warning">Type the wanted Item Sr. No. in the box on the first row - later items move down</span>}>
           <Input value={addInMiddle} onChange={(event) => setAddInMiddle(event.target.value.toUpperCase())} />
         </Field>

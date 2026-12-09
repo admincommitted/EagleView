@@ -71,7 +71,7 @@ function CreateHouseWaybillScreen({ freshScreen }) {
   const ctx = useHouseWaybillForm(freshScreen);
 
   return (
-    <Page className="tw:relative tw:z-[1]">
+    <Page className="compact-fields tw:relative tw:z-[1]">
       <PageHeader icon={Home} title="HAWB (House AWB)" />
       <PageTopSection ctx={ctx} />
       <div className="tw:flex tw:flex-1 tw:flex-col tw:gap-3">

@@ -43,7 +43,7 @@ export default function BeFilingSection({ ctx }) {
   return (
     <Section title={heading} bodyClassName={fieldGridClass()}>
       {FIELDS.map((field) => (
-        <Field key={field.name} label={field.label} hint={field.hint}>
+        <Field key={field.name} half={field.kind === "beNo"} label={field.label} hint={field.hint}>
           <FilingControl field={field} value={jobData[field.name] || ''} onChange={handleChange} />
         </Field>
       ))}

@@ -39,12 +39,12 @@ const RATE_BASIS_OPTIONS = [
 
 // the RSP flag is a code (Y/S/N/Q/T/D) - only Y opens the popup
 const OTHER_DUTY_FLAGS = [
-  { label: 'Scheme Code Category', opener: 'openSchemeCategoryModal' },
+  { label: 'Scheme Code Category', short: 'Scheme Code', opener: 'openSchemeCategoryModal' },
   { label: 'Licence', opener: 'openLicenceModal' },
   { label: 'Re-Import', opener: 'openReimportModal' },
   { label: 'RSP Duty', note: '[Y,S/N/Q/T/D]', opener: 'openRspModal' },
-  { label: 'NCD Custom Duty', opener: 'openNcdModal' },
-  { label: 'Anti Dumping Duty', opener: 'openAntiDumpingModal' },
+  { label: 'NCD Custom Duty', short: 'NCD Duty', opener: 'openNcdModal' },
+  { label: 'Anti Dumping Duty', short: 'Anti Dumping', opener: 'openAntiDumpingModal' },
   { label: 'Other Duty', opener: 'openOtherDutyModal' },
 ];
 
@@ -91,7 +91,7 @@ function FlagColumn({ title, flags, ctx, flagValue }) {
       {flags.map((flag) => {
         const name = FLAG_NAMES[flag.label];
         return (
-          <PopupFlagField key={name} label={flag.label} note={flag.note} name={name} required={flag.required}
+          <PopupFlagField key={name} label={flag.short || flag.label} note={flag.note} name={name} required={flag.required}
             defaultValue={flagValue(name)} onOpen={ctx[flag.opener]} />
         );
       })}

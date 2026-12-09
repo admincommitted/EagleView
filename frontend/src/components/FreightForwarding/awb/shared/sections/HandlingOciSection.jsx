@@ -167,7 +167,7 @@ export default function HandlingOciSection({ ctx }) {
     >
       <FieldGrid>
         <SphCodes ctx={ctx} />
-        <Field label="SCI" labelClassName="tw:font-bold tw:text-warning">
+        <Field half label="SCI" labelClassName="tw:font-bold tw:text-warning">
           <SelectBox options={SCI_OPTIONS} value={sci ?? ''} placeholder="SELECT" clearable clearLabel="SELECT" onValueChange={setSci}
             className="tw:w-full tw:border-warning tw:font-bold tw:text-warning" />
         </Field>

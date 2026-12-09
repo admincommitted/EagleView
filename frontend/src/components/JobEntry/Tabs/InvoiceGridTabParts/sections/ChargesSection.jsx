@@ -2,7 +2,8 @@ import { ComboInput, Field, fieldGridClass, FlagInput, Input, NumberInput, Secti
 
 const FREIGHT_INCLUDED_TERMS = ['CIF', 'CF', 'C&F', 'CFR'];
 const INSURANCE_INCLUDED_TERMS = ['CIF', 'CI'];
-// every charge starts its own line of the grid, so its Amount / Rate % / Cur boxes stay together
+// every charge starts its own line of the grid, so its Amount / Rate % / Cur boxes stay together (a compact screen
+// puts four charges on a line instead: three half boxes each)
 const NEW_LINE = 'tw:sm:col-start-1';
 
 const rowCountOf = (savedRows) => {
@@ -53,9 +54,9 @@ export default function ChargesSection({ ctx }) {
       value={included ? '' : (form[name] ?? '')} onValueChange={setField(name)} />
   );
   const chargeFields = (label, amountField, rateField, currencyField, included, note) => [
-    <Field key={amountField} label={`${label} Amount`} className={NEW_LINE}>{numberBox(amountField, included, 'Amount', `${label} amount`)}</Field>,
-    <Field key={rateField} label={`${label} Rate %`}>{numberBox(rateField, included, '%', `${label} as % of the invoice value (amount OR rate)`)}</Field>,
-    <Field key={currencyField} label={`${label} Cur`} note={note}>{currencyBox(currencyField, included)}</Field>,
+    <Field half key={amountField} label={`${label} Amt`} className={NEW_LINE}>{numberBox(amountField, included, 'Amount', `${label} amount`)}</Field>,
+    <Field half key={rateField} label="Rate %">{numberBox(rateField, included, '%', `${label} as % of the invoice value (amount OR rate)`)}</Field>,
+    <Field half key={currencyField} label="Currency" note={note}>{currencyBox(currencyField, included)}</Field>,
   ];
 
   return (
@@ -65,20 +66,20 @@ export default function ChargesSection({ ctx }) {
       bodyClassName={fieldGridClass()}
     >
       {chargeFields('Freight', 'freightValue', 'freightRate', 'freightCurrency', freightIncluded)}
-      <Field label={<span title="Y = actual freight amount declared, N = notional (rate / included)">Freight Actual</span>}>
-        <FlagInput name="whetherFreightActual" disabled={freightIncluded} value={freightIncluded ? '' : (form.whetherFreightActual || '')} onValueChange={setField('whetherFreightActual')} />
-      </Field>
       {chargeFields('Insurance', 'insuranceValue', 'insuranceRate', 'insuranceCurrency', insuranceIncluded)}
-      {chargeFields('Misc. charges', 'miscCharges', 'miscChargesRate', 'miscCurrency', false,
+      {chargeFields('Misc.', 'miscCharges', 'miscChargesRate', 'miscCurrency', false,
         miscRowCount ? <span title="The charge-wise rows (brokerage, packing, royalties ...) are in the Misc. Charges [Not Included] popup">{miscRowCount} charge row(s)</span> : null)}
-      {chargeFields('Loading charges', 'loadingAmount', 'loadingRate', 'loadingCurrency', false)}
-      {chargeFields('Agency commission', 'agencyCommAmount', 'agencyCommRate', 'agencyCommCurrency', false)}
+      {chargeFields('Loading', 'loadingAmount', 'loadingRate', 'loadingCurrency', false)}
+      {chargeFields('Commission', 'agencyCommAmount', 'agencyCommRate', 'agencyCommCurrency', false)}
       {chargeFields('Discount', 'discountAmount', 'discountRate', 'discountCurrency', false)}
-      <Field label="Nature of Discount">
+      <Field half label="Discount Nature">
         <Input name="natureOfDiscount" maxLength={35} placeholder="e.g. TRADE DISCOUNT" value={form.natureOfDiscount ?? ''} onChange={handleInvoiceFieldChange} />
       </Field>
-      {chargeFields('HSS load', 'hssLoadAmount', 'hssLoadRate', 'hssCurrency', false)}
-      <Field label={<span title="Landing charges % (ICEGATE landingRate); blank = the ICES default">Landing %</span>}>
+      {chargeFields('HSS Load', 'hssLoadAmount', 'hssLoadRate', 'hssCurrency', false)}
+      <Field half label={<span title="Y = actual freight amount declared, N = notional (rate / included)">Freight Actual</span>}>
+        <FlagInput name="whetherFreightActual" disabled={freightIncluded} value={freightIncluded ? '' : (form.whetherFreightActual || '')} onValueChange={setField('whetherFreightActual')} />
+      </Field>
+      <Field half label={<span title="Landing charges % (ICEGATE landingRate); blank = the ICES default">Landing %</span>}>
         <NumberInput name="landingRate" placeholder="default" value={form.landingRate ?? ''} onValueChange={setField('landingRate')} />
       </Field>
     </Section>

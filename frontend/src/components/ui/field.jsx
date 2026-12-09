@@ -65,12 +65,15 @@ function FloatingField({ id, label, required, hint, note, className, labelClassN
   useBlankPlaceholders(wrapperRef)
   return (
     <div data-slot="field" data-floating="" className={cn("tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5 tw:pt-2", className)}>
-      <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-1.5">
-        <div ref={wrapperRef} className={cn("float-field tw:relative tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-1.5", first.props.leftIcon && "float-field-icon", first.type === Textarea && "float-field-area")}>
+      <div ref={wrapperRef} className="float-row tw:flex tw:min-w-0 tw:items-center tw:gap-1.5">
+        {/* the label sits over the first box only, so it never runs over an OPEN / search button or a code box beside it;
+            a long label in a narrow box is cut with "…" and the full text shows on hover (the label itself takes no mouse) */}
+        <div title={typeof label === "string" ? label : undefined}
+          className={cn("float-field tw:relative tw:flex tw:min-w-0 tw:items-center", declaredWidthPx(first.props.className) === null ? "tw:flex-1" : "tw:flex-none", first.props.leftIcon && "float-field-icon", first.type === Textarea && "float-field-area")}>
           {withFloatingProps(first, id)}
-          {rest}
           <Label htmlFor={id} required={required} className={cn("float-label", labelClassName)}>{label}</Label>
         </div>
+        {rest}
         {hint && <InfoTip>{hint}</InfoTip>}
       </div>
       {note && <p className="tw:m-0 tw:text-[11px] tw:leading-4 tw:text-muted-foreground">{note}</p>}
@@ -107,13 +110,15 @@ function Field({
   labelWidth,
   floatLabel = true,
   span,
+  half,
   className: ownClassName,
   labelClassName,
   children,
 }) {
   const autoId = useId()
-  // span: how many columns of a FieldGrid the box takes (1 = one of the 5)
-  const className = cn(span && gridSpan(span), ownClassName)
+  // span: how many columns of a FieldGrid the box takes (1 = one of the 5); half: a short box (Y/N, code, PIN) that
+  // takes half a column on a compact screen (.compact-fields)
+  const className = cn(span && gridSpan(span), half && "field-half", ownClassName)
   const id = htmlFor || autoId
   const kids = Children.toArray(children)
   const first = kids[0]

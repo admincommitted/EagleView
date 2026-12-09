@@ -10,9 +10,9 @@ export function WarningText({ children }) {
   return <span className="tw:text-[10px] tw:font-bold tw:text-destructive">⚠ {children}</span>;
 }
 
-export function TextField({ label, name, exportData, onChange, required, className, ...inputProps }) {
+export function TextField({ label, name, exportData, onChange, required, className, half, span, ...inputProps }) {
   return (
-    <Field label={label} required={required} className={className}>
+    <Field label={label} required={required} half={half} span={span} className={className}>
       <Input name={name} required={required} value={exportData[name] || ''} onChange={onChange} {...inputProps} />
     </Field>
   );
@@ -22,9 +22,9 @@ export function TextField({ label, name, exportData, onChange, required, classNa
 export const BUTTON_CELL = 'tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2';
 
 // a name box with a type-ahead list and the code box beside it
-export function NameCodeField({ label, required, className, code, ...combo }) {
+export function NameCodeField({ label, required, className, half, span, code, ...combo }) {
   return (
-    <Field label={label} required={required} className={className}>
+    <Field label={label} required={required} half={half} span={span} className={className}>
       <ComboInput {...combo} />
       {code}
     </Field>

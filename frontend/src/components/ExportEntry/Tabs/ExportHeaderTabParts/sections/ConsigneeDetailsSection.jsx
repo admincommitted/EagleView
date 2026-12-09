@@ -1,4 +1,4 @@
-import { Field, Input, Section } from '@/components/ui';
+import { Field, fieldGridClass, Input, Section } from '@/components/ui';
 import { NameCodeField, PartySelect, TextField } from '../helpers';
 import { COUNTRY_LIST } from '../headerLists';
 
@@ -8,7 +8,7 @@ export default function ConsigneeDetailsSection({ ctx }) {
   const consigneeInIndia = String(countryCode).toUpperCase() === 'IN';
 
   return (
-    <Section title="Consignee Details" bodyClassName="tw:grid tw:grid-cols-1 tw:items-start tw:gap-x-1.5 tw:gap-y-1.5 tw:sm:grid-cols-2">
+    <Section title="Consignee Details" bodyClassName={fieldGridClass()}>
       <Field label="Consignee Name" required>
         <PartySelect type="CONSIGNEE" parties={parties} exportData={exportData} setExportData={setExportData} />
       </Field>

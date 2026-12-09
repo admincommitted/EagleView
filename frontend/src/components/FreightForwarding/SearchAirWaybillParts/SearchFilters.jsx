@@ -1,6 +1,5 @@
 import { FileSpreadsheet, Printer, RefreshCw, Search } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button, Card, CardHeader, CardTitle, ComboInput, DateInput, Field, FieldGrid, gridSpan, Input, SelectBox } from '@/components/ui';
+import { Button, Card, CardHeader, CardTitle, ComboInput, DateInput, Field, FieldGrid, Input, SelectBox } from '@/components/ui';
 import { ChoiceGroup } from '../AirExportParts/widgets';
 import { DATE_BASIS_OPTIONS, NATURE_OPTIONS, ROUTING_OPTIONS, STATUS_OPTIONS, TYPE_OPTIONS } from './searchConfig';
 
@@ -45,27 +44,29 @@ export default function SearchFilters({ filters, setFilter, pickLists, onSearch,
             <SelectBox value={filters.dateBasis} onValueChange={(value) => setFilter('dateBasis', value)} options={DATE_BASIS_OPTIONS} />
           </Field>
           {AUTOCOMPLETE_FIELDS.map(comboFor)}
-          <Field label="FLIGHT NO">
+          <Field half label="FLIGHT NO">
             <Input data-allow-text value={filters.flightNo} placeholder="EK511" onKeyDown={searchOnEnter} onChange={(event) => setFilter('flightNo', event.target.value.toUpperCase())} />
           </Field>
           {PARTY_FIELDS.map(comboFor)}
-          <Field label="ORIGIN">
+          <Field half label="ORIGIN">
             <Input data-allow-text value={filters.origin} maxLength={3} placeholder="DEL" onKeyDown={searchOnEnter} onChange={(event) => setFilter('origin', airportCode(event.target.value))} />
           </Field>
-          <Field label="DESTINATION">
+          <Field half label="DESTINATION">
             <Input data-allow-text value={filters.destination} maxLength={3} placeholder="DXB" onKeyDown={searchOnEnter} onChange={(event) => setFilter('destination', airportCode(event.target.value))} />
           </Field>
           <Field label="STATUS">
             <SelectBox value={filters.stage} onValueChange={(value) => setFilter('stage', value)} options={STATUS_OPTIONS} />
           </Field>
-          {/* four buttons do not fit one box width, so they take two */}
-          <div className={cn('tw:flex tw:flex-wrap tw:items-end tw:gap-2 tw:pt-2', gridSpan(2))}>
-            <Button variant="default" onClick={onSearch}><Search /> QUERY</Button>
-            <Button variant="secondary" onClick={onClear}><RefreshCw /> CLEAR</Button>
-            <Button disabled={!hasRows} onClick={onPrint}><Printer /> PRINT</Button>
-            <Button variant="success" disabled={!hasRows} onClick={onExcel}><FileSpreadsheet /> EXCEL</Button>
+          {/* the query button ends the filter line; the other buttons go on the next line */}
+          <div className="field-half tw:flex tw:items-end tw:pt-2">
+            <Button variant="default" className="tw:w-full" onClick={onSearch}><Search /> QUERY</Button>
           </div>
         </FieldGrid>
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <Button variant="secondary" onClick={onClear}><RefreshCw /> CLEAR</Button>
+          <Button disabled={!hasRows} onClick={onPrint}><Printer /> PRINT</Button>
+          <Button variant="success" disabled={!hasRows} onClick={onExcel}><FileSpreadsheet /> EXCEL</Button>
+        </div>
       </div>
     </Card>
   );

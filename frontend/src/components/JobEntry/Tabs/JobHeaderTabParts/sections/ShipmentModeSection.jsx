@@ -11,10 +11,10 @@ import { CTX_OPTIONS, ctxCode } from '../ctxCodes';
 const SHIPMENT_MODES = [{ value: 'S', label: 'SEA' }, { value: 'A', label: 'AIR' }, { value: 'L', label: 'LAND' }];
 const BE_TYPES = [{ value: 'H', label: 'HOME (H)' }, { value: 'W', label: 'WAREHOUSE (W)' }, { value: 'X', label: 'EX-BOND (X)' }];
 const EX_BOND_FIELDS = [
-  { key: 'warehouseBENo', label: 'WH BE No', maxLength: 7, digitsOnly: true },
+  { key: 'warehouseBENo', label: 'WH BE No', maxLength: 7, digitsOnly: true, half: true },
   { key: 'warehouseBEDate', label: 'WH BE Date', isDate: true },
   { key: 'warehouseCode', label: 'Warehouse Code', maxLength: 8 },
-  { key: 'warehouseCustomSiteId', label: 'WH Custom Site', maxLength: 6 },
+  { key: 'warehouseCustomSiteId', label: 'WH Site', maxLength: 6, half: true },
 ];
 const FILLED_FROM_MASTER = 'This code is filled from the party / branch master when you pick the importer';
 const INDIA_UTC_OFFSET_MS = 19800000;
@@ -198,7 +198,7 @@ export default function ShipmentModeSection({ ctx }) {
   return (
     <>
       <FieldGrid className="tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5">
-        <Field label="Shipment Mode" required>
+        <Field half label="Shipment Mode" required>
           <SelectBox required className="tw:w-full tw:font-semibold" options={SHIPMENT_MODES} value={transportMode} onValueChange={setTransportMode} />
         </Field>
         <Field label="BE Type [H/W/X]" required>
@@ -208,11 +208,16 @@ export default function ShipmentModeSection({ ctx }) {
         <Field label="Job Date" required>
           <DateInput name="jobDate" required value={isoDate(jobData.jobDate)} onValueChange={changeJobDate} />
         </Field>
+        <Field label="CHA Details" required>
+          <ComboInput name="chaCode" required placeholder="Select from CHA Master" title="CHA Master (Settings) - NAME - CODE"
+            options={chaList.map((cha) => `${cha.chaName} - ${cha.chaCode}`)}
+            value={jobData.chaCode || jobData.autoField_3 || ''} onValueChange={setField('chaCode')} />
+        </Field>
         {beType === 'X' && (
           <>
             <span className={cn(gridSpan(5), 'tw:pt-1 tw:text-entry tw:font-bold tw:text-head')}>Ex-Bond of WH BE{jobData.inBondJobNo ? ` (job ${jobData.inBondJobNo})` : ''}</span>
-            {EX_BOND_FIELDS.map(({ key, label, maxLength, digitsOnly, isDate }) => (
-              <Field key={key} label={label} required>
+            {EX_BOND_FIELDS.map(({ key, label, maxLength, digitsOnly, isDate, half }) => (
+              <Field key={key} half={half} label={label} required>
                 {isDate ? (
                   <DateInput name={key} required value={isoDate(jobData[key])} onValueChange={setExBondField(key)} />
                 ) : digitsOnly ? (
@@ -230,19 +235,14 @@ export default function ShipmentModeSection({ ctx }) {
         <Field label="Location" required>
           <RichPortSelect ports={ports} jobData={jobData} setJobData={setJobData} />
         </Field>
-        <Field label="Govt. IEC">
+        <Field half label="Govt. IEC">
           <FlagInput name="autoField_46" value={jobData.autoField_46 || 'N'} onValueChange={(value) => setField('autoField_46')(value || 'N')} />
-        </Field>
-        <Field label="CHA Details" required>
-          <ComboInput name="chaCode" required placeholder="Select from CHA Master" title="CHA Master (Settings) - NAME - CODE"
-            options={chaList.map((cha) => `${cha.chaName} - ${cha.chaCode}`)}
-            value={jobData.chaCode || jobData.autoField_3 || ''} onValueChange={setField('chaCode')} />
         </Field>
 
         <Field label="IEC Name" required>
           <RichPartySelect parties={parties} jobData={jobData} setJobData={setJobData} masters={masters} />
         </Field>
-        <Field label="IEC Code" required>
+        <Field half label="IEC Code" required>
           <Input name="iecCode" required value={jobData.iecCode || jobData.autoField_5 || ''} onChange={handleChange} />
         </Field>
         <Field label="Branch Sr. No." required>
@@ -265,11 +265,11 @@ export default function ShipmentModeSection({ ctx }) {
           <ComboInput name="state" required options={states} getValue={(state) => state.stateName} getLabel={(state) => `${state.stateCode} - GST ${state.taxCode}`}
             value={jobData.state || jobData.autoField_9 || ''} onValueChange={setField('state')} />
         </Field>
-        <Field label="Pin" required>
+        <Field half label="Pin" required>
           <Input name="pin" required value={jobData.pin || jobData.autoField_10 || ''} onChange={handleChange} />
           <PinSuggest jobData={jobData} handleChange={handleChange} />
         </Field>
-        <Field label="AD Code" hint={FILLED_FROM_MASTER}>
+        <Field half label="AD Code" hint={FILLED_FROM_MASTER}>
           <Input name="aeoCode" value={jobData.aeoCode || jobData.autoField_49 || ''} onChange={handleChange} />
         </Field>
 
@@ -281,7 +281,7 @@ export default function ShipmentModeSection({ ctx }) {
           <ComboInput name="autoField_11" required options={states} getValue={(state) => state.stateName} getLabel={(state) => `${state.stateCode} - GST ${state.taxCode}`}
             value={jobData.autoField_11 || ''} onValueChange={setField('autoField_11')} />
         </Field>
-        <Field label="State Code" required>
+        <Field half label="State Code" required>
           <ComboInput name="autoField_12" required options={states} getValue={(state) => state.taxCode} getLabel={(state) => state.stateName}
             value={jobData.autoField_12 || ''} onValueChange={setField('autoField_12')} />
         </Field>
@@ -291,7 +291,7 @@ export default function ShipmentModeSection({ ctx }) {
       </Section>
 
       <Section title="SubAgent Details" bodyClassName={fieldGridClass()}>
-        <Field label="SubAgent Details [Y/N]">
+        <Field half label="SubAgent">
           <FlagInput value={subAgent} onValueChange={(value) => setSubAgent(value || 'N')} />
         </Field>
         {subAgent === 'Y' && (
@@ -316,11 +316,11 @@ export default function ShipmentModeSection({ ctx }) {
         <Field label="User Job No">
           <Input name="userJobNo" placeholder="USER JOB NO" value={jobData.userJobNo || ''} onChange={handleChange} />
         </Field>
-        <Field label="Port Code" required>
+        <Field half label="Port Code" required>
           <ComboInput name="portCode" required placeholder="PORT CODE" options={ports || []} getValue={(port) => port.portCode} getLabel={(port) => port.portName}
             value={jobData.portCode || ''} onValueChange={setField('portCode')} />
         </Field>
-        <Field label="Trans. Mode">
+        <Field half label="Trans. Mode">
           <Input name="trans" placeholder="TRANS" value={jobData.trans || ''} onChange={handleChange} />
         </Field>
 
@@ -335,10 +335,10 @@ export default function ShipmentModeSection({ ctx }) {
           }} />
 
         <NameCodeField label="Country Of Consignment" required {...countryCombo('countryOfConsignmentName', 'countryOfConsignment', 'autoField_21', 'COUNTRY OF CONSIGNMENT')} />
-        <Field label="Bond">
+        <Field half label="Bond">
           <FlagInput value={jobData.bond || 'N'} onValueChange={yesNoWithModal('bond', setIsBondModalOpen)} />
         </Field>
-        <Field label="Certificate">
+        <Field half label="Certificate">
           <FlagInput value={jobData.certificate || 'N'} onValueChange={yesNoWithModal('certificate', setIsCertModalOpen)} />
         </Field>
         {/* the port warnings take a whole line under the port boxes */}

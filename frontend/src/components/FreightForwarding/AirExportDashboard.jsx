@@ -173,12 +173,12 @@ export default function AirExportDashboard() {
 
   return (
     <AirExportPage activeTab="dashboard" icon={Plane} title="Air Export Dashboard">
-      <div className="tw:flex tw:w-fit tw:max-w-full tw:items-center tw:gap-3 tw:rounded-md tw:border tw:border-primary/30 tw:border-l-4 tw:border-l-primary tw:bg-linear-to-r tw:from-primary/10 tw:to-card tw:px-5 tw:py-3 tw:text-[13px] tw:font-bold tw:tracking-wide tw:text-head tw:uppercase">
-        <div className="tw:flex tw:rounded-full tw:bg-primary/15 tw:p-1.5"><Info className="tw:size-4.5 tw:text-primary" /></div>
+      <div className="tw:flex tw:w-fit tw:max-w-full tw:items-center tw:gap-3 tw:rounded-md tw:border tw:border-primary/30 tw:border-l-4 tw:border-l-primary tw:bg-linear-to-r tw:from-primary/10 tw:to-card tw:px-3 tw:py-1 tw:text-[11px] tw:font-bold tw:tracking-wide tw:text-head tw:uppercase">
+        <Info className="tw:size-3.5 tw:shrink-0 tw:text-primary" />
         <span>You can use EagleView 360 to send e-AWBs, and also you can generate laser-printed/plain paper AWBs.</span>
       </div>
 
-      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:xl:grid-cols-4">
+      <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2 tw:xl:grid-cols-4">
         {STAT_TILES.map((tile) => (
           <StatCard
             key={tile.stage}
@@ -190,7 +190,6 @@ export default function AirExportDashboard() {
             active={stageFilter === tile.stage}
             onClick={() => pickStage(tile.stage)}
             onRefresh={refreshing ? undefined : refresh}
-            className="tw:min-h-[120px]"
           />
         ))}
       </div>

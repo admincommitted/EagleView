@@ -75,10 +75,10 @@ export default function InvoiceDetailsSection({ ctx }) {
         <Field label="Invoice Date" required>
           <DateInput required value={formData.date} onValueChange={(date) => setField('date', date)} />
         </Field>
-        <Field label="Inv. Value" required>
+        <Field half label="Inv. Value" required>
           <NumberInput required align="right" className="tw:font-bold" value={formData.value || ''} onValueChange={(value) => setField('value', value)} />
         </Field>
-        <Field label="Currency" required>
+        <Field half label="Currency" required>
           <ComboInput upper required placeholder="Curr" listClassName="tw:min-w-56"
             options={currencies} getValue={(master) => master.currencyCode} getLabel={(master) => master.currencyName}
             filter={currencyMatches} renderOption={currencyOption}
@@ -99,7 +99,7 @@ export default function InvoiceDetailsSection({ ctx }) {
           <SelectBox name="pymtNature" clearable clearLabel="Select" placeholder="Select" options={PAYMENT_NATURE_OPTIONS}
             value={String(formData.pymtNature || '').slice(0, 2).toUpperCase()} onValueChange={(nature) => setField('pymtNature', nature)} />
         </Field>
-        <Field label="Pymt. Period">
+        <Field half label="Pymt. Period">
           <NumberInput name="pymtPeriod" decimals={0} maxLength={3} align="right" placeholder="days (e.g. 180)"
             value={formData.pymtPeriod || ''} onValueChange={(days) => setField('pymtPeriod', days.slice(0, 3))} />
         </Field>
@@ -129,7 +129,7 @@ export default function InvoiceDetailsSection({ ctx }) {
         >
           <SelectBox options={ADD_FLAG_OPTIONS} value={addFreightInsurance} onValueChange={setAddFreightInsurance} />
         </Field>
-        <Field label="Inv FOB ₹">
+        <Field half label="Inv FOB ₹">
           <Input name="invFobInr" readOnly tabIndex={-1} className="tw:text-right tw:font-bold" value={formData.invFobInr || ''} title="Invoice FOB in INR, worked out from value, rate and charges" />
         </Field>
         <Field label="IGST Based On">
@@ -145,7 +145,7 @@ export default function InvoiceDetailsSection({ ctx }) {
             value={formData.aeoCountryCode || formData.aeoRoleCntr || ''}
             onChange={(event) => setFormData((previous) => ({ ...previous, aeoCountryCode: event.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2), aeoRoleCntr: '' }))} />
         </Field>
-        <Field label="AEO Role">
+        <Field half label="AEO Role">
           <Input name="aeoRole" data-allow-text="" value={formData.aeoRole || ''} onChange={(event) => setField('aeoRole', event.target.value)} />
         </Field>
         <Field label="Term Place">

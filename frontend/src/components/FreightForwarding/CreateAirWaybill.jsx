@@ -89,7 +89,7 @@ const printDataOf = (ctx) => ({
 function CreateAirWaybillScreen({ freshScreen }) {
   const ctx = useAirWaybillScreen(freshScreen);
   return (
-    <Page className="tw:relative tw:z-[1]">
+    <Page className="compact-fields tw:relative tw:z-[1]">
       <div id="awb-print-data" className="tw:hidden" data-json={JSON.stringify(printDataOf(ctx))} />
       <PageHeader icon={Plane} title="e-AWB (Air Waybill)" />
       <AirExportActionTabs activeTab="create" />

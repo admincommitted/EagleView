@@ -89,13 +89,13 @@ export default function EditSection({ ctx }) {
       <div className="tw:mb-2 tw:flex tw:flex-col tw:gap-1.5 tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5">
         <FieldGrid>
           {CUMULATIVE_FIELDS.map(({ key, label }) => (
-            <Field key={key} label={`Cumulative ${label}`}>
+            <Field half key={key} label={`Total ${label}`}>
               <NumberInput placeholder={label} value={jobData[key] || ''}
                 title={`Cumulative ${label} for the whole job - "Apply" splits it over the invoices by invoice value`}
                 onValueChange={(value) => setJobData((previous) => ({ ...previous, [key]: value }))} />
             </Field>
           ))}
-          <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <div className="field-half tw:flex tw:items-end tw:gap-2 tw:pt-2">
             <Button onClick={handleApplyCumulative} title="Split the cumulative amounts over the invoices by invoice value">Apply</Button>
           </div>
         </FieldGrid>

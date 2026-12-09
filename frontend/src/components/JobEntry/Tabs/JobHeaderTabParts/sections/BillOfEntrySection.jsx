@@ -37,9 +37,9 @@ const loadShippingLines = () => {
   return shippingLinesCache;
 };
 
-function FlagField({ label, required, ...flag }) {
+function FlagField({ label, required, half, ...flag }) {
   return (
-    <Field label={label} required={required}>
+    <Field label={label} required={required} half={half}>
       <FlagInput placeholder="N" required={required} {...flag} />
     </Field>
   );
@@ -81,7 +81,7 @@ export default function BillOfEntrySection({ ctx }) {
 
   return (
     <Section title="Bill Of Entry Specification" bodyClassName={fieldGridClass()}>
-      <FlagField label="Kacha BE [Y/N]" required name="kachchaBE" value={jobData.kachchaBE || jobData.kachaBe || ''}
+      <FlagField half label="Kacha BE" required name="kachchaBE" value={jobData.kachchaBE || jobData.kachaBe || ''}
         onValueChange={(value) => setJobData((prev) => ({ ...prev, kachchaBE: value }))} />
 
       <Field label="Importer Type" required hint="Mandatory on every BE (ICEGATE importer type)">
@@ -90,12 +90,12 @@ export default function BillOfEntrySection({ ctx }) {
           onValueChange={setField('importerType')} />
       </Field>
 
-      <FlagField label="Green Channel" required name="greenChannel" value={greenChannel}
+      <FlagField half label="Green Channel" required name="greenChannel" value={greenChannel}
         onValueChange={(value) => setJobData((prev) => ({ ...prev, greenChannel: value, greenChannelRequested: value }))} />
 
-      <FlagField label="High Sea Sale" required value={highSeaSale} onValueChange={jobFlag('highSeaSaleFlag', setIsHighSeaSaleModalOpen)} />
-      <FlagField label="Section[48] [Y/N]" required value={section48} onValueChange={jobFlag('section48Requested', setIsSection48ModalOpen)} />
-      <FlagField label="Prior BE [Y/N]" required value={priorBE} onValueChange={jobFlag('whetherPriorBE')} />
+      <FlagField half label="High Sea Sale" required value={highSeaSale} onValueChange={jobFlag('highSeaSaleFlag', setIsHighSeaSaleModalOpen)} />
+      <FlagField half label="Section 48" required value={section48} onValueChange={jobFlag('section48Requested', setIsSection48ModalOpen)} />
+      <FlagField half label="Prior BE" required value={priorBE} onValueChange={jobFlag('whetherPriorBE')} />
 
       <Field label="Payment Method" required>
         <SelectBox name="paymentMethodCode" required className="tw:w-full" options={PAYMENT_OPTIONS}
@@ -103,18 +103,18 @@ export default function BillOfEntrySection({ ctx }) {
           onValueChange={(value) => setJobData((prev) => ({ ...prev, paymentMethodCode: value, paymentMethod: value }))} />
       </Field>
 
-      <FlagField label="Provisional Assessment [Y/N]" required value={provAssess}
+      <FlagField half label="Prov. Assessment" required value={provAssess}
         onValueChange={jobFlag('provAssess', setIsProvAssessModalOpen)} />
-      <FlagField label="First Check [Y/N]" required value={firstCheck} onValueChange={jobFlag('firstCheckRequested', setIsFirstCheckModalOpen)} />
+      <FlagField half label="First Check" required value={firstCheck} onValueChange={jobFlag('firstCheckRequested', setIsFirstCheckModalOpen)} />
 
       <TextField label="UCR No" name="ucr" maxLength={35} placeholder="unique consignment reference"
         title="Unique Consignment Reference quoted on the BE (optional)" value={jobData.ucr || ''} onChange={handleChange} />
-      <Field label="UCR Type">
+      <Field half label="UCR Type">
         <ComboInput name="ucrType" upper maxLength={6} placeholder="AWB" title="What the reference is (AWB, BL, ...)"
           options={UCR_TYPES} value={jobData.ucrType || ''} onValueChange={setField('ucrType')} />
       </Field>
 
-      <FlagField label="Additional Details" value={addtlDetails} onValueChange={jobFlag('addtlDetails')} />
+      <FlagField half label="Additional Details" value={addtlDetails} onValueChange={jobFlag('addtlDetails')} />
 
       {addtlDetails.toUpperCase() === 'Y' && (
         <div className={cn(gridSpan(5), 'tw:flex tw:flex-col tw:gap-1 tw:border-t tw:border-border tw:pt-2')}>

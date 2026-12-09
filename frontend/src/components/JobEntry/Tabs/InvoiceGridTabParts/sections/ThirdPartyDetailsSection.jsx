@@ -14,23 +14,23 @@ export default function ThirdPartyDetailsSection({ ctx }) {
   const docFields = (title, noKey, dateKey) => (
     <>
       <Field label={`${title} No`}>{text(noKey, { placeholder: 'No' })}</Field>
-      <Field label={`${title} Date`}>{text(dateKey, { placeholder: 'Date' })}</Field>
+      <Field half label={`${title} Date`}>{text(dateKey, { placeholder: 'Date' })}</Field>
     </>
   );
 
   return (
     <>
       {(showThirdPartyDetails || showAeoDetails || showAdditionalDetails) && (
-        <div className="tw:mt-2 tw:flex tw:flex-col tw:gap-3 tw:rounded-sm tw:border tw:border-border tw:bg-background tw:p-3">
+        <div className="tw:mt-1.5 tw:flex tw:flex-col tw:gap-1.5 tw:rounded-sm tw:border tw:border-border tw:bg-background tw:px-2 tw:py-1.5">
           {showThirdPartyDetails && (
             <Section title="Third Party Details" bodyClassName={fieldGridClass()}>
               <Field label="Name">{text('thirdPartyName', { placeholder: 'Name' })}</Field>
               <Field label="Address1">{text('thirdPartyAddress1')}</Field>
               <Field label="Address2">{text('thirdPartyAddress2', { placeholder: 'Address2' })}</Field>
               <Field label="City">{text('thirdPartyCity', { placeholder: 'City' })}</Field>
-              <Field label="Sub-Division">{text('thirdPartyCntrySubDvsn', { placeholder: 'Sub-division' })}</Field>
-              <Field label="Pin">{text('thirdPartyPin', { placeholder: 'Pin' })}</Field>
-              <Field label="Country">{country('thirdPartyCountryCode')}</Field>
+              <Field half label="Sub-Division">{text('thirdPartyCntrySubDvsn', { placeholder: 'Sub-division' })}</Field>
+              <Field half label="Pin">{text('thirdPartyPin', { placeholder: 'Pin' })}</Field>
+              <Field half label="Country">{country('thirdPartyCountryCode')}</Field>
               <Field label="Terms Place">{text('termsPlace', { placeholder: 'Terms place' })}</Field>
             </Section>
           )}
@@ -38,25 +38,25 @@ export default function ThirdPartyDetailsSection({ ctx }) {
           {showAeoDetails && (
             <Section title="AEO Details" bodyClassName={fieldGridClass()}>
               <Field label="AEO Code">{text('authorizedEconomicOperatorCode', { placeholder: 'AEO code' })}</Field>
-              <Field label="AEO Country">{country('authorizedEconomicOperatorCountry')}</Field>
-              <Field label="AEO Role">{text('authorizedEconomicOperatorRole', { placeholder: 'AEO role' })}</Field>
+              <Field half label="AEO Country">{country('authorizedEconomicOperatorCountry')}</Field>
+              <Field half label="AEO Role">{text('authorizedEconomicOperatorRole', { placeholder: 'AEO role' })}</Field>
             </Section>
           )}
 
           {showAdditionalDetails && (
             <Section title="Additional Details" bodyClassName={fieldGridClass()}>
-              <Field label="Revenue (%)"><NumberInput name="revenuePercent" value={form.revenuePercent || ''} onValueChange={setField('revenuePercent')} /></Field>
-              <Field label="Revenue Deposit On [Ass. Val/Duty/Both]" hint="A = assessable value, D = duty, B = both">
+              <Field half label="Revenue (%)"><NumberInput name="revenuePercent" value={form.revenuePercent || ''} onValueChange={setField('revenuePercent')} /></Field>
+              <Field half label="Deposit On" hint="A = assessable value, D = duty, B = both">
                 <FlagInput allowed="ADB" name="revenueDepositOn" value={form.revenueDepositOn || ''} onValueChange={setField('revenueDepositOn')} />
               </Field>
               <Field label="Description">{text('additionalDescription', { placeholder: 'Description' })}</Field>
-              <Field label="Relationship [B/W Buyer & Seller]">{text('buyerSellerRelationship')}</Field>
-              <Field label="Hand Carriage [Y/N]">
+              <Field label="Buyer-Seller Relationship">{text('buyerSellerRelationship')}</Field>
+              <Field half label="Hand Carriage">
                 <FlagInput name="handCarriage" value={form.handCarriage || ''} onValueChange={setField('handCarriage')} />
               </Field>
-              {docFields('Purchase Order', 'purchaseOrderNumber', 'purchaseOrderDate')}
+              {docFields('PO', 'purchaseOrderNumber', 'purchaseOrderDate')}
               {docFields('Contract', 'contractNumber', 'contractDate')}
-              {docFields('Letter Of Credit', 'lcNumber', 'lcDate')}
+              {docFields('LC', 'lcNumber', 'lcDate')}
             </Section>
           )}
         </div>

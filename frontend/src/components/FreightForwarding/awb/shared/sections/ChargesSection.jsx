@@ -60,14 +60,14 @@ function CollectSummary({ ctx, destCurrencyPlaceholder }) {
     <div className="tw:flex tw:flex-col tw:gap-1">
       <span className="tw:text-[11px] tw:normal-case tw:text-muted-foreground">For carrier&apos;s use only at destination</span>
       <FieldGrid>
-        <Field label="Dest. Currency">
+        <Field half label="Dest. Curr.">
           <FieldAutocomplete listType="currency" maxLength={3} placeholder={destCurrencyPlaceholder} value={destinationCurrency}
             onChange={(event) => setDestinationCurrency(event.target.value.toUpperCase())} />
         </Field>
-        <Field label="Conv. Rate"><Input name="conversionRate" autoComplete="off" title="Currency conversion rates" /></Field>
-        <Field label="CC Charges"><NumberInput value={ccChargesDest} onValueChange={setCcChargesDest} title="CC charges in destination currency" /></Field>
-        <Field label="At Destination"><Input autoComplete="off" title="Charges at destination" /></Field>
-        <Field label="Total Collect"><Input autoComplete="off" disabled defaultValue="" title="Total collect charges" /></Field>
+        <Field half label="Conv. Rate"><Input name="conversionRate" autoComplete="off" title="Currency conversion rates" /></Field>
+        <Field half label="CC Charges"><NumberInput value={ccChargesDest} onValueChange={setCcChargesDest} title="CC charges in destination currency" /></Field>
+        <Field half label="At Dest."><Input autoComplete="off" title="Charges at destination" /></Field>
+        <Field half label="Total Collect"><Input autoComplete="off" disabled defaultValue="" title="Total collect charges" /></Field>
       </FieldGrid>
     </div>
   );

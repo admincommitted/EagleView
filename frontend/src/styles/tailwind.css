@@ -156,11 +156,12 @@
     --float-label-fill: var(--secondary);
   }
 
-  /* a box with its label on the border is 4px taller than the plain 22px box, so the value has room under the label */
-  .float-field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), [data-slot="select-trigger"]) {
+  /* a box with its label on the border is 4px taller than the plain 22px box, so the value has room under the label
+     (the boxes beside it in the same Field - a code, a rate - get the same height) */
+  .float-row :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), [data-slot="select-trigger"]) {
     height: 26px !important;
   }
-  .float-field button[role="combobox"] { min-height: 26px !important; }
+  .float-row button[role="combobox"] { min-height: 26px !important; }
 
   .float-field > .float-label {
     position: absolute !important;
@@ -197,6 +198,8 @@
     /* 2px above the border middle: the letters sit on the line and keep clear of the value typed in the box */
     top: -2px;
     left: 5px;
+    /* on the border nothing sits at the right end of the box, so a long label gets almost the whole width */
+    max-width: calc(100% - 10px);
     font-size: 10px !important;
     font-weight: 600 !important;
     line-height: 13px !important;
@@ -362,6 +365,48 @@
   @container (min-width: 1148px) {
     .field-part-3 { grid-column: span 3 !important; }
     .field-part-2 { grid-column: span 2 !important; }
+  }
+}
+
+/* Compact entry screens (.compact-fields on the screen, e.g. Job Entry): 6 boxes per line on a wide screen, and a short
+   box (Y/N, a code, PIN) can take half a box (Field size="half"). The grid has 24 tracks; by the grid's own width a box
+   takes 4 of them (6 per line), 6 (4 per line), 8 (3), 12 (2) or all 24 (a phone), a half box half of that. */
+@layer utilities {
+  .compact-fields .field-grid {
+    --field-gap: 8px;
+    grid-template-columns: repeat(24, minmax(0, 1fr)) !important;
+    /* every box already has 8px above it for its label on the border */
+    row-gap: 2px !important;
+  }
+  /* a plain text / Y-N box has no arrow at its right end, so its resting label may use more of a narrow box */
+  .compact-fields .float-field:has(> input:first-child) > .float-label { max-width: calc(100% - 12px); }
+  .compact-fields .field-grid > * { grid-column: span 24 !important; }
+  .compact-fields .field-grid > .field-half { grid-column: span 12 !important; }
+  .compact-fields .field-grid > :is(.field-span-2, .field-span-3, .field-span-4, .field-span-full, .field-part-3, .field-part-2) { grid-column: 1 / -1 !important; }
+
+  @container (min-width: 420px) {
+    .compact-fields .field-grid > * { grid-column: span 12 !important; }
+    .compact-fields .field-grid > .field-half { grid-column: span 6 !important; }
+  }
+  @container (min-width: 640px) {
+    .compact-fields .field-grid > * { grid-column: span 8 !important; }
+    .compact-fields .field-grid > .field-half { grid-column: span 4 !important; }
+    .compact-fields .field-grid > .field-span-2 { grid-column: span 16 !important; }
+  }
+  @container (min-width: 860px) {
+    .compact-fields .field-grid > * { grid-column: span 6 !important; }
+    .compact-fields .field-grid > .field-half { grid-column: span 3 !important; }
+    .compact-fields .field-grid > .field-span-2 { grid-column: span 12 !important; }
+    .compact-fields .field-grid > .field-span-3 { grid-column: span 18 !important; }
+  }
+  @container (min-width: 1060px) {
+    .compact-fields .field-grid > * { grid-column: span 4 !important; }
+    .compact-fields .field-grid > .field-half { grid-column: span 2 !important; }
+    .compact-fields .field-grid > .field-span-2 { grid-column: span 8 !important; }
+    .compact-fields .field-grid > .field-span-3 { grid-column: span 12 !important; }
+    .compact-fields .field-grid > .field-span-4 { grid-column: span 16 !important; }
+    .compact-fields .field-grid > .field-part-3 { grid-column: span 14 !important; }
+    .compact-fields .field-grid > .field-part-2 { grid-column: span 10 !important; }
   }
 }
 

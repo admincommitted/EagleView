@@ -158,21 +158,21 @@ export default function EditSection({ ctx }) {
 
   const selectedPosition = items.length > 0 ? (items.findIndex((item) => item.id === selectedRowId) + 1 || 1) : 0;
   const totals = [
-    { label: 'Terms', value: summary.terms },
-    { label: 'Currency', value: summary.currency },
+    { label: 'Terms', value: summary.terms, half: true },
+    { label: 'Currency', value: summary.currency, half: true },
     // an ex-bond (X) clears part of its warehouse BE, so its items are worth less than the WH invoice and the invoice
     // value is not sent in an X file - a "Mismatch / ICEGATE error 260" would be a false alarm there
     ...(isExBond ? [
-      { label: 'WH BE Invoice', value: summary.invTotal, right: true },
-      { label: 'This Ex-Bond', value: summary.itemTotal, right: true },
-      { label: 'Rest of WH Invoice', value: summary.mismatch, right: true, title: REST_OF_WH_TITLE },
+      { label: 'WH BE Invoice', value: summary.invTotal, right: true, half: true },
+      { label: 'This Ex-Bond', value: summary.itemTotal, right: true, half: true },
+      { label: 'Rest of WH Inv', value: summary.mismatch, right: true, half: true, title: REST_OF_WH_TITLE },
     ] : [
-      { label: 'Invoice Total', value: summary.invTotal, right: true },
-      { label: 'Item Total', value: summary.itemTotal, right: true },
-      { label: 'Mismatch', value: summary.mismatch, right: true, tone: summary.mismatchBad ? 'bad' : 'ok', title: summary.mismatchBad ? MISMATCH_TITLE.bad : MISMATCH_TITLE.ok },
+      { label: 'Invoice Total', value: summary.invTotal, right: true, half: true },
+      { label: 'Item Total', value: summary.itemTotal, right: true, half: true },
+      { label: 'Mismatch', value: summary.mismatch, right: true, half: true, tone: summary.mismatchBad ? 'bad' : 'ok', title: summary.mismatchBad ? MISMATCH_TITLE.bad : MISMATCH_TITLE.ok },
     ]),
-    { label: 'CIF Total (INR)', value: summary.cif, right: true },
-    { label: 'Total Duty (INR)', value: summary.duty, right: true },
+    { label: 'CIF ₹ Total', value: summary.cif, right: true, half: true },
+    { label: 'Duty ₹ Total', value: summary.duty, right: true, half: true },
   ];
 
   return (
@@ -210,10 +210,10 @@ export default function EditSection({ ctx }) {
       </div>
 
       <FieldGrid className="tw:mb-2 tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5 tw:font-bold tw:text-head">
-        {totals.map(({ label, value, right, tone, title }) => {
+        {totals.map(({ label, value, right, tone, title, half }) => {
           const bad = tone === 'bad';
           return (
-            <Field key={label} label={label} labelClassName={cn('tw:font-bold', bad && 'tw:font-extrabold tw:text-destructive', tone === 'ok' && 'tw:text-success')}
+            <Field key={label} half={half} label={label} labelClassName={cn('tw:font-bold', bad && 'tw:font-extrabold tw:text-destructive', tone === 'ok' && 'tw:text-success')}
               note={bad && <span className="tw:text-destructive">⚠ ICEGATE error 260</span>}>
               <Input
                 readOnly

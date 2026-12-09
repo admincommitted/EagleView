@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react';
+import { ExternalLink, Search } from 'lucide-react';
 import { Button, ComboInput, DateInput, Field, fieldGridClass, FlagInput, Input, NumberInput, Section } from '@/components/ui';
 
 const TERMS = [
@@ -12,7 +12,10 @@ const PAYMENT = [['OTH', 'Others'], ['AP', 'Advance payment'], ['DP', 'Delivery 
 const VALUATION = ['Rule4 Transaction Value', 'Rule5 Identical Goods', 'Rule6 Similar Goods', 'Rule7 Deductive Value', 'Rule7A Computed Value', 'Rule8 Residual Method Others', 'Rule3 Determination method of valuation'];
 const CONDITION_LINES = [1, 2, 3, 4, 5];
 
-const Open = ({ onClick, title }) => <Button size="sm" variant="secondary" onClick={onClick} title={title}>Open</Button>;
+// a small icon button, so a half-width Y/N box keeps room for its label; the title says what it opens
+const Open = ({ onClick, title }) => (
+  <Button size="icon-sm" variant="secondary" onClick={onClick} title={title} aria-label={title}><ExternalLink /></Button>
+);
 
 const rateTitleFor = (rateRow) => {
   if (!rateRow) return 'No exchange rate for this currency - use "Update Exchange Rate"';
@@ -56,7 +59,7 @@ export default function InvoiceDetailsSection({ ctx }) {
   const conditionLines = CONDITION_LINES.filter((line) => form[`conditionsAttachedWithSale${line}`]).length;
 
   const flagRow = (label, name, onFlag, open, openTitle, note, derived, required = true) => (
-    <Field label={label} required={required} note={note || null}>
+    <Field half label={label} required={required} note={note || null}>
       <FlagInput name={name} required={required} value={form[name] || (derived ? 'Y' : '')} onValueChange={flagChange(name, onFlag)} />
       {open && <Open onClick={open} title={openTitle} />}
     </Field>
@@ -65,7 +68,7 @@ export default function InvoiceDetailsSection({ ctx }) {
   return (
     <>
       <Section title="Invoice Details" bodyClassName={fieldGridClass()}>
-        <Field label="Invoice Sr No">
+        <Field half label="Invoice Sr No">
           <Input readOnly value={serialNo} title="Set by the order of the invoices (use Arrange Sr No)" />
         </Field>
         <Field label="Invoice No" required>
@@ -74,7 +77,7 @@ export default function InvoiceDetailsSection({ ctx }) {
         <Field label="Invoice Date">
           <DateInput name="invDate" value={form.invDate || form.invoiceDate || ''} onValueChange={setField('invDate')} />
         </Field>
-        <Field label="Invoice Value" required>
+        <Field half label="Invoice Value" required>
           <NumberInput name="value" required value={form.value || form.invValue || ''} onValueChange={setField('value')} />
         </Field>
         <Field label="Currency" required>
@@ -93,11 +96,11 @@ export default function InvoiceDetailsSection({ ctx }) {
             onValueChange={(value) => { const event = { target: { name: 'terms', value } }; handleInvoiceFieldChange(event); handleTermsChange(event); }} />
           <Open onClick={() => { setActiveTerm(String(form.terms || form.termsOfInvoice || '').toUpperCase()); setIsTermsModalOpen(true); }} title="Freight / insurance for these terms (the same boxes are on the form below)" />
         </Field>
-        <Field label={<>Miscellaneous Charges <span className="tw:text-muted-foreground">[Included]</span></>}>
+        <Field label={<>Misc. Charges <span className="tw:text-muted-foreground">[Included]</span></>}>
           <FlagInput name="miscChargesIncluded" value={form.miscChargesIncluded || ''} onValueChange={flagChange('miscChargesIncluded', handleMiscIncludedChange)} />
           <Open onClick={() => setIsMiscIncludedModalOpen(true)} title="Charges already included in the invoice value" />
         </Field>
-        <Field label={<>Miscellaneous Charges <span className="tw:text-muted-foreground">[Not Included]</span></>}>
+        <Field label={<>Misc. Charges <span className="tw:text-muted-foreground">[Not Included]</span></>}>
           <FlagInput name="miscChargesNotIncluded" value={form.miscChargesNotIncluded || ''} onValueChange={flagChange('miscChargesNotIncluded', handleMiscNotIncludedChange)} />
           <Open onClick={() => setIsMiscNotIncludedModalOpen(true)} title="Charge-wise rows not included in the invoice value (brokerage, packing, royalties ...)" />
         </Field>
@@ -123,20 +126,20 @@ export default function InvoiceDetailsSection({ ctx }) {
         </Field>
         <Field label="Address2"><Input name="supplierAddress2" value={form.supplierAddress2 || ''} onChange={handleInvoiceFieldChange} /></Field>
         <Field label="Address3"><Input name="supplierAddress3" value={form.supplierAddress3 || ''} onChange={handleInvoiceFieldChange} /></Field>
-        <Field label="Country">
+        <Field half label="Country">
           <ComboInput name="supplierCountry" upper placeholder="Search..." options={masters?.countries || []}
             getValue={(country) => country.code} getLabel={(country) => country.name}
             value={form.supplierCountry || ''} onValueChange={setFormValue('supplierCountry')}
             onSelect={(country) => setFormValue('supplierCountry')(country.code)} />
         </Field>
-        <Field label="PIN / Zip">
+        <Field half label="PIN / Zip">
           <Input name="supplierPin" maxLength={10} placeholder="supplier's post code" value={form.supplierPin || ''} onChange={handleInvoiceFieldChange} />
         </Field>
-        <Field label="Is Supplier & Seller Same" required>
+        <Field half label="Seller Same" required>
           <FlagInput name="supplierSellerSame" required value={form.supplierSellerSame || ''} onValueChange={flagChange('supplierSellerSame', handleSupplierSellerChange)} />
           <Open onClick={() => setIsSellerModalOpen(true)} title="Seller (when the seller is not the supplier): name, address, country, PIN" />
         </Field>
-        <Field label="Broker Details" required>
+        <Field half label="Broker" required>
           <FlagInput name="brokerFlag" required value={form.brokerFlag || ''} onValueChange={flagChange('brokerFlag', handleBrokerChange)} />
           <Open onClick={() => setIsBrokerModalOpen(true)} title="Broker: name, address, country, PIN" />
         </Field>
@@ -145,29 +148,29 @@ export default function InvoiceDetailsSection({ ctx }) {
       <Section title="Other Invoice Details" bodyClassName={fieldGridClass()}>
         {flagRow('SVB Loading', 'svbLoadingFlag', handleSvbChange, () => setIsSvbModalOpen(true), 'SVB details: reference no, date, load on value / duty',
           form.svbReferenceNumber ? `Ref ${form.svbReferenceNumber}` : '', !!form.svbReferenceNumber)}
-        <Field label="Whether Buyer and Seller are Related" required>
+        <Field half label="Related Party" required>
           <FlagInput name="whetherBuyerAndSellerAreRelated" required value={form.whetherBuyerAndSellerAreRelated || form.buyerSellerRelated || ''} onValueChange={setField('whetherBuyerAndSellerAreRelated')} />
         </Field>
-        <Field label="Nature Of Transaction" required>
+        <Field half label="Transaction" required>
           <ComboInput name="natureOfTransaction" upper maxLength={1} required options={NATURE} value={form.natureOfTransaction || ''} onValueChange={setField('natureOfTransaction')} />
         </Field>
-        <Field label="Terms Of Payment" required>
+        <Field half label="Pay Terms" required>
           <ComboInput name="paymentTerms" upper maxLength={3} required placeholder="OTH" options={PAYMENT} value={form.paymentTerms || ''} onValueChange={setField('paymentTerms')} />
         </Field>
-        {flagRow('Other Relevant Information', 'otherInfoFlag', handleOtherInfoChange, () => setIsOtherInfoModalOpen(true), 'Other relevant information declared with the invoice',
+        {flagRow('Other Info', 'otherInfoFlag', handleOtherInfoChange, () => setIsOtherInfoModalOpen(true), 'Other relevant information declared with the invoice',
           form.otherRelevantInform || '', !!form.otherRelevantInform)}
-        {flagRow('Conditions / Restrictions on Sale', 'conditionsFlag', handleConditionsChange, () => setIsConditionsModalOpen(true), 'Conditions / restrictions attached with the sale (up to 5 lines)',
+        {flagRow('Conditions', 'conditionsFlag', handleConditionsChange, () => setIsConditionsModalOpen(true), 'Conditions / restrictions attached with the sale (up to 5 lines)',
           conditionLines ? `${conditionLines} line(s)` : '', conditionLines > 0)}
         <Field label="Valuation Method" required>
           <ComboInput name="valuationMethod" required options={VALUATION} value={form.valuationMethod || ''} onValueChange={setField('valuationMethod')} />
         </Field>
-        <Field label="Third Party Details">
+        <Field half label="Third Party">
           <FlagInput name="thirdPartyFlag" value={form.thirdPartyFlag || ''} onValueChange={flagChange('thirdPartyFlag')} />
         </Field>
-        <Field label="AEO Details">
+        <Field half label="AEO Details">
           <FlagInput name="aeoFlag" value={form.aeoFlag || ''} onValueChange={flagChange('aeoFlag')} />
         </Field>
-        <Field label="Additional Details">
+        <Field half label="Addl. Details">
           <FlagInput name="additionalDetailsFlag" value={form.additionalDetailsFlag || ''} onValueChange={flagChange('additionalDetailsFlag')} />
         </Field>
       </Section>

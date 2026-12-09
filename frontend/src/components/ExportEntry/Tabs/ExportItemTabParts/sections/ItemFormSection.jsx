@@ -2,7 +2,7 @@ import { Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
 import { cn } from '@/lib/utils';
-import { Button, Checkbox, ComboInput, Field, fieldGridClass, gridSpan, Input, NumberInput, SelectBox } from '@/components/ui';
+import { Button, Checkbox, ComboInput, Field, fieldGridClass, Input, NumberInput, SelectBox } from '@/components/ui';
 import { PanelBand } from '../../ExportInvoiceTabParts/sections/FormPanel';
 import SegmentedChoice from '../../ExportInvoiceTabParts/sections/SegmentedChoice';
 import { districtsOf } from '../districtCodes';
@@ -102,10 +102,10 @@ function ItemDetailsFields({ ctx }) {
       <Field label="Inv Sr No">
         <SelectBox className="tw:font-bold tw:text-primary" options={invoiceOptions} value={String(formData.invSr || 1)} onValueChange={(serial) => handleFormChange('invSr', serial)} />
       </Field>
-      <Field label="Item Sr">
+      <Field half label="Item Sr">
         <Input value={formData.itemSr ?? ''} onChange={(event) => handleFormChange('itemSr', event.target.value)} />
       </Field>
-      <Field label="Scheme">
+      <Field half label="Scheme">
         <Input data-allow-text="" value={schemeCodeOf(formData.scheme)}
           onChange={(event) => handleFormChange('scheme', event.target.value)} onBlur={completeScheme} />
         <SearchButton title="Search scheme codes" onClick={() => openSchemeSearch(FORM_TARGET)} />
@@ -118,14 +118,14 @@ function ItemDetailsFields({ ctx }) {
         <SearchButton title="Search RITC" onClick={searchRitc} />
         <Button variant="warning" tabIndex={-1} title="Compulsory compliance requirements of this RITC" onClick={() => showCcr(formData)}>CCRs</Button>
       </Field>
-      <Field label="Description" span={5}>
+      <Field label="Description" span={3}>
         <Input data-allow-text="" className="tw:border-success tw:bg-success/10" value={formData.desc ?? ''} onChange={(event) => handleFormChange('desc', event.target.value)} />
       </Field>
-      <Field label="Checklist" span={5}>
+      <Field label="Checklist" span={3}>
         <Input data-allow-text="" placeholder="only printed on the checklist, not sent to customs" value={formData.chkDesc ?? ''} onChange={(event) => handleFormChange('chkDesc', event.target.value)} />
       </Field>
       {QUANTITY_FIELDS.map(({ key, label, number, className }) => (
-        <Field key={key} label={label}>
+        <Field half key={key} label={label}>
           {number
             ? numberBox(key, { className })
             : <Input data-allow-text="" className={className} value={formData[key] ?? ''} onChange={(event) => handleFormChange(key, event.target.value)} />}
@@ -135,9 +135,9 @@ function ItemDetailsFields({ ctx }) {
         <PmvChoice value={formData.pmvOption} onChange={(option) => handleFormChange('pmvOption', option)} />
       </Field>
       {PMV_FIELDS.map(({ key, label }) => (
-        <Field key={key} label={label}>{numberBox(key)}</Field>
+        <Field half key={key} label={label}>{numberBox(key)}</Field>
       ))}
-      <Field label="FOB ₹">
+      <Field half label="FOB ₹">
         <Input readOnly tabIndex={-1} className="tw:text-right tw:font-bold" title="Item FOB (INR), worked out from the invoice" value={formData.itemFob ?? ''} />
       </Field>
     </div>
@@ -170,9 +170,9 @@ function GstOriginFields({ ctx }) {
       <Field label="IGST Status">
         <SelectBox options={IGST_STATUSES} value={formData.igstPayStatus} onValueChange={(status) => handleFormChange('igstPayStatus', status)} />
       </Field>
-      <Field label="Taxable ₹">{igstBox('taxableValue')}</Field>
-      <Field label="IGST %">{igstBox('igstRate', { title: 'IGST rate %' })}</Field>
-      <Field label="IGST ₹">{igstBox('igstAmt', { title: 'IGST amount (INR)' })}</Field>
+      <Field half label="Taxable ₹">{igstBox('taxableValue')}</Field>
+      <Field half label="IGST %">{igstBox('igstRate', { title: 'IGST rate %' })}</Field>
+      <Field half label="IGST ₹">{igstBox('igstAmt', { title: 'IGST amount (INR)' })}</Field>
       <Field label="Source State">
         <ComboInput placeholder="State Name" options={states} getValue={(state) => state.stateName} filter={stateMatches} renderOption={stateOption}
           value={formData.sourceState} onValueChange={(name) => handleFormChange('sourceState', name)} onSelect={pickState} />
@@ -185,7 +185,7 @@ function GstOriginFields({ ctx }) {
       <Field label="HAWB No">
         <Input data-allow-text="" value={formData.hawb || ''} onChange={(event) => handleFormChange('hawb', event.target.value.toUpperCase())} />
       </Field>
-      <Field label="Total Pkgs">
+      <Field half label="Total Pkgs">
         <NumberInput decimals={0} align="right" value={formData.totalPkgs || ''} onValueChange={(packages) => handleFormChange('totalPkgs', packages)} />
       </Field>
     </div>
@@ -213,27 +213,32 @@ function SwitchesFields({ ctx }) {
     { label: 'AR4', field: 'ar4' },
     { label: 'Reward', field: 'reward' },
   ];
-  // a heading line, then one switch per grid cell
-  const switchCells = (heading, switches) => (
-    <>
-      <span className={cn(gridSpan(5), 'tw:pt-1 tw:text-[10px] tw:font-bold tw:tracking-widest tw:text-muted-foreground')}>{heading}</span>
+  // one wrapping line per group: the heading, then the switches at their own width
+  const switchLine = (heading, switches, extra) => (
+    <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2.5 tw:gap-y-1">
+      <span className="tw:w-12 tw:shrink-0 tw:text-[10px] tw:font-bold tw:tracking-widest tw:text-muted-foreground">{heading}</span>
       {switches.map((props) => <ItemSwitch key={props.field} {...props} formData={formData} handleFormChange={handleFormChange} />)}
-    </>
+      {extra}
+    </div>
   );
 
   return (
-    <div className={BODY}>
-      {switchCells('SW', singleWindow)}
-      {switchCells('OTHER', other)}
-      <Field label="Add in template">
-        <Checkbox checked={!!formData.addInTemplate} onCheckedChange={(checked) => handleFormChange('addInTemplate', checked === true)} />
-      </Field>
-      <Field label={<span title="Add in middle: before item no">Add before item</span>}>
-        <NumberInput decimals={0} placeholder="no" value={formData.addInMiddle || ''} onValueChange={(itemNo) => handleFormChange('addInMiddle', itemNo)} />
-      </Field>
-      <Field label={<span title="Copy licence rows from item no">Copy licence of</span>}>
-        <NumberInput decimals={0} placeholder="item" value={formData.copyLicence || ''} onValueChange={(itemNo) => handleFormChange('copyLicence', itemNo)} />
-      </Field>
+    <div className="tw:flex tw:flex-col tw:gap-1 tw:px-2.5 tw:py-1.5">
+      {switchLine('SW', singleWindow)}
+      {switchLine('OTHER', other, (
+        <>
+          <label className="tw:ml-2 tw:flex tw:h-[26px] tw:cursor-pointer tw:items-center tw:gap-1.5 tw:text-[11px] tw:font-semibold">
+            <Checkbox checked={!!formData.addInTemplate} onCheckedChange={(checked) => handleFormChange('addInTemplate', checked === true)} />
+            Add in template
+          </label>
+          <Field label={<span title="Add in middle: before item no">Add Before</span>} className="tw:ml-2 tw:w-[110px]">
+            <NumberInput decimals={0} placeholder="no" value={formData.addInMiddle || ''} onValueChange={(itemNo) => handleFormChange('addInMiddle', itemNo)} />
+          </Field>
+          <Field label={<span title="Copy licence rows from item no">Copy Licence</span>} className="tw:w-[110px]">
+            <NumberInput decimals={0} placeholder="item" value={formData.copyLicence || ''} onValueChange={(itemNo) => handleFormChange('copyLicence', itemNo)} />
+          </Field>
+        </>
+      ))}
     </div>
   );
 }

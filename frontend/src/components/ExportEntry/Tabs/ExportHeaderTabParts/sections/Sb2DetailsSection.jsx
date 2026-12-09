@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Button, ComboInput, DateInput, Field, FlagInput, Input, Section, SelectBox } from '@/components/ui';
+import { Button, ComboInput, DateInput, Field, fieldGridClass, FlagInput, Input, Section, SelectBox } from '@/components/ui';
 import { TextField } from '../helpers';
 import { includesText, UQC_LIST } from '../headerLists';
 
@@ -27,36 +27,36 @@ const isoDay = (value) => {
   return match ? `${match[1]}-${match[2]}-${match[3]}` : '';
 };
 
-// 12-track grid (col-span-2 = standard 6 per row, col-span-1 = half width for short weights / units)
+// 6 boxes per line; weights, counts and units take half a box (field-half), the long ones two (field-span-2)
 const fieldsFor = (text) => [
-  { name: 'autoField_17', label: 'Total Loose Pkgs', className: 'tw:lg:col-span-2' },
-  { name: 'autoField_18', label: 'Gross Wt.', className: 'tw:lg:col-span-1' },
-  { name: 'autoField_19', label: 'Net Wt.', className: 'tw:lg:col-span-1' },
-  { name: 'grWtUnit', special: 'uqc', className: 'tw:lg:col-span-1' },
-  { name: 'sealType', special: 'sealType', className: 'tw:lg:col-span-2' },
-  { name: 'autoField_20', label: text.units, className: 'tw:lg:col-span-2' },
-  { name: 'autoField_21', label: text.unitPkgs, className: 'tw:lg:col-span-2' },
-  { name: 'transshipperCode', label: 'TransShipper Cd', placeholder: 'TRANSSHIPPER CODE', className: 'tw:lg:col-span-2' },
-  { name: 'gatewayPort', special: 'gatewayPort', className: 'tw:lg:col-span-2' },
-  { name: 'warehouseCode', label: 'Warehouse Code', placeholder: 'WAREHOUSE CODE', className: 'tw:lg:col-span-2' },
-  { name: 'autoField_22', label: text.masterNo, placeholder: text.masterNo.toUpperCase(), className: 'tw:lg:col-span-2' },
-  { name: 'autoField_23', label: text.masterDate, special: 'date', className: 'tw:lg:col-span-2' },
-  { name: 'autoField_24', label: text.houseNo, placeholder: text.houseNo.toUpperCase(), className: 'tw:lg:col-span-2' },
-  { name: 'autoField_25', label: text.houseDate, special: 'date', className: 'tw:lg:col-span-2' },
-  { name: 'carrierName', special: 'carrier', className: 'tw:lg:col-span-2' },
-  { name: 'sbNumber', special: 'sbNumber', className: 'tw:lg:col-span-2' },
-  { name: 'autoField_26', special: 'sbDate', className: 'tw:lg:col-span-2' },
-  { name: 'epCopyNo', label: 'EP Copy No', placeholder: 'EP COPY NO', className: 'tw:lg:col-span-2' },
-  { name: 'autoField_27', label: 'EP Copy Date', special: 'date', className: 'tw:lg:col-span-2' },
-  { name: 'grnNo', label: 'GRN No', placeholder: 'GRN NO', className: 'tw:lg:col-span-2' },
-  { name: 'poNo', label: 'PO No.', placeholder: 'PO NO.', className: 'tw:lg:col-span-2' },
-  { name: 'serviceType', label: 'Service Type', placeholder: 'SERVICE TYPE', className: 'tw:lg:col-span-2' },
-  { name: 'headDesc', label: 'Head Desc', placeholder: 'HEAD DESC', className: 'tw:lg:col-span-2' },
-  { name: 'referenceNo1', label: 'Refernce No1', placeholder: 'REFERENCE NO1', className: 'tw:lg:col-span-2' },
-  { name: 'packingDetails', special: 'packing', className: 'tw:lg:col-span-3' },
-  { name: 'containerDetails', special: 'containers', className: 'tw:lg:col-span-3' },
-  { name: 'referenceNo2', label: 'Refernce No2', placeholder: 'REFERENCE NO2', className: 'tw:lg:col-span-4' },
-  { name: 'etpDetails', special: 'etp', className: 'tw:lg:col-span-2' },
+  { name: 'autoField_17', label: 'Loose Pkgs', className: 'field-half' },
+  { name: 'autoField_18', label: 'Gross Wt.', className: 'field-half' },
+  { name: 'autoField_19', label: 'Net Wt.', className: 'field-half' },
+  { name: 'grWtUnit', special: 'uqc', className: 'field-half' },
+  { name: 'sealType', special: 'sealType' },
+  { name: 'autoField_20', label: text.units, className: 'field-half' },
+  { name: 'autoField_21', label: text.unitPkgs },
+  { name: 'transshipperCode', label: 'TransShipper Cd', placeholder: 'TRANSSHIPPER CODE' },
+  { name: 'gatewayPort', special: 'gatewayPort' },
+  { name: 'warehouseCode', label: 'Warehouse Code', placeholder: 'WAREHOUSE CODE' },
+  { name: 'autoField_22', label: text.masterNo, placeholder: text.masterNo.toUpperCase() },
+  { name: 'autoField_23', label: text.masterDate, special: 'date' },
+  { name: 'autoField_24', label: text.houseNo, placeholder: text.houseNo.toUpperCase() },
+  { name: 'autoField_25', label: text.houseDate, special: 'date' },
+  { name: 'carrierName', special: 'carrier' },
+  { name: 'sbNumber', special: 'sbNumber' },
+  { name: 'autoField_26', special: 'sbDate' },
+  { name: 'epCopyNo', label: 'EP Copy No', placeholder: 'EP COPY NO' },
+  { name: 'autoField_27', label: 'EP Copy Date', special: 'date' },
+  { name: 'grnNo', label: 'GRN No', placeholder: 'GRN NO' },
+  { name: 'poNo', label: 'PO No.', placeholder: 'PO NO.' },
+  { name: 'serviceType', label: 'Service Type', placeholder: 'SERVICE TYPE' },
+  { name: 'headDesc', label: 'Head Desc', placeholder: 'HEAD DESC' },
+  { name: 'referenceNo1', label: 'Refernce No1', placeholder: 'REFERENCE NO1' },
+  { name: 'packingDetails', special: 'packing' },
+  { name: 'containerDetails', special: 'containers' },
+  { name: 'referenceNo2', label: 'Refernce No2', placeholder: 'REFERENCE NO2' },
+  { name: 'etpDetails', special: 'etp', className: 'field-half' },
 ];
 
 function WindowSwitch({ label, flag, onFlagChange, onOpen, buttonText, title, className }) {
@@ -145,7 +145,7 @@ function specialFieldsFor(ctx, text) {
 function MarksFields({ exportData, handleChange, setIsMarksNoModalOpen }) {
   return (
     <>
-      <div className="tw:flex tw:items-start tw:gap-1.5 tw:col-span-2 tw:sm:col-span-2 tw:lg:col-span-3">
+      <div className="field-span-2 tw:flex tw:items-start tw:gap-1.5">
         <Field label="Marks No" className="tw:min-w-0 tw:flex-1">
           <Input name="autoField_16" value={exportData.autoField_16 || ''} onChange={handleChange} />
         </Field>
@@ -153,7 +153,7 @@ function MarksFields({ exportData, handleChange, setIsMarksNoModalOpen }) {
           <Button variant="default" size="sm" onClick={() => setIsMarksNoModalOpen(true)}>Show Marks</Button>
         </div>
       </div>
-      <Field label="Checklist Only (Not in Flat File)" className="tw:col-span-2 tw:sm:col-span-4 tw:lg:col-span-3">
+      <Field label="Checklist Only (Not in Flat File)" span={2}>
         <Input name="thisDisplayOnlyInChecklistNotInCustomFlatFile" className="tw:text-muted-foreground" title="Shown only on the checklist, not sent to Customs"
           placeholder="THIS DISPLAY ONLY IN CHECKLIST NOT IN CUSTOM FLAT FILE." value={exportData.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''} onChange={handleChange} />
       </Field>
@@ -172,20 +172,20 @@ export default function Sb2DetailsSection({ ctx }) {
   };
 
   return (
-    <Section title="SB2 Details" bodyClassName="tw:grid tw:grid-cols-2 tw:items-start tw:gap-x-1.5 tw:gap-y-1.5 tw:sm:grid-cols-4 tw:lg:grid-cols-12">
+    <Section title="SB2 Details" bodyClassName={fieldGridClass()}>
       {/* goes to the SB JSON as stuffModel.sampleAccompanied */}
-      <Field label="Sample Accomp." className="tw:lg:col-span-2">
+      <Field half label="Sample Accomp.">
         <SelectBox className="tw:w-full" options={NO_YES} value={/^Y/i.test(String(exportData.autoField_32 || '')) ? 'Yes' : 'No'} onValueChange={setField('autoField_32')} />
       </Field>
-      <Field label="Factory Stuffed" className="tw:lg:col-span-2">
+      <Field half label="Factory Stuffed">
         <SelectBox className="tw:w-full" options={NO_YES} value={factoryStuffed} onValueChange={changeFactoryStuffed} />
       </Field>
-      <Field label="Nature Of Cargo" required className="tw:lg:col-span-2">
+      <Field label="Nature Of Cargo" required>
         <SelectBox required clearable clearLabel="Select" placeholder="Select" className="tw:w-full" options={shipmentMode === 'AIR' ? PACKAGED_CARGO : SEA_CARGO}
           value={exportData.natureOfCargo || ''} onValueChange={setField('natureOfCargo')} />
       </Field>
-      <TextField label="Total Packages" name="autoField_14" className="tw:lg:col-span-2" exportData={exportData} onChange={handleChange} />
-      <UqcField label="Unit" name="pkgsUnit" ctx={ctx} className="tw:lg:col-span-1" />
+      <TextField label="Total Pkgs" name="autoField_14" className="field-half" exportData={exportData} onChange={handleChange} />
+      <UqcField label="Unit" name="pkgsUnit" ctx={ctx} className="field-half" />
 
       <MarksFields exportData={exportData} handleChange={handleChange} setIsMarksNoModalOpen={setIsMarksNoModalOpen} />
 

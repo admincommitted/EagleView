@@ -7,10 +7,10 @@ import { shortDateTime, stageLabel, STAGES } from './airExport';
 // Every air export / report screen: the shared page heading (when it has a title), the Air Export tabs, then its blocks.
 export function AirExportPage({ activeTab, showTabs = true, icon, title, subtitle, actions, className, children }) {
   return (
-    <Page>
+    <Page className="compact-fields">
       {title && <PageHeader icon={icon} title={title} subtitle={subtitle} actions={actions} />}
       {showTabs && <AirExportActionTabs activeTab={activeTab} />}
-      <div className={cn('tw:flex tw:min-w-0 tw:flex-col tw:gap-3', className)}>{children}</div>
+      <div className={cn('tw:flex tw:min-w-0 tw:flex-col tw:gap-2', className)}>{children}</div>
     </Page>
   );
 }

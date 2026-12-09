@@ -144,13 +144,13 @@ export default function RateLinesSection({ ctx, noDimensionsEditable = false }) 
         <Field label="Density Group / Ratio">
           <SelectBox options={DENSITY_GROUPS} value={densityGroup} onValueChange={setDensityGroup} />
         </Field>
-        <Field label="Volume">
+        <Field half label="Volume">
           <NumberInput value={volume} onValueChange={setVolume} readOnly={volumeFromDims} placeholder={!noDimensions && dimRows.length === 0 ? 'Enter Dims above' : ''} />
         </Field>
         <Field label="MC">
           <SelectBox options={VOLUME_UNITS} value={mcUnit} onValueChange={setMcUnit} />
         </Field>
-        <Field label="No Dimensions Available">
+        <Field half label="No Dims" hint="No Dimensions Available">
           <Checkbox checked={Boolean(noDimensions)} disabled={!noDimensionsEditable} onCheckedChange={(checked) => setNoDimensions(checked === true)} />
         </Field>
       </FieldGrid>

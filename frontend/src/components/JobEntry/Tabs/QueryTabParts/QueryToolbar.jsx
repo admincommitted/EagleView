@@ -20,7 +20,7 @@ export default function QueryToolbar({ draft, onDraftChange, onSearch, viewMode,
   return (
     <div className="tw:flex tw:flex-col tw:gap-2 tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-3 tw:py-2">
       <FieldGrid>
-        <Field label="Mode"><SelectBox className="tw:w-full" value={draft.mode} onValueChange={setDraft('mode')} options={MODE_OPTIONS} /></Field>
+        <Field half label="Mode"><SelectBox className="tw:w-full" value={draft.mode} onValueChange={setDraft('mode')} options={MODE_OPTIONS} /></Field>
         <Field label="BE Type"><SelectBox className="tw:w-full" value={draft.beType} onValueChange={setDraft('beType')} options={BE_TYPE_OPTIONS} /></Field>
         <Field label="Search In"><SelectBox className="tw:w-full" value={draft.searchType} onValueChange={setDraft('searchType')} options={SEARCH_FIELD_OPTIONS} /></Field>
         <Field label="Search Term">
@@ -34,8 +34,9 @@ export default function QueryToolbar({ draft, onDraftChange, onSearch, viewMode,
         </Field>
         <Field label="From"><DateInput value={draft.fromDate} onValueChange={setDraft('fromDate')} /></Field>
         <Field label="To"><DateInput value={draft.toDate} onValueChange={setDraft('toDate')} /></Field>
-        <div className="tw:flex tw:items-end tw:gap-2 tw:pt-2">
-          <Button variant="default" onClick={search}><Search /> Search</Button>
+        {/* half a box on a compact screen: the 6 filters and Search fit one line */}
+        <div className="field-half tw:flex tw:items-end tw:gap-2 tw:pt-2">
+          <Button variant="default" className="tw:w-full" onClick={search}><Search /> Search</Button>
         </div>
       </FieldGrid>
 

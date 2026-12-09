@@ -1,4 +1,4 @@
-import { Input, Section } from '@/components/ui';
+import { fieldGridClass, Input, Section } from '@/components/ui';
 import { NameCodeField, PortCodeInput } from '../helpers';
 import { COUNTRY_LIST, includesText, PORT_LIST } from '../headerLists';
 
@@ -41,7 +41,7 @@ export default function PortDetailsSection({ ctx }) {
   });
 
   return (
-    <Section title="Port Details" bodyClassName="tw:grid tw:grid-cols-1 tw:items-start tw:gap-x-1.5 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:md:grid-cols-3 tw:lg:grid-cols-6">
+    <Section title="Port Details" bodyClassName={fieldGridClass()}>
       <NameCodeField label="Loading Port" required {...PORT_LIST} placeholder="Port Name" options={indianPorts}
         value={exportData.loadingPortName || ''} onValueChange={setField('loadingPortName')}
         onSelect={(port) => setExportData((prev) => ({ ...prev, loadingPortName: port.portName, loadingPortCode: port.portCode }))}

@@ -26,7 +26,7 @@ const toNumber = (value) => {
 
 function TariffCodeField({ code, defaultValue, onBlur, onSearch }) {
   return (
-    <Field label={code.label} required={code.required}>
+    <Field half label={code.label} required={code.required}>
       <Input name={code.name} defaultValue={defaultValue} placeholder={code.label} maxLength={8} required={code.required}
         className="tw:tracking-wide" onBlur={onBlur} />
       <OpenPopupButton title={`Search ${code.label} in the Tariff master`} onClick={onSearch} />
@@ -110,7 +110,7 @@ export default function ItemSDetailsSection({ ctx }) {
           <SelectBox name="invNo" required clearable clearLabel="--Select--" placeholder="--Select--"
             options={invoiceOptions} value={invoiceNo} onValueChange={chooseInvoice} />
         </Field>
-        <Field label="Item Sr. No." required>
+        <Field half label="Item Sr. No." required>
           <Input name="itemSrNo" required defaultValue={defaultItemSr} className="tw:text-center"
             title="Serial of the item within its invoice - the next free number for a new item" />
         </Field>
@@ -142,28 +142,28 @@ export default function ItemSDetailsSection({ ctx }) {
           <span className="tw:text-[10px] tw:whitespace-nowrap tw:text-muted-foreground">{autoDesc ? 'from tariff' : 'manual'}</span>
         </Field>
 
-        <Field label="Desc Only in Checklist" span={2} note="[This Desc display only in checklist not in Customs Flatfile.]">
+        <Field label="Desc Only in Checklist" span={3} note="[This Desc display only in checklist not in Customs Flatfile.]">
           <Input name="descOnlyInChecklist" defaultValue={selectedItem.descOnlyInChecklist || ''} className="tw:text-muted-foreground" />
         </Field>
 
         <WarehouseBalanceLine item={selectedItem} typedQty={typedQty} />
 
-        <Field label="Quantity" required>
+        <Field half label="Quantity" required>
           <Input name="qty" required defaultValue={selectedItem.qty || selectedItem.quantity || ''}
             onChange={(event) => { recalculateTotal(); setTypedQty(event.target.value); }} />
         </Field>
-        <Field label="Unit" required>
+        <Field half label="Unit" required>
           <Input name="uqc" list="uqc-list" required defaultValue={selectedItem.uqc || selectedItem.unit || ''} className="tw:uppercase"
             title="Unit of measure - mandatory on every BE item" />
         </Field>
-        <Field label="Unit Price" required>
+        <Field half label="Unit Price" required>
           <Input name="price" required defaultValue={selectedItem.price || selectedItem.unitPrice || ''} onChange={recalculateTotal} />
         </Field>
-        <Field label="Total Amount" required>
+        <Field half label="Total Amount" required>
           <Input name="value" required defaultValue={selectedItem.value || selectedItem.assessableValue || ''} />
         </Field>
-        <PopupFlagField label="IGST Duty" required name="igstDutyFlag" defaultValue={selectedItem.igstDutyFlag || ''} onOpen={openIgstModal} />
-        <PopupFlagField label="SVB" note="[Item Wise]" name="svbFlag" defaultValue={selectedItem.svbFlag || ''} onOpen={openSvbModal} />
+        <PopupFlagField half label="IGST Duty" required name="igstDutyFlag" defaultValue={selectedItem.igstDutyFlag || ''} onOpen={openIgstModal} />
+        <PopupFlagField half label="SVB (Item)" name="svbFlag" defaultValue={selectedItem.svbFlag || ''} onOpen={openSvbModal} />
       </Section>
     </>
   );
