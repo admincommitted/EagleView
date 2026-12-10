@@ -14,6 +14,33 @@ const digitsOnly = (value) => String(value || '').replace(/\D/g, '');
 const hasValue = (value) => value !== null && value !== undefined && String(value).trim() !== '';
 const igstLabel = (igst) => 'IGST ' + igst.rate + '%' + (igst.srNo ? ' (' + igst.notnNo + ' Sl ' + igst.srNo + ')' : '');
 const tariffIgstLabel = (tariff) => 'IGST ' + tariff.igstRate + '%' + (tariff.igstSrNo ? ' (' + tariff.igstNotnNo + ' Sl ' + tariff.igstSrNo + ')' : '');
+const SWS_DEFAULT_RATE = '10'; // what the SWS line of a new item shows before anything is filled
+
+// SWS notification / serial / rate from the Notification master (011/2018: Sl 1 = 10% for all goods, Sl 2 = 3% for
+// 2710, Sl 3 = 0% for gold): put in the SWS line while its notification box is blank. The rate box is replaced only
+// while it is blank or still the default 10. Returns the label for the "filled" message, or ''.
+const fillSwsFromMaster = (tariff, form, setField) => {
+  const sws = tariff.swsNotification;
+  if (!sws || itemFieldText('swsNotificationNo', form)) return '';
+  setField('swsNotificationNo', sws.notnNo);
+  setField('swsSrNo', sws.srNo || '');
+  const rate = itemFieldText('swsRate', form);
+  if (!rate || rate === SWS_DEFAULT_RATE) setField('swsRate', String(sws.rate));
+  if (!itemFieldText('swsFlag', form)) setField('swsFlag', 'A');
+  return 'SWS ' + sws.rate + '% (' + sws.notnNo + ' Sl ' + sws.srNo + ')';
+};
+
+// The BCD exemption put on a new item by itself: only the office's settled practice - one notification + serial of
+// the Notification master that most items of this RITC were filed with (3 or more items), not tied to a country (a
+// country notification needs a certificate of origin). Anything else stays a choice in the exemptions panel: a
+// conditional exemption picked by guess would declare too little duty.
+const settledBcdExemption = (options, itemsFiled) => {
+  if (itemsFiled < 3) return null;
+  const top = [...options].sort((a, b) => b.used - a.used)[0];
+  if (!top || !top.inMaster || top.rate === null || top.rate === undefined) return null;
+  if (top.used * 2 < itemsFiled || (Array.isArray(top.countries) && top.countries.length)) return null;
+  return top;
+};
 
 // one CTH, several IGST serials with different rates: the rate depends on the description / value - say so
 const warnIgstVaries = (ritc, tariff) => {
@@ -79,11 +106,21 @@ export default function useTariffLookup(grid) {
     return pending && pending.ritc === ritc && String(pending.rowId || '') === String(rowId || '') ? pending : null;
   };
 
-  const takePendingIgst = (ritc, rowId) => {
+  // what is kept aside goes on the item at SAVE / MODIFY: the IGST line, and the duty notification rows when the IGST
+  // popup was filled before the item was saved
+  const takePendingTariff = (ritc, rowId) => {
     const pending = pendingIgstFor(digitsOnly(ritc), rowId);
     if (!pending) return null;
     pendingTariff.current = null;
-    return pending.igstData;
+    return pending;
+  };
+  const takePendingIgst = (ritc, rowId) => takePendingTariff(ritc, rowId)?.igstData || null;
+
+  // the IGST popup shows what is kept aside for the item being typed (the Tariff / Notification master IGST) and keeps
+  // what is changed there until SAVE / MODIFY
+  const peekPendingTariff = (ritc, rowId) => pendingIgstFor(digitsOnly(ritc), rowId);
+  const keepPendingTariff = (ritc, rowId, igstData, dutyRows) => {
+    pendingTariff.current = { ritc: digitsOnly(ritc), rowId: rowId || null, igstData, dutyRows };
   };
 
   const runTariffSearch = async (queryArgument) => {
@@ -121,11 +158,30 @@ export default function useTariffLookup(grid) {
       // filed before, or a master row that is lower than the tariff rate
       const options = (response.data || []).filter((option) => option.used > 0 || (option.rate !== null && (tariffRate === null || option.rate < tariffRate)));
       if (!options.length) { setBcdExemptions(null); return; }
+      if (digitsOnly(itemFieldText('ritc', form)) !== ritc || itemFieldText('bcdNotificationNo', form)) return; // changed meanwhile
+      const settled = settledBcdExemption(options, response.itemsFiled || 0);
+      if (settled) {
+        putBcdExemption(settled, ritc);
+        toast.success(`BCD ${settled.rate}% under ${settled.notifNo}${settled.serialNo ? ' Sl ' + settled.serialNo : ''} - the notification ${settled.used} of ${response.itemsFiled} items of ${ritc} were filed with. Check the goods meet it${settled.conditionNo ? ' (condition ' + settled.conditionNo + ')' : ''}.`, { duration: 9000 });
+        setBcdExemptions(null);
+        return;
+      }
       setBcdExemptions({ ritc, tariffBcd: tariffRate, itemsFiled: response.itemsFiled || 0, options, also: response.also || [] });
     } catch {
       // extra information only
     }
   };
+
+  // the notification / serial / rate in the BCD line, then the duty boxes worked out again; true when it had a rate
+  function putBcdExemption(exemption, ritc) {
+    setItemField('bcdNotificationNo', exemption.notifNo);
+    setItemField('bcdSrNo', exemption.serialNo || '');
+    const hasRate = exemption.rate !== null && exemption.rate !== undefined;
+    if (hasRate) setItemField('bcdRate', String(exemption.rate));
+    const pending = pendingIgstFor(ritc, savedRowId);
+    refreshDutyEstimate(pending ? { ...savedRowItem, igstData: pending.igstData } : savedRowItem);
+    return hasRate;
+  }
 
   const applyBcdExemption = (exemption) => {
     const form = getItemForm();
@@ -135,12 +191,7 @@ export default function useTariffLookup(grid) {
       setBcdExemptions(null);
       return;
     }
-    setItemField('bcdNotificationNo', exemption.notifNo);
-    setItemField('bcdSrNo', exemption.serialNo || '');
-    const hasRate = exemption.rate !== null && exemption.rate !== undefined;
-    if (hasRate) setItemField('bcdRate', String(exemption.rate));
-    const pending = pendingIgstFor(bcdExemptions.ritc, savedRowId);
-    refreshDutyEstimate(pending ? { ...savedRowItem, igstData: pending.igstData } : savedRowItem);
+    const hasRate = putBcdExemption(exemption, bcdExemptions.ritc);
     setBcdExemptions(null);
     toast.success(`BCD ${hasRate ? exemption.rate + '%' : '(type the rate)'} under ${exemption.notifNo}${exemption.serialNo ? ' Sl ' + exemption.serialNo : ''} - check that the goods meet the notification${exemption.conditionNo ? ' (condition ' + exemption.conditionNo + ')' : ''}, then ${savedRowId ? 'MODIFY' : 'SAVE'}`, { duration: 8000 });
     if (Array.isArray(exemption.countries) && exemption.countries.length) {
@@ -252,7 +303,8 @@ export default function useTariffLookup(grid) {
     if (!form) return;
     const savedIgst = rowId ? asObjectOrNull(selectedItem.igstData) : null;
     const needIgst = !(savedIgst && String(savedIgst.rate || '').trim()) && !pendingIgstFor(ritc, rowId);
-    if (itemFieldText('bcdRate', form) && itemFieldText('desc', form) && itemFieldText('uqc', form) && !needIgst) return; // nothing blank to fill
+    const needSws = !itemFieldText('swsNotificationNo', form);
+    if (itemFieldText('bcdRate', form) && itemFieldText('desc', form) && itemFieldText('uqc', form) && !needIgst && !needSws) return; // nothing blank to fill
     try {
       const response = await responseBody(jobEntryApi.tariffLine(ritc));
       if (!response || !response.success) { autoTariffSeen.current = ritc; return; } // not in the master: the operator types the rates
@@ -268,6 +320,8 @@ export default function useTariffLookup(grid) {
       if (!itemFieldText('bcdRate', form) && tariff.bcdRate != null) { setItemField('bcdRate', String(tariff.bcdRate)); filled.push('BCD ' + tariff.bcdRate + '%'); }
       if (!itemFieldText('uqc', form) && tariff.uqc) { setItemField('uqc', tariff.uqc); filled.push('UQC ' + tariff.uqc); }
       if (!itemFieldText('cth', form)) setItemField('cth', ritc);
+      const swsFilled = fillSwsFromMaster(tariff, form, setItemField);
+      if (swsFilled) filled.push(swsFilled);
       let liveItem = rowId ? selectedItem : {};
       if (needIgst && tariff.igstRate != null) {
         const igstData = { ...EMPTY_PENDING_IGST, ...(savedIgst || {}), rate: String(tariff.igstRate) };
@@ -332,6 +386,10 @@ export default function useTariffLookup(grid) {
       if (exact && !current('bcdRate') && tariff.bcdRate != null) { update.bcdRate = String(tariff.bcdRate); setItemField('bcdRate', String(tariff.bcdRate)); filled.push('BCD ' + tariff.bcdRate + '%'); }
       if (!current('uqc') && tariff.uqc) { update.uqc = tariff.uqc; update.unit = tariff.uqc; setItemField('uqc', tariff.uqc); filled.push('UQC'); }
       if (!current('cth')) { update.cth = ritc; setItemField('cth', ritc); }
+      if (exact && form) {
+        const swsFilled = fillSwsFromMaster(tariff, form, (name, value) => { update[name] = value; setItemField(name, value); });
+        if (swsFilled) filled.push(swsFilled);
+      }
       const savedIgst = asObjectOrNull(selectedItem.igstData);
       // the IGST notification / serial come with the rate (iCAFFE 009/2025): a blank one is filled, a typed one is kept
       if (exact && tariff.igstRate != null && !(savedIgst && savedIgst.rate)) {
@@ -357,7 +415,7 @@ export default function useTariffLookup(grid) {
 
   return {
     tariffSearch, setTariffSearch, openTariffSearch, runTariffSearch, pickTariff, autoDesc, setAutoDesc,
-    autoTariff, takePendingIgst, itemHistory, setItemHistory, askItemHistory, applyItemHistory, bcdExemptions, setBcdExemptions, applyBcdExemption,
+    autoTariff, takePendingIgst, takePendingTariff, peekPendingTariff, keepPendingTariff, itemHistory, setItemHistory, askItemHistory, applyItemHistory, bcdExemptions, setBcdExemptions, applyBcdExemption,
     handleFetchItem,
   };
 }

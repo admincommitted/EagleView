@@ -68,7 +68,7 @@ const withDutyEstimate = (item, duty) => {
 
 // SAVE / MODIFY / DELETE of the item form, Read File, Re-Calculate, the duty calculator and Quick Quantity Entry
 export default function useItemSave(grid) {
-  const { checkedIds, deleteSelected, invoices, items, jobData, onSave, selectedItem, selectedRowId, setItems, setJobData, setSelectedRowId, setInvoices, esanchitDocs, setEsanchitDocs, takePendingIgst } = grid;
+  const { checkedIds, deleteSelected, invoices, items, jobData, onSave, selectedItem, selectedRowId, setItems, setJobData, setSelectedRowId, setInvoices, esanchitDocs, setEsanchitDocs, takePendingIgst, takePendingTariff } = grid;
 
   const saveJob = (changes) => { if (onSave) later(() => onSave(changes)); };
 
@@ -281,9 +281,11 @@ export default function useItemSave(grid) {
       invSrNo,
       ...readItemFields(formData),
       ...popupDataOf({}),
-      // the IGST rate / notification the Tariff master gave for this RITC
-      igstData: (takePendingIgst && takePendingIgst(formData.get('ritc') || formData.get('hsCode'), null)) || null,
     };
+    // the IGST rate / notification the Tariff master gave for this RITC, and the duty notification rows of its IGST popup
+    const pending = takePendingTariff ? takePendingTariff(formData.get('ritc') || formData.get('hsCode'), null) : null;
+    newItem.igstData = (pending && pending.igstData) || null;
+    if (pending && pending.dutyRows) newItem.dutyRows = pending.dutyRows;
     // "Add In Middle": an Item Sr No already used in this invoice puts the item there and moves the later items of that
     // invoice down by one; the list stays in invoice / item order
     const newSr = toInt(newItem.itemSrNo);

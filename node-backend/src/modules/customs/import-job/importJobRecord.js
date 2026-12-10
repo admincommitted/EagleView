@@ -16,6 +16,20 @@ export const withInvoicesAndItems = () => ({
 const withContainers = () => ({ model: ImportContainer, as: 'containers' });
 export const jobWithChildren = () => [withInvoicesAndItems(), withContainers()];
 
+// One job opened on the screen: the job row first, then its invoices, their items and its containers in reads of their
+// own (separate), each in saved order. One joined read repeated all ~250 job columns (with the ~10 KB extendedData
+// text) on every item row: a job of 1100 items took 7 s to open, read this way it takes under 1 s.
+export const jobWithChildrenSeparately = () => [
+  {
+    model: ImportInvoice,
+    as: 'invoices',
+    separate: true,
+    order: [['id', 'ASC']],
+    include: [{ model: ImportItem, as: 'items', separate: true, order: [['id', 'ASC']] }],
+  },
+  { model: ImportContainer, as: 'containers', separate: true, order: [['id', 'ASC']] },
+];
+
 // child rows in the order they were saved (SQLite returns the rows of a joined read in any order)
 export const childOrder = () => [
   [{ model: ImportInvoice, as: 'invoices' }, 'id', 'ASC'],

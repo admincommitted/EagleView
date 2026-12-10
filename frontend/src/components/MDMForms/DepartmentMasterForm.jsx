@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { Building2, Pencil, Power, RefreshCw, Save, Search, Trash2, X } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
 import {
-  Badge, Button, Card, CardContent, CardHeader, CardTitle, DataTable, Field, Input, Label, SelectBox, Switch,
+  Badge, Button, Card, CardContent, CardHeader, CardTitle, DataTable, Field, Input, Label, SelectBox, Switch, fieldGridClass,
 } from '@/components/ui';
 import { askConfirm } from '../common/askConfirm';
 import { mastersFormApi } from './masterKit/masterRecordsApi';
@@ -25,8 +25,8 @@ const STATUS_FILTER_OPTIONS = [
   { value: 'INACTIVE', label: 'Inactive Only' },
 ];
 
-const FORM_ROW =
-  'tw:grid tw:grid-cols-2 tw:items-end tw:gap-x-1.5 tw:gap-y-1.5 tw:sm:grid-cols-4 tw:lg:grid-cols-[68px_minmax(105px,1.15fr)_minmax(95px,1fr)_minmax(125px,1.25fr)_minmax(90px,0.9fr)_minmax(105px,1.1fr)_92px_auto]';
+// the field grid of the screens (labels beside the boxes, lined up), the Active switch and the buttons as its last cells
+const FORM_ROW = fieldGridClass();
 
 const isRowActive = (row) => row.isactive === true || row.isactive === 1 || row.isActive === true || row.isActive === 1;
 

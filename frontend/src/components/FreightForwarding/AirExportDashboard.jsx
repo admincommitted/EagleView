@@ -153,7 +153,7 @@ function SupportFooter() {
         {SUPPORT_CONTACTS.map((contact) => (
           <div key={contact.text} className="tw:flex tw:items-center tw:gap-2 tw:rounded-full tw:border tw:border-white/30 tw:bg-white/15 tw:px-4 tw:py-2">
             <contact.icon className="tw:size-3.5" />
-            <span className="tw:text-[13px] tw:font-bold tw:tracking-wide">{contact.text}</span>
+            <span className="tw:text-entry tw:font-semibold">{contact.text}</span>
           </div>
         ))}
       </div>

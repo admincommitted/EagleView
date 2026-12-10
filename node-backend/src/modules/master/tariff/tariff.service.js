@@ -5,6 +5,7 @@ import { sequelize } from '../../../config/database.js';
 import { TARIFF_LOOKUP_DIR } from '../../../config/env.js';
 import { NotFoundError } from '../../../core/http/index.js';
 import { TariffComponent, TariffDutyComponent, TariffHeader } from '../../../models/index.js';
+import { sharedResult } from '../../../utils/common/sharedResult.js';
 import { columnNames } from '../../../utils/db/sqlServer.js';
 
 const MAX_EXEMPTIONS = 6;
@@ -385,6 +386,59 @@ async function tariffLineFor(ritc) {
   });
 }
 
+/*
+ * The rate notifications every item carries, from the Notification master (Masters > Exemption Notifications
+ * (Import)): IGST (type IGST, e.g. 009/2025 Sl 164 = 18%) and SWS (type SWS, 011/2018: Sl 1 "ANY" = 10% for all goods,
+ * Sl 2 = 3% for 2710, Sl 3 = 0% for gold 7108). The row whose tariff head covers the most digits of the RITC wins; a
+ * head of "ANY" covers every RITC. Two serials as specific as each other with different rates = no answer (the
+ * operator picks from the notification).
+ */
+export const RATE_NOTIFICATIONS_KEY = 'master:rate-notifications';
+const RATE_NOTIFICATIONS_KEEP_MS = 10 * 60 * 1000;
+
+// all active IGST / SWS rows with a rate (about 25 000), read once and kept 10 minutes: the detail table has no index
+// on its header, so a query per item would read all 3.6 lakh rows (0.7 s); a save in the master drops the copy
+const rateNotificationRows = () =>
+  sharedResult(RATE_NOTIFICATIONS_KEY, RATE_NOTIFICATIONS_KEEP_MS, async () => {
+    const rows = await sequelize.query(
+      `SELECT upper(h.type) AS type, h.notifNo, d.serialNo, d.dutyRate, upper(replace(d.tariffHead, ' ', '')) AS head
+         FROM DutyNotifDetails d JOIN DutyNotifHeaders h ON h.id = d.headerId
+        WHERE h.isActive = 1 AND upper(h.type) IN ('IGST', 'SWS') AND d.dutyRate IS NOT NULL`,
+      { type: QueryTypes.SELECT },
+    );
+    const byHead = new Map(); // "IGST|8517" -> rows
+    for (const row of rows) {
+      if (row.head !== 'ANY' && !/^\d{4,8}$/.test(row.head || '')) continue;
+      const key = row.type + '|' + row.head;
+      if (!byHead.has(key)) byHead.set(key, []);
+      byHead.get(key).push(row);
+    }
+    return byHead;
+  });
+
+async function masterRateNotifications(ritc) {
+  let byHead;
+  try {
+    byHead = await rateNotificationRows();
+  } catch {
+    return {};
+  }
+  const best = {};
+  for (const type of ['IGST', 'SWS']) {
+    // the longest tariff head that covers the RITC (8, 7, 6, 5, 4 digits), else ANY
+    const heads = [8, 7, 6, 5, 4].map((digits) => ritc.slice(0, digits)).concat('ANY');
+    const top = heads.map((head) => byHead.get(type + '|' + head)).find((rows) => rows && rows.length);
+    if (!top || new Set(top.map((row) => Number(row.dutyRate))).size > 1) continue;
+    const [row] = top;
+    best[type.toLowerCase()] = {
+      notnNo: normalisedNotificationNo(row.notifNo),
+      srNo: String(row.serialNo || '').trim(),
+      rate: Number(row.dutyRate),
+    };
+  }
+  return best;
+}
+
 /** GET /:ritc - description and duty rates of a RITC from the Tariff masters. */
 export async function tariffLookup(ritc) {
   const header = await tariffLineFor(ritc);
@@ -400,6 +454,9 @@ export async function tariffLookup(ritc) {
   const matchedCode = header ? header.hsnCode : ritc;
   const exact = String(matchedCode) === ritc;
   const igstOptions = exact ? igstOptionsOf(matchedCode) : [];
+  const fromMaster = exact ? await masterRateNotifications(matchedCode) : {};
+  // no iCAFFE IGST serial for the CTH: the IGST row of the Notification master answers
+  if (!igstOptions.length && fromMaster.igst) igstOptions.push(fromMaster.igst);
   return {
     success: true,
     data: {
@@ -409,7 +466,7 @@ export async function tariffLookup(ritc) {
       exact,
       description: header ? header.description : null,
       bcdRate: rateOf(components, DUTY_CATEGORIES.bcd),
-      igstRate: rateOf(components, DUTY_CATEGORIES.igst),
+      igstRate: rateOf(components, DUTY_CATEGORIES.igst) ?? (fromMaster.igst ? fromMaster.igst.rate : null),
       bcd: dutyOf(components, DUTY_CATEGORIES.bcd),
       igst: dutyOf(components, DUTY_CATEGORIES.igst),
       sws: dutyOf(components, DUTY_CATEGORIES.sws),
@@ -420,6 +477,8 @@ export async function tariffLookup(ritc) {
       igstSrNo: igstOptions[0] ? igstOptions[0].srNo : null,
       igstOptions,
       igstRateVaries: new Set(igstOptions.map((option) => option.rate)).size > 1,
+      // SWS notification + serial + rate from the Notification master (null when the master has none)
+      swsNotification: fromMaster.sws || null,
       pgaAgencies: exact ? agenciesOf(matchedCode) : [],
       uqc: header ? header.uqc : null,
       components,

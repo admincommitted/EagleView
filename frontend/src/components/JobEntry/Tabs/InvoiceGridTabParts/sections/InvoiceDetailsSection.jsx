@@ -13,8 +13,9 @@ const VALUATION = ['Rule4 Transaction Value', 'Rule5 Identical Goods', 'Rule6 Si
 const CONDITION_LINES = [1, 2, 3, 4, 5];
 
 // a small icon button, so a half-width Y/N box keeps room for its label; the title says what it opens
+// a mouse click opens the window; no Tab stop - Tab on the flag box beside it opens the window (components/ui/flag-input.jsx)
 const Open = ({ onClick, title }) => (
-  <Button size="icon-sm" variant="secondary" onClick={onClick} title={title} aria-label={title}><ExternalLink /></Button>
+  <Button size="icon-sm" variant="secondary" tabIndex={-1} onClick={onClick} title={title} aria-label={title}><ExternalLink /></Button>
 );
 
 const rateTitleFor = (rateRow) => {
@@ -60,7 +61,7 @@ export default function InvoiceDetailsSection({ ctx }) {
 
   const flagRow = (label, name, onFlag, open, openTitle, note, derived, required = true) => (
     <Field half label={label} required={required} note={note || null}>
-      <FlagInput name={name} required={required} value={form[name] || (derived ? 'Y' : '')} onValueChange={flagChange(name, onFlag)} />
+      <FlagInput name={name} required={required} value={form[name] || (derived ? 'Y' : '')} onValueChange={flagChange(name, onFlag)} onPopup={open || undefined} />
       {open && <Open onClick={open} title={openTitle} />}
     </Field>
   );
@@ -93,15 +94,18 @@ export default function InvoiceDetailsSection({ ctx }) {
         <Field label={<>Terms <span className="tw:text-muted-foreground">[FOB/CF/CI/CIF]</span></>} required>
           <ComboInput name="terms" upper maxLength={4} required placeholder="FOB" options={TERMS}
             value={form.terms || form.termsOfInvoice || ''}
-            onValueChange={(value) => { const event = { target: { name: 'terms', value } }; handleInvoiceFieldChange(event); handleTermsChange(event); }} />
+            onValueChange={(value) => { const event = { target: { name: 'terms', value } }; handleInvoiceFieldChange(event); handleTermsChange(event); }}
+            popupOn={TERMS.map((term) => term.value)} onPopup={(term) => { setActiveTerm(term); setIsTermsModalOpen(true); }} />
           <Open onClick={() => { setActiveTerm(String(form.terms || form.termsOfInvoice || '').toUpperCase()); setIsTermsModalOpen(true); }} title="Freight / insurance for these terms (the same boxes are on the form below)" />
         </Field>
         <Field label={<>Misc. Charges <span className="tw:text-muted-foreground">[Included]</span></>}>
-          <FlagInput name="miscChargesIncluded" value={form.miscChargesIncluded || ''} onValueChange={flagChange('miscChargesIncluded', handleMiscIncludedChange)} />
+          <FlagInput name="miscChargesIncluded" value={form.miscChargesIncluded || ''} onValueChange={flagChange('miscChargesIncluded', handleMiscIncludedChange)}
+            onPopup={() => setIsMiscIncludedModalOpen(true)} />
           <Open onClick={() => setIsMiscIncludedModalOpen(true)} title="Charges already included in the invoice value" />
         </Field>
         <Field label={<>Misc. Charges <span className="tw:text-muted-foreground">[Not Included]</span></>}>
-          <FlagInput name="miscChargesNotIncluded" value={form.miscChargesNotIncluded || ''} onValueChange={flagChange('miscChargesNotIncluded', handleMiscNotIncludedChange)} />
+          <FlagInput name="miscChargesNotIncluded" value={form.miscChargesNotIncluded || ''} onValueChange={flagChange('miscChargesNotIncluded', handleMiscNotIncludedChange)}
+            onPopup={() => setIsMiscNotIncludedModalOpen(true)} />
           <Open onClick={() => setIsMiscNotIncludedModalOpen(true)} title="Charge-wise rows not included in the invoice value (brokerage, packing, royalties ...)" />
         </Field>
       </Section>
@@ -136,11 +140,13 @@ export default function InvoiceDetailsSection({ ctx }) {
           <Input name="supplierPin" maxLength={10} placeholder="supplier's post code" value={form.supplierPin || ''} onChange={handleInvoiceFieldChange} />
         </Field>
         <Field half label="Seller Same" required>
-          <FlagInput name="supplierSellerSame" required value={form.supplierSellerSame || ''} onValueChange={flagChange('supplierSellerSame', handleSupplierSellerChange)} />
+          <FlagInput name="supplierSellerSame" required value={form.supplierSellerSame || ''} onValueChange={flagChange('supplierSellerSame', handleSupplierSellerChange)}
+            onPopup={() => setIsSellerModalOpen(true)} popupOn="N" />
           <Open onClick={() => setIsSellerModalOpen(true)} title="Seller (when the seller is not the supplier): name, address, country, PIN" />
         </Field>
         <Field half label="Broker" required>
-          <FlagInput name="brokerFlag" required value={form.brokerFlag || ''} onValueChange={flagChange('brokerFlag', handleBrokerChange)} />
+          <FlagInput name="brokerFlag" required value={form.brokerFlag || ''} onValueChange={flagChange('brokerFlag', handleBrokerChange)}
+            onPopup={() => setIsBrokerModalOpen(true)} />
           <Open onClick={() => setIsBrokerModalOpen(true)} title="Broker: name, address, country, PIN" />
         </Field>
       </Section>

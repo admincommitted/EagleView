@@ -1,11 +1,19 @@
 import { DataTypes, Op, QueryTypes, Sequelize } from 'sequelize';
+import tedious from 'tedious';
 import { env } from './env.js';
 
 // MS SQL Server (node-backend/.env: DB_HOST, DB_NAME, DB_USER, DB_PASSWORD, DB_ENCRYPT, DB_INSTANCE_NAME).
 // Several users work at once, so the pool keeps more connections than the old single-file SQLite one did.
-const POOL = { max: 15, min: 0, acquire: 60000, idle: 10000 };
+const POOL = { max: 25, min: 0, acquire: 60000, idle: 10000 };
 // the account reports add up the whole voucher history: give them longer than tedious' 15 s default
 const REQUEST_TIMEOUT_MS = 120000;
+// Set on every new connection (the cause of the "backend hangs until restart"):
+// - XACT_ABORT ON: when a statement in a transaction fails or is stopped (time-out), SQL Server rolls the whole
+//   transaction back at once. Without it the transaction stayed open, the connection went back to the pool still
+//   holding its locks, and every later read of those rows waited - until the backend was restarted.
+// - LOCK_TIMEOUT 30 s: a read that waits for another transaction's lock stops with an error after 30 s instead of
+//   holding its connection for the full 2-minute request time-out (many such waits used up the whole pool).
+const SESSION_SETTINGS_SQL = 'SET XACT_ABORT ON; SET LOCK_TIMEOUT 30000;';
 
 const { name, user, password, host, encrypt, instanceName, port } = env.database;
 
@@ -19,6 +27,16 @@ export const sequelize = new Sequelize(name, user, password, {
   },
   pool: POOL,
 });
+
+sequelize.addHook(
+  'afterConnect',
+  (connection) =>
+    new Promise((resolve, reject) => {
+      connection.execSqlBatch(
+        new tedious.Request(SESSION_SETTINGS_SQL, (error) => (error ? reject(error) : resolve())),
+      );
+    }),
+);
 
 // The code was written for SQLite, where a raw SELECT gave every date back as the text that was stored:
 // '2026-11-30' for a date-only column and '2026-11-30 10:20:30.123 +00:00' for a date-time one (Sequelize's format).

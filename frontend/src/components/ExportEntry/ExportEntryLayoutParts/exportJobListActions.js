@@ -44,6 +44,8 @@ export function exportJobListActionHandler(screen) {
       screen.setDocs(job.docs || []);
       screen.setDbkItems(job.dbkItems || []);
       screen.setLicenseItems(job.licenseItems || []);
+      // the tabs of the job before are not kept: this job's tabs are built fresh
+      screen.onJobOpened?.();
       screen.setActiveTab(OPEN_ON_TAB[action]);
     } catch (error) {
       console.error('Error fetching job:', error);

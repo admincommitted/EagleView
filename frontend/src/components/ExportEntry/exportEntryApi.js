@@ -1,4 +1,6 @@
 import axiosInstance from '@/services/axiosInstance';
+// master lists come from the shared 2-minute cache: opening the Header tab again does not read them again
+import { getMaster } from '@/utils/masterCache';
 
 const getData = async (url, config) => (await axiosInstance.get(url, config)).data;
 const postData = async (url, body, config) => (await axiosInstance.post(url, body, config)).data;
@@ -25,10 +27,10 @@ export const exportEntryApi = {
   querySbAck: (jobId) => postData('/icegate/sb-ack', { jobId }, { validateStatus: (status) => status !== 401 }),
   queryAddTimelineEntry: (entry) => postData('/timeline', entry),
   queryBulkZip: (files, zipName) => postData('/bulk-zip', { files, zipName }, { responseType: 'blob' }),
-  headerChaMaster: () => getData('/masters/cha-master'),
-  headerAirports: () => getData('/locations/airports'),
-  headerVessels: () => getData('/masters/vessels'),
-  headerWarehouses: () => getData('/masters/warehouses'),
+  headerChaMaster: () => getMaster('/masters/cha-master'),
+  headerAirports: () => getMaster('/locations/airports'),
+  headerVessels: () => getMaster('/masters/vessels'),
+  headerWarehouses: () => getMaster('/masters/warehouses'),
   headerCities: (query) => getData('/locations/cities', { params: { q: query, limit: 50 } }),
   reportFavourites: () => getData('/user-prefs/export_report_favs'),
   saveReportFavourites: (ids) => putData('/user-prefs/export_report_favs', { value: ids }),

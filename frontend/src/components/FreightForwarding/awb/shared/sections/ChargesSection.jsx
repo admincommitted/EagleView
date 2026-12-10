@@ -11,7 +11,7 @@ const shownTotal = (total) => (total > 0 ? total.toFixed(2) : '');
 
 function ChargeBox({ value, onChange }) {
   return (
-    <NumberInput value={value} onValueChange={onChange} className="tw:font-bold"
+    <NumberInput value={value} onValueChange={onChange}
       onBlur={(event) => { const rounded = twoDecimals(event.target.value); if (rounded !== null) onChange(rounded); }} />
   );
 }
@@ -34,20 +34,20 @@ function PrepaidCollectTable({ ctx }) {
   return (
     <div className="tw:grid tw:grid-cols-[minmax(0,150px)_minmax(0,130px)_minmax(0,130px)] tw:items-center tw:gap-x-2 tw:gap-y-1">
       <span />
-      <span className="tw:text-center tw:text-[11px] tw:font-bold">Prepaid</span>
-      <span className="tw:text-center tw:text-[11px] tw:font-bold">Collect</span>
+      <span className="tw:text-center tw:text-entry tw:font-medium">Prepaid</span>
+      <span className="tw:text-center tw:text-entry tw:font-medium">Collect</span>
       {typedRows.map(({ label, prepaid, collect }) => (
         <div key={label} className="tw:contents">
-          <span className="tw:text-[11px] tw:font-bold">{label}</span>
+          <span className="tw:text-entry tw:font-medium">{label}</span>
           <ChargeBox value={prepaid[0]} onChange={prepaid[1]} />
           <ChargeBox value={collect[0]} onChange={collect[1]} />
         </div>
       ))}
       {totalRows.map(({ label, prepaid, collect }) => (
         <div key={label} className="tw:contents">
-          <span className="tw:text-[11px] tw:font-bold">{label}</span>
-          <Input readOnly autoComplete="off" value={shownTotal(prepaid)} className="tw:font-bold" />
-          <Input readOnly autoComplete="off" value={shownTotal(collect)} className="tw:font-bold" />
+          <span className="tw:text-entry tw:font-medium">{label}</span>
+          <Input readOnly autoComplete="off" value={shownTotal(prepaid)} />
+          <Input readOnly autoComplete="off" value={shownTotal(collect)} />
         </div>
       ))}
     </div>
@@ -96,7 +96,7 @@ function OtherChargesTable({ ctx, removeHeader }) {
     entitlementColumn('carrier', 'CARRIER'),
     {
       key: 'ppcc', header: 'PP/CC', align: 'center', width: 70,
-      cell: (row) => <SelectBox options={PREPAID_OR_COLLECT} value={row.ppcc || (otherPC === 'C' ? 'CC' : 'PP')} onValueChange={change(row, 'ppcc')} className="tw:font-bold" />,
+      cell: (row) => <SelectBox options={PREPAID_OR_COLLECT} value={row.ppcc || (otherPC === 'C' ? 'CC' : 'PP')} onValueChange={change(row, 'ppcc')} />,
     },
     { key: 'rate', header: 'RATE', cell: (row) => <NumberInput placeholder="Rate" value={row.rate || ''} onValueChange={change(row, 'rate')} /> },
     {

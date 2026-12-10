@@ -13,18 +13,18 @@ import { lightBalances } from '../warehouse-be/warehouseBe.service.js';
 import {
   ESANCHIT_JOB_LIST,
   applyItemColumnAliases,
-  childOrder,
   esanchitLists,
   exBondOverageMessage,
   exBondOverages,
   isFiledStatus,
-  jobWithChildren,
+  jobWithChildrenSeparately,
   parseExtendedData,
   savedSinceLoaded,
   staleSaveMessage,
   unpackImportJob,
   whoSaved,
 } from './importJobRecord.js';
+import { forgetResults } from '../../../utils/common/sharedResult.js';
 
 const SHOWN_PROBLEMS = 3;
 const ITEM_INSERT_BATCH = 50;
@@ -327,8 +327,7 @@ function saveFailure(error) {
 const loadSavedImportJob = async (jobId) =>
   unpackImportJob(
     await ImportJob.findByPk(jobId, {
-      include: jobWithChildren(),
-      order: childOrder(),
+      include: jobWithChildrenSeparately(),
     }),
   );
 
@@ -346,6 +345,7 @@ export async function saveImportJob(payload, { user, allowNoInBond = false, impo
   try {
     job = await writeJob(payload, { user, allowNoInBond }, transaction);
     await transaction.commit();
+    forgetResults('dashboard:'); // the dashboard shows the saved job at once (not its kept answer)
   } catch (error) {
     await transaction.rollback();
     throw saveFailure(error);

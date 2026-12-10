@@ -1,21 +1,33 @@
+import { useRef } from 'react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui';
+import { Button, focusFromPopup } from '@/components/ui';
 
 /**
  * A Y/N switch of the item with its details window. Keyboard: Tab to it, then Y / N, Space switches, Enter opens the
- * details window. Switching to Y opens the window too.
+ * details window. Switching to Y opens the window too; Tab out of a Y switch opens it once (after that Tab moves on;
+ * coming back to the switch - a click, Tab / Shift+Tab into it - lets Tab open it again).
  */
 export default function ItemSwitch({ label, field, formData, handleFormChange, onOpen, count }) {
   const isOn = String(formData[field] || 'N').toUpperCase() === 'Y';
+  const shown = useRef(false);
   const setSwitch = (answer) => {
+    shown.current = answer === 'Y' && Boolean(onOpen);
     handleFormChange(field, answer);
     if (answer === 'Y' && onOpen) onOpen();
+  };
+  const rearm = (event) => {
+    if (event.type === 'focus' && focusFromPopup(event)) return;
+    shown.current = false;
   };
   const handleKeyDown = (event) => {
     const key = event.key.toUpperCase();
     if (key === 'Y' || key === 'N') {
       event.preventDefault();
       if ((key === 'Y') !== isOn) setSwitch(key);
+    } else if (event.key === 'Tab' && !event.shiftKey && onOpen && isOn && !shown.current) {
+      event.preventDefault();
+      shown.current = true;
+      onOpen();
     } else if (event.key === 'Enter' && onOpen && isOn) {
       event.preventDefault();
       onOpen();
@@ -31,6 +43,8 @@ export default function ItemSwitch({ label, field, formData, handleFormChange, o
         title={`${label}: ${isOn ? 'Yes' : 'No'} - Y / N keys, Space switches${onOpen ? ', Enter opens the details' : ''}`}
         onClick={() => setSwitch(isOn ? 'N' : 'Y')}
         onKeyDown={handleKeyDown}
+        onFocus={rearm}
+        onMouseDown={rearm}
       >
         <span className="tw:size-1.5 tw:rounded-full tw:bg-current tw:opacity-70" />
         {isOn ? 'Y' : 'N'}

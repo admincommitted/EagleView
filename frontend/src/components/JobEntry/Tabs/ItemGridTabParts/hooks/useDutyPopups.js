@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { setItemField, setItemFlag } from './itemForm';
+import { itemFieldText, setItemField, setItemFlag } from './itemForm';
 import { FLAT_KEYS_BLANK, asListOrNull, asObject, asObjectOrNull, filledOr, hasAnyValue, noItemSelected, patchItem, popupValues } from './popupValues';
 import useObjectPopup from './useObjectPopup';
 
@@ -86,12 +86,20 @@ export default function useDutyPopups(grid) {
   const [dutyForm, setDutyForm] = useState(EMPTY_DUTY_ROW);
   const [dutyEditIdx, setDutyEditIdx] = useState(null);
 
-  // the rows are the item's own (item.dutyRows), first filled from an imported BE / the IGST line
+  // the item in the grid the form shows; null = a new item not saved yet
+  const savedRowId = () => (selectedRowId && selectedItem && selectedItem.id ? selectedRowId : null);
+  const formRitc = () => itemFieldText('ritc') || itemFieldText('hsCode');
+
+  // the rows are the item's own (item.dutyRows), first filled from an imported BE / the IGST line. A new item (or one
+  // whose RITC was just changed) shows the IGST the Tariff / Notification master gave for its RITC, kept until SAVE.
   const openIgstModal = () => {
-    if (noItemSelected(selectedRowId)) return;
-    const igst = asObjectOrNull(selectedItem.igstData);
-    setTempIgstData(igst || { ...EMPTY_IGST });
-    let rows = asListOrNull(selectedItem.dutyRows);
+    const rowId = savedRowId();
+    const item = rowId ? selectedItem : {};
+    const pending = grid.peekPendingTariff ? grid.peekPendingTariff(formRitc(), rowId) : null;
+    const igst = (pending && pending.igstData) || asObjectOrNull(item.igstData);
+    setTempIgstData(igst ? { ...EMPTY_IGST, ...igst } : { ...EMPTY_IGST });
+    let rows = (pending && pending.dutyRows) || asListOrNull(item.dutyRows);
+    if (!rows && !rowId) rows = igst && igst.notnNo ? [igstDutyRow(igst.notnNo, igst.srNo || '')] : [];
     if (!rows) {
       const invoiceSr = String(selectedItem.invSrNo || selectedItem.invoiceSrNo || 1);
       const itemSr = String(selectedItem.itemSrNo || '');
@@ -134,7 +142,15 @@ export default function useDutyPopups(grid) {
       rows = [...rows, igstDutyRow(String(tempIgstData.notnNo).trim(), String(tempIgstData.srNo || '').trim())];
     }
     const flag = setItemFlag('igstDutyFlag', rows.length > 0 || hasAnyValue(tempIgstData));
-    setItems(patchItem(items, selectedRowId, { igstData: tempIgstData, dutyRows: rows, igstDutyFlag: flag }));
+    const rowId = savedRowId();
+    const ritc = formRitc();
+    if (rowId) {
+      setItems(patchItem(items, rowId, { igstData: tempIgstData, dutyRows: rows, igstDutyFlag: flag }));
+      // MODIFY puts what was kept aside on the item: it is now what the popup says
+      if (grid.peekPendingTariff && grid.peekPendingTariff(ritc, rowId)) grid.keepPendingTariff(ritc, rowId, tempIgstData, rows);
+    } else if (grid.keepPendingTariff) {
+      grid.keepPendingTariff(ritc, null, tempIgstData, rows); // a new item: goes on it at SAVE
+    }
     setShowIgstModal(false);
   };
 

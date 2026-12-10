@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, ComboInput, DataTable, Field, FieldGrid, FlagInput, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
@@ -40,18 +40,60 @@ function CurrencyInput({ name, form, currencies, onChange, required, className }
   );
 }
 
+// the rates the window puts in when the invoice gives neither an amount nor a rate (the usual customs loading: freight
+// 20% and insurance 1.115% of FOB); the operator can change them. CF / CIF get no default.
+const DEFAULT_RATES = {
+  FOB: { freightRate: '20', insuranceRate: '1.115' },
+  CI: { freightRate: '20' },
+};
+const AMOUNT_OF_RATE = { freightRate: 'freightValue', insuranceRate: 'insuranceValue' };
+
 function TermsModal({ open, term, form, currencies, setField, onConfirm, onClose }) {
   const declaresFreight = term === 'FOB' || term === 'CI';
   const declaresInsurance = term === 'FOB' || term === 'CF';
+
+  // on opening, an empty freight / insurance gets the default rate; Cancel takes back a default that was not changed
+  const defaultsPut = useRef({});
+  useEffect(() => {
+    if (!open) return;
+    const put = {};
+    Object.entries(DEFAULT_RATES[term] || {}).forEach(([rateField, rate]) => {
+      if (filled(form[rateField]) || filled(form[AMOUNT_OF_RATE[rateField]])) return;
+      put[rateField] = rate;
+      setField(rateField, rate);
+    });
+    defaultsPut.current = put;
+  }, [open, term]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the window opens
+  const cancel = () => {
+    Object.entries(defaultsPut.current).forEach(([rateField, rate]) => {
+      if (String(form[rateField] ?? '') === rate && !filled(form[AMOUNT_OF_RATE[rateField]])) setField(rateField, '');
+    });
+    defaultsPut.current = {};
+    onClose();
+  };
+  const confirm = () => {
+    defaultsPut.current = {};
+    onConfirm();
+  };
+  // an amount typed in replaces the default rate (the invoice gives an amount OR a rate, not both)
+  const setAmount = (amountField, rateField) => (value) => {
+    setField(amountField, value);
+    const rate = defaultsPut.current[rateField];
+    if (filled(value) && rate && String(form[rateField] ?? '') === rate) {
+      setField(rateField, '');
+      delete defaultsPut.current[rateField];
+    }
+  };
+
   return (
-    <Modal open={open} title={<>Invoice Terms <b>({term})</b></>} width={650} onClose={onClose} onOk={onConfirm} closeOnOutside={false}>
+    <Modal open={open} title={<>Invoice Terms <b>({term})</b></>} width={650} onClose={cancel} onOk={confirm} closeOnOutside={false}>
       {!declaresFreight && !declaresInsurance && (
         <p className="tw:m-0 tw:text-entry tw:text-muted-foreground">Terms {term || '(none)'} include freight and insurance - nothing to declare here.</p>
       )}
       {declaresFreight && (
         <FieldGrid>
           <Field label="Freight Value" required>
-            <NumberInput name="freightValue" required value={form.freightValue || ''} onValueChange={(value) => setField('freightValue', value)} />
+            <NumberInput name="freightValue" required value={form.freightValue || ''} onValueChange={setAmount('freightValue', 'freightRate')} />
           </Field>
           <Field label="Currency" required><CurrencyInput name="freightCurrency" required form={form} currencies={currencies} onChange={setField} /></Field>
           <Field label="Rate" required><NumberInput name="freightRate" required value={form.freightRate || ''} onValueChange={(value) => setField('freightRate', value)} /></Field>
@@ -63,7 +105,7 @@ function TermsModal({ open, term, form, currencies, setField, onConfirm, onClose
       {declaresInsurance && (
         <FieldGrid>
           <Field label="Insurance Value" required>
-            <NumberInput name="insuranceValue" required value={form.insuranceValue || ''} onValueChange={(value) => setField('insuranceValue', value)} />
+            <NumberInput name="insuranceValue" required value={form.insuranceValue || ''} onValueChange={setAmount('insuranceValue', 'insuranceRate')} />
           </Field>
           <Field label="Currency" required><CurrencyInput name="insuranceCurrency" required form={form} currencies={currencies} onChange={setField} /></Field>
           <Field label="Rate" required><NumberInput name="insuranceRate" required value={form.insuranceRate || ''} onValueChange={(value) => setField('insuranceRate', value)} /></Field>

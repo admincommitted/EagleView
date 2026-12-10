@@ -129,7 +129,7 @@ function OciRows({ ctx }) {
       <AccordionItem value="oci">
         <div className="tw:flex tw:flex-col tw:md:flex-row tw:md:items-center">
           <div className="tw:min-w-0 tw:flex-1">
-            <AccordionTrigger className="tw:py-1.5 tw:text-[11px] tw:font-bold">
+            <AccordionTrigger className="tw:py-1.5 tw:text-entry tw:font-semibold">
               <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:uppercase">
                 OCI: Other customs, security and regulatory control information
                 <Badge variant="warning">*(Optional)</Badge>
@@ -138,7 +138,7 @@ function OciRows({ ctx }) {
           </div>
           <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1 tw:px-3 tw:pb-1.5 tw:md:pb-0">
             {actions.map(({ label, icon: Icon, tone, onClick }) => (
-              <LinkButton key={label} tone={tone} className="tw:font-bold" onClick={onClick}>{Icon && <Icon />}{label}</LinkButton>
+              <LinkButton key={label} tone={tone} onClick={onClick}>{Icon && <Icon />}{label}</LinkButton>
             ))}
           </div>
         </div>

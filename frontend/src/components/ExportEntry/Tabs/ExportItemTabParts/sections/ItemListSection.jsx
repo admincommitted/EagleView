@@ -1,7 +1,8 @@
+import { useEffect } from 'react';
 import { Edit2, FileSpreadsheet, FileText, PlusCircle, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { perUnit } from '@/utils/cbicExchange';
-import { Button, FileButton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
+import { Button, FileButton, PositionBox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
 import { invoiceSerialOf } from '../itemForm';
 
 const CONTROL_SELECTOR = 'button, input, select, svg, [role="combobox"]';
@@ -85,6 +86,12 @@ export default function ItemListSection({ ctx }) {
   const invoiceItems = items.filter((item) => invoiceSerialOf(item) === invoiceSerial);
   const columns = itemColumns(ctx);
 
+  const selectedPosition = items.findIndex((item) => item.id === selectedRowId) + 1;
+  // the open item's row scrolls into sight in the list (after a click, or a number typed in the "of" box)
+  useEffect(() => {
+    gridContainerRef?.current?.querySelector('tbody tr[data-state="selected"]')?.scrollIntoView({ block: 'nearest' });
+  }, [selectedRowId, gridContainerRef]);
+
   const openOnRowClick = (event, item) => {
     if (!event.currentTarget.contains(event.target) || event.target.closest(CONTROL_SELECTOR)) return;
     openItem(item);
@@ -97,7 +104,9 @@ export default function ItemListSection({ ctx }) {
           Item Details (Invoice {invoiceSerial}: {invoice.no || invoice.invoiceNo || 'N/A'}){' '}
           <span className="tw:text-[11px] tw:font-medium tw:text-muted-foreground">{invoiceItems.length} of {items.length} item(s)</span>
         </h3>
-        <div className="tw:flex tw:flex-wrap tw:gap-1.5">
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
+          <span className="tw:text-[11px] tw:font-semibold tw:text-muted-foreground">Go to item</span>
+          <PositionBox position={selectedPosition} total={items.length} onGo={(index) => openItem(items[index])} />
           <FileButton variant="success" accept=".xlsx,.xls,.csv" onFiles={importItemsFile}><FileSpreadsheet /> Import Excel</FileButton>
           <Button variant="destructive" onClick={() => window.dispatchEvent(new Event('export-open-ai-pdf'))}><FileText /> Import PDF</Button>
           <Button onClick={addNewItem}><PlusCircle /> Add Item</Button>

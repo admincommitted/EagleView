@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from "@/lib/utils"
 import { Input } from "@/components/ui/input"
+import { openPopupOnTab, rearmPopupFlag } from "@/components/ui/flag-input"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 
 const asText = (value) => (value == null ? "" : String(value))
@@ -24,6 +25,11 @@ function ComboInput({
   onFocus,
   onBlur,
   onKeyDown,
+  onMouseDown,
+  // a box with a details window: Tab on a value popupOn accepts (a word, a list of words or a test) opens it once,
+  // as on the Y/N boxes (components/ui/flag-input.jsx); onPopup(value) gets the value in capitals
+  onPopup,
+  popupOn,
   ...props
 }) {
   const [open, setOpen] = useState(false)
@@ -51,7 +57,10 @@ function ComboInput({
   }, [highlighted, open])
 
   const close = () => { setOpen(false); setTyping(false); setUsedArrows(false); setHighlighted(-1) }
+  // a new value may open the details window again on Tab
+  const forgetPopupShown = () => { delete anchorRef.current?.querySelector("input")?.dataset.popupShown }
   const pick = (option) => {
+    forgetPopupShown()
     setQuery("")
     close()
     if (onSelect) onSelect(option)
@@ -77,8 +86,10 @@ function ComboInput({
       event.stopPropagation()
       close()
     } else if (event.key === "Tab") {
-      if (usedArrows && highlightedOption) pick(highlightedOption)
+      const picked = usedArrows && highlightedOption
+      if (picked) pick(highlightedOption)
       else close()
+      if (onPopup) openPopupOnTab(event, onPopup, popupOn, { value: picked ? asText(getValue(highlightedOption)) : event.currentTarget.value, onlyTab: true })
     }
     onKeyDown?.(event)
   }
@@ -96,6 +107,7 @@ function ComboInput({
             aria-expanded={open}
             onChange={(event) => {
               const text = upper ? event.target.value.toUpperCase() : event.target.value
+              forgetPopupShown()
               setQuery(text); setTyping(true); setOpen(true); setUsedArrows(false); setHighlighted(text ? 0 : -1)
               onValueChange?.(text)
             }}
@@ -103,6 +115,7 @@ function ComboInput({
               setOpen(true); setQuery(""); setTyping(false); setUsedArrows(false); setHighlighted(-1)
               const input = event.target
               setTimeout(() => input.select?.(), 0)
+              if (onPopup) rearmPopupFlag(event)
               onFocus?.(event)
             }}
             onBlur={(event) => {
@@ -110,6 +123,7 @@ function ComboInput({
               onBlur?.(event)
             }}
             onKeyDown={handleKeyDown}
+            onMouseDown={(event) => { if (onPopup) rearmPopupFlag(event); onMouseDown?.(event) }}
             className={cn(upper && "tw:uppercase")}
             {...props}
           />

@@ -147,25 +147,25 @@ export default function RoutingSection({
           <FieldAutocomplete listType="currency" maxLength={3} value={currencyCode} onChange={(event) => setCurrencyCode(event.target.value.toUpperCase())} />
         </Field>
         <Field label="CHGS CODE">
-          <SelectBox options={CHARGE_CODES} value={chargeCode} onValueChange={changeChargeCode} className="tw:font-bold tw:text-primary" />
+          <SelectBox options={CHARGE_CODES} value={chargeCode} onValueChange={changeChargeCode} />
         </Field>
         <Field half label="Wt/Val P/C">
-          <SelectBox options={PREPAID_COLLECT} value={wtValPC} onValueChange={setWtValPC} className="tw:font-bold tw:text-primary" />
+          <SelectBox options={PREPAID_COLLECT} value={wtValPC} onValueChange={setWtValPC} />
         </Field>
         <Field half label="Other P/C">
-          <SelectBox options={PREPAID_COLLECT} value={otherPC} className="tw:font-bold tw:text-primary"
+          <SelectBox options={PREPAID_COLLECT} value={otherPC}
             onValueChange={(prepaidOrCollect) => { setOtherPC(prepaidOrCollect); setOtherChargesPrepaidCollect(prepaidOrCollect); }} />
         </Field>
         <Field half label="Carriage Value">
-          <Input name="carriageValue" autoComplete="off" maxLength={12} value={carriageValue} required={declaredRequired(carriageValue)} className="tw:font-bold"
+          <Input name="carriageValue" autoComplete="off" maxLength={12} value={carriageValue} required={declaredRequired(carriageValue)}
             onChange={(event) => setCarriageValue(typed(event.target.value))} />
         </Field>
         <Field half label="Customs Value">
-          <Input name="customsValue" autoComplete="off" maxLength={12} value={customsValue} required={declaredRequired(customsValue)} className="tw:font-bold"
+          <Input name="customsValue" autoComplete="off" maxLength={12} value={customsValue} required={declaredRequired(customsValue)}
             onChange={(event) => setCustomsValue(typed(event.target.value))} />
         </Field>
         <Field half label="Insurance" hint={INSURANCE_HINT}>
-          <Input name="insuranceValue" title={INSURANCE_HINT} autoComplete="off" maxLength={12} value={insuranceValue} className="tw:font-bold"
+          <Input name="insuranceValue" title={INSURANCE_HINT} autoComplete="off" maxLength={12} value={insuranceValue}
             onChange={(event) => setInsuranceValue(typed(event.target.value))} />
         </Field>
       </FieldGrid>

@@ -10,6 +10,8 @@ const BLOCKED_STATUSES = ['inactive', 'locked'];
 const UPLOAD_TOKEN_COOKIE = /(?:^|;\s*)edi_token=([^;]+)/;
 
 const userStatusCache = new Map(); // userId -> { status, checkedAt }
+// a page load sends 10+ calls at once: they wait for ONE read of the user row instead of each reading it
+const userStatusReads = new Map(); // userId -> promise of the status
 
 const bearerToken = (req) => {
   const header = req.header('Authorization') || '';
@@ -21,10 +23,16 @@ async function userStatus(userId) {
   if (!userId) return null;
   const cached = userStatusCache.get(userId);
   if (cached && Date.now() - cached.checkedAt < USER_STATUS_TTL_MS) return cached.status;
-  const user = await User.findByPk(userId, { attributes: ['status'] });
-  const status = user ? String(user.status || 'active').toLowerCase() : 'missing';
-  userStatusCache.set(userId, { status, checkedAt: Date.now() });
-  return status;
+  if (!userStatusReads.has(userId)) {
+    const read = (async () => {
+      const user = await User.findByPk(userId, { attributes: ['status'] });
+      const status = user ? String(user.status || 'active').toLowerCase() : 'missing';
+      userStatusCache.set(userId, { status, checkedAt: Date.now() });
+      return status;
+    })().finally(() => userStatusReads.delete(userId));
+    userStatusReads.set(userId, read);
+  }
+  return userStatusReads.get(userId);
 }
 
 export const clearUserStatus = (userId) =>

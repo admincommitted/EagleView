@@ -295,7 +295,7 @@ export function TemplatePicker({ ctx, type }) {
     <div className="tw:flex tw:w-full tw:min-w-0 tw:items-center tw:gap-1 tw:rounded-sm tw:border tw:border-input tw:bg-background tw:p-0.5 tw:pl-2 tw:sm:w-auto">
       <span className="tw:mr-1 tw:text-[11px] tw:font-bold tw:text-foreground">TEMPLATE</span>
       <Select value={selected} onValueChange={setSelectedTemplate}>
-        <SelectTrigger className="tw:min-w-0 tw:flex-1 tw:border-0 tw:font-bold tw:sm:w-[170px] tw:sm:flex-none">
+        <SelectTrigger className="tw:min-w-0 tw:flex-1 tw:border-0 tw:sm:w-[170px] tw:sm:flex-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -313,7 +313,7 @@ export function TemplatePicker({ ctx, type }) {
           {selectedIsMissing && <SelectItem value={selected}>{userTemplateName}</SelectItem>}
         </SelectContent>
       </Select>
-      <Button variant="default" className="tw:font-bold" onClick={loadTemplate}>LOAD</Button>
+      <Button variant="default" onClick={loadTemplate}>LOAD</Button>
       {userTemplateName && (
         <Button variant="destructive" size="icon" title="Delete this saved template" aria-label="Delete this saved template" onClick={removeTemplate}><X /></Button>
       )}

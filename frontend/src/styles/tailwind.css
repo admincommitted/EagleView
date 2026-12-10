@@ -51,8 +51,15 @@
   --required: var(--lg-req, #a32020);             /* label of a mandatory field */
   --required-line: var(--lg-req-line, #e08a8a);   /* border of a mandatory box */
   --page: var(--lg-page, #e6f1f8);                /* tinted strips (button bars, totals) */
+  /* the title bar of a Section card (components/ui/section.jsx) */
+  --section-head-bg: color-mix(in srgb, var(--theme) 9%, var(--bg-input, #ffffff));
+  --section-title: color-mix(in srgb, var(--theme) 78%, #0b1f33);
 
   --radius: 10px;
+}
+[data-theme="dark"] {
+  --section-head-bg: color-mix(in srgb, var(--theme) 22%, var(--bg-input, #1e293b));
+  --section-title: color-mix(in srgb, var(--theme) 45%, #ffffff);
 }
 
 @theme inline {
@@ -341,73 +348,118 @@
    are !important, and a Section body's own tw:flex / tw:gap must not win over the grid. */
 @layer utilities {
   .field-grid {
-    --field-min: 220px;
-    --field-gap: 12px;
+    --field-min: 280px;
+    --field-gap: 14px;
     --field-cols: 5;
+    /* the label column of every box (see .field-row): cqw is the grid's own width, so all boxes of the grid get the
+       same label width and the labels / boxes line up down the screen */
+    --field-label-w: clamp(90px, 9.5cqw, 150px);
     container-type: inline-size;
     display: grid !important;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--field-min), calc((100% - (var(--field-cols) - 1) * var(--field-gap)) / var(--field-cols)))), 1fr)) !important;
     column-gap: var(--field-gap) !important;
-    row-gap: 6px !important;
+    row-gap: 8px !important;
     align-items: start !important;
   }
-  .field-grid-3 { --field-cols: 3; }
-  .field-grid-2 { --field-cols: 2; }
+  /* a box of the grid fills its cell: a width a screen gave it for a flex line (tw:w-[76px], tw:min-w-[135px]) does not apply */
+  .field-grid > [data-slot="field"] { width: auto !important; min-width: 0 !important; max-width: none !important; }
+  /* a screen's own tw:col-span-N on a cell would force N columns onto a grid that has fewer: such a cell takes the whole line */
+  .field-grid > :is([class*="col-span-2"], [class*="col-span-3"], [class*="col-span-4"], [class*="col-span-5"], [class*="col-span-6"], [class*="col-span-full"]) { grid-column: 1 / -1 !important; }
+  .field-grid-3 { --field-cols: 3; --field-label-w: clamp(84px, 13cqw, 140px); }
+  .field-grid-2 { --field-cols: 2; --field-label-w: clamp(84px, 20cqw, 140px); }
 
-  /* N columns need N * 220px + (N - 1) * 12px of grid width */
+  /* N columns need N * 280px + (N - 1) * 14px of grid width */
   .field-span-2, .field-span-3, .field-span-4, .field-span-full { grid-column: 1 / -1 !important; }
-  @container (min-width: 452px) { .field-span-2 { grid-column: span 2 !important; } }
-  @container (min-width: 684px) { .field-span-3 { grid-column: span 3 !important; } }
-  @container (min-width: 916px) { .field-span-4 { grid-column: span 4 !important; } }
+  @container (min-width: 574px) { .field-span-2 { grid-column: span 2 !important; } }
+  @container (min-width: 868px) { .field-span-3 { grid-column: span 3 !important; } }
+  @container (min-width: 1162px) { .field-span-4 { grid-column: span 4 !important; } }
 
-  /* side-by-side parts: only on a line of 5 columns (5 * 220 + 4 * 12 = 1148px), else each part takes the whole line */
+  /* side-by-side parts: only on a line of 5 columns (5 * 280 + 4 * 14 = 1456px), else each part takes the whole line */
   .field-part-3, .field-part-2 { grid-column: 1 / -1 !important; min-width: 0; }
-  @container (min-width: 1148px) {
+  @container (min-width: 1456px) {
     .field-part-3 { grid-column: span 3 !important; }
     .field-part-2 { grid-column: span 2 !important; }
   }
 }
 
-/* Compact entry screens (.compact-fields on the screen, e.g. Job Entry): 6 boxes per line on a wide screen, and a short
-   box (Y/N, a code, PIN) can take half a box (Field size="half"). The grid has 24 tracks; by the grid's own width a box
-   takes 4 of them (6 per line), 6 (4 per line), 8 (3), 12 (2) or all 24 (a phone), a half box half of that. */
+/* Compact entry screens (.compact-fields on the screen, e.g. Job Entry): 4 label + box pairs per line on a wide screen,
+   and a short box (Y/N, a code, PIN) can take half a box (Field half). The grid has 24 tracks; by the grid's own width a
+   box takes 6 of them (4 per line), 8 (3), 12 (2) or all 24 (a phone), a half box half of that. --field-label-w is about
+   40% of one box, the same for every box of the grid. */
 @layer utilities {
   .compact-fields .field-grid {
-    --field-gap: 8px;
+    --field-gap: 14px;
+    --field-label-w: auto;
     grid-template-columns: repeat(24, minmax(0, 1fr)) !important;
-    /* every box already has 8px above it for its label on the border */
-    row-gap: 2px !important;
+    row-gap: 8px !important;
   }
   /* a plain text / Y-N box has no arrow at its right end, so its resting label may use more of a narrow box */
   .compact-fields .float-field:has(> input:first-child) > .float-label { max-width: calc(100% - 12px); }
   .compact-fields .field-grid > * { grid-column: span 24 !important; }
   .compact-fields .field-grid > .field-half { grid-column: span 12 !important; }
+  /* a half box has only half a box of room: its label takes just its own text, the box the rest */
+  .compact-fields .field-grid > .field-half { --field-label-w: max-content !important; }
   .compact-fields .field-grid > :is(.field-span-2, .field-span-3, .field-span-4, .field-span-full, .field-part-3, .field-part-2) { grid-column: 1 / -1 !important; }
 
-  @container (min-width: 420px) {
+  @container (min-width: 560px) {
+    .compact-fields .field-grid > * { --field-label-w: clamp(84px, 19cqw, 150px); }
     .compact-fields .field-grid > * { grid-column: span 12 !important; }
     .compact-fields .field-grid > .field-half { grid-column: span 6 !important; }
   }
-  @container (min-width: 640px) {
+  @container (min-width: 880px) {
+    .compact-fields .field-grid > * { --field-label-w: clamp(84px, 13cqw, 150px); }
     .compact-fields .field-grid > * { grid-column: span 8 !important; }
     .compact-fields .field-grid > .field-half { grid-column: span 4 !important; }
     .compact-fields .field-grid > .field-span-2 { grid-column: span 16 !important; }
   }
-  @container (min-width: 860px) {
+  @container (min-width: 1180px) {
+    .compact-fields .field-grid > * { --field-label-w: clamp(84px, 9.5cqw, 150px); }
     .compact-fields .field-grid > * { grid-column: span 6 !important; }
     .compact-fields .field-grid > .field-half { grid-column: span 3 !important; }
     .compact-fields .field-grid > .field-span-2 { grid-column: span 12 !important; }
     .compact-fields .field-grid > .field-span-3 { grid-column: span 18 !important; }
-  }
-  @container (min-width: 1060px) {
-    .compact-fields .field-grid > * { grid-column: span 4 !important; }
-    .compact-fields .field-grid > .field-half { grid-column: span 2 !important; }
-    .compact-fields .field-grid > .field-span-2 { grid-column: span 8 !important; }
-    .compact-fields .field-grid > .field-span-3 { grid-column: span 12 !important; }
-    .compact-fields .field-grid > .field-span-4 { grid-column: span 16 !important; }
     .compact-fields .field-grid > .field-part-3 { grid-column: span 14 !important; }
     .compact-fields .field-grid > .field-part-2 { grid-column: span 10 !important; }
   }
+}
+
+/* A box with its label beside it (Field, components/ui/field.jsx): the label in a column of --field-label-w (set by the
+   FieldGrid around it; a Field outside a grid sizes the label to its text), the box(es) in the rest. A long label
+   wraps onto a second line instead of being cut. On a phone the label sits above the box. The boxes of a form are
+   26px high with 13px letters (tables, toolbars and filters keep their own smaller boxes). */
+@layer utilities {
+  .field-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+    align-items: center;
+  }
+  @media (min-width: 768px) {
+    .field-row {
+      grid-template-columns: var(--field-label-w, clamp(64px, 36%, 130px)) minmax(0, 1fr);
+      column-gap: 8px;
+    }
+  }
+  /* block, not flex: the red * of a mandatory field follows the last word of a label that wraps */
+  .field-row > .field-label {
+    display: block !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    font-size: 13px !important;
+    line-height: 15px !important;
+    color: var(--foreground) !important;
+  }
+  .field-row :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), [data-slot="select-trigger"]) {
+    height: 26px !important;
+    font-size: 13px !important;
+  }
+  .field-row :is(textarea, button[role="combobox"]) { font-size: 13px !important; }
+  .field-row button[role="combobox"] { min-height: 26px !important; }
+  /* a button cell / tick on a line of boxes was pushed down 8px (tw:pt-2) to sit level with a label on the box border;
+     with the label beside the box it sits level without that space */
+  .field-grid > [class~="tw:pt-2"],
+  [data-slot="field"] ~ [class~="tw:pt-2"] { padding-top: 0 !important; }
+
 }
 
 /* The master screens (Masters menu): at most 4 boxes per line, also on a big screen - the form sits beside the record
@@ -433,4 +485,26 @@
   --head: #111111;
   --secondary-foreground: #111111;
   --accent-foreground: #111111;
+}
+
+/* One look for every box in the whole application (light theme), the same as the entry screens: the same dark box
+   border (black on hover) and the same letters - Inter, no extra letter spacing, no typewriter (mono) font. A
+   mandatory box keeps its red line; dark theme keeps its own colours. */
+:root:not([data-theme="dark"]) {
+  --input: #3f3f46;
+  --input-hover: #000000;
+  --lg-box-line: #3f3f46;
+}
+/* in the base layer: an important rule of an earlier layer wins over the (important) tw: utilities, so a box's own
+   tw:font-mono / tw:tracking-wider / tw:font-bold cannot change its letters (the typed value is plain, as on Import) */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select,
+  [data-slot="select-trigger"],
+  button[role="combobox"] {
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif !important;
+    letter-spacing: normal !important;
+    font-weight: 400 !important;
+  }
 }

@@ -32,7 +32,7 @@ function PartiesSections({ ctx }) {
 export default function ExportHeaderTab() {
   const ctx = useExportHeaderTab();
   return (
-    <div className="tw:flex tw:h-full tw:flex-col tw:gap-1 tw:overflow-y-auto tw:pr-2 tw:normal-case">
+    <div className="tw:flex tw:h-full tw:flex-col tw:gap-2.5 tw:overflow-y-auto tw:pr-2 tw:normal-case">
       <ShipmentModeSection ctx={ctx} />
       <PartiesSections ctx={ctx} />
       {SECTIONS_AFTER_PARTIES.map((SectionComponent, position) => <SectionComponent key={position} ctx={ctx} />)}

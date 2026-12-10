@@ -1,5 +1,5 @@
-import { Fragment } from 'react';
-import { Button, ComboInput, DateInput, Field, fieldGridClass, FlagInput, Input, Section, SelectBox } from '@/components/ui';
+import { Fragment, useRef } from 'react';
+import { Button, ComboInput, DateInput, Field, fieldGridClass, FlagInput, focusFromPopup, Input, Section, SelectBox } from '@/components/ui';
 import { TextField } from '../helpers';
 import { includesText, UQC_LIST } from '../headerLists';
 
@@ -59,11 +59,30 @@ const fieldsFor = (text) => [
   { name: 'etpDetails', special: 'etp', className: 'field-half' },
 ];
 
+// Y opens the window; while it says Y, Tab out of the switch opens it too (once - after that Tab moves on). The button
+// opens it by mouse and is no Tab stop. Coming back to the switch (a click, Tab / Shift+Tab into it) lets Tab open it again.
 function WindowSwitch({ label, flag, onFlagChange, onOpen, buttonText, title, className }) {
+  const shown = useRef(false);
+  const changeFlag = (value) => {
+    shown.current = String(value || '').toUpperCase() === 'Y';
+    onFlagChange(value);
+  };
+  const tabOpens = (event) => {
+    if (event.key !== 'Tab' || event.shiftKey || flag !== 'Y' || shown.current) return;
+    event.preventDefault();
+    shown.current = true;
+    onOpen();
+  };
+  const rearm = (event) => {
+    // the cursor a closing window or the closing Y/N list gives back is not the user coming back
+    if (event.type === 'focus' && (focusFromPopup(event) || event.relatedTarget?.closest?.('[role="listbox"]'))) return;
+    shown.current = false;
+  };
   return (
     <Field label={label} className={className}>
-      <SelectBox className="tw:w-[54px] tw:shrink-0" options={YES_NO_SWITCH} value={flag === 'Y' ? 'Y' : 'N'} onValueChange={onFlagChange} />
-      <Button size="sm" variant="secondary" title={title} onClick={onOpen}>{buttonText}</Button>
+      <SelectBox className="tw:w-[54px] tw:shrink-0" options={YES_NO_SWITCH} value={flag === 'Y' ? 'Y' : 'N'} onValueChange={changeFlag} onKeyDown={tabOpens}
+        onFocus={rearm} onPointerDown={rearm} />
+      <Button size="sm" variant="secondary" tabIndex={-1} title={title} onClick={onOpen}>{buttonText}</Button>
     </Field>
   );
 }

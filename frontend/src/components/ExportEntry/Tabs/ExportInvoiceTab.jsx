@@ -11,7 +11,7 @@ export default function ExportInvoiceTab() {
   const touch = ctx.markInvTouched;
   return (
     <div
-      className="tw:flex tw:h-full tw:min-w-0 tw:flex-col tw:gap-1.5 tw:overflow-y-auto tw:pr-2 tw:text-entry"
+      className="tw:flex tw:h-full tw:min-w-0 tw:flex-col tw:gap-2.5 tw:overflow-y-auto tw:pr-2 tw:text-entry"
       onChangeCapture={touch} onInputCapture={touch} onClickCapture={touch} onPointerDownCapture={touch} onKeyDownCapture={touch}
     >
       <InvoiceListSection ctx={ctx} />

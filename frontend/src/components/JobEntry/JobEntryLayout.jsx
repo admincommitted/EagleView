@@ -20,6 +20,7 @@ import ValidationResultModal from '../common/ValidationResultModal';
 import askConfirm from '../common/askConfirm';
 import HelpViewer from '../HelpViewer';
 import TimelineDrawer from '../TimelineDrawer';
+import KeptTabs from '../common/KeptTabs';
 import { usePermissions } from '../../utils/permissions';
 
 import { serverReply } from './JobEntryLayoutParts/serverReply';
@@ -72,6 +73,8 @@ function JobEntryScreen() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [listRefreshKey, setListRefreshKey] = useState(0);
   const [resetCount, setResetCount] = useState(0);
+  // a job opened from the list gets freshly built job tabs (the tabs of the job before are not kept)
+  const [openCount, setOpenCount] = useState(0);
   const [transportMode, setTransportMode] = useState('A');
   const [beType, setBeType] = useState('H');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
@@ -117,6 +120,7 @@ function JobEntryScreen() {
       setEsanchitDocs(loaded.esanchitDocs);
       setTransportMode(loaded.transportMode);
       setBeType(loaded.beType);
+      setOpenCount((count) => count + 1);
       setActiveTab('header');
     } catch (error) {
       console.error('Failed to load job', error);
@@ -253,12 +257,18 @@ function JobEntryScreen() {
         <JobEntryTabStrip activeTab={activeTab} onTabChange={setActiveTab} allowedTabs={allowedTabs} onShowTimeline={() => openTimeline()} />
 
         <div key={`tabs-${resetCount}`} className="entry-lg-body tw:min-w-0 tw:flex-1 tw:overflow-y-auto tw:p-2 tw:md:p-4">
-          {activeTab === 'dashboard' && <ImportDashboardTab onGoToQuery={() => setActiveTab('query')} onOpenJob={(jobId) => { loadJob(jobId); setActiveTab('header'); }} />}
-          {activeTab === 'query' && <QueryTab refreshKey={listRefreshKey} onAction={runJobListAction} />}
-          {activeTab === 'header' && <JobHeaderTab transportMode={transportMode} setTransportMode={setTransportMode} beType={beType} setBeType={setBeType} onSave={saveJob} />}
-          {activeTab === 'invoices' && <InvoiceGridTab onSave={autoSave} />}
-          {activeTab === 'items' && <ItemGridTab transportMode={transportMode} onSave={autoSave} onValidate={icegate.validateJob} />}
-          {activeTab === 'reports' && <ReportTab onDownloadBeFile={() => beFiles.askIcegateId('json')} />}
+          {/* tabs opened once stay built (hidden), so switching tabs is instant */}
+          <KeptTabs
+            activeTab={activeTab}
+            tabs={[
+              { id: 'dashboard', render: () => <ImportDashboardTab onGoToQuery={() => setActiveTab('query')} onOpenJob={(jobId) => { loadJob(jobId); setActiveTab('header'); }} /> },
+              { id: 'query', render: () => <QueryTab refreshKey={listRefreshKey} onAction={runJobListAction} /> },
+              { id: 'header', key: `header-${openCount}`, render: () => <JobHeaderTab transportMode={transportMode} setTransportMode={setTransportMode} beType={beType} setBeType={setBeType} onSave={saveJob} /> },
+              { id: 'invoices', key: `invoices-${openCount}`, render: () => <InvoiceGridTab onSave={autoSave} /> },
+              { id: 'items', key: `items-${openCount}`, render: () => <ItemGridTab transportMode={transportMode} onSave={autoSave} onValidate={icegate.validateJob} /> },
+              { id: 'reports', key: `reports-${openCount}`, render: () => <ReportTab onDownloadBeFile={() => beFiles.askIcegateId('json')} /> },
+            ]}
+          />
         </div>
       </div>
 

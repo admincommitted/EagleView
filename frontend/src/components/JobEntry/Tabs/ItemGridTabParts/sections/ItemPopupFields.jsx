@@ -38,7 +38,7 @@ function EntryFields({ boxes, values, onChange, actions }) {
         <Field key={box.key} label={box.label} required={box.required} hint={box.hint} span={box.span}>
           <EntryBox box={box} value={values[box.key]} onChange={onChange} />
           {box.onSearch && (
-            <Button variant="ghost" size="icon-sm" title="Search" aria-label="Search" onClick={box.onSearch}><Info /></Button>
+            <Button variant="ghost" size="icon-sm" tabIndex={-1} title="Search" aria-label="Search" onClick={box.onSearch}><Info /></Button>
           )}
         </Field>
       ))}

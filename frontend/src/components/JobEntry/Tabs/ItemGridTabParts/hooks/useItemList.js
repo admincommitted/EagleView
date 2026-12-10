@@ -34,7 +34,7 @@ export default function useItemList() {
   useEffect(() => {
     const loadDefaultIcegateProfile = async () => {
       try {
-        const response = await jobEntryApi.icegateProfiles();
+        const response = await jobEntryApi.icegateProfilesKept();
         if (response.success && response.data && response.data.length > 0) {
           const profile = response.data.find((entry) => entry.isDefault) || response.data[0];
           setDefaultIcegateId(profile.loginId);

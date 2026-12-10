@@ -12,17 +12,25 @@ const DIRECTOR_PO_READ = /^\/api\/po(\/\d+)?\/?$/;
 const DIRECTOR_PO_ACTION = /^\/api\/po\/\d+\/action\/?$/;
 
 const permissionCache = new Map(); // userId -> { checkedAt, perms: { moduleName: row } | null (null = no rows) }
+// calls that come together (a page load) wait for ONE read of the user's rights instead of each reading them
+const permissionReads = new Map(); // userId -> promise of the perms
 
 /** The user's module rights keyed by module name, or null when none are saved (= unrestricted, legacy). */
 export async function loadPerms(userId) {
   const cached = permissionCache.get(userId);
   if (cached && Date.now() - cached.checkedAt < PERMISSION_CACHE_TTL_MS) return cached.perms;
-  const rows = await UserPermission.findAll({ where: { userId } });
-  const perms = rows.length
-    ? Object.fromEntries(normalizePermissions(rows.map((row) => row.toJSON())).map((perm) => [perm.moduleName, perm]))
-    : null;
-  permissionCache.set(userId, { checkedAt: Date.now(), perms });
-  return perms;
+  if (!permissionReads.has(userId)) {
+    const read = (async () => {
+      const rows = await UserPermission.findAll({ where: { userId } });
+      const perms = rows.length
+        ? Object.fromEntries(normalizePermissions(rows.map((row) => row.toJSON())).map((perm) => [perm.moduleName, perm]))
+        : null;
+      permissionCache.set(userId, { checkedAt: Date.now(), perms });
+      return perms;
+    })().finally(() => permissionReads.delete(userId));
+    permissionReads.set(userId, read);
+  }
+  return permissionReads.get(userId);
 }
 
 export function clearPermCache(userId) {

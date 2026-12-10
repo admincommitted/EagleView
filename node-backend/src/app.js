@@ -11,6 +11,8 @@ import { initShipmentTables } from './modules/freight/shipments/shipments.tables
 import { initGstInvoiceTables } from './modules/account/gst-invoice/gstInvoice.service.js';
 import { initAccountsHubTables } from './modules/account/hub/hub.service.js';
 import { authenticate, uploadsAuth } from './middlewares/auth.middleware.js';
+import { slowRequestLog } from './middlewares/slowRequestLog.middleware.js';
+import { gzipJson } from './middlewares/gzipJson.middleware.js';
 import { checkModulePermissions } from './middlewares/permissions.middleware.js';
 import { me as branchScopeOfUser, middleware as branchScope } from './middlewares/branchScope.middleware.js';
 import {
@@ -100,8 +102,12 @@ function usePublicApi(app) {
 }
 
 function useProtectedApi(app) {
+  // first, so the time spent waiting in login / permission checks is counted too
+  app.use('/api', slowRequestLog);
   app.use('/api', authenticate);
   app.use('/api', ...bodyParsers(LARGE_BODY_LIMIT));
+  // before scrubInternalErrors: its res.json wraps this one, so an answer is scrubbed first, then compressed
+  app.use('/api', gzipJson);
   app.use('/api', scrubInternalErrors);
   app.use('/api', checkModulePermissions);
   app.get('/api/branch-scope/me', branchScopeOfUser);

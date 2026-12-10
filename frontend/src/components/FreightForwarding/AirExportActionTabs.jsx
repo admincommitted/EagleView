@@ -84,7 +84,7 @@ export default function AirExportActionTabs({ activeTab }) {
       <Tabs value={activeTab} className="tw:min-w-0">
         <TabsList className="tw:overflow-x-auto tw:border-b-0">
           {TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="tw:font-bold" onClick={() => navigate(tab.path)}>{tab.label}</TabsTrigger>
+            <TabsTrigger key={tab.value} value={tab.value} onClick={() => navigate(tab.path)}>{tab.label}</TabsTrigger>
           ))}
         </TabsList>
       </Tabs>

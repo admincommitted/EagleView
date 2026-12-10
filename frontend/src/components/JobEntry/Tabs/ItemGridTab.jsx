@@ -36,7 +36,7 @@ export default function ItemGridTab({ transportMode, onSave, onValidate }) {
   return (
     <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-0 tw:text-[11px] tw:md:pr-2">
       <EditSection ctx={ctx} />
-      <form id={ITEM_FORM_ID} key={selectedRowId || 'new'} className="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
+      <form id={ITEM_FORM_ID} key={selectedRowId || 'new'} className="tw:flex tw:min-w-0 tw:flex-col tw:gap-2.5">
         <ItemSDetailsSection ctx={ctx} />
         <ItemSDutySection ctx={ctx} />
         <AdditionalDetailsSection ctx={ctx} />

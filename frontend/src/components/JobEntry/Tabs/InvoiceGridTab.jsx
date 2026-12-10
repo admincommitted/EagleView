@@ -12,7 +12,7 @@ export default function InvoiceGridTab({ onSave }) {
   return (
     <div className="tw:flex tw:min-w-0 tw:flex-col tw:pr-2 tw:text-[11px]">
       <EditSection ctx={ctx} />
-      <form id="invoice-form" key={selectedRowId || 'new'} className="glass-panel tw:flex tw:min-w-0 tw:flex-col tw:gap-2 tw:p-2">
+      <form id="invoice-form" key={selectedRowId || 'new'} className="glass-panel tw:flex tw:min-w-0 tw:flex-col tw:gap-2.5 tw:p-2">
         <InvoiceDetailsSection ctx={ctx} />
         <ChargesSection ctx={ctx} />
         <ThirdPartyDetailsSection ctx={ctx} />

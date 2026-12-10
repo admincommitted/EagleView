@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, Edit, FileText, RefreshCw, Search, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Button, DataTable, Field, FieldGrid, FileButton, Input } from '@/components/ui';
+import { Button, DataTable, Field, FieldGrid, FileButton, Input, PositionBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import askConfirm from '../../../../common/askConfirm';
 import { computeItemDuty } from '../helpers';
@@ -157,6 +157,12 @@ export default function EditSection({ ctx }) {
   };
 
   const selectedPosition = items.length > 0 ? (items.findIndex((item) => item.id === selectedRowId) + 1 || 1) : 0;
+
+  // the open item's row scrolls into sight in the list (after a click, or a number typed in the "of" box)
+  const listRef = useRef(null);
+  useEffect(() => {
+    listRef.current?.querySelector('tbody tr[data-state="selected"]')?.scrollIntoView({ block: 'nearest' });
+  }, [selectedRowId]);
   const totals = [
     { label: 'Terms', value: summary.terms, half: true },
     { label: 'Currency', value: summary.currency, half: true },
@@ -179,7 +185,7 @@ export default function EditSection({ ctx }) {
     <>
       {quickQtyOpen && <QuickQtyWindow items={items} onClose={() => setQuickQtyOpen(false)} onApply={(qtyById) => { if (applyQuickQty) applyQuickQty(qtyById); setQuickQtyOpen(false); }} />}
 
-      <div className="glass-panel tw:mb-1 tw:h-[160px] tw:flex-none tw:overflow-hidden">
+      <div ref={listRef} className="glass-panel tw:mb-1 tw:h-[160px] tw:flex-none tw:overflow-hidden">
         <DataTable
           columns={itemColumns({ isExBond, invoices, copyItemRow })}
           rows={items}
@@ -192,11 +198,7 @@ export default function EditSection({ ctx }) {
       </div>
 
       <div className="tw:mb-1 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-sm tw:border tw:border-border tw:bg-background tw:px-2 tw:py-1.5">
-        <div className="tw:flex tw:items-center tw:gap-1">
-          <Input readOnly title="Position of the open item in the list" className="tw:w-16 tw:text-center" value={selectedPosition} />
-          <span>of</span>
-          <Input readOnly title="Items in this job" className="tw:w-16 tw:text-center" value={items.length} />
-        </div>
+        <PositionBox position={selectedPosition} total={items.length} onGo={(index) => pickRow(items[index])} />
         <Button onClick={handleFetchItem}><Search /> Fetch Item</Button>
         <Button onClick={() => askItemHistory && askItemHistory(true)} title="What earlier jobs of this importer used for this description / model"><Search /> Last Used</Button>
         <Button onClick={handleCopyItem}><Copy /> Copy Item</Button>

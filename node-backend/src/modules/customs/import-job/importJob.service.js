@@ -11,10 +11,12 @@ import {
   childOrder,
   isFiledStatus,
   jobWithChildren,
+  jobWithChildrenSeparately,
   unpackImportJob,
   withInvoicesAndItems,
   whoSaved,
 } from './importJobRecord.js';
+import { forgetResults } from '../../../utils/common/sharedResult.js';
 
 const SEARCH_PARTY_LIMIT = 200;
 const SEARCH_RESULT_LIMIT = 20;
@@ -194,6 +196,7 @@ export async function deleteImportJob(jobId) {
     if (isFiledStatus(job.icegateStatus)) throw filedJobCannotBeDeleted(job);
     await destroyJobWithChildren(job, transaction);
     await transaction.commit();
+    forgetResults('dashboard:'); // the deleted job leaves the dashboard at once
   } catch (error) {
     await transaction.rollback();
     throw error;
@@ -358,7 +361,7 @@ export async function findJobsByBeNo(beNo, beDate) {
 
 /** One job with its invoices, items and containers; the filed copy has its own route (/:id/filed-json). */
 export async function getImportJob(jobId) {
-  const job = await ImportJob.findByPk(jobId, { include: jobWithChildren(), order: childOrder() });
+  const job = await ImportJob.findByPk(jobId, { include: jobWithChildrenSeparately() });
   if (!job) throw new NotFoundError('Job not found');
   const data = unpackImportJob(job);
   data.hasFiledJson = !!data.filedJson;

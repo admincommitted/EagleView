@@ -16,9 +16,9 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { gridSpan } from "@/components/ui/field-grid"
 
-// The label sits inside the box and moves up onto its border on focus or once the box has a value.
-// Set to false to go back to labels beside / above the boxes everywhere; a single Field can opt out with floatLabel={false}.
-const FLOATING_LABELS = true
+// false: the label sits beside its box (left), like the classic entry screens. true: the label sits inside the box and
+// moves up onto its border on focus or once the box has a value.
+const FLOATING_LABELS = false
 
 const FLOATING_CONTROLS = new Set([Input, NumberInput, PasswordInput, DateInput, ComboInput, SelectBox, SearchSelect, MultiSelect, Textarea])
 const TYPED_CONTROLS = new Set([Input, NumberInput, PasswordInput, ComboInput, Textarea])
@@ -123,7 +123,7 @@ function Field({
   const kids = Children.toArray(children)
   const first = kids[0]
 
-  if (floatLabel && label != null && isCheckControl(first)) {
+  if (FLOATING_LABELS && floatLabel && label != null && isCheckControl(first)) {
     return <CheckBoxField id={id} label={label} required={required} hint={hint} note={note} className={className} labelClassName={labelClassName} controls={kids} />
   }
 
@@ -136,23 +136,24 @@ function Field({
       ? [cloneElement(first, { id }), ...kids.slice(1)]
       : kids
 
+  // label beside the box (.field-row in styles/tailwind.css): the label is a column of the same width in every box of
+  // a FieldGrid, so the labels and the boxes line up down the screen; on a phone the label sits above the box
+  const besideLabel = layout === "row" && label != null
   return (
     <div
       data-slot="field"
       className={cn(
-        "tw:flex tw:min-w-0",
-        layout === "row"
-          ? "tw:flex-col tw:items-stretch tw:gap-0.5 tw:md:flex-row tw:md:items-center tw:md:gap-2"
-          : "tw:flex-col tw:gap-0.5",
+        "tw:min-w-0",
+        besideLabel ? "field-row" : "tw:flex tw:flex-col tw:gap-0.5",
         className
       )}
+      style={besideLabel && labelWidth ? { "--field-label-w": labelWidth } : undefined}
     >
       {label != null && (
         <Label
           htmlFor={id}
           required={required}
-          className={cn(layout === "row" && "tw:shrink-0", labelWidth && "tw:md:w-(--label-w)", labelClassName)}
-          style={labelWidth ? { "--label-w": labelWidth } : undefined}
+          className={cn(besideLabel && "field-label", labelClassName)}
         >
           {label}
         </Label>

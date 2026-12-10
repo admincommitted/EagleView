@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -28,6 +29,28 @@ function Modal({
   bodyClassName,
   children,
 }) {
+  // a window opened from a box (Tab on a Y box, a typed Y) has no trigger button: on close the cursor goes back to that
+  // box, so the next Tab moves on to the box after it instead of starting again at the top of the page
+  const returnFocusTo = useRef(null)
+  const keepFocusedBox = () => {
+    const active = document.activeElement
+    // a window opened by picking from a list: the option goes away with the list, so the cursor goes back to the list box
+    const list = active?.closest?.('[role="listbox"]')
+    const owner = list?.id && document.querySelector(`[aria-controls="${CSS.escape(list.id)}"]`)
+    returnFocusTo.current = owner || active
+  }
+  const backToBox = (event) => {
+    const box = returnFocusTo.current
+    returnFocusTo.current = null
+    if (!box || box === document.body || !box.isConnected) return
+    event.preventDefault()
+    // tells a Y/N box (components/ui/flag-input.jsx) this focus is the window closing, not the user coming back
+    box.dataset.popupReturn = "1"
+    box.focus({ preventScroll: true })
+    // a box that did not take the mark (not a Y/N box) drops it
+    setTimeout(() => { delete box.dataset.popupReturn }, 0)
+  }
+
   const actions = footer ?? (onOk && (
     <>
       <Button variant="success" onClick={onOk}>{okLabel}</Button>
@@ -43,6 +66,8 @@ function Modal({
         closeButtonClassName={HEADER_CLOSE_CLASS}
         style={{ "--modal-w": typeof width === "number" ? `${width}px` : width }}
         onInteractOutside={closeOnOutside ? undefined : (event) => event.preventDefault()}
+        onOpenAutoFocus={keepFocusedBox}
+        onCloseAutoFocus={backToBox}
       >
         <DialogHeader className={HEADER_CLASS}>
           <DialogTitle className={TITLE_CLASS}>{title}</DialogTitle>

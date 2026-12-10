@@ -1,11 +1,10 @@
 import { cn } from '@/lib/utils';
-import { Checkbox, Field, Input, Label } from '@/components/ui';
+import { Checkbox, Field, fieldGridClass, Input, Label } from '@/components/ui';
 
-export const PARTY_GRID_5 =
-  'tw:grid tw:grid-cols-2 tw:items-start tw:gap-x-2 tw:gap-y-1.5 tw:sm:grid-cols-3 tw:lg:grid-cols-5';
+// the field grid of the party form (styles/tailwind.css .field-grid): labels beside the boxes, lined up down the form
+export const PARTY_GRID_5 = fieldGridClass();
 
-export const PARTY_FLEX_ROW =
-  'tw:flex tw:flex-wrap tw:items-start tw:gap-x-2 tw:gap-y-1.5';
+export const PARTY_FLEX_ROW = fieldGridClass();
 
 // the compact bordered box that holds the form fields of a tab
 export function FormBox({ className, children }) {

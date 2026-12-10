@@ -1,4 +1,6 @@
 import axiosInstance from '@/services/axiosInstance';
+// master lists come from the shared 2-minute cache: opening the Header tab again does not read them again
+import { getMaster } from '@/utils/masterCache';
 
 const getData = async (url, config) => (await axiosInstance.get(url, config)).data;
 const postData = async (url, body, config) => (await axiosInstance.post(url, body, config)).data;
@@ -19,11 +21,11 @@ export const jobEntryApi = {
   esanchitArchive: (jobNo) => getData('/icegate/esanchit-archive', { params: { jobNo } }),
   bulkZip: (files, zipName) => postData('/bulk-zip', { files, zipName }, { responseType: 'blob' }),
 
-  bonds: () => getData('/masters/bonds'),
-  warehouses: () => getData('/masters/warehouses'),
-  chaMaster: () => getData('/masters/cha-master'),
+  bonds: () => getMaster('/masters/bonds'),
+  warehouses: () => getMaster('/masters/warehouses'),
+  chaMaster: () => getMaster('/masters/cha-master'),
   shippingLines: () => getData('/masters/shippinglines'),
-  airports: () => getData('/locations/airports'),
+  airports: () => getMaster('/locations/airports'),
   pinSuggestions: (params) => getData('/import-jobs/pin-suggest', { params }),
   seaIgm: (query) => postData('/icegate-enquiry/sea-igm', query),
   airIgm: (query) => postData('/icegate-enquiry/air-igm', query),
@@ -42,6 +44,8 @@ export const jobEntryApi = {
   esanchitMasters: () => getData('/masters/esanchits'),
   signerStatus: () => getData('/icegate/signer-status'),
   icegateProfiles: () => getData('/icegate-profiles'),
+  // the Items tab only needs the default login id: read once per 2 minutes, not every time the tab is shown
+  icegateProfilesKept: () => getMaster('/icegate-profiles'),
   keepEsanchitPdf: (formData) => postData('/icegate/esanchit-archive', formData),
   uploadEsanchitPdf: (formData) => postData('/icegate/upload-esanchit', formData),
   warehouseBeList: (params) => getData('/warehouse-be/list', { params }),
@@ -49,7 +53,7 @@ export const jobEntryApi = {
   askIcegateAck: (kind, request) => postData(`/icegate/${kind === 'SB' ? 'sb-ack' : 'be-ack'}`, request),
   jobTimeline: (module, jobId) => getData(`/timeline/${module}/${jobId}`),
   addTimelineEntry: (entry) => postData('/timeline', entry),
-  ports: () => getData('/masters/ports'),
+  ports: () => getMaster('/masters/ports'),
   shipmentByJob: (jobNo) => getData('/shipments/by-job', { params: { jobNo } }),
   appSettings: () => getData('/settings'),
   tariffLine: (ritc) => getData(`/tariff/${ritc}`),

@@ -12,7 +12,7 @@ const SECTIONS = [ShipmentModeSection, BillOfEntrySection, BeFilingSection, IgmD
 export default function JobHeaderTab({ transportMode, setTransportMode, beType, setBeType, onSave }) {
   const ctx = { beType, setBeType, setTransportMode, transportMode, ...useJobHeaderTab({ onSave }) };
   return (
-    <div className="tw:flex tw:h-full tw:flex-col tw:gap-1 tw:overflow-y-auto tw:pr-2 tw:normal-case">
+    <div className="tw:flex tw:h-full tw:flex-col tw:gap-2.5 tw:overflow-y-auto tw:pr-2 tw:normal-case">
       {SECTIONS.map((SectionComponent, position) => <SectionComponent key={position} ctx={ctx} />)}
     </div>
   );

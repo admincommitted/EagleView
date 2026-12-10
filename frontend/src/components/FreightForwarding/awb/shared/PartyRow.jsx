@@ -234,7 +234,7 @@ export default function PartyRow({
                   maxLength={35}
                   value={name}
                   required={required(name)}
-                  className="tw:font-bold tw:uppercase"
+                  className="tw:uppercase"
                   onChange={(event) => { setField('name')(event.target.value); setShowDropdown(event.target.value.length >= 1); }}
                   onKeyDown={handleNameKeys}
                   onFocus={() => { if (name.length >= 1) setShowDropdown(true); }}

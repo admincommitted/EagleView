@@ -394,8 +394,8 @@ function EdiCheckWindow({ container, result, title, onClose, onGo, goLabel }) {
             <MessageList title="Warnings - please check" messages={result.warnings} className="tw:text-warning" />
           </div>
           <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2 tw:border-t tw:border-border tw:px-3.5 tw:py-2.5">
-            {onGo && <Button variant="warning" size="lg" className="tw:font-bold" onClick={onGo}>{goLabel}</Button>}
-            <Button variant="default" size="lg" className="tw:font-bold" onClick={onClose}>{onGo ? 'CANCEL' : 'OK'}</Button>
+            {onGo && <Button variant="warning" size="lg" onClick={onGo}>{goLabel}</Button>}
+            <Button variant="default" size="lg" onClick={onClose}>{onGo ? 'CANCEL' : 'OK'}</Button>
           </div>
         </DialogPrimitive.Content>
       </DialogPortal>

@@ -37,12 +37,21 @@ const ITEM_LISTS = [
 const BOOLEAN_KEYS = { item: ['addInTemplate'], drawback: ['valManual', 'dbkQtyAuto'] };
 const TRUE_TEXT_RX = /^(1|true|y|yes)$/i;
 
+// Each list of the job is read on its own (separate), in saved order. One joined read multiplied the rows
+// (items x containers x documents x DBK x licences) and repeated every job column on each of them.
+const savedOrder = [['id', 'ASC']];
 export const exportJobWithChildren = () => [
-  { model: ExportInvoice, as: 'invoices', include: [{ model: ExportItem, as: 'items' }] },
-  { model: ExportContainer, as: 'containers' },
-  { model: ExportDocument, as: 'docs' },
-  { model: ExportDrawback, as: 'dbkItems' },
-  { model: ExportLicense, as: 'licenseItems' },
+  {
+    model: ExportInvoice,
+    as: 'invoices',
+    separate: true,
+    order: savedOrder,
+    include: [{ model: ExportItem, as: 'items', separate: true, order: savedOrder }],
+  },
+  { model: ExportContainer, as: 'containers', separate: true, order: savedOrder },
+  { model: ExportDocument, as: 'docs', separate: true, order: savedOrder },
+  { model: ExportDrawback, as: 'dbkItems', separate: true, order: savedOrder },
+  { model: ExportLicense, as: 'licenseItems', separate: true, order: savedOrder },
 ];
 
 /** Older jobs kept extra UI fields as JSON in additionalData. */

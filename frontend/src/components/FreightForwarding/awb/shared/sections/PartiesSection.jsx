@@ -56,8 +56,7 @@ function AwbNumberBoxes({ ctx, label, airline, onSuffixBlur }) {
   return (
     <>
       <Field half label="Prefix" required>
-        <NumberInput decimals={0} maxLength={3} value={awbPrefix} onValueChange={setAwbPrefix} placeholder="prefix" required={!awbPrefix}
-          className="tw:font-semibold tw:tracking-wider" />
+        <NumberInput decimals={0} maxLength={3} value={awbPrefix} onValueChange={setAwbPrefix} placeholder="prefix" required={!awbPrefix} />
       </Field>
       <Field label={label} required note={airline}>
         <DropList
@@ -71,7 +70,6 @@ function AwbNumberBoxes({ ctx, label, airline, onSuffixBlur }) {
               value={awbSuffix}
               placeholder="8-digit no."
               required={!awbSuffix}
-              className="tw:font-semibold tw:tracking-wider"
               onValueChange={(serial) => {
                 setAwbSuffix(serial);
                 setAwbFocusedIndex(-1);
@@ -130,7 +128,7 @@ function HawbStockBox({ ctx }) {
               onPick={() => { setHawbNumber(hawb.fullHawbNumber || ''); setShowHawbDrop(false); }}
             >
               <span className="tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5">
-                <span className="tw:text-[13px] tw:font-extrabold tw:tracking-wide tw:text-primary">{hawb.fullHawbNumber}</span>
+                <span className="tw:text-entry tw:font-semibold tw:text-primary">{hawb.fullHawbNumber}</span>
                 {hawb.agentName
                   ? <span className="tw:truncate tw:text-[10px] tw:font-semibold tw:text-success">{hawb.agentName}</span>
                   : <span className="tw:text-[10px] tw:font-semibold tw:italic">No Agent Assigned</span>}
@@ -217,7 +215,7 @@ function IataAgentCard({ ctx, fillAgentOci }) {
             value={accountingInfo}
             onChange={(event) => setAccountingInfo(event.target.value.toUpperCase())}
             placeholder="E.G. FREIGHT PREPAID"
-            className="tw:h-6 tw:min-h-6 tw:resize-none tw:font-mono tw:uppercase"
+            className="tw:h-6 tw:min-h-6 tw:resize-none tw:uppercase"
           />
         </Field>
       </FieldGrid>

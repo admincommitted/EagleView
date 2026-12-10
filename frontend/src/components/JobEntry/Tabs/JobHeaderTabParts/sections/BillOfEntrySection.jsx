@@ -93,8 +93,8 @@ export default function BillOfEntrySection({ ctx }) {
       <FlagField half label="Green Channel" required name="greenChannel" value={greenChannel}
         onValueChange={(value) => setJobData((prev) => ({ ...prev, greenChannel: value, greenChannelRequested: value }))} />
 
-      <FlagField half label="High Sea Sale" required value={highSeaSale} onValueChange={jobFlag('highSeaSaleFlag', setIsHighSeaSaleModalOpen)} />
-      <FlagField half label="Section 48" required value={section48} onValueChange={jobFlag('section48Requested', setIsSection48ModalOpen)} />
+      <FlagField half label="High Sea Sale" required value={highSeaSale} onValueChange={jobFlag('highSeaSaleFlag', setIsHighSeaSaleModalOpen)} onPopup={() => setIsHighSeaSaleModalOpen(true)} />
+      <FlagField half label="Section 48" required value={section48} onValueChange={jobFlag('section48Requested', setIsSection48ModalOpen)} onPopup={() => setIsSection48ModalOpen(true)} />
       <FlagField half label="Prior BE" required value={priorBE} onValueChange={jobFlag('whetherPriorBE')} />
 
       <Field label="Payment Method" required>
@@ -104,8 +104,8 @@ export default function BillOfEntrySection({ ctx }) {
       </Field>
 
       <FlagField half label="Prov. Assessment" required value={provAssess}
-        onValueChange={jobFlag('provAssess', setIsProvAssessModalOpen)} />
-      <FlagField half label="First Check" required value={firstCheck} onValueChange={jobFlag('firstCheckRequested', setIsFirstCheckModalOpen)} />
+        onValueChange={jobFlag('provAssess', setIsProvAssessModalOpen)} onPopup={() => setIsProvAssessModalOpen(true)} />
+      <FlagField half label="First Check" required value={firstCheck} onValueChange={jobFlag('firstCheckRequested', setIsFirstCheckModalOpen)} onPopup={() => setIsFirstCheckModalOpen(true)} />
 
       <TextField label="UCR No" name="ucr" maxLength={35} placeholder="unique consignment reference"
         title="Unique Consignment Reference quoted on the BE (optional)" value={jobData.ucr || ''} onChange={handleChange} />

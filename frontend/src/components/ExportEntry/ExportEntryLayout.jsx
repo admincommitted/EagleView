@@ -18,6 +18,7 @@ import askConfirm from '../common/askConfirm';
 import IcegateAckModal from '../JobEntry/IcegateAckModal';
 import IcegateBanner from '../JobEntry/JobEntryLayoutParts/IcegateBanner';
 import TimelineDrawer from '../TimelineDrawer';
+import KeptTabs from '../common/KeptTabs';
 import { usePermissions } from '../../utils/permissions';
 
 import { EXPORT_TAB_KEYS, TABS_WITH_FORMS, exportEntryTabs, isTabAllowed } from './ExportEntryLayoutParts/exportEntryTabs';
@@ -59,8 +60,18 @@ function HelpPanel() {
 
 function ExportEntryScreen() {
   const screen = useExportContext();
-  const { exportData, setExportData, items, setItems, setContainers, setDocs, setDbkItems, setLicenseItems, resetExportContext, pendingEditsMessage } = screen;
+  const { exportData, setExportData, items, setItems, setContainers, setDocs, setDbkItems, setLicenseItems, resetExportContext: resetContext, pendingEditsMessage } = screen;
   const [activeTab, setActiveTab] = useState('dashboard');
+  // job tabs are kept built while switching; a job opened / a new job / a form left with "Leave the tab" builds them fresh
+  const [tabBuild, setTabBuild] = useState({ job: 0 });
+  const rebuildJobTabs = () => setTabBuild((build) => ({ job: build.job + 1 }));
+  const rebuildTab = (tab) => setTabBuild((build) => ({ ...build, [tab]: (build[tab] || 0) + 1 }));
+  const tabKey = (tab) => `${tab}-${tabBuild.job}-${tabBuild[tab] || 0}`;
+  // every clear of the screen (new job, file / Excel read, deleted job) also builds the job tabs fresh
+  const resetExportContext = () => {
+    resetContext();
+    rebuildJobTabs();
+  };
   const [listRefreshKey, setListRefreshKey] = useState(0);
   const [timeline, setTimeline] = useState({ open: false, jobId: null });
   const [importWindow, setImportWindow] = useState({ open: false, tab: null });
@@ -97,6 +108,8 @@ function ExportEntryScreen() {
         cancelLabel: 'Stay here',
       });
       if (!leave) return;
+      // the dropped form goes: the tab is built fresh next time (as when tabs were not kept)
+      if (message) rebuildTab(activeTab);
     }
     setActiveTab(tab);
   };
@@ -118,6 +131,8 @@ function ExportEntryScreen() {
     ...screen,
     openJobId: exportData.id,
     setActiveTab, refreshList, openTimeline, openImport, runAfterOpen,
+    onJobOpened: rebuildJobTabs,
+    resetExportContext,
     confirmClearScreen: askToClearScreen,
     chooseInvoicePdf: aiExtract.chooseInvoicePdf,
   });
@@ -205,14 +220,20 @@ function ExportEntryScreen() {
         <ExportEntryTabStrip tabs={tabs} activeTab={activeTab} onTabChange={changeTab} onShowTimeline={() => openTimeline()} />
 
         <div className="entry-lg-body tw:min-w-0 tw:flex-1 tw:overflow-y-auto tw:p-2 tw:md:p-4">
-          {activeTab === 'dashboard' && <ExportDashboardTab onGoToQuery={() => setActiveTab('query')} onOpenJob={(jobId) => runJobListAction('edit', jobId)} />}
-          {activeTab === 'query' && <ExportQueryTab onAction={runJobListAction} refreshKey={listRefreshKey} />}
-          {activeTab === 'header' && <ExportHeaderTab />}
-          {activeTab === 'invoices' && <ExportInvoiceTab />}
-          {activeTab === 'items' && <ExportItemTab />}
-          {activeTab === 'scheme' && <ExportSchemeTab />}
-          {activeTab === 'reports' && <ExportReportTab />}
-          {activeTab === 'help' && <HelpPanel />}
+          {/* tabs opened once stay built (hidden), so switching tabs is instant */}
+          <KeptTabs
+            activeTab={activeTab}
+            tabs={[
+              { id: 'dashboard', render: () => <ExportDashboardTab onGoToQuery={() => setActiveTab('query')} onOpenJob={(jobId) => runJobListAction('edit', jobId)} /> },
+              { id: 'query', render: () => <ExportQueryTab onAction={runJobListAction} refreshKey={listRefreshKey} /> },
+              { id: 'header', key: tabKey('header'), render: () => <ExportHeaderTab /> },
+              { id: 'invoices', key: tabKey('invoices'), render: () => <ExportInvoiceTab /> },
+              { id: 'items', key: tabKey('items'), render: () => <ExportItemTab /> },
+              { id: 'scheme', key: tabKey('scheme'), render: () => <ExportSchemeTab /> },
+              { id: 'reports', key: tabKey('reports'), render: () => <ExportReportTab /> },
+              { id: 'help', render: () => <HelpPanel /> },
+            ]}
+          />
         </div>
       </div>
 

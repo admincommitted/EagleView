@@ -336,10 +336,10 @@ export default function ShipmentModeSection({ ctx }) {
 
         <NameCodeField label="Country Of Consignment" required {...countryCombo('countryOfConsignmentName', 'countryOfConsignment', 'autoField_21', 'COUNTRY OF CONSIGNMENT')} />
         <Field half label="Bond">
-          <FlagInput value={jobData.bond || 'N'} onValueChange={yesNoWithModal('bond', setIsBondModalOpen)} />
+          <FlagInput value={jobData.bond || 'N'} onValueChange={yesNoWithModal('bond', setIsBondModalOpen)} onPopup={() => setIsBondModalOpen(true)} />
         </Field>
         <Field half label="Certificate">
-          <FlagInput value={jobData.certificate || 'N'} onValueChange={yesNoWithModal('certificate', setIsCertModalOpen)} />
+          <FlagInput value={jobData.certificate || 'N'} onValueChange={yesNoWithModal('certificate', setIsCertModalOpen)} onPopup={() => setIsCertModalOpen(true)} />
         </Field>
         {/* the port warnings take a whole line under the port boxes */}
         {portNotes.length > 0 && <p className={cn(gridSpan(5), 'tw:m-0 tw:text-[11px] tw:text-warning')}>{portNotes.join('  ')}</p>}

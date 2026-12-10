@@ -46,7 +46,7 @@ export default function PrintOptionsModal({ isOpen, onClose, onPrint }) {
 
   return (
     <Modal open={isOpen} onClose={onClose} title="AWB PRINT OPTIONS" width={400} footer={footer}>
-      <div className="tw:text-[13px] tw:font-bold">Select Copies to Generate:</div>
+      <div className="tw:text-entry tw:font-semibold">Select Copies to Generate:</div>
       <FieldGrid>
         {SHOWN_ORDER.map((copy) => (
           <OptionField key={copy.name} checked={copies[copy.name]} onCheckedChange={(checked) => setCopies((current) => ({ ...current, [copy.name]: checked }))}>

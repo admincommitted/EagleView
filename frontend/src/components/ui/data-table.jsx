@@ -10,8 +10,18 @@ const HEADING_COLOURS = "tw:bg-primary tw:text-primary-foreground"
 
 const keyOf = (row, index, rowKey) => (typeof rowKey === "function" ? rowKey(row, index) : row[rowKey] ?? index)
 
+// a column with wrap: <px> keeps that width and its long text (a name, a list of invoice nos) goes on to the next line
+// instead of widening the column; on a phone card the value takes the card's width
+function WrapBox({ width, children }) {
+  return (
+    <div className="tw:w-(--wrap-width) tw:whitespace-normal tw:leading-snug tw:[overflow-wrap:anywhere] tw:max-md:w-auto" style={{ "--wrap-width": `${width}px` }}>
+      {children}
+    </div>
+  )
+}
+
 /**
- * columns: [{ key, header, title, align, width, className (cells), headerClassName (heading), cell: (row, index) => content }]
+ * columns: [{ key, header, title, align, width, wrap (px: fixed width, text wraps), className (cells), headerClassName (heading), cell: (row, index) => content }]
  * selection: { keys, onToggle(key), onToggleAll() } adds a tick column.
  * rowClassName(row) colours a row (status); onRowContextMenu(row, event) for a right-click menu.
  * On a phone the rows show as cards; mobileCards={false} keeps the grid.
@@ -45,7 +55,7 @@ function DataTable({
             </TableHead>
           )}
           {columns.map((column) => (
-            <TableHead key={column.key} title={column.title} className={cn(ALIGN[column.align], column.className, HEADING_COLOURS, column.headerClassName)} style={column.width ? { width: column.width } : undefined}>
+            <TableHead key={column.key} title={column.title} className={cn(ALIGN[column.align], column.className, HEADING_COLOURS, column.headerClassName)} style={column.width || column.wrap ? { width: column.width || column.wrap } : undefined}>
               {column.header}
             </TableHead>
           ))}
@@ -72,7 +82,9 @@ function DataTable({
               )}
               {columns.map((column) => (
                 <TableCell key={column.key} className={cn(ALIGN[column.align], column.className)}>
-                  {column.cell ? column.cell(row, index) : row[column.key]}
+                  {column.wrap
+                    ? <WrapBox width={column.wrap}>{column.cell ? column.cell(row, index) : row[column.key]}</WrapBox>
+                    : column.cell ? column.cell(row, index) : row[column.key]}
                 </TableCell>
               ))}
             </TableRow>

@@ -29,15 +29,16 @@ const currencyOption = (currency) => (
 
 const titled = (label, title) => <span title={title}>{label}</span>;
 
-// a segmented choice drawn as a box like the others, so its Field label sits on the box border
+// a segmented choice as wide as its buttons, with no box around it; its label sits beside it on the line of boxes
 function ChoiceBox(props) {
   return (
-    <div data-filled="true" className="tw:flex tw:h-[26px] tw:w-full tw:min-w-0 tw:items-center tw:rounded-sm tw:border tw:border-input tw:bg-background tw:px-1.5">
+    <div className="tw:flex tw:h-[26px] tw:w-auto tw:flex-none tw:items-center">
       <SegmentedChoice {...props} />
     </div>
   );
 }
-ChoiceBox.floatsLabel = true;
+// same top space as the floating boxes beside it, so the buttons line up with them
+const CHOICE_FIELD = 'tw:pt-2 tw:md:gap-1.5';
 
 export default function InvoiceDetailsSection({ ctx }) {
   const {
@@ -114,11 +115,13 @@ export default function InvoiceDetailsSection({ ctx }) {
             </span>
           )}
         >
-          <SelectBox options={CONSIGNEE_IS_BUYER_OPTIONS} value={consigneeSame} onValueChange={handleConsigneeSameChange} />
-          {consigneeSame === 'N' && <Button variant="secondary" size="sm" onClick={() => setShowBuyerModal(true)}>Edit</Button>}
+          {/* N opens the buyer window; Tab out of an N opens it too (the Edit button is for the mouse, no Tab stop) */}
+          <SelectBox options={CONSIGNEE_IS_BUYER_OPTIONS} value={consigneeSame} onValueChange={handleConsigneeSameChange}
+            popupOn="N" onPopup={() => setShowBuyerModal(true)} />
+          {consigneeSame === 'N' && <Button variant="secondary" size="sm" tabIndex={-1} onClick={() => setShowBuyerModal(true)}>Edit</Button>}
         </Field>
 
-        <Field label="Contract">
+        <Field label="Contract" floatLabel={false} className={CHOICE_FIELD}>
           <ChoiceBox value={natureOfContract} options={['FOB', 'CI', 'CIF', 'CF']} onChange={handleNatureOfContractChange} title="Nature of contract (CF / CI / CIF / FOB)" />
         </Field>
         <Field
@@ -132,7 +135,7 @@ export default function InvoiceDetailsSection({ ctx }) {
         <Field half label="Inv FOB ₹">
           <Input name="invFobInr" readOnly tabIndex={-1} className="tw:text-right tw:font-bold" value={formData.invFobInr || ''} title="Invoice FOB in INR, worked out from value, rate and charges" />
         </Field>
-        <Field label="IGST Based On">
+        <Field label="IGST Based On" floatLabel={false} className={CHOICE_FIELD}>
           <ChoiceBox value={igstBasedOn} options={['CIF', 'FOB', 'MANUAL']} onChange={setIgstBasedOn} title="Value the IGST is worked out on" />
         </Field>
 
