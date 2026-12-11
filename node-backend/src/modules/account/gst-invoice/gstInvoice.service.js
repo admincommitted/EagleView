@@ -78,14 +78,21 @@ export async function htmlToPdf(html) {
   }
 }
 
-/** Voucher ids that belong to a GST invoice: the voucher screens send these to GST Invoice instead of editing them. */
+/**
+ * Voucher ids that belong to a GST invoice: the voucher screens send these to GST Invoice instead of editing them.
+ * Asked only before a voucher is changed, so when it cannot be read the change is refused (an invoice's voucher
+ * edited by hand would no longer match its invoice).
+ */
 export async function invoiceVoucherIds() {
   try {
     await ensureInvoiceTables();
     const rows = await selectRows('SELECT voucherId FROM AccSalesInvoices WHERE voucherId IS NOT NULL');
     return new Set(rows.map((row) => Number(row.voucherId)));
-  } catch {
-    return new Set();
+  } catch (error) {
+    console.warn('[Accounts] GST-invoice vouchers could not be read:', error.message);
+    throw new Error(
+      'Could not check whether this voucher belongs to a GST invoice. Nothing was saved - try again in a moment.',
+    );
   }
 }
 

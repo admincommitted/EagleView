@@ -26,7 +26,29 @@ const MAX_ITEM_DESCRIPTION = 120;
 const AMENDED_JOB_NO_RX = /^AMD\//;
 const ICEGATE_DATE_RX = /^(\d{4})(\d{2})(\d{2})$/;
 const FILE_DATE_FIELDS = ['jobDate', 'beDate', 'warehouseBEDate', 'igmDate', 'mawbDate', 'hawbDate', 'inwardDate'];
-const NOT_EDITABLE_DSR_FIELDS = ['id', 'jobNo', 'createdAt', 'updatedAt', 'extendedData'];
+// The DSR grid changes one box of a job. Never the job's identity, nor what the ICEGATE filing wrote on it (status,
+// unique id, reply, the filed copy and its lock): those change only through filing / "Unlock for amendment".
+const NOT_EDITABLE_DSR_FIELDS = [
+  'id',
+  'jobNo',
+  'createdAt',
+  'updatedAt',
+  'createdBy',
+  'updatedBy',
+  'extendedData',
+  'icegateStatus',
+  'icegateUniqueId',
+  'icegateAck',
+  'icegateAckAt',
+  'icegateJobNo',
+  'isAmended',
+  'filedJson',
+  'filedAt',
+  'filedFileName',
+  'filedSigner',
+  'amendUnlockedAt',
+  'amendUnlockedBy',
+];
 const ITEM_DUTY_AMOUNTS = [
   'bcdAmount',
   'swsAmount',

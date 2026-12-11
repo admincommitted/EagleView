@@ -5,18 +5,22 @@ import { ensureMasterTable } from '../shared/masterDefinitions.service.js';
 
 // Job closing: income / expense / profit of every job no found on vouchers; closing locks the job for new vouchers.
 
-/** Used before any voucher is saved: is this job closed? (false when it cannot be read) */
+/**
+ * Used before any voucher is saved: is this job closed? When the job closing register cannot be read the answer is an
+ * error, never "open": a posting to a closed job must not pass because the database did not answer.
+ */
 export async function isJobClosed(jobNo) {
+  if (!jobNo) return false;
   try {
-    if (!jobNo) return false;
     await ensureMasterTable('jobclosing');
     const rows = await selectRows(
       'SELECT id FROM AccJobClosings WHERE upper(trim(jobNo)) = upper(trim(?)) AND coalesce(isActive, 1) = 1',
       [jobNo],
     );
     return rows.length > 0;
-  } catch {
-    return false;
+  } catch (error) {
+    console.error('[Accounts] job closing of', jobNo, 'could not be read:', error.message);
+    throw new Error(`Could not check whether job ${jobNo} is closed. Nothing was saved - try again in a moment.`);
   }
 }
 

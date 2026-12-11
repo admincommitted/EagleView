@@ -20,8 +20,12 @@ export const officeOnlyLimiter = (name, max, windowMs, message) =>
   outsideOfficeOnly(limiter(name, max, windowMs, message));
 
 // texts that come from SQL / code / the file system and must not reach the browser
-const INTERNAL_ERR =
+// MS SQL / tedious texts (the database since Nov 2026): they name tables, columns, the server and the login
+const INTERNAL_MSSQL_ERR =
+  /Invalid (column|object) name|Incorrect syntax near|Violation of (PRIMARY|UNIQUE) KEY|Cannot insert (the value NULL|duplicate key|explicit value)|conflicted with the (FOREIGN KEY|REFERENCE|CHECK)|would be truncated|Conversion failed when|Arithmetic overflow|Must declare the scalar|Login failed for user|Failed to connect to|deadlocked on|\b(Request|Connection|Transaction)Error\b|The (INSERT|UPDATE|DELETE|multi-part) (statement|identifier)|tedious|\bdbo\./i;
+const INTERNAL_CODE_ERR =
   /SQLITE_|Sequelize|no such (table|column)|syntax error|near "|ECONN|ENOENT|EACCES|EPERM|ETIMEDOUT|Cannot read propert|is not a function|is not defined|of undefined|of null|\.js:\d+|\bat \w+ \(|Unexpected token|\bER_[A-Z]|constraint failed/i;
+const isInternalText = (text) => INTERNAL_CODE_ERR.test(text) || INTERNAL_MSSQL_ERR.test(text);
 const SCRUBBED_FIELDS = ['error', 'message', 'details'];
 
 const scrubbedMessage = (reference) =>
@@ -30,7 +34,7 @@ const scrubbedMessage = (reference) =>
 function scrubBody(req, body) {
   let scrubbed = body;
   for (const field of SCRUBBED_FIELDS) {
-    if (typeof scrubbed[field] === 'string' && INTERNAL_ERR.test(scrubbed[field])) {
+    if (typeof scrubbed[field] === 'string' && isInternalText(scrubbed[field])) {
       const reference = Date.now().toString(36).toUpperCase();
       console.error(`[API ${reference}] ${req.method} ${req.originalUrl.split('?')[0]} -> ${scrubbed[field]}`);
       scrubbed = { ...scrubbed, [field]: scrubbedMessage(reference) };

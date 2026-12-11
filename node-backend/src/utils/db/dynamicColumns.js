@@ -106,6 +106,13 @@ function wantedFieldNames(rows) {
   return wanted;
 }
 
+/** The field names of rows (one object or an array) that ensureFieldColumns would add as new columns of the model. */
+function newFieldNames(Model, rows) {
+  const objectRows = (Array.isArray(rows) ? rows : [rows]).filter((row) => row && typeof row === 'object');
+  const known = new Set(Object.keys(Model.rawAttributes).map((key) => key.toLowerCase()));
+  return [...wantedFieldNames(objectRows)].filter((key) => !known.has(key.toLowerCase()));
+}
+
 // rows: one object or an array of objects (e.g. all invoices of a job)
 async function ensureFieldColumns(Model, rows) {
   const objectRows = (Array.isArray(rows) ? rows : [rows]).filter((row) => row && typeof row === 'object');
@@ -135,4 +142,4 @@ async function ensureFieldColumns(Model, rows) {
   return added;
 }
 
-export { ensureFieldColumns, registerDbColumns };
+export { ensureFieldColumns, registerDbColumns, newFieldNames };

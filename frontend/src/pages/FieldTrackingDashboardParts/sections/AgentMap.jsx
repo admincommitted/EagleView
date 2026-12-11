@@ -16,6 +16,11 @@ const BASE_LAYERS = [
 
 const ROLE_EMOJI = { 'fleet driver': '🚚', 'doc collection': '🛵', 'customs clerk': '📋', 'airport runner': '✈️' };
 
+// The marker is an HTML string, so the agent's name (typed on a phone, not by the office) is written as plain text:
+// a name carrying HTML / script must show as letters, never run in the office screen.
+const escapeHtml = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
 // Leaflet draws the marker from an HTML string, so its look is written as inline CSS here
 function agentIcon(agent, isSelected) {
   const color = statusMarkerColor(agent.status);
@@ -24,7 +29,7 @@ function agentIcon(agent, isSelected) {
     className: 'custom-leaflet-icon',
     html: `<div style="display:flex; flex-direction:column; align-items:center; transform: translate(-50%, -100%); width: 150px;">
               <div style="background:${isSelected ? '#0f172a' : '#ffffff'}; color:${isSelected ? '#ffffff' : '#0f172a'}; padding:4px 8px; border-radius:12px; font-size:12px; font-weight:700; white-space:nowrap; border:${isSelected ? 'none' : '1px solid #cbd5e1'}; margin-bottom:4px; z-index:${isSelected ? '100' : '10'}; pointer-events: auto;">
-                  ${agent.name}
+                  ${escapeHtml(agent.name)}
               </div>
               <div style="width:28px; height:28px; background:${color}; border-radius:50%; border:3px solid white; z-index:${isSelected ? '100' : '10'}; position:relative; display: flex; align-items: center; justify-content: center; font-size: 14px;">
                  ${vehicleEmoji}

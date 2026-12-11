@@ -78,7 +78,13 @@ export async function getAuthToken(config) {
   );
 
   const answer = response.data;
-  console.log(`[ICEGATE] auth response for ${config.loginId}:`, JSON.stringify(answer));
+  // the token itself is never logged: whoever can read the log could file on ICEGATE with it until it expires
+  const hasToken = !!(answer && (answer.accessToken || answer.token));
+  console.log(
+    `[ICEGATE] auth response for ${config.loginId}: status ${(answer && answer.status) || '-'},` +
+      ` token ${hasToken ? 'received' : 'MISSING'}, expires ${(answer && answer.tokenExpiresIn) || '-'}` +
+      `${answer && answer.message ? ', message ' + answer.message : ''}`,
+  );
 
   const tokenData = {
     token: answer.accessToken || answer.token || '',

@@ -8,7 +8,7 @@ export const helpDocs = {
   `,
   header: `
     <h3 style="font-family: Georgia, serif; font-size: 18px; text-transform: none; border-bottom: 1px dashed #4a3b32; padding-bottom: 5px;">Job Header Guide</h3>
-    <p><b>Ex-Bond Automation:</b> If you select BE Type 'X' (Ex-Bond), use the 'Select WH BE' button. It will auto-fetch all Invoices, Items, and available balances from the previous Into-Bond (Warehouse) job.</p>
+    <p><b>Ex-Bond Automation:</b> If you select BE Type 'X' (Ex-Bond), use the 'Select WH BE' button. It will auto-fetch all Invoices, Items, and available balances from the previous Into-Bond (Warehouse) job. To clear only part of it, use 'Quick Qty Entry' on the Items tab, or 'Ex-Bond Qty Excel': fill the Exbond Qty column and bring the file back with 'Read File' (only the quantities are taken; an item left without a quantity can be removed from the Ex-Bond).</p>
     <p><b>Draft Save:</b> Clicking 'Save Draft' automatically saves the data into the database.</p>
   `,
   invoices: `

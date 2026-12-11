@@ -66,6 +66,7 @@ export default function EditSection({ ctx }) {
   const {
     copyItemRow, handleAiPdf, checkAll, checkedIds, handleCopyFromOtherJob, handleCopyItem, handleDownloadSample, handleDownloadTemplate, handleFetchItem,
     handleReadFile, handleRecalculate, invoices, items, jobData, selectedRowId, setSelectedRowId, toggleCheck, registerPendingEdits, askItemHistory, applyQuickQty,
+    handleDownloadExBondQty,
   } = ctx;
   const [quickQtyOpen, setQuickQtyOpen] = useState(false);
   const isExBond = String((jobData && (jobData.autoField_51 || jobData.beType)) || '').toUpperCase() === 'X';
@@ -205,6 +206,9 @@ export default function EditSection({ ctx }) {
           <FileButton accept=".csv, .xls, .xlsx" onChange={handleReadFile}><FileText /> Read File</FileButton>
           <Button onClick={handleDownloadTemplate}><Download /> Template</Button>
           <Button onClick={handleDownloadSample}><Download /> Download Sample</Button>
+          {isExBond && items.length > 0 && (
+            <Button onClick={handleDownloadExBondQty} title="This job's items with their warehouse quantities. Fill only Exbond Qty and bring the file back with Read File."><Download /> Ex-Bond Qty Excel</Button>
+          )}
         </div>
         <Button onClick={handleCopyFromOtherJob}><Copy /> Copy From Other Job</Button>
       </div>

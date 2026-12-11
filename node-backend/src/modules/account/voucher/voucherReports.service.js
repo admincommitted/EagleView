@@ -26,6 +26,11 @@ const DAY_BOOK_MAX_DAYS = 31;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+// A rejected voucher (also the voucher of a voided GST invoice) is not in the books: the same rule as the Accounts Hub
+// reports (hubQuery VALID_VOUCHER). A voucher waiting for approval still counts.
+const NOT_REJECTED = { [Op.or]: [{ [Op.ne]: 'Rejected' }, null] };
+const NOT_REJECTED_SQL = "coalesce(v.status, '') <> 'Rejected'";
+
 const daysBetween = (fromDate, toDate) => Math.round((Date.parse(toDate) - Date.parse(fromDate)) / ONE_DAY_MS) + 1;
 
 function dayBookPeriod(startDate, endDate) {
@@ -62,7 +67,7 @@ async function openingBalance(ledger, ledgerId, startDate) {
   if (startDate) {
     const pastLines = await VoucherDetail.findAll({
       where: { ledgerId },
-      include: [{ model: Voucher, attributes: [], where: { date: { [Op.lt]: startDate } } }],
+      include: [{ model: Voucher, attributes: [], where: { date: { [Op.lt]: startDate }, status: NOT_REJECTED } }],
     });
     for (const line of pastLines) {
       if (line.dc === 'Dr') openingDr += parseFloat(line.amount);
@@ -76,7 +81,7 @@ export async function ledgerStatement(ledgerId, { startDate, endDate }) {
   const ledger = await AccountLedger.findByPk(ledgerId);
   if (!ledger) throw ledgerNotFound();
   const netOpening = await openingBalance(ledger, ledgerId, startDate);
-  const voucherWhere = {};
+  const voucherWhere = { status: NOT_REJECTED };
   const date = dateRange(startDate, endDate);
   if (date) voucherWhere.date = date;
   const transactions = await VoucherDetail.findAll({
@@ -84,7 +89,7 @@ export async function ledgerStatement(ledgerId, { startDate, endDate }) {
     include: [
       {
         model: Voucher,
-        where: Object.keys(voucherWhere).length > 0 ? voucherWhere : undefined,
+        where: voucherWhere,
         include: [{ model: VoucherType, as: 'voucherType', attributes: ['name', 'baseType'] }],
       },
     ],
@@ -130,7 +135,11 @@ export async function bankReconciliation(ledgerId) {
   const transactions = await VoucherDetail.findAll({
     where: { ledgerId },
     include: [
-      { model: Voucher, include: [{ model: VoucherType, as: 'voucherType', attributes: ['name', 'baseType'] }] },
+      {
+        model: Voucher,
+        where: { status: NOT_REJECTED },
+        include: [{ model: VoucherType, as: 'voucherType', attributes: ['name', 'baseType'] }],
+      },
     ],
     order: [[{ model: Voucher }, 'date', 'ASC']],
   });
@@ -169,13 +178,13 @@ async function returnVouchers(baseTypes, startDate, endDate) {
   const vouchers = await readOnlyQuery(
     `SELECT v.id, v.date, v.voucherNumber, v.narration, v.totalAmount, t.baseType FROM Vouchers v
       JOIN VoucherTypes t ON t.id = v.voucherTypeId
-      WHERE v.date BETWEEN ? AND ? AND t.baseType IN (${typeList}) ORDER BY v.date, v.id`,
+      WHERE v.date BETWEEN ? AND ? AND t.baseType IN (${typeList}) AND ${NOT_REJECTED_SQL} ORDER BY v.date, v.id`,
     [startDate, endDate],
   );
   const lines = await readOnlyQuery(
     `SELECT d.voucherId, d.amount, l.name lname, l.gstin, l.state FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
       JOIN VoucherTypes t ON t.id = v.voucherTypeId LEFT JOIN AccountLedgers l ON l.id = d.ledgerId
-      WHERE v.date BETWEEN ? AND ? AND t.baseType IN (${typeList}) ORDER BY d.voucherId, d.id`,
+      WHERE v.date BETWEEN ? AND ? AND t.baseType IN (${typeList}) AND ${NOT_REJECTED_SQL} ORDER BY d.voucherId, d.id`,
     [startDate, endDate],
   );
   const linesByVoucher = new Map();
@@ -381,13 +390,14 @@ async function cashVouchers(cashLedgerIds, from, to) {
     (
       await select(
         `SELECT sum(CASE WHEN d.dc = 'Dr' THEN d.amount ELSE -d.amount END) m FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
-      WHERE d.ledgerId IN (${cashIdList}) AND LEFT(CONVERT(NVARCHAR(30), v.date, 121), 10) < ?`,
+      WHERE d.ledgerId IN (${cashIdList}) AND ${NOT_REJECTED_SQL} AND LEFT(CONVERT(NVARCHAR(30), v.date, 121), 10) < ?`,
         [from],
       )
     )[0] || {};
   const lines = await select(
     `SELECT d.voucherId, d.ledgerId, d.dc, d.amount, v.date FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
       WHERE LEFT(CONVERT(NVARCHAR(30), v.date, 121), 10) >= ? AND LEFT(CONVERT(NVARCHAR(30), v.date, 121), 10) <= ?
+      AND ${NOT_REJECTED_SQL}
       AND d.voucherId IN (SELECT voucherId FROM VoucherDetails WHERE ledgerId IN (${cashIdList}))
       ORDER BY v.date, v.id, d.id`,
     [from, to],

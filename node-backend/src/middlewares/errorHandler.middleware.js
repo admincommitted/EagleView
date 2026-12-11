@@ -6,7 +6,21 @@ const SEQUELIZE_VALIDATION_ERROR = 'SequelizeValidationError';
 
 const zodIssues = (error) => error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message }));
 
+// the unique indexes of scripts/uniqueIndexes.js: two saves at the same moment, the second one is told what happened
+const UNIQUE_INDEX_MESSAGES = [
+  [
+    /UX_(Import|Export)Jobs_jobNo/i,
+    'This Job No was taken by another save at the same moment. Nothing was saved - save again.',
+  ],
+  [/UX_Users_username/i, 'This User ID already exists. Please choose a different User ID.'],
+];
+
 const duplicateMessage = (error) => {
+  const databaseText = String(
+    (error.original && error.original.message) || (error.parent && error.parent.message) || '',
+  );
+  const known = UNIQUE_INDEX_MESSAGES.find(([indexName]) => indexName.test(databaseText));
+  if (known) return known[1];
   const fields = (error.errors || []).map((item) => item.path).filter(Boolean);
   return fields.length ? `${fields.join(', ')} already exists` : 'This record already exists';
 };

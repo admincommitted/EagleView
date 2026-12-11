@@ -8,7 +8,7 @@ import { useProfileStore } from '@/store/profileStore';
 
 const EMPTY_PROFILE = {
   firstName: '', lastName: '', phone: '', companyName: '', jobTitle: '', address: '',
-  reportingTo1: '', reportingTo2: '', limitMin: '', limitMax: '', password: '',
+  reportingTo1: '', reportingTo2: '', limitMin: '', limitMax: '', password: '', currentPassword: '',
 };
 
 const PERSONAL_FIELDS = [
@@ -70,7 +70,7 @@ export default function MyProfileModal({ onClose }) {
     const loadProfile = async () => {
       try {
         const savedProfile = await profileApi.getProfile();
-        if (savedProfile) setProfile({ ...savedProfile, password: '' });
+        if (savedProfile) setProfile({ ...savedProfile, password: '', currentPassword: '' });
       } catch (error) {
         console.error(error);
       }
@@ -91,7 +91,7 @@ export default function MyProfileModal({ onClose }) {
       }, SAVED_MESSAGE_MS);
     } catch (error) {
       console.error(error);
-      toast.error(error.response ? 'Failed to save profile' : 'Error saving profile');
+      toast.error(error.response?.data?.error || (error.response ? 'Failed to save profile' : 'Error saving profile'), { duration: 7000 });
     }
   };
 
@@ -133,8 +133,16 @@ export default function MyProfileModal({ onClose }) {
         <Field label="Change Password" layout="col" labelClassName={LABEL_CLASS}
           note="If changed, Admin can reset it from User Management.">
           <Input type="password" value={profile.password || ''} placeholder="Enter new password (leave blank to keep current)"
-            onChange={(event) => updateField('password', event.target.value)} />
+            autoComplete="new-password" onChange={(event) => updateField('password', event.target.value)} />
         </Field>
+        {/* the current password is asked only when a new one is typed: the server changes the password only with it */}
+        {profile.password ? (
+          <Field label="Current Password" layout="col" labelClassName={LABEL_CLASS}
+            note="Needed to change the password.">
+            <Input type="password" value={profile.currentPassword || ''} placeholder="Type your current password"
+              autoComplete="current-password" onChange={(event) => updateField('currentPassword', event.target.value)} />
+          </Field>
+        ) : null}
       </ProfileSection>
     </Modal>
   );

@@ -369,7 +369,32 @@ const editableProfileChanges = (body = {}) =>
     EDITABLE_PROFILE_FIELDS.filter((field) => body[field] !== undefined).map((field) => [field, body[field]]),
   );
 
+const MIN_NEW_PASSWORD_LENGTH = 8;
+
+/**
+ * A new password in My Profile is taken only with the current one: a screen left open, or a token that got out,
+ * must not be enough to take the login over. Checked before anything of the profile is saved.
+ */
+async function checkPasswordChange(userId, body) {
+  const newPassword = body && body.password;
+  if (newPassword === undefined || newPassword === null || newPassword === '') return;
+  if (typeof newPassword !== 'string' || newPassword.length < MIN_NEW_PASSWORD_LENGTH) {
+    throw errorWith(BadRequestError, `The new password must have at least ${MIN_NEW_PASSWORD_LENGTH} characters.`);
+  }
+  const user = await User.findByPk(userId);
+  const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+  const currentIsRight =
+    !!user && !!user.password && !!currentPassword && (await bcrypt.compare(currentPassword, user.password));
+  if (!currentIsRight) {
+    throw errorWith(
+      BadRequestError,
+      'To change the password, type your current password correctly. Nothing was saved.',
+    );
+  }
+}
+
 export async function updateProfile(userId, body) {
+  await checkPasswordChange(userId, body);
   const changes = editableProfileChanges(body);
   let profile = await UserProfile.findOne({ where: { userId } });
   if (!profile) profile = await UserProfile.create({ ...changes, userId });

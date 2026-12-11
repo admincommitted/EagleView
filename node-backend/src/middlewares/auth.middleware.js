@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { User } from '../models/index.js';
-import { isRevoked, load as loadRevokedTokens } from '../utils/security/tokenRevoke.js';
+import { isLoaded as revokedTokensRead, isRevoked, load as loadRevokedTokens } from '../utils/security/tokenRevoke.js';
 
 export const JWT_SECRET = env.jwtSecret;
 
@@ -48,10 +48,13 @@ export async function authenticate(req, res, next) {
   try {
     // after a restart the logged-out list must be read before a token can be trusted
     await loadRevokedTokens();
+    if (!revokedTokensRead()) throw new Error('the logged-out list could not be read');
     if (isRevoked(req.user)) return res.status(401).json({ error: 'Logged out. Please log in again.' });
     status = await userStatus(req.user && req.user.id);
-  } catch {
-    return next();
+  } catch (error) {
+    // not checked = not let in: a logged-out token or a locked user must not pass because the database did not answer
+    console.warn('[Auth] the login could not be checked, request refused:', error.message);
+    return res.status(503).json({ error: 'Could not check your login just now. Please try again in a moment.' });
   }
 
   if (status === 'missing') return res.status(401).json({ error: 'Account not found. Please log in again.' });

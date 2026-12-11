@@ -4,7 +4,7 @@ import { Op } from 'sequelize';
 import { AppSetting, FieldAgent, FieldAgentLocation } from '../../models/index.js';
 import { BACKEND_ROOT } from '../../config/env.js';
 import * as settingsStore from '../../utils/common/settingsStore.js';
-import { cfg as fieldAppConfig, clearCfg as clearFieldAppConfig } from '../../sockets/fieldAuth.js';
+import { cfg as fieldAppConfig, clearCfg as clearFieldAppConfig, forgetSecureAgent } from '../../sockets/fieldAuth.js';
 import { toAgent, toField } from '../../sockets/liveBus.js';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../core/http/index.js';
 
@@ -107,6 +107,16 @@ export async function getAgent(id) {
   return { success: true, data: agent };
 }
 
+// What a phone types (name, role, vehicle number) is shown on the office screens: kept as plain text of a sane
+// length, without < > and control characters (the screens also write it as text, never as HTML).
+const MAX_AGENT_TEXT_LENGTH = 80;
+const plainText = (value, maxLength = MAX_AGENT_TEXT_LENGTH) =>
+  String(value == null ? '' : value)
+    .replace(/[<>\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength);
+
 const lastTenDigits = (phone) =>
   String(phone || '')
     .replace(/\D/g, '')
@@ -130,7 +140,10 @@ export async function addAgent(caller, body, app) {
     );
   }
   const shown = (agent) => (caller.staff ? agent : briefAgent(agent));
-  const { name, role, phone, vehicleNumber } = body;
+  const { phone } = body;
+  const name = plainText(body.name);
+  const role = plainText(body.role, 50);
+  const vehicleNumber = plainText(body.vehicleNumber, 30);
   if (!name || !phone) throw new BadRequestError('Name and phone are required', failure('Name and phone are required'));
 
   const digits = lastTenDigits(phone);
@@ -185,11 +198,11 @@ function locationHistoryRow({ agentId, lat, lng, accuracy, speed, heading, batte
 /** An agent registered by hand on a phone is created on its first ping (office logins and the old app only). */
 async function createAgentFromPing(body, speed) {
   const { agentId, lat, lng, battery, locationName } = body;
-  const agentName = body.agentName || agentId;
+  const agentName = plainText(body.agentName) || plainText(agentId);
   await FieldAgent.create({
     id: agentId,
     name: agentName,
-    role: body.role || 'Fleet Driver',
+    role: plainText(body.role, 50) || 'Fleet Driver',
     phone: body.phone || '',
     status: 'In Transit',
     currentLat: lat,
@@ -215,7 +228,9 @@ export async function recordLocation(field, body, app) {
   const { agentId, lat, lng, battery, locationName } = body;
   const speed = speedText(body.speed);
   const existing = await FieldAgent.findByPk(agentId);
-  if (!existing && !field.legacy && !field.staff) throw agentNotFound();
+  // only the office adds a name this way; a phone gets its name by registering with the office code (the old field
+  // app could add any name just by sending a position)
+  if (!existing && !field.staff) throw agentNotFound();
   if (existing) await FieldAgent.update(currentPositionUpdate(body, speed), { where: { id: agentId } });
   else await createAgentFromPing(body, speed);
 
@@ -318,6 +333,7 @@ export async function savePhoneAccess(values) {
 export async function disconnectPhone(id) {
   const [updated] = await FieldAgent.update({ deviceTokenHash: null, deviceIssuedAt: null }, { where: { id } });
   if (!updated) throw agentNotFound();
+  forgetSecureAgent(id);
   return { success: true };
 }
 

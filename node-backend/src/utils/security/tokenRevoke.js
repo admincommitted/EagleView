@@ -8,6 +8,7 @@ const ONE_DAY_SECONDS = 86400; // a token without exp is kept as long as a login
 
 const revoked = new Map(); // jti -> exp (seconds)
 let ready = null;
+let listRead = false; // true once the logged-out list was read from the table
 
 const nowInSeconds = () => Math.floor(Date.now() / 1000);
 
@@ -25,6 +26,7 @@ function load() {
     (async () => {
       try {
         await loadRevokedTokens();
+        listRead = true;
       } catch (error) {
         ready = null;
         console.warn('[Auth] revoked tokens not loaded:', error.message);
@@ -63,4 +65,7 @@ function isRevoked(payload) {
   return true;
 }
 
-export { revoke, isRevoked, load };
+/** False until the logged-out list was read: until then nobody can tell whether a token was logged out. */
+const isLoaded = () => listRead;
+
+export { revoke, isRevoked, load, isLoaded };

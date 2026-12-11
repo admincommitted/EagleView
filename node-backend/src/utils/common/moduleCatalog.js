@@ -218,7 +218,13 @@ const GROUPS = [
         routes: ['/asset-management'],
         api: ['/api/assets', '/api/inventory'],
       },
-      { key: 'Fleet / TMS', label: 'Fleet / TMS Management', routes: ['/fleet-management'], api: [] },
+      {
+        key: 'Fleet / TMS',
+        label: 'Fleet / TMS Management',
+        routes: ['/fleet-management'],
+        // reading stays open (vehicle / LR lookups); making, changing or deleting an LR needs the right
+        api: [{ prefix: '/api/fleet', readFree: true }],
+      },
       { key: 'Field Tracking', label: 'Live Field Boy Tracking', routes: ['/field-tracking'], api: [] },
       {
         key: 'Sales CRM',
@@ -421,6 +427,43 @@ const API_INDEX = MODULES.flatMap((module) =>
 
 const moduleForApi = (path) => matchPrefix(API_INDEX, path, (entry) => entry.prefix);
 
+// APIs shared by all the screens of one group, so they belong to no single module: /api/accounts-hub serves every
+// Accounts screen (vouchers, ledgers, month closing, GST invoices ...). Reading stays open, as other screens use the
+// lookups; a CHANGE (POST / PUT / PATCH / DELETE) needs that right on at least one module or form of the group.
+const ANY_GROUP = 'any module';
+const GROUP_WRITE_API = [
+  { prefix: '/api/accounts-hub', group: 'Accounts' },
+  { prefix: '/api/credit-control', group: 'Accounts' },
+  { prefix: '/api/budgets', group: 'Accounts' },
+  // dockets (shipments) and their events are made from the Customs job screens, the Freight screens and Shipment
+  // Registration alike, so no one group owns them: a change needs that right on any module at all, which stops
+  // a user whose rights are all view-only
+  { prefix: '/api/shipments', group: ANY_GROUP },
+  { prefix: '/api/freight/events', group: ANY_GROUP },
+];
+// POST calls of those APIs that only read or work something out (nothing is saved), so they stay open like a GET
+const GROUP_READ_ONLY_POST = [
+  /^\/api\/accounts-hub\/gst-invoice\/preview$/,
+  /^\/api\/accounts-hub\/gst-invoice\/bulk-cost$/,
+  /^\/api\/accounts-hub\/gst-invoice\/[^/]+\/pdf$/,
+  /^\/api\/accounts-hub\/ocr-bill$/,
+  /^\/api\/credit-control\/ledger-match$/,
+];
+const MODULE_KEYS_OF_GROUP = Object.fromEntries(
+  GROUPS.map((group) => [group.name, group.modules.map((module) => module.key)]),
+);
+
+/** { prefix, group, modules: [module keys of the group] } for an API whose changes need a right in that group, else null. */
+function groupForWriteApi(path) {
+  const pathOnly = normalizePath(String(path || '').split('?')[0]);
+  if (GROUP_READ_ONLY_POST.some((readOnly) => readOnly.test(pathOnly))) return null;
+  const hit = matchPrefix(GROUP_WRITE_API, path, (entry) => entry.prefix);
+  if (!hit) return null;
+  const modules =
+    hit.group === ANY_GROUP ? Object.values(MODULE_KEYS_OF_GROUP).flat() : MODULE_KEYS_OF_GROUP[hit.group];
+  return { ...hit, modules: modules || [], anyModule: hit.group === ANY_GROUP };
+}
+
 const EMPTY = { canView: false, canCreate: false, canEdit: false, canDelete: false };
 const FIELDS = ['canView', 'canCreate', 'canEdit', 'canDelete'];
 const eitherHasRight = (a, b) =>
@@ -451,4 +494,4 @@ function effective(permMap, key) {
   return rights;
 }
 
-export { GROUPS, KEYS, LEGACY, FIELDS, moduleForApi, normalizePermissions, effective };
+export { GROUPS, KEYS, LEGACY, FIELDS, moduleForApi, groupForWriteApi, normalizePermissions, effective };

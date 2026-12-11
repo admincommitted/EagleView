@@ -32,9 +32,13 @@ export async function setKycDocumentStatus(req, res) {
   return res.json({ success: true, document: result.doc, partyKycStatus: result.partyStatus });
 }
 
-/** GET /api/kyc-action/:docId - the signed approve / reject link from the e-mail (no login); answers a small page. */
+/**
+ * /api/kyc-action/:docId - the signed approve / reject link from the e-mail (no login); answers a small page.
+ * GET (the link is opened) only shows the question; POST (its button is pressed) changes the document.
+ */
 export async function publicKycAction(req, res) {
   try {
+    res.setHeader('Cache-Control', 'no-store');
     const action = String(req.query.action || '').toUpperCase();
     const problem = kycService.kycLinkProblem({
       docId: req.params.docId,
@@ -43,6 +47,10 @@ export async function publicKycAction(req, res) {
       signature: String(req.query.sig || ''),
     });
     if (problem) return res.status(problem.status).send(problem.message);
+    if (req.method !== 'POST') {
+      const page = await kycService.kycConfirmPage(req.params.docId, action);
+      return page ? res.send(page) : res.status(404).send('Document not found');
+    }
     const result = await kycService.setKycDocumentStatus(req.params.docId, action);
     if (!result) return res.status(404).send('Document not found');
     return res.send(kycService.kycResultPage(action, result));

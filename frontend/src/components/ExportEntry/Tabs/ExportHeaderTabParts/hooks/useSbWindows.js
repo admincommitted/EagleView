@@ -39,8 +39,24 @@ export default function useSbWindows() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a job is loaded or a new one started
   }, [exportData.id, exportData.jobNo]);
 
-  const windowFlag = (field, setFlag, openWindow) => (value) => {
+  // rowsKey / rowsLabel: the list behind the switch. N with rows still in the list left them on the job and on the
+  // Shipping Bill while the switch said N, so N now asks and removes them (Keep leaves the switch on Y).
+  const windowFlag = (field, setFlag, openWindow, rowsKey, rowsLabel) => async (value) => {
     const flag = String(value || '').toUpperCase();
+    const rowCount = rowsKey ? listOf(exportData[rowsKey]).length : 0;
+    if (flag === 'N' && rowCount) {
+      const remove = await askConfirm({
+        title: `Remove the ${rowsLabel}?`,
+        message: `N removes the ${rowCount} ${rowsLabel} row(s) from this job and from the Shipping Bill.`,
+        okLabel: 'Remove',
+        cancelLabel: 'Keep',
+        tone: 'danger',
+      });
+      if (!remove) return;
+      setFlag('N');
+      setExportData((prev) => ({ ...prev, [rowsKey]: [], [field]: 'N' }));
+      return;
+    }
     setFlag(flag);
     setExportData((prev) => ({ ...prev, [field]: flag }));
     if (flag === 'Y') openWindow(true);
@@ -81,8 +97,8 @@ export default function useSbWindows() {
   return {
     packingFlag, containerFlag, etpFlag, etpDetails, setEtpDetails, packingList, containerList,
     factoryStuffed: /^Y/i.test(String(exportData.factoryStuffed || '')) ? 'Yes' : 'No',
-    changePackingFlag: windowFlag('packingFlag', setPackingFlag, setIsPackingModalOpen),
-    changeContainerFlag: windowFlag('containerFlag', setContainerFlag, setIsContainerModalOpen),
+    changePackingFlag: windowFlag('packingFlag', setPackingFlag, setIsPackingModalOpen, 'PackingDetails', 'packing'),
+    changeContainerFlag: windowFlag('containerFlag', setContainerFlag, setIsContainerModalOpen, 'Containers', 'container / ULD'),
     changeEtpFlag: windowFlag('etpFlag', setEtpFlag, setIsEtpModalOpen),
     savePacking: saveRows('PackingDetails', 'packingFlag', setPackingFlag, setIsPackingModalOpen),
     saveContainers: saveRows('Containers', 'containerFlag', setContainerFlag, setIsContainerModalOpen),

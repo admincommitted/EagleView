@@ -7,6 +7,7 @@
 // already a job no is skipped, so a start number set back to an old value never gives a duplicate.
 //
 // Prefix tokens: {BR} branch code, {FY} financial year code (e.g. 26-27), {YY} the year the FY starts (26).
+import { TableHints } from 'sequelize';
 import { Op } from '../../config/database.js';
 import { CompanyBranch, ExportJob, FinancialYear, ImportJob, JobSequence } from '../../models/index.js';
 
@@ -146,6 +147,11 @@ async function take({ branchCode, branchId, shipmentMode, side, financialYearId 
       },
       { transaction },
     );
+  }
+  // The counter row is read again with an update lock (MS SQL: WITH (UPDLOCK)), held until the job's save commits:
+  // two jobs saved at the same moment wait for each other, so they cannot both read the same next number.
+  if (transaction) {
+    row = (await JobSequence.findByPk(row.id, { transaction, tableHint: TableHints.UPDLOCK })) || row;
   }
   const ctx = { branchCode: resolvedBranchCode, fy };
   const number = await firstFree(row.prefix, row.startNumber, ctx, transaction);

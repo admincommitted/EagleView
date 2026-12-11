@@ -5,6 +5,7 @@ import { BACKEND_ROOT } from '../../../config/env.js';
 import { NotFoundError } from '../../../core/http/index.js';
 import { JWT_SECRET } from '../../../middlewares/auth.middleware.js';
 import { Party, PartyDocument } from '../../../models/index.js';
+import { linkConfirmPage } from '../../../utils/common/linkConfirmPage.js';
 import { sendMail } from '../../../utils/integrations/mailer.js';
 
 /*
@@ -209,6 +210,24 @@ export function kycLinkProblem({ docId, action, expiresAt, signature }) {
 }
 
 /** The page the approver sees after clicking approve / reject in the e-mail. */
+/** The question page of a KYC link (nothing changed yet); null when the document is gone. */
+export async function kycConfirmPage(docId, action) {
+  const doc = await PartyDocument.findByPk(docId);
+  if (!doc) return null;
+  const party = await Party.findByPk(doc.partyId);
+  const approve = action === 'APPROVED';
+  return linkConfirmPage({
+    heading: `${approve ? 'Approve' : 'Reject'} this KYC document?`,
+    lines: [
+      party ? `Party: ${party.name}` : '',
+      `Document: ${doc.documentType || ''} - ${doc.originalName || ''}`,
+      `Status now: ${doc.docStatus || 'PENDING'}`,
+    ],
+    buttonLabel: approve ? 'Yes, approve' : 'Yes, reject',
+    danger: !approve,
+  });
+}
+
 export function kycResultPage(action, result) {
   const ok = action === 'APPROVED';
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KYC ${action}</title></head>

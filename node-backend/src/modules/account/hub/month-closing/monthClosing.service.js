@@ -45,15 +45,18 @@ export async function setMonthClosed(month, action, closedBy) {
   );
 }
 
-/** Used before any voucher is saved: is the month of this date closed? (false when it cannot be read) */
+/**
+ * Used before any voucher is saved: is the month of this date closed? When the month register cannot be read the
+ * answer is an error, never "open": a posting into a closed month must not pass because the database did not answer.
+ */
 export async function isMonthClosed(date) {
+  const month = String(date || '').slice(0, 7);
   try {
     await ensureMonthClosingTable();
-    const rows = await selectRows('SELECT isClosed FROM AccMonthClosings WHERE month = ?', [
-      String(date || '').slice(0, 7),
-    ]);
+    const rows = await selectRows('SELECT isClosed FROM AccMonthClosings WHERE month = ?', [month]);
     return !!(rows[0] && rows[0].isClosed);
-  } catch {
-    return false;
+  } catch (error) {
+    console.error('[Accounts] month closing of', month, 'could not be read:', error.message);
+    throw new Error(`Could not check whether month ${month} is closed. Nothing was saved - try again in a moment.`);
   }
 }
