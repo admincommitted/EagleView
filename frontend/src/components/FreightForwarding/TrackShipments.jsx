@@ -2,6 +2,7 @@
 import { useLocation } from 'react-router-dom';
 import TrackTimelineModal from './TrackTimelineModal';
 import CustomerUpdatesModal from './CustomerUpdatesModal';
+import EdiMessagesModal from './EdiMessagesModal';
 import { exportRowsToExcel } from './awbExcel';
 import { useOpenAwb } from './AirExportParts/airExport';
 import { AirExportPage } from './AirExportParts/widgets';
@@ -16,6 +17,7 @@ export default function TrackShipments() {
   const tracking = useTracking(location.state?.trackAwb);
   const [timeline, setTimeline] = useState(null);
   const [showUpdates, setShowUpdates] = useState(false);
+  const [showMessages, setShowMessages] = useState(false);
 
   const openRow = (row) => openAwb(row.documentType, row.documentType === 'HOUSE' ? row.hawbNumber : row.awbNumber);
 
@@ -28,6 +30,7 @@ export default function TrackShipments() {
         onOpenRow={openRow}
         onExcel={() => exportRowsToExcel('AWB_Tracking', 'Tracking', TRACK_EXCEL_COLUMNS, tracking.rows)}
         onCustomerUpdates={() => setShowUpdates(true)}
+        onAirlineMessages={() => setShowMessages(true)}
       />
       {timeline && (
         <TrackTimelineModal
@@ -39,6 +42,7 @@ export default function TrackShipments() {
         />
       )}
       {showUpdates && <CustomerUpdatesModal onClose={() => setShowUpdates(false)} />}
+      {showMessages && <EdiMessagesModal onClose={() => setShowMessages(false)} />}
     </AirExportPage>
   );
 }

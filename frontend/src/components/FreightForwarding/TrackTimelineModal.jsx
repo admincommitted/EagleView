@@ -17,7 +17,12 @@ const TONE = {
   delivered: { dot: 'tw:bg-[#15803d]', text: 'tw:text-[#15803d]' },
   none: { dot: 'tw:bg-[#64748b]', text: 'tw:text-foreground' },
 };
-const TONE_OF_CODE = { FNA: 'red', FMA: 'blue', RCS: 'green', FOH: 'green', DEP: 'violet', TFD: 'violet', ARR: 'cyan', RCF: 'cyan', NFD: 'cyan', DLV: 'delivered' };
+const TONE_OF_CODE = {
+  FNA: 'red', FMA: 'blue', RCS: 'green', FOH: 'green', DEP: 'violet', TFD: 'violet', ARR: 'cyan', RCF: 'cyan', NFD: 'cyan', DLV: 'delivered',
+  // statuses the airline may also send; they have no column in the list and show here only
+  DIS: 'red', BKD: 'blue', DOC: 'green', MAN: 'violet', PRE: 'violet', RCT: 'violet', TRM: 'violet',
+  AWR: 'cyan', AWD: 'cyan', CRC: 'cyan', CCD: 'cyan', TGC: 'cyan', DDL: 'delivered',
+};
 const toneOf = (code) => TONE[TONE_OF_CODE[code] || 'none'];
 
 const formatWhen = (value) => {

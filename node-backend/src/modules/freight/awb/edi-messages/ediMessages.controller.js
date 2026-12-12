@@ -1,4 +1,14 @@
+import { userNameOf } from '../shared/awbNumbers.js';
 import * as ediService from './ediMessages.service.js';
+
+/**
+ * What a send needs from the request: the body (may be missing: the screens post none) with the logged-in user's
+ * name, so the log and the kept copy say who sent it.
+ */
+const sendBodyOf = (req) => {
+  const body = req.body || {};
+  return { ...body, user: body.user || userNameOf(req.user) };
+};
 
 function sendXmlFile(res, xml, fileName) {
   res.setHeader('Content-Type', 'application/xml');
@@ -35,19 +45,31 @@ export async function pollFsu(req, res) {
 }
 
 export async function sendXfwb(req, res) {
-  res.json(await ediService.sendXfwb(req.params.id, req.body));
+  res.json(await ediService.sendXfwb(req.params.id, sendBodyOf(req)));
 }
 
 export async function sendXfhl(req, res) {
-  res.json(await ediService.sendXfhl(req.params.id, req.body));
+  res.json(await ediService.sendXfhl(req.params.id, sendBodyOf(req)));
 }
 
 export async function sendXfzb(req, res) {
-  res.json(await ediService.sendXfzb(req.params.id, req.body));
+  res.json(await ediService.sendXfzb(req.params.id, sendBodyOf(req)));
 }
 
 export async function sendXffm(req, res) {
-  res.json(await ediService.sendXffm(req.params.id));
+  res.json(await ediService.sendXffm(req.params.id, sendBodyOf(req)));
+}
+
+export async function sentInfo(req, res) {
+  res.json(await ediService.sentInfo(req.params.id, req.query.kind));
+}
+
+export async function ediLog(req, res) {
+  res.json(await ediService.ediLog(req.query));
+}
+
+export async function ediLogFile(req, res) {
+  res.json(await ediService.ediLogFile(req.params.id));
 }
 
 export function validateEdiDryRun(req, res) {

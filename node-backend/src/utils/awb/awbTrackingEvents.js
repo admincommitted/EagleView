@@ -3,11 +3,14 @@
 // 2. the milestone column of the AwbTracking row is filled (first time; FNA / FMA keep the latest, so a new rejection
 //    after an acceptance shows again) and the row status moves forward;
 // 3. customer updates are sent if they are switched on (awbNotify.js).
+// Ten statuses are milestones with their own column (CODES). An airline can send more than those - booked,
+// manifested, discrepancy, customs ... - and those are kept in the history too, so nothing the airline said is dropped.
 import { AwbTracking, AwbTrackingEvent } from '../../models/index.js';
 import { notifyEvent } from './awbNotify.js';
 
+// the milestones: each has a column on the tracking row and can be entered by hand
 const CODES = ['FNA', 'FMA', 'FOH', 'RCS', 'DEP', 'ARR', 'TFD', 'RCF', 'NFD', 'DLV'];
-const CODE_NAME = {
+const MILESTONE_NAME = {
   FNA: 'Rejected by airline (FNA)',
   FMA: 'Accepted by airline (FMA)',
   FOH: 'Freight on hand',
@@ -19,8 +22,28 @@ const CODE_NAME = {
   NFD: 'Consignee notified',
   DLV: 'Delivered',
 };
+// the other statuses of the IATA status message (FSU): no column of their own, shown in the status history only
+const OTHER_STATUS_NAME = {
+  BKD: 'Booked on a flight',
+  MAN: 'Manifested on a flight',
+  PRE: 'Prepared for loading',
+  RCT: 'Received from another airline',
+  TRM: 'To be transferred to another airline',
+  DIS: 'Discrepancy reported',
+  DOC: 'Documents received by the handling party',
+  AWR: 'Documents arrived at destination',
+  AWD: 'Documents delivered to the consignee',
+  CRC: 'Reported to customs',
+  CCD: 'Cleared by customs',
+  TGC: 'Transferred to customs / government control',
+  DDL: 'Delivered to the consignee door',
+};
+const CODE_NAME = { ...MILESTONE_NAME, ...OTHER_STATUS_NAME };
+// everything an FSU file may carry (the hand-entry screen offers the milestones only)
+const STATUS_CODES = Object.keys(CODE_NAME);
 const STATUS_ORDER = ['PENDING', 'TRANSMITTED', 'BOOKED', 'RECEIVED', 'DEPARTED', 'ARRIVED', 'DELIVERED', 'FINISHED'];
 const CODE_TO_STATUS = {
+  BKD: 'BOOKED',
   RCS: 'RECEIVED',
   FOH: 'RECEIVED',
   DEP: 'DEPARTED',
@@ -80,9 +103,13 @@ async function findOrCreateTrackingRow(awbNumber, hawbNumber) {
 }
 
 async function applyMilestone(row, code, eventAt) {
-  const column = code.toLowerCase();
   const changes = { submittedToAirline: true };
-  if (!row[column] || (LATEST_WINS.includes(code) && String(eventAt) > String(row[column]))) changes[column] = eventAt;
+  // only a milestone has a column to fill; any other status still moves the row status forward below
+  if (CODES.includes(code)) {
+    const column = code.toLowerCase();
+    if (!row[column] || (LATEST_WINS.includes(code) && String(eventAt) > String(row[column])))
+      changes[column] = eventAt;
+  }
   const nextStatus = CODE_TO_STATUS[code];
   if (nextStatus && STATUS_ORDER.indexOf(nextStatus) > STATUS_ORDER.indexOf(row.status || 'PENDING'))
     changes.status = nextStatus;
@@ -100,7 +127,7 @@ async function notifyCustomer(event) {
 
 async function recordEvent(input, opts = {}) {
   const code = String(input.code || '').toUpperCase();
-  if (!CODES.includes(code)) throw badRequest(`Unknown milestone ${input.code}. Use one of ${CODES.join(', ')}`);
+  if (!CODE_NAME[code]) throw badRequest(`Unknown status ${input.code}. Use one of ${STATUS_CODES.join(', ')}`);
   const awbNumber = normAwb(input.awbNumber);
   if (!awbNumber) throw badRequest('AWB number is required');
   const hawbNumber = input.hawbNumber ? String(input.hawbNumber).trim() : null;
@@ -134,4 +161,4 @@ async function refreshMilestone(awbNumber, hawbNumber, code) {
   await row.update({ [column]: value });
 }
 
-export { recordEvent, refreshMilestone, CODES, CODE_NAME, normAwb, toIso };
+export { recordEvent, refreshMilestone, CODES, STATUS_CODES, CODE_NAME, normAwb, toIso };

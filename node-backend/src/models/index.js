@@ -103,6 +103,7 @@ import AwbExtraDoc from './AwbExtraDoc.js';
 import AwbTemplate from './AwbTemplate.js';
 import AwbTracking from './AwbTracking.js';
 import AwbTrackingEvent from './AwbTrackingEvent.js';
+import AwbEdiMessage from './AwbEdiMessage.js';
 import Bond from './Bond.js';
 import ChatMessage from './ChatMessage.js';
 import { CustomerContract, ContractFreightRate, ContractCharge, ContractTransportRate } from './Contract.js';
@@ -447,6 +448,7 @@ export {
   AwbTemplate,
   AwbTracking,
   AwbTrackingEvent,
+  AwbEdiMessage,
   Bond,
   ChatMessage,
   CustomerContract,
