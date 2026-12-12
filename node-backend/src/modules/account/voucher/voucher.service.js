@@ -1,6 +1,6 @@
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
-import { NotFoundError } from '../../../core/http/index.js';
+import { BadRequestError, NotFoundError } from '../../../core/http/index.js';
 import {
   AccountGroup,
   AccountLedger,
@@ -12,6 +12,8 @@ import {
 import { checkAllocations, checkLines } from '../../../utils/common/ledgerGuard.js';
 import * as numberSeries from '../../../utils/common/numberSeries.js';
 import { heldBills, isJobClosed, isMonthClosed } from '../hub/hub.service.js';
+import { writeVoucherAudit } from '../hub/shared/voucherAudit.service.js';
+import { invoiceVoucherIds } from '../gst-invoice/gstInvoice.service.js';
 
 const SALES = 'Sales';
 const PAYMENT = 'Payment';
@@ -24,7 +26,10 @@ const CURRENCY_CODE_LENGTH = 3;
 const RCM_RATE = 0.05;
 const RCM_INPUT_LEDGER = 'RCM Input Tax A/c';
 const RCM_PAYABLE_LEDGER = 'RCM Tax Payable A/c';
-const DEFAULT_APPROVER_ID = 1;
+// the answers of the approval screens; anything else is refused ('Rejected' takes a voucher out of the books)
+const VOUCHER_STATUSES = ['Pending', 'Approved', 'Rejected', 'Returned'];
+const MAX_REASON_LENGTH = 250;
+const REJECTED = 'Rejected';
 const LEDGER_MISSING = 'Every line needs a ledger - pick one from the list';
 
 const voucherNotFound = () => new NotFoundError('Voucher not found', { body: { error: 'Voucher not found' } });
@@ -106,8 +111,10 @@ export async function heldBillRefusal(body) {
     const held = await heldBills(billIds);
     if (!held.length) return null;
     return 'Payment is on hold for bill ' + held.map(heldBillLabel).join(', ') + ' - release it in the bill first';
-  } catch {
-    return null;
+  } catch (error) {
+    // not checked = not paid: the refusal text says so, the payment is not posted
+    console.warn('[Accounts] payment-hold check failed:', error.message);
+    return 'Could not check whether payment is on hold for these bills. Nothing was saved - try again in a moment.';
   }
 }
 
@@ -378,13 +385,73 @@ export async function pendingApprovals() {
   return { success: true, data: vouchers };
 }
 
-/** Approve / reject / return a voucher. */
-export async function updateVoucherStatus(id, { status, rejectionReason, userId }) {
+const refusal = (message) => new BadRequestError(message, { body: { error: message } });
+
+/**
+ * Approve / reject / return a voucher. The status is one of VOUCHER_STATUSES, the approver is the logged-in user, and
+ * the change is written to the voucher's audit trail. A rejected voucher is not in the books (reports leave it out),
+ * so a change to or from Rejected is refused in a closed month, and the voucher of a GST invoice changes only from
+ * the GST Invoice screen (Void).
+ */
+/**
+ * User Management > Approval Limit: a user with a maximum there may approve vouchers up to that amount only (an admin
+ * has no limit; blank or 0 = no limit). Returns the refusal text, or null.
+ */
+async function approvalLimitRefusal(actor, voucher) {
+  if (!actor || !actor.id) return null;
+  const [approver] = await sequelize.query('SELECT role, limitMax FROM Users WHERE id = ?', {
+    replacements: [actor.id],
+    type: QueryTypes.SELECT,
+    __noScope: true,
+  });
+  if (!approver || String(approver.role || '').toLowerCase() === 'admin') return null;
+  const limit = Number(String(approver.limitMax == null ? '' : approver.limitMax).replace(/,/g, ''));
+  const amount = Math.abs(Number(voucher.totalAmount) || 0);
+  if (!(limit > 0) || amount <= limit) return null;
+  return (
+    `This voucher is for ${amount.toFixed(2)} - above your approval limit of ${limit.toFixed(2)} (User Management >` +
+    ' Approval Limit). It has to be approved by a user with a higher limit.'
+  );
+}
+
+export async function updateVoucherStatus(id, { status, rejectionReason, user }) {
+  if (!VOUCHER_STATUSES.includes(status)) throw refusal('Status must be ' + VOUCHER_STATUSES.join(', '));
   const voucher = await Voucher.findByPk(id);
   if (!voucher) throw voucherNotFound();
+  const statusBefore = voucher.status || 'Pending';
+  if (statusBefore === status) return { success: true, data: voucher };
+  if ((await invoiceVoucherIds()).has(Number(voucher.id))) {
+    throw refusal('This voucher is a GST invoice - open it in GST Invoice to void it');
+  }
+  if (status === 'Approved') {
+    const overLimit = await approvalLimitRefusal(user, voucher);
+    if (overLimit) throw refusal(overLimit);
+  }
+  const changesTheBooks = status === REJECTED || statusBefore === REJECTED;
+  if (changesTheBooks && (await isMonthClosed(voucher.date))) {
+    throw refusal(
+      'Month ' +
+        String(voucher.date).slice(0, 7) +
+        ' is closed (Accounts > Month Closing). Re-open it to change this voucher.',
+    );
+  }
+  const reason = String(rejectionReason || '')
+    .trim()
+    .slice(0, MAX_REASON_LENGTH);
+  const actor = user || {};
   voucher.status = status;
-  if (status === 'Rejected' || status === 'Returned') voucher.rejectionReason = rejectionReason;
-  if (status === 'Approved') voucher.approvedBy = userId || DEFAULT_APPROVER_ID;
-  await voucher.save();
+  if (status === REJECTED || status === 'Returned') voucher.rejectionReason = reason || null;
+  if (status === 'Approved') voucher.approvedBy = actor.id || null;
+  await sequelize.transaction(async (transaction) => {
+    await voucher.save({ transaction });
+    await writeVoucherAudit(transaction, {
+      voucherId: voucher.id,
+      voucherNumber: voucher.voucherNumber,
+      action: 'STATUS',
+      byUser: actor.name || (actor.id ? 'user ' + actor.id : null),
+      before: null,
+      after: { note: `Status ${statusBefore} -> ${status}` + (reason ? `: ${reason}` : '') },
+    });
+  });
   return { success: true, data: voucher };
 }

@@ -1,5 +1,5 @@
 import { UserPermission } from '../models/index.js';
-import { effective, moduleForApi, normalizePermissions } from '../utils/common/moduleCatalog.js';
+import { effective, groupForWriteApi, moduleForApi, normalizePermissions } from '../utils/common/moduleCatalog.js';
 
 const ALWAYS_ALLOWED_PATHS = ['/api/users/my-permissions', '/api/users/modules'];
 // a user with no rights saved may still not change these: admin only
@@ -11,16 +11,26 @@ const PERMISSION_CACHE_TTL_MS = 30000;
 const DIRECTOR_PO_READ = /^\/api\/po(\/\d+)?\/?$/;
 const DIRECTOR_PO_ACTION = /^\/api\/po\/\d+\/action\/?$/;
 
+// STRICT_PERMISSIONS=true in .env: a user with no rights saved may do nothing (as if every box were unticked), instead
+// of everything. Off by default, because users made before User Management had rights have none saved and would be
+// locked out: save their rights first (the server log lists them at every start), then switch this on.
+export const strictPermissions = () => /^(1|true|on|yes)$/i.test(String(process.env.STRICT_PERMISSIONS || '').trim());
+
 const permissionCache = new Map(); // userId -> { checkedAt, perms: { moduleName: row } | null (null = no rows) }
 
-/** The user's module rights keyed by module name, or null when none are saved (= unrestricted, legacy). */
+/**
+ * The user's module rights keyed by module name, or null when none are saved (= unrestricted, legacy). With
+ * STRICT_PERMISSIONS on, none saved = {} (no right at all).
+ */
 export async function loadPerms(userId) {
   const cached = permissionCache.get(userId);
   if (cached && Date.now() - cached.checkedAt < PERMISSION_CACHE_TTL_MS) return cached.perms;
   const rows = await UserPermission.findAll({ where: { userId } });
   const perms = rows.length
     ? Object.fromEntries(normalizePermissions(rows.map((row) => row.toJSON())).map((perm) => [perm.moduleName, perm]))
-    : null;
+    : strictPermissions()
+      ? {}
+      : null;
   permissionCache.set(userId, { checkedAt: Date.now(), perms });
   return perms;
 }
@@ -72,9 +82,29 @@ export async function checkModulePermissions(req, res, next) {
     if (isDirectorPoCall(user, req.method, path)) return next();
 
     const hit = moduleForApi(path);
-    if (!hit) return next();
-    const perms = await loadPerms(user.id);
     const action = actionForMethod(req.method);
+    if (!hit) {
+      // an API shared by a whole group (the Accounts APIs): a change needs that right somewhere in the group
+      const groupHit = action === 'view' ? null : groupForWriteApi(path);
+      if (!groupHit) return next();
+      const groupPerms = await loadPerms(user.id);
+      // no rights saved yet = unrestricted, as for every other API
+      if (!groupPerms || groupHit.modules.some((moduleKey) => isAllowed(groupPerms, moduleKey, action, false))) {
+        return next();
+      }
+      return res
+        .status(403)
+        .json(
+          refusal(
+            groupHit.group,
+            action,
+            groupHit.anyModule
+              ? `No permission (${action}): none of your rights allows it. Ask the admin to grant it in User Management.`
+              : `No permission: ${groupHit.group} (${action}). Ask the admin to grant it in User Management.`,
+          ),
+        );
+    }
+    const perms = await loadPerms(user.id);
 
     if (!perms) {
       if (action !== 'view' && ADMIN_WRITE_MODULES.includes(hit.key)) {

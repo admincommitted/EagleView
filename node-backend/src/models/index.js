@@ -103,6 +103,13 @@ import AwbExtraDoc from './AwbExtraDoc.js';
 import AwbTemplate from './AwbTemplate.js';
 import AwbTracking from './AwbTracking.js';
 import AwbTrackingEvent from './AwbTrackingEvent.js';
+import AwbEdiMessage from './AwbEdiMessage.js';
+import ConsolManifest from './ConsolManifest.js';
+import ConsolManifestHouse from './ConsolManifestHouse.js';
+import ConsolManifestFiling from './ConsolManifestFiling.js';
+import CsnJob from './CsnJob.js';
+import CsnBl from './CsnBl.js';
+import CsnFiling from './CsnFiling.js';
 import Bond from './Bond.js';
 import ChatMessage from './ChatMessage.js';
 import { CustomerContract, ContractFreightRate, ContractCharge, ContractTransportRate } from './Contract.js';
@@ -447,6 +454,13 @@ export {
   AwbTemplate,
   AwbTracking,
   AwbTrackingEvent,
+  AwbEdiMessage,
+  ConsolManifest,
+  ConsolManifestHouse,
+  ConsolManifestFiling,
+  CsnJob,
+  CsnBl,
+  CsnFiling,
   Bond,
   ChatMessage,
   CustomerContract,

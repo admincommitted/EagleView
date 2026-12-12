@@ -31,7 +31,10 @@ const cleanLines = (lines) =>
 const netDebit = (lines) =>
   round2(lines.reduce((sum, line) => sum + (line.dc === 'Dr' ? line.amount : -line.amount), 0));
 
-/** Voucher ids raised / accepted / reversed by inter branch transfers (they are changed only through Inter Branch). */
+/**
+ * Voucher ids raised / accepted / reversed by inter branch transfers (they are changed only through Inter Branch).
+ * Asked only before a voucher is changed, so when it cannot be read the change is refused.
+ */
 export async function interBranchVoucherIds() {
   try {
     await ensureInterBranchTable();
@@ -42,8 +45,11 @@ export async function interBranchVoucherIds() {
         .filter(Boolean)
         .map(Number),
     );
-  } catch {
-    return new Set();
+  } catch (error) {
+    console.warn('[Accounts] inter-branch vouchers could not be read:', error.message);
+    throw new Error(
+      'Could not check whether this voucher is an inter-branch transfer. Nothing was saved - try again in a moment.',
+    );
   }
 }
 

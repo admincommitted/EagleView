@@ -53,6 +53,9 @@ function HighSeaSaleModal({ ctx }) {
   const { hssBranches, handleHssBranchChange, handleChange, handleHssAdd, handleHssEdit, handleHssRemove, hssEditIdx, hssRows, isHighSeaSaleModalOpen, jobData, masters, parties, setIsHighSeaSaleModalOpen, setJobData } = ctx;
   const close = () => setIsHighSeaSaleModalOpen(false);
   const columns = [editColumn(handleHssEdit), removeColumn(handleHssRemove), ...SELLER_COLUMNS];
+  // the branches are the chosen seller's: none to pick until a seller from the Party Master is in the Importer Name box
+  let branchPlaceholder = 'Select Branch';
+  if (!hssBranches.length) branchPlaceholder = String(jobData.autoField_40 || '').trim() ? 'No branch in Party Master' : 'Choose the seller first';
 
   return (
     <Modal open={isHighSeaSaleModalOpen} title="High Sea Sale Details" width={900} onClose={close} onOk={close} closeOnOutside={false}>
@@ -64,7 +67,7 @@ function HighSeaSaleModal({ ctx }) {
           <Input name="autoField_41" required className="tw:bg-success/10" value={jobData.autoField_41 || ''} onChange={handleChange} />
         </Field>
         <Field label="Branch Sr. No" required layout="col" className="tw:flex-1">
-          <SelectBox name="autoField_60" required placeholder="Select Branch" clearable clearLabel="Select Branch"
+          <SelectBox name="autoField_60" required placeholder={branchPlaceholder} clearable clearLabel={branchPlaceholder}
             options={branchOptions(hssBranches, jobData.autoField_60)} value={jobData.autoField_60 || ''}
             onValueChange={(value) => handleHssBranchChange({ target: { name: 'autoField_60', value } })} />
         </Field>

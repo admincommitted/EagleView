@@ -4,6 +4,8 @@ import { sanitizeIataPayload } from '../../../../middlewares/iataSanitizer.middl
 import {
   downloadXfhl,
   downloadXfwb,
+  ediLog,
+  ediLogFile,
   pollFsu,
   previewFhl,
   previewFwb,
@@ -13,6 +15,7 @@ import {
   sendXfhl,
   sendXfwb,
   sendXfzb,
+  sentInfo,
   sftpStatus,
   transmitFwbText,
   validateEdiDryRun,
@@ -23,6 +26,10 @@ const router = Router();
 const failureAnswer = { errorBody: (error) => ({ success: false, error: error.message }) };
 const dryRunFailureAnswer = { errorBody: (error) => ({ errors: [`SERVER ERROR: ${error.message}`] }) };
 
+// the kept copies of what was sent to and received from the airline, and "was this message sent before?"
+router.get('/edi-log', asyncHandler(ediLog, failureAnswer));
+router.get('/edi-log/:id/file', asyncHandler(ediLogFile, failureAnswer));
+router.get('/:id/sent-info', asyncHandler(sentInfo, failureAnswer));
 router.post('/:id/transmit', asyncHandler(transmitFwbText));
 router.get('/:id/xfwb', asyncHandler(downloadXfwb));
 router.get('/:id/xfwb-preview', asyncHandler(previewXfwb));

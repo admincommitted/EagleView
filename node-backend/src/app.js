@@ -90,8 +90,11 @@ function usePublicApi(app) {
   app.use('/api/auth', authRoutes);
   app.use('/api/field-tracking', fieldTrackingRoutes);
   // approval links opened from e-mail / WhatsApp carry their own signature instead of a login
+  // GET shows the question, POST (the button of that page) does it: a link opened by a mail scanner changes nothing
   app.get('/api/po/:id/action', poPublicAction);
+  app.post('/api/po/:id/action', poPublicAction);
   app.get('/api/kyc-action/:docId', publicKycAction);
+  app.post('/api/kyc-action/:docId', publicKycAction);
 }
 
 function useProtectedApi(app) {

@@ -2,6 +2,8 @@ import { Fragment, useMemo, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, ComboInput, DataTable, Field, FlagInput, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { itemAssessableINR } from '../../ItemGridTabParts/helpers';
 
 const MISC_CHARGES = [
   'BROKERAGE AND COMMISSIONS', 'COST OF CONTAINERS', 'COST OF PACKING', 'HANDLING CHARGES', 'COST OF GOODS AND SERVICES', 'DOCUMENTATION',
@@ -41,9 +43,95 @@ function CurrencyInput({ name, form, currencies, onChange, required, className }
   );
 }
 
-function TermsModal({ open, term, form, currencies, setField, onConfirm, onClose }) {
+const NOTIONAL_FREIGHT_PERCENT = '20';
+const NOTIONAL_INSURANCE_PERCENT = '1.125';
+
+const numberOf = (value) => parseFloat(String(value ?? '').replace(/,/g, '')) || 0;
+const upper = (value) => String(value ?? '').trim().toUpperCase();
+const plainAmount = (amount) => numberOf(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const rupees = (amount) => `₹ ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// What the freight and insurance of the open invoice come to in rupees, from the same code that values the items
+// (itemAssessableINR) - so the popup and the Items tab can never show two different answers. The invoice as a whole
+// is put through it as one item. A currency whose rate is not on the job yet uses the rate the form shows.
+function termsWorking({ form, term, jobData, previewRateFor }) {
+  const invoice = { ...form, terms: term, termsOfInvoice: term };
+  const invoiceValue = numberOf(invoice.value || invoice.invValue);
+  const currency = upper(invoice.currency || invoice.invoiceCurrency);
+  const usedCurrencies = [currency, invoice.freightCurrency, invoice.insuranceCurrency, invoice.miscCurrency, invoice.agencyCommCurrency, invoice.loadingCurrency, invoice.discountCurrency];
+  const rateRows = [...new Set(usedCurrencies.map(upper).filter(Boolean))].map((code) => previewRateFor?.(code)).filter(Boolean);
+  const job = { ...jobData, _exchangeRates: rateRows };
+  const whole = itemAssessableINR({ itemValue: invoiceValue, invSrNo: 1 }, [invoice], job);
+  // the bare invoice under CIF terms has nothing added: its value in rupees
+  const invoiceInr = itemAssessableINR({ itemValue: invoiceValue, invSrNo: 1 }, [{ currency, value: invoiceValue, terms: 'CIF' }], job).av;
+  const invoiceRate = rateRows.find((row) => upper(row.currencyCode) === currency);
+  return {
+    invoiceValue, currency, invoiceInr,
+    known: invoiceValue > 0 && whole.rateFound,
+    rateText: invoiceRate ? String(invoiceRate.rate) + (Number(invoiceRate.unitInRs) > 1 ? `/${invoiceRate.unitInRs}` : '') : '',
+    freightInr: whole.freightInr, insuranceInr: whole.insuranceInr,
+    otherInr: Math.round((whole.av - invoiceInr - whole.freightInr - whole.insuranceInr) * 100) / 100,
+    assessableInr: whole.av, notional: whole.notional, ratesMissing: whole.chargeRatesMissing,
+  };
+}
+
+// one line of the working: how the charge was arrived at, in words
+function chargeNote({ included, assumed, assumedPercent, amount, amountCurrency, rate, term, capped }) {
+  if (included) return `Included in the invoice value (terms ${term})`;
+  if (assumed) return `Not given - taken as ${assumedPercent}% of the invoice value`;
+  const given = numberOf(amount) ? `${plainAmount(amount)} ${amountCurrency}` : `${plainAmount(rate)}% of the invoice value (and its misc charges)`;
+  return capped ? `${given} - by air only 20% of the invoice value is taken` : given;
+}
+
+// "How it is worked out" (11-Dec-2026): the popup used to take freight and insurance without a word on what a blank
+// box means - 20% and 1.125% of the invoice value were assumed silently and only showed on the Items tab.
+function TermsWorking({ form, term, jobData, previewRateFor }) {
+  const working = termsWorking({ form, term, jobData, previewRateFor });
+  const freightIncluded = term === 'CIF' || term === 'CF';
+  const insuranceIncluded = term === 'CIF' || term === 'CI';
+  const figure = (amount) => (working.known ? rupees(amount) : '-');
+  const lines = [
+    { label: 'Invoice value', note: working.invoiceValue ? `${working.currency} ${plainAmount(working.invoiceValue)}${working.rateText ? ` x ${working.rateText}` : ''}` : 'Not typed yet', amount: working.invoiceInr },
+    {
+      label: 'Freight', amount: working.freightInr,
+      note: chargeNote({ included: freightIncluded, assumed: working.notional.freight, assumedPercent: NOTIONAL_FREIGHT_PERCENT, amount: form.freightValue,
+        amountCurrency: upper(form.freightCurrency) || working.currency, rate: form.freightRate, term, capped: working.notional.freightCapped }),
+    },
+    {
+      label: 'Insurance', amount: working.insuranceInr,
+      note: chargeNote({ included: insuranceIncluded, assumed: working.notional.insurance, assumedPercent: NOTIONAL_INSURANCE_PERCENT, amount: form.insuranceValue,
+        amountCurrency: upper(form.insuranceCurrency) || working.currency, rate: form.insuranceRate, term }),
+    },
+    ...(working.known && Math.abs(working.otherInr) >= 0.01 ? [{ label: 'Other charges', note: 'Misc charges, commission, loading, discount, HSS / SVB load of this invoice', amount: working.otherInr }] : []),
+    { label: 'Assessable value', note: 'Invoice value and the lines above', amount: working.assessableInr, total: true },
+  ];
+  let missing = '';
+  if (!working.invoiceValue) missing = 'Type the Invoice Value on the invoice form to see the rupee figures.';
+  else if (!working.known) missing = `No exchange rate for ${working.currency || 'the invoice currency'} yet - the rupee figures show once it is there (Update Exchange Rate).`;
+  else if (working.ratesMissing.length) missing = `No exchange rate for ${working.ratesMissing.join(', ')} - that amount is not in the figures.`;
+
+  return (
+    <div className="tw:rounded-sm tw:border tw:border-border tw:bg-accent/40 tw:px-2 tw:py-1.5 tw:text-entry" data-working="terms">
+      <div className="tw:mb-1 tw:text-[11px] tw:font-bold tw:text-head">How it is worked out <span className="tw:font-normal tw:text-muted-foreground">(estimate - ICEGATE works out the final value)</span></div>
+      <div className="tw:grid tw:grid-cols-[104px_minmax(0,1fr)_auto] tw:gap-x-3 tw:gap-y-0.5">
+        {lines.map((line) => (
+          <Fragment key={line.label}>
+            <span className={cn(line.total && 'tw:border-t tw:border-border tw:pt-0.5 tw:font-bold')}>{line.label}</span>
+            <span className={cn('tw:text-muted-foreground', line.total && 'tw:border-t tw:border-border tw:pt-0.5')}>{line.note}</span>
+            <span className={cn('tw:text-right tw:tabular-nums', line.total && 'tw:border-t tw:border-border tw:pt-0.5 tw:font-bold')}>{figure(line.amount)}</span>
+          </Fragment>
+        ))}
+      </div>
+      {missing && <div className="tw:mt-1 tw:text-[11px] tw:text-warning">{missing}</div>}
+    </div>
+  );
+}
+
+function TermsModal({ open, term, form, currencies, setField, onConfirm, onClose, jobData, previewRateFor }) {
   const declaresFreight = term === 'FOB' || term === 'CI';
   const declaresInsurance = term === 'FOB' || term === 'CF';
+  // a blank Rate box shows, greyed, the % that is assumed while neither an amount nor a rate is given
+  const assumedRate = (amount, rate, percent) => (filled(form[amount]) || filled(form[rate]) ? '' : percent);
   return (
     <Modal open={open} title={<>Invoice Terms <b>({term})</b></>} width={650} onClose={onClose} onOk={onConfirm} closeOnOutside={false}>
       {!declaresFreight && !declaresInsurance && (
@@ -55,7 +143,7 @@ function TermsModal({ open, term, form, currencies, setField, onConfirm, onClose
             <NumberInput name="freightValue" required value={form.freightValue || ''} onValueChange={(value) => setField('freightValue', value)} />
           </Field>
           <Field label="Currency" required><CurrencyInput name="freightCurrency" required className="tw:w-[70px] tw:flex-none" form={form} currencies={currencies} onChange={setField} /></Field>
-          <Field label="Rate" required><NumberInput name="freightRate" required className="tw:w-14" value={form.freightRate || ''} onValueChange={(value) => setField('freightRate', value)} /></Field>
+          <Field label="Rate" required><NumberInput name="freightRate" required className="tw:w-14" placeholder={assumedRate('freightValue', 'freightRate', NOTIONAL_FREIGHT_PERCENT)} value={form.freightRate || ''} onValueChange={(value) => setField('freightRate', value)} /></Field>
           <Field label="Actual?" required hint="Is the freight the actual amount paid (Y/N)">
             <FlagInput name="whetherFreightActual" required value={form.whetherFreightActual || ''} onValueChange={(value) => setField('whetherFreightActual', value)} />
           </Field>
@@ -67,10 +155,11 @@ function TermsModal({ open, term, form, currencies, setField, onConfirm, onClose
             <NumberInput name="insuranceValue" required value={form.insuranceValue || ''} onValueChange={(value) => setField('insuranceValue', value)} />
           </Field>
           <Field label="Currency" required><CurrencyInput name="insuranceCurrency" required className="tw:w-[70px] tw:flex-none" form={form} currencies={currencies} onChange={setField} /></Field>
-          <Field label="Rate" required><NumberInput name="insuranceRate" required className="tw:w-14" value={form.insuranceRate || ''} onValueChange={(value) => setField('insuranceRate', value)} /></Field>
+          <Field label="Rate" required><NumberInput name="insuranceRate" required className="tw:w-14" placeholder={assumedRate('insuranceValue', 'insuranceRate', NOTIONAL_INSURANCE_PERCENT)} value={form.insuranceRate || ''} onValueChange={(value) => setField('insuranceRate', value)} /></Field>
           <span className="tw:hidden tw:md:block tw:md:w-[86px]" />
         </div>
       )}
+      {open && <TermsWorking form={form} term={term} jobData={jobData} previewRateFor={previewRateFor} />}
     </Modal>
   );
 }
@@ -194,6 +283,7 @@ export default function InvoiceTermsSection({ ctx }) {
     masters, activeTerm, handleInvoiceFieldChange, invoiceFormData: form, setInvoiceFormData,
     isTermsModalOpen, setIsTermsModalOpen, isMiscIncludedModalOpen, setIsMiscIncludedModalOpen,
     isMiscNotIncludedModalOpen, setIsMiscNotIncludedModalOpen, isAddressModalOpen, setIsAddressModalOpen,
+    jobData, previewRateFor,
   } = ctx;
   const currencies = masters?.currencies || [];
   const setField = (name, value) => handleInvoiceFieldChange({ target: { name, value } });
@@ -221,7 +311,7 @@ export default function InvoiceTermsSection({ ctx }) {
   return (
     <>
       <TermsModal open={isTermsModalOpen} term={activeTerm} form={form} currencies={currencies} setField={setField}
-        onConfirm={confirmTerms} onClose={() => setIsTermsModalOpen(false)} />
+        onConfirm={confirmTerms} onClose={() => setIsTermsModalOpen(false)} jobData={jobData} previewRateFor={previewRateFor} />
       <IncludedChargesModal open={isMiscIncludedModalOpen} form={form} currencies={currencies} setField={setField}
         onFieldChange={handleInvoiceFieldChange} onClose={() => setIsMiscIncludedModalOpen(false)} />
       <NotIncludedChargesModal open={isMiscNotIncludedModalOpen} rows={parseRows(form.miscChargeRows)}

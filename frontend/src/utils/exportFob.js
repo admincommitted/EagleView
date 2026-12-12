@@ -66,5 +66,41 @@ export const itemFobFromInvoice = (it, inv) => {
   return (tot * ex * share).toFixed(2);
 };
 
+// ----- IGST of an export item (11-Dec-2026) -----
+// The invoice says what the IGST is worked out on ("IGST Based On" on the Invoices tab): CIF = the item's value as
+// invoiced, FOB = the item's FOB, MANUAL = the operator types the taxable value. Until now the choice was only
+// saved: the taxable value was always the FOB, and it stayed as it was when the quantity or the rate changed later.
+// An invoice without the choice is taken as CIF, the choice the invoice form starts with.
+export const paysIgst = (status) => /\(P\)|^P$/i.test(String(status || '').trim());
+
+export const igstBasisOf = (inv) => {
+  const basis = String((inv && inv.igstBasedOn) || '').trim().toUpperCase();
+  return basis === 'FOB' || basis === 'MANUAL' ? basis : 'CIF';
+};
+
+// taxable value of the item in INR by the invoice's choice; null when it is not worked out here (MANUAL, or the
+// item / the exchange rate is not there yet). itemFob: the item FOB to use instead of the one kept on the item.
+export const itemIgstTaxable = (it, inv, itemFob) => {
+  const basis = igstBasisOf(inv);
+  if (basis === 'MANUAL') return null;
+  const ex = invoiceRate(inv);
+  const tot = itemValueFc(it);
+  if (!ex || !tot) return null;
+  const value = basis === 'FOB' ? num(itemFob ?? (it && it.itemFob)) : tot * ex;
+  return value > 0 ? Math.round(value * 100) / 100 : null;
+};
+
+// the item with its taxable value and IGST amount in line with its quantity, rate and invoice. It comes back as it
+// is (the same object) when it pays no IGST, when the taxable value is typed (MANUAL) or when nothing changes.
+export const withItemIgst = (it, inv) => {
+  if (!it || !inv || !paysIgst(it.igstPayStatus || it.igstPaymentStatus)) return it;
+  const taxable = itemIgstTaxable(it, inv);
+  if (taxable === null) return it;
+  const rate = num(it.igstRate);
+  const igstAmt = rate > 0 ? (Math.round(taxable * rate) / 100).toFixed(2) : it.igstAmt;
+  if (num(it.taxableValue) === taxable && num(it.igstAmt) === num(igstAmt)) return it;
+  return { ...it, taxableValue: taxable.toFixed(2), igstAmt };
+};
+
 // invoice FOB in the invoice currency (for the checklist)
 export const invoiceFobFc = (inv) => { const ex = invoiceRate(inv), f = num(inv && inv.invFobInr); return ex && f ? (f / ex).toFixed(2) : ''; };

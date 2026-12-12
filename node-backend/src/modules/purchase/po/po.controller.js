@@ -43,12 +43,14 @@ export async function deletePurchaseOrder(req, res) {
 }
 
 /**
- * GET /api/po/:id/action - the signed Approve / Reject / Hold link from the e-mail / WhatsApp. app.js mounts it
+ * /api/po/:id/action - the signed Approve / Reject / Hold link from the e-mail / WhatsApp. app.js mounts it
  * before the login check (the director opens it without logging in); it answers plain text / HTML.
+ * GET (the link is opened) only shows the question; POST (its button is pressed) records the decision.
  */
 export async function publicActionHandler(req, res) {
   try {
-    res.send(await poService.applyLinkAction(req.params.id, req.query));
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(await poService.applyLinkAction(req.params.id, req.query, { confirmed: req.method === 'POST' }));
   } catch (error) {
     if (error instanceof ApiError) return res.status(error.statusCode).send(error.message);
     console.error(error);

@@ -12,6 +12,8 @@ import { checkJobNo, withStoredNo } from '../../../utils/customs/icegateJobNo.js
 import { AMEND_CODES, writeBeAmendFlat, writeBeFlat } from '../../../utils/customs/beFlatFile.js';
 import { checkJobAck } from '../../../utils/customs/icegateAck.js';
 import { logIcegate } from '../../../utils/customs/icegateLog.js';
+import { savedSinceLoaded } from '../../customs/import-job/importJobRecord.js';
+import { savedBeRequest } from './savedBeRequest.service.js';
 import { attachDigSign } from './dscSigner.service.js';
 import {
   buildFilingForm,
@@ -48,7 +50,22 @@ const STORED_ACK_ATTRIBUTES = [
   'extendedData',
 ];
 
+// what the SAVED job says about its filing (the screen that sends the BE may be older than the filing)
+const SAVED_BE_ATTRIBUTES = ['id', 'beNo', 'beDate', 'icegateStatus', 'icegateUniqueId', 'extendedData'];
+// ICEGATE took the file and the BE No is not back yet ('Rejected' is not here: a rejected BE is sent again)
+const SENT_STATUS = /^(filed|amended)$/i;
+const MARK_FILED_TRIES = 3;
+const MARK_FILED_RETRY_MS = 1500;
+
+// the jobs whose BE is on its way to ICEGATE right now: a second Send of the same job waits for the first answer
+const filingNow = new Set();
+// jobs ICEGATE took, whose "Filed" stamp could not be written to the job (kept until the backend restarts), so the
+// same BE is not sent a second time: job id -> ICEGATE unique id
+const takenNotRecorded = new Map();
+
 const ackHelpers = { getIcegateConfig, getAuthToken };
+
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 function parseJsonText(text, fallback) {
   try {
@@ -95,7 +112,31 @@ async function checkBillOfEntry(jobData, cachi01) {
   return validation;
 }
 
-function checkJobCanBeFiledAsFreshBe({ jobData, amendment }) {
+/**
+ * filed = the job has a BE No (on the screen or on the saved job); sent = ICEGATE took the BE and the BE No is not
+ * back yet. The saved job is read here: a screen opened before the filing (another tab, another operator) still shows
+ * an unfiled job. A job that cannot be read is not sent (the error goes to the screen).
+ */
+async function beFilingState(jobData) {
+  const screen = jobData || {};
+  let filed = filedBillOfEntry(screen);
+  let sent = null;
+  if (!screen.id) return { filed, sent };
+  const job = await ImportJob.findByPk(screen.id, { attributes: SAVED_BE_ATTRIBUTES });
+  if (job) {
+    const savedExtra = job.extendedData;
+    const extended = (savedExtra && typeof savedExtra === 'object' ? savedExtra : parseJsonText(savedExtra, {})) || {};
+    const savedNumber = String(job.beNo || extended.beNo || '').trim();
+    if (savedNumber) filed = { no: savedNumber, date: String(job.beDate || extended.beDate || '').trim() };
+    if (!filed && job.icegateUniqueId && SENT_STATUS.test(String(job.icegateStatus || '').trim())) {
+      sent = String(job.icegateUniqueId);
+    }
+  }
+  if (!filed && !sent && takenNotRecorded.has(String(screen.id))) sent = takenNotRecorded.get(String(screen.id));
+  return { filed, sent };
+}
+
+async function checkJobCanBeFiledAsFreshBe({ jobData, amendment, resendOk }) {
   // ICEGATE takes only a FRESH BE as JSON; an amendment is the flat file CACHI01_A (/amend-be-flat)
   if (amendment) {
     throw new BadRequestError(
@@ -107,13 +148,20 @@ function checkJobCanBeFiledAsFreshBe({ jobData, amendment }) {
       'This is an amended job: send it from Customs > BE Amendments (amendment file), not as a fresh BE.',
     );
   }
-  const filed = filedBillOfEntry(jobData);
+  const { filed, sent } = await beFilingState(jobData);
   if (filed) {
     throw new ConflictError(
       `This job already has BE No ${filed.no}${filed.date ? ' dt ' + filed.date : ''} - it was filed.` +
         ' Sending it again would file a NEW Bill of Entry. For a change use ACTIONS > BE Amendment.' +
         ' If the BE No on the job is wrong, clear it in Job Header > BE Filing Details and save first.',
     );
+  }
+  // sent before and taken by ICEGATE, BE No not back yet: sent again only on the operator's word (as for an SB)
+  if (sent && resendOk !== true) {
+    const message =
+      `This BE was already sent to ICEGATE and accepted (ICEGATE id ${sent}); the BE No is not back yet.` +
+      ' Check ICEGATE REPLY on the job first. Send it again only if ICEGATE rejected it.';
+    throw new ConflictError(message, { body: { success: false, sent: true, uniqueId: sent, error: message } });
   }
 }
 
@@ -129,32 +177,47 @@ function checkProductionNeedsPin(config, pin) {
   }
 }
 
-/** The filed JSON is kept on the job, which is locked again; the reply of an earlier filing is dropped. */
+/**
+ * The filed JSON is kept on the job, which is locked again; the reply of an earlier filing is dropped.
+ * ICEGATE has the BE by now, so the stamp is tried a few times. Answers false when it could not be written: the job
+ * is then remembered here (takenNotRecorded), so the same BE is not sent a second time.
+ */
 async function markJobFiled(jobData, answer, signing, cachi01Json, fileName) {
-  try {
-    if (jobData && jobData.id) {
-      await ImportJob.update(
-        {
-          icegateStatus: 'Filed',
-          icegateUniqueId: answer.uniqueId,
-          isAmended: false,
-          filedJson: signing.fileText,
-          filedAt: new Date(),
-          filedFileName: fileName,
-          filedSigner: signing.signerCn || null,
-          amendUnlockedAt: null,
-          amendUnlockedBy: null,
-          icegateAck: null,
-          icegateAckAt: null,
-          icegateJobNo: Number((cachi01Json.headerField || {}).jobNumber) || null,
-        },
-        { where: { id: jobData.id } },
+  if (!jobData || !jobData.id) return true;
+  const filedStamp = {
+    icegateStatus: 'Filed',
+    icegateUniqueId: answer.uniqueId,
+    isAmended: false,
+    filedJson: signing.fileText,
+    filedAt: new Date(),
+    filedFileName: fileName,
+    filedSigner: signing.signerCn || null,
+    amendUnlockedAt: null,
+    amendUnlockedBy: null,
+    icegateAck: null,
+    icegateAckAt: null,
+    icegateJobNo: Number((cachi01Json.headerField || {}).jobNumber) || null,
+  };
+  for (let attempt = 1; attempt <= MARK_FILED_TRIES; attempt++) {
+    try {
+      await ImportJob.update(filedStamp, { where: { id: jobData.id } });
+      takenNotRecorded.delete(String(jobData.id));
+      return true;
+    } catch (error) {
+      console.error(
+        `Failed to update ImportJob DB status (try ${attempt} of ${MARK_FILED_TRIES}), job ${jobData.id}:`,
+        error.message,
       );
+      if (attempt < MARK_FILED_TRIES) await wait(MARK_FILED_RETRY_MS);
     }
-  } catch (error) {
-    console.error('Failed to update ImportJob DB status:', error.message);
   }
+  takenNotRecorded.set(String(jobData.id), String(answer.uniqueId || 'no id given'));
+  return false;
 }
+
+const notRecordedWarning = (answer) =>
+  `ICEGATE took this BE (Unique ID ${answer.uniqueId || '-'}), but the job could not be marked Filed in EagleView.` +
+  ' Do NOT send it again. Note the Unique ID and tell the admin.';
 
 const icegateSaid = (answer) => String(answer.message || answer.validationStatus || 'taken').replace(/\.+$/, '');
 
@@ -186,12 +249,60 @@ async function rejectNotTaken(jobData, config, response, cachi01Json, author) {
   });
 }
 
-async function fileBillOfEntry(request, author) {
+/**
+ * The request a BE file is made from: the SAVED job (savedBeRequest) with the filing choices of the screen (ICEGATE
+ * profile, PIN, indicator ...). What the browser sends as the job itself is not filed: an old tab or boxes typed and
+ * not saved would otherwise go to Customs while the job in EagleView says something else.
+ * With `refuseStaleScreen`, a screen opened before the job was last saved is refused (the same rule as Save): the
+ * operator would be sending a job he has not seen. An unsaved job has nothing to read: the file checks stop it.
+ */
+async function savedFilingRequest(request, { refuseStaleScreen }) {
+  const screenJob = (request && request.jobData) || {};
+  if (!screenJob.id) return request;
+  const saved = await savedBeRequest(screenJob.id);
+  const savedJob = saved.jobData;
+  if (refuseStaleScreen && savedSinceLoaded(screenJob.updatedAt, savedJob.updatedAt)) {
+    // "changed": an answer from ICEGATE updates the job too, and then nobody saved it
+    const message =
+      `Job ${savedJob.jobNo} was changed at ${new Date(savedJob.updatedAt).toLocaleString('en-GB')} after this` +
+      ` screen opened it (last saved by ${savedJob.updatedBy || 'another user'}; an answer from ICEGATE also` +
+      ' updates the job). Re-open the job (1. Job Query), check it and send it again.';
+    throw new ConflictError(message, { body: { success: false, stale: true, error: message } });
+  }
+  return { ...request, ...saved };
+}
+
+/**
+ * The parts of the BE (tables of "master") that would have been different had it been made from the screen instead
+ * of the saved job; [] when both are the same, null when the screen's copy could not be built. Only reported (job
+ * log and server log): the saved job is what is filed.
+ */
+async function partsDifferentOnScreen(screenRequest, savedJson, options) {
+  try {
+    const screenJson = await buildBE_CACHI01(
+      screenRequest.jobData,
+      screenRequest.items || [],
+      screenRequest.invoices || [],
+      options,
+    );
+    const savedParts = savedJson.master || {};
+    const screenParts = screenJson.master || {};
+    return [...new Set([...Object.keys(savedParts), ...Object.keys(screenParts)])].filter(
+      (part) => JSON.stringify(savedParts[part]) !== JSON.stringify(screenParts[part]),
+    );
+  } catch (error) {
+    console.warn('[ICEGATE] submit-be: the screen copy of the BE could not be built for comparison:', error.message);
+    return null;
+  }
+}
+
+async function sendBillOfEntry(screenRequest, author) {
+  await checkJobCanBeFiledAsFreshBe(screenRequest);
+  const request = await savedFilingRequest(screenRequest, { refuseStaleScreen: true });
   const { jobData, beType, transportMode, indicator, amendmentType, amendReason, profileId, pin } = request;
-  checkJobCanBeFiledAsFreshBe(request);
 
   // the BE is built and checked before logging in, so a login problem cannot hide its validation errors
-  const cachi01Json = await buildBillOfEntry(request, {
+  const buildOptions = {
     beType,
     transportMode,
     indicator: indicator || FRESH_BE_INDICATOR,
@@ -199,7 +310,16 @@ async function fileBillOfEntry(request, author) {
     amendmentType,
     amendReason,
     profileId,
-  });
+  };
+  const cachi01Json = await buildBillOfEntry(request, buildOptions);
+  const differentParts =
+    request === screenRequest
+      ? []
+      : await partsDifferentOnScreen(screenRequest, cachi01Json, {
+          ...buildOptions,
+          beType: screenRequest.beType,
+          transportMode: screenRequest.transportMode,
+        });
   const validation = await checkBillOfEntry(jobData, cachi01Json);
   if (!validation.ok) failValidation(validation);
 
@@ -224,7 +344,16 @@ async function fileBillOfEntry(request, author) {
 
   if (!fileTaken(response.status, answer)) await rejectNotTaken(jobData, config, response, cachi01Json, author);
 
-  await markJobFiled(jobData, answer, signing, cachi01Json, fileName);
+  const recorded = await markJobFiled(jobData, answer, signing, cachi01Json, fileName);
+  if (!recorded) console.error('[ICEGATE] submit-be:', notRecordedWarning(answer), '| job', jobData.id);
+  if (differentParts && differentParts.length) {
+    const note =
+      'The BE was filed from the SAVED job. The screen it was sent from differed in: ' +
+      differentParts.join(', ') +
+      '.';
+    console.warn('[ICEGATE] submit-be: job', jobData.id, '-', note);
+    await logIcegate('IMPORT', jobData.id, 'ICEGATE_SAVED_JOB', note, author);
+  }
   await logIcegate(
     'IMPORT',
     jobData.id,
@@ -240,8 +369,28 @@ async function fileBillOfEntry(request, author) {
     fileName,
     signerCn: signing.signerCn,
     signWarning: signing.signWarning,
+    notRecorded: recorded ? undefined : true,
+    warning: recorded ? undefined : notRecordedWarning(answer),
+    screenDiffered: differentParts && differentParts.length ? differentParts : undefined,
     cachi01: cachi01Json,
   };
+}
+
+/** One Send per job at a time: the check "was it sent already" and the sending itself must not overlap. */
+async function fileBillOfEntry(request, author) {
+  const jobData = request && request.jobData;
+  const jobKey = jobData && jobData.id ? String(jobData.id) : null;
+  if (jobKey && filingNow.has(jobKey)) {
+    throw new ConflictError(
+      'This BE is being sent to ICEGATE right now (from another window or by another user). Wait for its answer.',
+    );
+  }
+  if (jobKey) filingNow.add(jobKey);
+  try {
+    return await sendBillOfEntry(request, author);
+  } finally {
+    if (jobKey) filingNow.delete(jobKey);
+  }
 }
 
 /** POST /submit-be: builds the CACHI01 JSON, signs it with the DSC token and files it on ICEGATE. */
@@ -327,8 +476,14 @@ export async function getStoredBeAcknowledgement(jobId) {
   };
 }
 
-/** POST /preview-be: the CACHI01 JSON and its checks, nothing sent. forFiling = as it would be filed now. */
-export async function previewBillOfEntry(request) {
+/**
+ * POST /preview-be: the CACHI01 JSON and its checks, nothing sent. forFiling = as it would be filed now, so made
+ * from the saved job like the filing itself; without it the screen's own figures are used (duty estimate, checklist).
+ */
+export async function previewBillOfEntry(screenRequest) {
+  const request = screenRequest.forFiling
+    ? await savedFilingRequest(screenRequest, { refuseStaleScreen: false })
+    : screenRequest;
   const { jobData, beType, transportMode, profileId, forFiling } = request;
   const cachi01 = await buildBillOfEntry(request, { beType, transportMode, profileId });
   const filed = forFiling ? filedBillOfEntry(jobData) : null;
@@ -342,7 +497,9 @@ export async function previewBillOfEntry(request) {
  * POST /sign-be-file: the BE signed exactly as Confirm Submit signs it, to download and verify on ICEGATE's signer
  * site (filesign.icegate.gov.in). NOTHING is sent to ICEGATE.
  */
-export async function signBillOfEntryFile(request, author) {
+export async function signBillOfEntryFile(screenRequest, author) {
+  // made from the saved job, as Confirm Submit makes it
+  const request = await savedFilingRequest(screenRequest, { refuseStaleScreen: false });
   const { jobData, beType, transportMode, profileId, pin } = request;
   const cachi01Json = await buildBillOfEntry(request, {
     beType,
@@ -379,8 +536,12 @@ export async function signBillOfEntryFile(request, author) {
   };
 }
 
-/** POST /flat-be: the same BE as an ICES 1.5 flat file (.be), always a fresh BE (BE No / date blank). */
-export async function makeBeFlatFile(request) {
+/**
+ * POST /flat-be: the same BE as an ICES 1.5 flat file (.be), always a fresh BE (BE No / date blank). Made from the
+ * saved job, as Confirm Submit makes it: the file is uploaded to ICEGATE by hand.
+ */
+export async function makeBeFlatFile(screenRequest) {
+  const request = await savedFilingRequest(screenRequest, { refuseStaleScreen: false });
   const { jobData, beType, transportMode, profileId } = request;
   // an amended job (AMD/...) goes as an amendment file from the BE Amendment window, never as a new BE
   if (jobData._amendmentId || AMENDED_JOB_NO_ANY_CASE.test(String(jobData.jobNo || ''))) {

@@ -3,6 +3,7 @@ import askConfirm, { askText } from '../../../../common/askConfirm';
 import { jobEntryApi } from '@/components/JobEntry/jobEntryApi';
 import { errorMessage } from '@/services/axiosInstance';
 import { downloadItemWorkbook } from '../../jobExcel';
+import { downloadExBondQtyWorkbook } from '../../exBondQtyExcel';
 import responseBody from './responseBody';
 import { deepCopy, nextItemSr } from './useItemList';
 
@@ -145,6 +146,14 @@ export default function useItemTransfers(grid) {
   const exBond = String(jobData?.autoField_51 || jobData?.beType || '').toUpperCase() === 'X';
   const handleDownloadSample = () => downloadItemWorkbook(true, { exBond });
   const handleDownloadTemplate = () => downloadItemWorkbook(false, { exBond });
+  // the short ex-bond file: this job's items with their warehouse quantities and an empty "Exbond Qty" to fill
+  const handleDownloadExBondQty = () => {
+    if (!items.length) { toast('This Ex-Bond job has no items yet - link the warehouse BE (Select WH BE) first.'); return; }
+    downloadExBondQtyWorkbook(items, invoices, jobData?.jobNo);
+    if (!items.some((item) => item._whBalanceQty !== undefined)) {
+      toast('This Ex-Bond is not linked to a warehouse BE in EagleView, so Actual Qty and Available Qty are empty in the file.', { icon: 'ℹ️', duration: 7000 });
+    }
+  };
 
-  return { saveItemTemplate, useItemTemplate: addItemFromTemplate, handleCopyFromOtherJob, handleAiPdf, handleDownloadSample, handleDownloadTemplate };
+  return { saveItemTemplate, useItemTemplate: addItemFromTemplate, handleCopyFromOtherJob, handleAiPdf, handleDownloadSample, handleDownloadTemplate, handleDownloadExBondQty };
 }

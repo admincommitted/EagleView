@@ -113,6 +113,9 @@ core.ALLOWED_ORIGINS = list(SETTINGS.get("origins") or core.DEFAULT_ORIGINS)
 _pin_keep = {"pin": None, "until": 0.0}
 _pin_lock = threading.Lock()          # one PIN question at a time
 _pin_wait = {}                        # id -> {"event", "pin"}
+# A PIN typed in the window waits here until the token says it is right. Before, it was remembered at once, so
+# when EagleView sent a few files together, one mistyped PIN was tried on each of them and could lock the token.
+_pin_pending = {"pin": None, "keep": False, "done": None}
 WINDOW = None
 TRAY = None
 _ui_ready = threading.Event()
@@ -135,10 +138,27 @@ def keep_pin(pin, keep):
 
 def forget_pin():
     _pin_keep["pin"] = None
+    _settle_pending(None, False)
     push("pinForgotten", None)
 
 
+def _settle_pending(pin, ok):
+    p = _pin_pending
+    if p["done"] is None or (pin is not None and pin != p["pin"]):
+        return
+    if ok and p["keep"]:
+        keep_pin(p["pin"], True)
+    p["pin"], p["done"], ev = None, None, p["done"]
+    ev.set()
+
+
+def pin_checked(pin, ok):
+    """signer_core tells us whether the token took a PIN."""
+    _settle_pending(pin, ok)
+
+
 core.FORGET_PIN = forget_pin
+core.PIN_CHECKED = pin_checked
 
 
 def push(fn, data):
@@ -165,12 +185,20 @@ def show_window(on_top=False):
 
 
 def ask_pin(meta):
-    """Called by signer_core when EagleView asks to sign without a PIN. Blocks until answered (2 minutes)."""
-    pin = kept_pin()
+    """Called by signer_core when EagleView asks to sign without a PIN. Blocks until answered (2 minutes).
+    A call from a program on this PC (no web page behind it) always gets the window - a remembered PIN is
+    only handed to EagleView's own pages."""
+    from_program = bool(meta.get("from_program"))
+    pin = None if from_program else kept_pin()
     if pin:
         return pin
     with _pin_lock:
-        pin = kept_pin()                   # answered while this request waited
+        # A PIN typed for the request just before us may still be on its way to the token: wait for the answer,
+        # so we either reuse it (it was right and is kept) or ask again - but never try a wrong one twice.
+        waiting = _pin_pending["done"]
+        if waiting is not None and not waiting.wait(30):
+            _settle_pending(None, False)   # that request never reached the token (bad file etc.) - drop it
+        pin = None if from_program else kept_pin()
         if pin:
             return pin
         _ui_ready.wait(20)
@@ -283,8 +311,9 @@ def unseal(text):
     try:
         if text and text.startswith("dp:"):
             return _dpapi(_b64.b64decode(text[3:]), False).decode("utf-8")
-    except Exception:
-        pass
+    except Exception as e:
+        # the saved login could not be opened (other Windows user, profile moved) - say so, then log in again
+        log(f"[eagleview] saved login could not be read ({e}) - log in again")
     return ""
 
 
@@ -471,8 +500,9 @@ class Api:
                 out.append({"path": p, "name": os.path.basename(p), "size": os.path.getsize(p),
                             "kind": "PDF" if p.lower().endswith(".pdf") else "FILE",
                             "out": os.path.basename(out_path_for(p))})
-            except Exception:
-                pass
+            except Exception as e:
+                # used to vanish from the list without a word
+                log(f"[file] {os.path.basename(p)} left out - cannot be read: {e}")
         return out
 
     def sign_files(self, paths, pin, keep):
@@ -564,7 +594,10 @@ class Api:
         if not slot:
             return False
         if pin:
-            keep_pin(pin, keep)
+            # not kept yet - only once the token has accepted it (pin_checked)
+            _pin_pending.update(pin=pin, keep=bool(keep), done=threading.Event())
+            if not keep:
+                keep_pin(None, False)
         slot["pin"] = pin or None
         slot["event"].set()
         return True

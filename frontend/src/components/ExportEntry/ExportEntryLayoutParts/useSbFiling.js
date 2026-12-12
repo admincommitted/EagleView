@@ -16,7 +16,7 @@ export const screenRuleErrors = ({ exportData, items }) =>
 
 // Validate Job / Send to ICEGATE / signed file of the job on the screen.
 // screen = { exportData, setExportData, items, dbkItems, licenseItems }; showValidation opens the check window.
-export function useSbFiling({ screen, stopForUnsavedEdits, showValidation }) {
+export function useSbFiling({ screen, stopForUnsavedEdits, showValidation, saveJob }) {
   const [icegateState, setIcegateState] = useState(IDLE);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [validating, setValidating] = useState(false);
@@ -59,6 +59,11 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation }) {
       return;
     }
     if (await stopForUnsavedEdits('check and send the SB')) return;
+    // The job is saved first: the SB is made from the SAVED job, so the saved job and this screen must be the same.
+    if (!(await saveJob())) {
+      toast.error('The job could not be saved, so it was not sent to ICEGATE');
+      return;
+    }
     const screenErrors = screenRuleErrors(screen);
     let validation = { errors: [], warnings: [] };
     try {
@@ -90,6 +95,7 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation }) {
         return;
       }
       downloadBlob(new Blob([reply.json], { type: 'application/json' }), reply.fileName);
+      if (reply.screenDiffered) toast(`This file is made from the SAVED job. The screen differs from it in: ${reply.screenDiffered.join(', ')}. Save the job and make the file again if the screen is right.`, { duration: 15000 });
       toast.success(`Signed file downloaded (ICEGATE ID ${reply.senderId || '-'}, signed by ${reply.signerCn || '-'}). It was NOT sent to ICEGATE - check it on filesign.icegate.gov.in (Verify).`, { duration: 10000 });
       if (!reply.certificate) toast.error('The signer did not put the certificate in the file - update the signer tool', { duration: 8000 });
     } catch (error) {
@@ -111,6 +117,7 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation }) {
       if (reply.success) {
         setIcegateState({ loading: false, result: reply, error: null });
         setShowSubmitModal(false);
+        if (reply.screenDiffered) toast(`The SB was filed from the SAVED job. This screen differed from it in: ${reply.screenDiffered.join(', ')}. Re-open the job to see what was filed.`, { duration: 15000 });
         // the job on screen follows the server (a later Save would send the old empty ICEGATE status back)
         setExportData((job) => {
           const filed = { ...job, icegateStatus: job._amend ? 'Amended' : 'Filed', icegateUniqueId: reply.uniqueId || job.icegateUniqueId, isAmended: !!job._amend };

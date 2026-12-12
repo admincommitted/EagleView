@@ -1,6 +1,7 @@
 // Action bar buttons shared by the AWB, MAWB and HAWB screens: DUPLICATE copies the saved AWB under a new number and
 // opens the copy, templates are kept on the server per screen (AWB / MAWB / HAWB) and show in the TEMPLATE list, and
-// SEND XFWB / XFZB saves the screen first so the message carries what is on screen.
+// SEND XFWB / XFZB saves the screen first so the message carries what is on screen. A message that already went to
+// the airline is sent again only after the user types YES.
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import askConfirm, { askText } from '@/components/common/askConfirm';
@@ -78,19 +79,73 @@ export async function duplicateAwb(ctx, type) {
   }
 }
 
+const sentWhenText = (value) => {
+  const when = new Date(value);
+  return Number.isNaN(when.getTime()) ? '' : when.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
+// Has this message of the saved AWB gone to the airline before (or is it going right now)? null = no, or the server
+// could not say. The server checks again on the send itself, so a lookup that fails here cannot let a second copy out.
+async function earlierSend(ctx, kind) {
+  if (!ctx.currentAwbId) return null;
+  try {
+    const info = await freightApi.awbSentInfo(ctx.currentAwbId, kind);
+    return info?.alreadySent || info?.inProgress ? info : null;
+  } catch {
+    return null;
+  }
+}
+
+// A message that already went out is sent again only after YES is typed. A plain OK is clicked through too easily,
+// and the airline gets every copy we send.
+export async function askSendAgain(kind, awbLabel, earlier) {
+  const when = sentWhenText(earlier.lastSentAt);
+  const by = earlier.lastSentBy && !/^system$/i.test(earlier.lastSentBy) ? ` by ${earlier.lastSentBy}` : '';
+  const typed = await askText({
+    title: `${kind} was already sent`,
+    message: `${kind} for ${awbLabel} already went to the airline${when ? ` on ${when}` : ''}${by}.`,
+    label: 'Type YES to send it again',
+    note: 'Send it again only when the airline needs a new copy: after a rejection (FNA), or after the AWB was changed.\nThe airline receives every copy that is sent.',
+    okLabel: `Send ${kind} again`,
+    upper: true,
+    check: (text) => (text === 'YES' ? '' : 'Type YES to send it again, or Cancel'),
+  });
+  return typed === 'YES';
+}
+
+// Returns what to send with ({} for a first send, { resend: true } for a repeat the user asked for), or null = do not send.
 async function confirmSend(ctx, kind, type) {
   const awbLabel = masterNumberOf(ctx) || 'this AWB';
   // EDI check first: errors stop the send, warnings ask
   const check = validateAwbForm(ctx, type);
-  if (check.errors.length) { await showEdiCheck(check, { title: `${kind} NOT SENT - fix the errors first` }); return false; }
-  if (check.warnings.length) return showEdiCheck(check, { title: `Save and send ${kind} for ${awbLabel}?`, goLabel: `SAVE & SEND ${kind}` });
-  return askConfirm({ title: `Send ${kind}?`, message: `Save and send ${kind} for ${awbLabel} to the airline now?`, okLabel: `Save & send ${kind}` });
+  if (check.errors.length) { await showEdiCheck(check, { title: `${kind} NOT SENT - fix the errors first` }); return null; }
+  const earlier = await earlierSend(ctx, kind);
+  if (earlier?.inProgress) { showValidationErrorsModal([`${kind} for ${awbLabel} is still being sent. Wait for it to finish.`]); return null; }
+  if (check.warnings.length && !(await showEdiCheck(check, { title: `Save and send ${kind} for ${awbLabel}?`, goLabel: `SAVE & SEND ${kind}` }))) return null;
+  if (earlier) return (await askSendAgain(kind, awbLabel, earlier)) ? { resend: true } : null;
+  if (check.warnings.length) return {};
+  const goAhead = await askConfirm({ title: `Send ${kind}?`, message: `Save and send ${kind} for ${awbLabel} to the airline now?`, okLabel: `Save & send ${kind}` });
+  return goAhead ? {} : null;
+}
+
+// The send itself. If the server says the message was sent before (from another PC, a moment ago) the same YES
+// question is asked here; anything else the server refuses is passed on.
+async function sendOrAskAgain(savedId, kind, messageKind, awbLabel, options) {
+  try {
+    return await freightApi.sendAwbMessage(savedId, kind, options);
+  } catch (error) {
+    const refused = error.response?.status === 409 ? error.response.data : null;
+    if (!refused?.alreadySent || options.resend) throw error;
+    if (!(await askSendAgain(messageKind, awbLabel, refused))) return null;
+    return freightApi.sendAwbMessage(savedId, kind, { ...options, resend: true });
+  }
 }
 
 // --- SEND XFWB / XFZB: save the screen first, then send that saved copy ---
 export async function sendAwbMessage(ctx, kind, button, type = 'AWB') {
   const messageKind = String(kind).toUpperCase();
-  if (!(await confirmSend(ctx, messageKind, type))) return;
+  const options = await confirmSend(ctx, messageKind, type);
+  if (!options) return;
   const buttonLabel = button ? button.innerText : '';
   const showOnButton = (label) => { if (button) button.innerText = label; };
   if (button) button.disabled = true;
@@ -99,7 +154,8 @@ export async function sendAwbMessage(ctx, kind, button, type = 'AWB') {
     const savedId = typeof ctx.handleSaveToSQL === 'function' ? await ctx.handleSaveToSQL() : ctx.currentAwbId;
     if (!savedId) return; // save stopped (its own message is shown)
     showOnButton('SENDING...');
-    const answer = await freightApi.sendAwbMessage(savedId, kind);
+    const answer = await sendOrAskAgain(savedId, kind, messageKind, masterNumberOf(ctx) || 'this AWB', options);
+    if (answer === null) return; // already sent, and the user did not type YES
     if (answer?.success) {
       showSuccessToast('Success', `${messageKind} sent. File: ${answer.fileName}`);
       if (messageKind === 'XFWB' && typeof ctx.setXfwbSent === 'function') ctx.setXfwbSent(true);

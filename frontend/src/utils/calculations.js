@@ -1,4 +1,4 @@
-import { invoiceFobInr, invoiceRate, itemValueFc } from './exportFob';
+import { igstBasisOf, invoiceFobInr, invoiceRate, itemIgstTaxable, itemValueFc, paysIgst } from './exportFob';
 
 /**
  * Item FOB for the save (fobValue in the invoice currency, fobValueInr in rupees).
@@ -66,6 +66,13 @@ export const validateFullJob = (jobData) => {
         
         if (!(parseFloat(item.qty || item.quantity) > 0)) errors.push(`Invoice ${invNo || i+1}, Item ${j+1} is missing Quantity.`);
         if (!(parseFloat(item.rate || item.price || item.unitPrice) > 0)) errors.push(`Invoice ${invNo || i+1}, Item ${j+1} is missing Unit Price.`);
+
+        // IGST paid: the taxable value should be what "IGST Based On" of the invoice gives (a rupee of rounding is let through)
+        const igstTaxable = paysIgst(item.igstPayStatus || item.igstPaymentStatus) ? itemIgstTaxable(item, inv) : null;
+        const filedTaxable = parseFloat(item.taxableValue) || 0;
+        if (igstTaxable !== null && Math.abs(filedTaxable - igstTaxable) > 1) {
+          warnings.push(`Invoice ${invNo || i+1}, Item ${j+1}: IGST taxable value ${filedTaxable.toFixed(2)} is not the item's ${igstBasisOf(inv)} value ${igstTaxable.toFixed(2)} ("IGST Based On" of the invoice). Modify the invoice to work it out again, or choose MANUAL there to keep a typed value.`);
+        }
         
         // Accumulate item weight if available (many systems track gross weight at item level)
         // totalItemWeight += parseFloat(item.grossWeight) || 0;

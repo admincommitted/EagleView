@@ -102,7 +102,9 @@ export function useTracking(initialAwb) {
       const result = await freightApi.pollFsu();
       if (result.success === false || result.error) throw new Error(result.error || result.message || 'Could not fetch status');
       if (result.skipped) throw new Error('Airline connection (SFTP) is not set up - see Settings → SFTP');
-      setPollMessage(`Status fetched: ${result.processed || 0} new update(s)`);
+      // a file the airline sent that could not be read is kept: say so, it is easy to miss otherwise
+      const notRead = result.notRead ? ` · ${result.notRead} file(s) could not be read - open Airline messages` : '';
+      setPollMessage(`Status fetched: ${result.processed || 0} new update(s)${notRead}`);
       await load(true);
     } catch (error) {
       setPollMessage(`Error: ${errorMessage(error)}`);

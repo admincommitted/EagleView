@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, Edit, FileText, RefreshCw, Search, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, DataTable, FileButton, Input, Label } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import askConfirm from '../../../../common/askConfirm';
+import FetchByNumber from '../../FetchByNumber';
 import { computeItemDuty } from '../helpers';
 import { getItemForm } from '../hooks/itemForm';
 import { asList } from '../hooks/popupValues';
@@ -64,10 +65,12 @@ const REST_OF_WH_TITLE = 'Value of the warehouse BE invoice that is not in this 
 
 export default function EditSection({ ctx }) {
   const {
-    copyItemRow, handleAiPdf, checkAll, checkedIds, handleCopyFromOtherJob, handleCopyItem, handleDownloadSample, handleDownloadTemplate, handleFetchItem,
+    copyItemRow, handleAiPdf, checkAll, checkedIds, handleCopyFromOtherJob, handleCopyItem, handleDownloadSample, handleDownloadTemplate, handleFetchTariff,
     handleReadFile, handleRecalculate, invoices, items, jobData, selectedRowId, setSelectedRowId, toggleCheck, registerPendingEdits, askItemHistory, applyQuickQty,
+    handleDownloadExBondQty,
   } = ctx;
   const [quickQtyOpen, setQuickQtyOpen] = useState(false);
+  const gridRef = useRef(null);
   const isExBond = String((jobData && (jobData.autoField_51 || jobData.beType)) || '').toUpperCase() === 'X';
 
   const summary = useMemo(() => {
@@ -134,8 +137,9 @@ export default function EditSection({ ctx }) {
     });
   }); // no dependency list: the check must close over the current items / selected row
 
+  // answers true when the item is the open one afterwards
   const pickRow = async (item) => {
-    if (item.id === selectedRowId) return;
+    if (item.id === selectedRowId) return true;
     if (formDirty()) {
       const openName = itemLabel((items || []).find((entry) => entry.id === selectedRowId));
       const nextName = itemLabel(item);
@@ -146,9 +150,29 @@ export default function EditSection({ ctx }) {
         okLabel: 'Drop the changes',
         cancelLabel: 'Stay here',
       });
-      if (!dropChanges) return;
+      if (!dropChanges) return false;
     }
     setSelectedRowId(item.id);
+    return true;
+  };
+
+  // Fetch Item: the number typed beside the button is the item's place in the list ("7"), or invoice / item ("2/5")
+  // on a job with several invoices. The item opens the same way as a click on its row - unsaved typing is asked about.
+  const fetchItem = async (typedText) => {
+    const typed = String(typedText ?? '').trim();
+    if (!items.length) { toast.error('This job has no items yet'); return false; }
+    if (!typed) { toast.error('Type the item number first'); return false; }
+    const invoiceAndItem = typed.match(/^(\d+)\s*\/\s*(\d+)$/);
+    let item;
+    if (invoiceAndItem) item = items.find((entry) => parseInt(entry.invSrNo || '1', 10) === Number(invoiceAndItem[1]) && parseInt(entry.itemSrNo, 10) === Number(invoiceAndItem[2]));
+    else if (/^\d+$/.test(typed)) item = items[Number(typed) - 1];
+    else { toast.error('Type the item number, for example 7 (or 2/5 for invoice 2, item 5)'); return false; }
+    if (!item) {
+      toast.error(invoiceAndItem ? `Item ${invoiceAndItem[1]}/${invoiceAndItem[2]} is not on this job` : `Item ${Number(typed)} is not on this job - it has ${items.length} item(s)`);
+      return false;
+    }
+    if (item.id === selectedRowId) toast(capitalised(itemLabel(item)) + ' is already open');
+    return pickRow(item);
   };
 
   const openQuickQty = () => {
@@ -179,7 +203,7 @@ export default function EditSection({ ctx }) {
     <>
       {quickQtyOpen && <QuickQtyWindow items={items} onClose={() => setQuickQtyOpen(false)} onApply={(qtyById) => { if (applyQuickQty) applyQuickQty(qtyById); setQuickQtyOpen(false); }} />}
 
-      <div className="glass-panel tw:mb-1 tw:h-[160px] tw:flex-none tw:overflow-hidden">
+      <div ref={gridRef} className="glass-panel tw:mb-1 tw:h-[160px] tw:flex-none tw:overflow-hidden">
         <DataTable
           columns={itemColumns({ isExBond, invoices, copyItemRow })}
           rows={items}
@@ -192,12 +216,9 @@ export default function EditSection({ ctx }) {
       </div>
 
       <div className="tw:mb-1 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-sm tw:border tw:border-border tw:bg-background tw:px-2 tw:py-1.5">
-        <div className="tw:flex tw:items-center tw:gap-1">
-          <Input readOnly title="Position of the open item in the list" className="tw:w-16 tw:text-center" value={selectedPosition} />
-          <span>of</span>
-          <Input readOnly title="Items in this job" className="tw:w-16 tw:text-center" value={items.length} />
-        </div>
-        <Button onClick={handleFetchItem}><Search /> Fetch Item</Button>
+        <FetchByNumber what="Item" openPosition={selectedPosition} total={items.length} onFetch={fetchItem} gridRef={gridRef}
+          hint="Type the item's number in the list (or invoice/item, such as 2/5) and press Fetch Item or Enter - that item opens below" />
+        <Button onClick={handleFetchTariff} title="Fills the blank boxes of the open item (description, UQC, BCD, IGST) from the Tariff master by its RITC"><Search /> Fetch Tariff</Button>
         <Button onClick={() => askItemHistory && askItemHistory(true)} title="What earlier jobs of this importer used for this description / model"><Search /> Last Used</Button>
         <Button onClick={handleCopyItem}><Copy /> Copy Item</Button>
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:md:mx-auto">
@@ -205,6 +226,9 @@ export default function EditSection({ ctx }) {
           <FileButton accept=".csv, .xls, .xlsx" onChange={handleReadFile}><FileText /> Read File</FileButton>
           <Button onClick={handleDownloadTemplate}><Download /> Template</Button>
           <Button onClick={handleDownloadSample}><Download /> Download Sample</Button>
+          {isExBond && items.length > 0 && (
+            <Button onClick={handleDownloadExBondQty} title="This job's items with their warehouse quantities. Fill only Exbond Qty and bring the file back with Read File."><Download /> Ex-Bond Qty Excel</Button>
+          )}
         </div>
         <Button onClick={handleCopyFromOtherJob}><Copy /> Copy From Other Job</Button>
       </div>

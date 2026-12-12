@@ -46,12 +46,10 @@ export default function AdditionalDetailsSection({ ctx }) {
       </Section>
 
       <Section title="Additional Details" bodyClassName="tw:grid tw:grid-cols-1 tw:items-center tw:gap-2 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
-        <PopupFlagField label="Policy Para" name="policyParaFlag" labelWidth={FLAG_LABEL_WIDTH} className="tw:lg:col-start-2"
-          defaultValue={selectedItem.policyParaFlag || ''} onOpen={openPolicyParaModal} />
-        <PopupFlagField label="Customs Notn Exempting Central Excise Flag (C)" name="exciseFlag" className="tw:sm:col-span-2"
-          defaultValue={selectedItem.exciseFlag || ''} />
-
+        {/* first row: the four short flags side by side; the long excise flag has the second row to itself */}
         <PopupFlagField label="Print Gen Desc." name="printGenDescFlag" labelWidth={FLAG_LABEL_WIDTH} defaultValue={selectedItem.printGenDescFlag || ''} />
+        <PopupFlagField label="Policy Para" name="policyParaFlag" labelWidth={FLAG_LABEL_WIDTH}
+          defaultValue={selectedItem.policyParaFlag || ''} onOpen={openPolicyParaModal} />
         <PopupFlagField label="Previous BE" name="previousBeFlag" labelWidth={FLAG_LABEL_WIDTH}
           defaultValue={selectedItem.previousBeFlag || ''} onOpen={openPreviousBeModal} />
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-4">
@@ -65,8 +63,10 @@ export default function AdditionalDetailsSection({ ctx }) {
             )}
           </Field>
         </div>
+        <PopupFlagField label="Customs Notn Exempting Central Excise Flag (C)" name="exciseFlag" className="tw:sm:col-span-2"
+          defaultValue={selectedItem.exciseFlag || ''} />
         {/* the Item Template master (Masters > Item Template) */}
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:lg:pl-2">
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:lg:col-start-4">
           <Button size="sm" onClick={saveItemTemplate} title="Save this item in the Item Template master so it can be used in any job">Add to Template</Button>
           <Button size="sm" onClick={useItemTemplate} title="Add an item from the Item Template master to this invoice">Use Template</Button>
         </div>

@@ -17,6 +17,9 @@
 //   - rows MS SQL refuses are written to logs/sqlite_copy_rejects/<table>.jsonl (nothing is dropped silently)
 //   - at the end the row counts of both databases are compared; the report goes to logs/sqlite_copy_report.txt
 // The SQLite file is opened READ-ONLY: it is never changed.
+//
+// The copy was done on 30-Nov-2026 and the backend no longer installs the sqlite3 package (it is not needed to run
+// EagleView). To run this script again, install it for that once:   npm install sqlite3 --no-save
 import fs from 'node:fs';
 import path from 'node:path';
 import sqlite3 from 'sqlite3';

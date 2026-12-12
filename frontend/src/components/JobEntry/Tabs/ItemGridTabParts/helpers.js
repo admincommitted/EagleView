@@ -47,7 +47,8 @@ const asObject = (value) => {
 };
 
 // Assessable value of an item in INR (estimate for the duty boxes): item value x exchange rate, plus the item's share
-// of freight / insurance / misc when the invoice terms do not already include them.
+// of freight / insurance / misc when the invoice terms do not already include them, plus its share of the local agency
+// commission and the loading charges, less its share of the discount.
 export function itemAssessableINR({ itemValue, invSrNo, invNo }, invoices = [], jobData = {}) {
   const invoiceList = invoices || [];
   const invoice = invoiceList.find((entry) => invNo && entry.invNo === invNo) || invoiceList[(parseInt(invSrNo, 10) || 1) - 1] || {};
@@ -66,6 +67,14 @@ export function itemAssessableINR({ itemValue, invSrNo, invNo }, invoices = [], 
   };
 
   const invoiceRate = rupeesPerUnit(invoiceCurrency);
+  // an amount in a currency that has no exchange rate cannot be turned into rupees: it stays out of the estimate
+  // and the currency is reported (chargeRatesMissing), so the screen can say why the figure is short
+  const ratesMissing = new Set();
+  const inRupees = (amount, currency) => {
+    const rate = rupeesPerUnit(currency);
+    if (!rate && toNumber(amount)) ratesMissing.add(String(currency || invoiceCurrency || '').trim().toUpperCase() || '(no currency)');
+    return toNumber(amount) * rate;
+  };
   const itemForeignValue = toNumber(itemValue);
   const invoiceForeignValue = toNumber(invoice.value || invoice.invValue || invoice.invoiceValue) || itemForeignValue;
   const itemShare = invoiceForeignValue ? itemForeignValue / invoiceForeignValue : 1;
@@ -74,10 +83,10 @@ export function itemAssessableINR({ itemValue, invSrNo, invNo }, invoices = [], 
 
   // misc charges come first: a freight / insurance RATE is a % of invoice value + misc charges
   const misc = toNumber(invoice.miscCharges)
-    ? toNumber(invoice.miscCharges) * rupeesPerUnit(invoice.miscCurrency)
+    ? inRupees(invoice.miscCharges, invoice.miscCurrency)
     : (toNumber(invoice.miscChargesRate) ? toNumber(invoice.miscChargesRate) / 100 * invoiceInr : 0);
   const charge = (amount, currency, ratePercent) => (toNumber(amount)
-    ? toNumber(amount) * rupeesPerUnit(currency)
+    ? inRupees(amount, currency)
     : (toNumber(ratePercent) ? toNumber(ratePercent) / 100 * (invoiceInr + misc) : 0));
   const isAir = /^A/i.test(String(jobData.shipmentMode || jobData.autoField_52 || jobData.transportMode || ''));
 
@@ -91,7 +100,17 @@ export function itemAssessableINR({ itemValue, invSrNo, invNo }, invoices = [], 
   const insuranceIncluded = INSURANCE_INCLUDED_TERMS.includes(terms);
   let insurance = insuranceIncluded ? 0 : charge(invoice.insuranceValue, invoice.insuranceCurrency, invoice.insuranceRate);
   if (!insuranceIncluded && !toNumber(invoice.insuranceValue) && !toNumber(invoice.insuranceRate)) { insurance = invoiceInr * 0.01125; notional.insurance = true; }
-  const cif = itemForeignValue * invoiceRate + itemShare * (freight + insurance + misc);
+
+  // The other charges of the invoice (11-Dec-2026 - until now they went to ICEGATE but were left out of this
+  // estimate): the local agency commission and the loading charges are added, the discount is taken off
+  // (Customs Valuation Rules, 2007, rule 10). A rate is a % of the invoice value; a loading rate is a % of the value
+  // landed so far - invoice, charges, freight and insurance - as the old 1 % landing charge was.
+  const ofInvoice = (amount, currency, ratePercent) => (toNumber(amount) ? inRupees(amount, currency) : toNumber(ratePercent) / 100 * invoiceInr);
+  const agency = ofInvoice(invoice.agencyCommAmount, invoice.agencyCommCurrency, invoice.agencyCommRate);
+  const discount = ofInvoice(invoice.discountAmount, invoice.discountCurrency, invoice.discountRate);
+  const landed = invoiceInr + misc + agency - discount + freight + insurance;
+  const loading = toNumber(invoice.loadingAmount) ? inRupees(invoice.loadingAmount, invoice.loadingCurrency) : toNumber(invoice.loadingRate) / 100 * landed;
+  const cif = itemForeignValue * invoiceRate + itemShare * (freight + insurance + misc + agency + loading - discount);
 
   // the loads ICES adds: high sea sale - HSS load % of the CIF or the HSS amount in rupees shared by value;
   // SVB - the load % on the assessable value from the SVB order, on CIF + HSS load
@@ -107,8 +126,12 @@ export function itemAssessableINR({ itemValue, invSrNo, invNo }, invoices = [], 
     rateFound: invoiceRate > 0,
     currency: invoiceCurrency,
     notional,
+    chargeRatesMissing: [...ratesMissing],
     freightInr: roundToPaisa(itemShare * freight),
     insuranceInr: roundToPaisa(itemShare * insurance),
+    agencyInr: roundToPaisa(itemShare * agency),
+    loadingInr: roundToPaisa(itemShare * loading),
+    discountInr: roundToPaisa(itemShare * discount),
     hssInr: roundToPaisa(hss),
     svbInr: roundToPaisa(svb),
   };
@@ -233,6 +256,7 @@ export function computeItemDuty(item, invoices = [], jobData = {}) {
     rateFound: valuation.rateFound,
     currency: valuation.currency,
     notional: valuation.notional || {},
+    chargeRatesMissing: valuation.chargeRatesMissing || [],
     itemValue: roundToPaisa(itemValue),
     av: roundToPaisa(av),
     bcd: roundToPaisa(bcd),

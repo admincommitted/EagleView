@@ -1,4 +1,5 @@
 import { perUnit, rateText, unitsOf, PER_100_CURRENCIES } from '@/utils/cbicExchange';
+import { withItemIgst } from '@/utils/exportFob';
 
 // ICEGATE pairing of the nature of contract with "unit price includes": CIF = B, CI = I, CF = F, FOB = N
 export const ADD_FLAG_OF_CONTRACT = { CIF: 'B', CI: 'I', CF: 'F', FOB: 'N' };
@@ -34,7 +35,8 @@ export function repricedItems(items, invoices) {
     const invoice = invoices[invoiceSerialOf(item) - 1];
     if (!invoice) return item;
     const itemFob = itemFobFor(item, invoice);
-    return itemFob === item.itemFob ? item : { ...item, itemFob };
+    // a changed exchange rate, invoice value or "IGST Based On" moves the IGST of the items with it
+    return withItemIgst(itemFob === item.itemFob ? item : { ...item, itemFob }, invoice);
   });
 }
 

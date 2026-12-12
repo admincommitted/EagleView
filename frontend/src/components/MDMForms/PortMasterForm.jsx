@@ -4,11 +4,13 @@ import { MasterPage } from './masterKit/MasterPage';
 import { activeColumn, masterActionsColumn } from './masterKit/masterColumns';
 import { useMasterRecords } from './masterKit/useMasterRecords';
 
-const EMPTY_PORT = { id: '', portCode: '', portName: '', country: 'IN', category: 'AIR', isSez: false, chaCode: '', chaName: '', division: 'BOTH (IMP/EXP)', isActive: true };
+const EMPTY_PORT = { id: '', portCode: '', portName: '', country: 'IN', category: 'AIR', isSez: false, chaCode: '', chaName: '', consolAgentId: '', division: 'BOTH (IMP/EXP)', isActive: true };
 const LIST_PARAMS = { all: 1 };
 const SEARCH_FIELDS = ['portCode', 'portName', 'chaCode'];
 // ICEGATE port code: 2-letter country + location, e.g. INDEL4, INNSA1
 const PORT_CODE = /^[A-Z]{2}[A-Z0-9]{3,4}$/;
+// consol agent registration number (CARN) customs gave for this custom house: PAN + CN + place, 16 in all
+const CONSOL_AGENT_ID = /^[A-Z0-9]{16}$/;
 
 const COUNTRY_OPTIONS = [
   { value: 'IN', label: 'India (IN)' },
@@ -34,6 +36,7 @@ const DIVISION_OPTIONS = [
 const validatePort = (port) => {
   if (!port.portCode || !port.portName) return 'Port code and port name are required';
   if (!PORT_CODE.test(String(port.portCode).trim())) return 'Port code: 2-letter country + location, e.g. INDEL4, INNSA1';
+  if (port.consolAgentId && !CONSOL_AGENT_ID.test(String(port.consolAgentId).trim())) return 'Consol agent ID (CARN) has 16 letters and digits: PAN + CN + place, e.g. AAACC1234DCNDEL4';
   return '';
 };
 
@@ -125,10 +128,14 @@ export default function PortMasterForm() {
               <SelectBox options={DIVISION_OPTIONS} value={form.division} onValueChange={setField('division')} />
             </Field>
             <CheckField label="Is Active" checked={form.isActive !== false} onChange={setField('isActive')} />
+            <Field label="Consol Agent ID (CARN)" layout="col">
+              <Input placeholder="e.g. AAACC1234DCNDEL4" maxLength={16} className="tw:font-semibold tw:uppercase" data-allow-text="" value={form.consolAgentId || ''}
+                onChange={(event) => setField('consolAgentId')(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+            </Field>
           </div>
         </Section>
 
-        <p className="tw:m-0 tw:text-[11px] tw:text-muted-foreground">* The CHA code and name saved here go into the filing files for this port.</p>
+        <p className="tw:m-0 tw:text-[11px] tw:text-muted-foreground">* The CHA code and name saved here go into the filing files for this port. The consol agent ID (PAN + CN + place, as registered with customs here) goes into the Air Consol Manifest (.cgm) of this custom house.</p>
       </div>
     </MasterPage>
   );

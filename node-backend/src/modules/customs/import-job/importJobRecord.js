@@ -108,9 +108,12 @@ export function savedSinceLoaded(loadedAt, updatedAt) {
   );
 }
 
+// "changed", not "saved by": the job also changes when ICEGATE answers (status, BE No, BE date are written by the
+// server), and then nobody saved it. The screen is old either way - a save from it would put the old BE No back.
 export const staleSaveMessage = (job) =>
-  `Job ${job.jobNo} was saved by ${job.updatedBy || 'another user'} at ` +
-  `${new Date(job.updatedAt).toLocaleString('en-GB')} after you opened it. Re-open the job (1. Job Query) and make your changes again.`;
+  `Job ${job.jobNo} was changed at ${new Date(job.updatedAt).toLocaleString('en-GB')} after you opened it` +
+  ` (last saved by ${job.updatedBy || 'another user'}; an answer from ICEGATE also updates the job).` +
+  ' Re-open the job (1. Job Query) and make your changes again.';
 
 const QUANTITY_TOLERANCE = 1e-6;
 

@@ -1,5 +1,6 @@
+import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
-import { AccountGroup, AccountLedger, VoucherDetail } from '../../../models/index.js';
+import { AccountGroup, AccountLedger } from '../../../models/index.js';
 
 // the standard Tally primary groups
 const PRIMARY_GROUPS = [
@@ -58,11 +59,13 @@ export async function seedGroups() {
 }
 
 async function voucherSumsByLedger() {
-  const sums = await VoucherDetail.findAll({
-    attributes: ['ledgerId', 'dc', [sequelize.fn('SUM', sequelize.col('amount')), 'total']],
-    group: ['ledgerId', 'dc'],
-    raw: true,
-  });
+  // A rejected voucher (also the voucher of a voided GST invoice) is not in the books, as in the Accounts Hub reports.
+  // __noScope: these balances were company-wide before the status filter brought the Vouchers table into the query.
+  const sums = await sequelize.query(
+    `SELECT d.ledgerId, d.dc, SUM(d.amount) AS total FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId
+      WHERE coalesce(v.status, '') <> 'Rejected' GROUP BY d.ledgerId, d.dc`,
+    { type: QueryTypes.SELECT, __noScope: true },
+  );
   const sumsByLedger = {};
   for (const sum of sums) {
     if (!sumsByLedger[sum.ledgerId]) sumsByLedger[sum.ledgerId] = { dr: 0, cr: 0 };

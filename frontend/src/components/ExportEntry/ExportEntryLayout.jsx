@@ -77,7 +77,7 @@ function ExportEntryScreen() {
 
   const stopForUnsavedEdits = useUnsavedEditsCheck();
   const { saveDraft } = useExportSave({ screen, stopForUnsavedEdits, onSaved: refreshList });
-  const filing = useSbFiling({ screen, stopForUnsavedEdits, showValidation: setValidationResult });
+  const filing = useSbFiling({ screen, stopForUnsavedEdits, showValidation: setValidationResult, saveJob: saveDraft });
   const sbFiles = useSbFiles({ screen, showValidation: setValidationResult });
   const aiExtract = useAiPdfExtract({ exportData, items, setExportData, setItems });
   const runAfterOpen = useRunAfterOpen(exportData, { startIcegateSend: filing.startIcegateSend, askIcegateId: sbFiles.askIcegateId });

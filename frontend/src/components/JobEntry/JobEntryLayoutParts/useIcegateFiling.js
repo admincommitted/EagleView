@@ -2,6 +2,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { downloadBlob } from '@/lib/download';
 import { errorMessage } from '@/services/axiosInstance';
+import askConfirm from '../../common/askConfirm';
 import { jobEntryApi } from '../jobEntryApi';
 import { serverReply } from './serverReply';
 import { beRequestOf } from './beFiles';
@@ -92,12 +93,14 @@ export function useIcegateFiling({ screenJob, setJobData, saveJob, stopForUnsave
     }
   };
 
-  const submitToIcegate = async (profileId, tokenPin, isAmendment, amendmentType, amendReason) => {
+  // resendOk: the operator said "send again" for a BE ICEGATE took earlier whose BE No is not back yet (the server asks)
+  const submitToIcegate = async (profileId, tokenPin, isAmendment, amendmentType, amendReason, resendOk = false) => {
     if (await stopForUnsavedEdits('file the BE')) return;
     setIcegateState({ loading: true, result: null, error: null });
     try {
       const reply = await serverReply(jobEntryApi.submitBe(beRequestOf(screenJob, {
         indicator: 'P', profileId, pin: tokenPin, tokenPin, amendment: isAmendment, amendmentType, amendReason,
+        ...(resendOk === true ? { resendOk: true } : {}),
       })));
       if (reply.success) {
         setIcegateState({ loading: false, result: reply, error: null });
@@ -105,6 +108,12 @@ export function useIcegateFiling({ screenJob, setJobData, saveJob, stopForUnsave
         setJobData((job) => ({ ...job, icegateStatus: isAmendment ? 'Amended' : 'Filed', icegateUniqueId: reply.uniqueId, isAmended: !!isAmendment, filedAt: new Date().toISOString(), hasFiledJson: true, amendUnlockedAt: null, amendUnlockedBy: null }));
         filedLock.endAmendMode();
         toast.success(`Sent to ICEGATE - Unique ID ${reply.uniqueId || ''}`, { duration: 6000 });
+        // ICEGATE has the BE but the server could not stamp the job: the operator must not send it again
+        if (reply.screenDiffered) toast(`The BE was filed from the SAVED job. This screen differed from it in: ${reply.screenDiffered.join(', ')}. Re-open the job to see what was filed.`, { duration: 15000 });
+        if (reply.notRecorded) toast.error(reply.warning || 'ICEGATE took the BE, but the job could not be marked Filed. Do NOT send it again - tell the admin.', { duration: 20000 });
+      } else if (reply.sent && resendOk !== true && await askConfirm({ title: 'Send this BE again?', message: reply.error, okLabel: 'Send again', cancelLabel: 'Do not send', tone: 'danger' })) {
+        // sent before and taken by ICEGATE, BE No not back yet: sent again only on the operator's word
+        await submitToIcegate(profileId, tokenPin, isAmendment, amendmentType, amendReason, true);
       } else {
         // the submit window stays open on an error, so another ICEGATE ID can be tried
         setIcegateState({ loading: false, result: null, error: reply.error || reply.details?.errorMessage || 'Filing failed' });

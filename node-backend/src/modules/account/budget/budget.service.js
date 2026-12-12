@@ -65,8 +65,12 @@ async function budgetTarget(budget) {
 
 // what has actually been spent against this budget in its own period
 async function utilisationOf(budget) {
+  // a rejected voucher (also the voucher of a voided GST invoice) is not spend
   const vouchers = await Voucher.findAll({
-    where: { date: { [Op.between]: [budget.fromDate, budget.toDate] } },
+    where: {
+      date: { [Op.between]: [budget.fromDate, budget.toDate] },
+      status: { [Op.or]: [{ [Op.ne]: 'Rejected' }, null] },
+    },
     attributes: ['id'],
   });
   const voucherIds = vouchers.map((voucher) => voucher.id);

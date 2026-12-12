@@ -53,6 +53,9 @@ export const ymd = (value) => {
   return text;
 };
 const upperText = (value) => cellText(value).toUpperCase();
+// ICES knows four terms; invoices and other software also write two of them these ways
+const TERM_SPELLINGS = { 'C&F': 'CF', 'C & F': 'CF', 'C AND F': 'CF', CFR: 'CF', CNF: 'CF', 'C&I': 'CI', 'C & I': 'CI', 'C AND I': 'CI' };
+const termsText = (value) => { const terms = upperText(value); return TERM_SPELLINGS[terms] || terms; };
 const yesNo = (value) => { const letter = upperText(value).charAt(0); return letter === 'Y' ? 'Y' : letter === 'N' ? 'N' : ''; };
 const newId = (index) => Date.now() + (index || 0) + Math.random();
 const serialText = (value) => cellText(value).replace(/\.0$/, '');
@@ -110,7 +113,7 @@ export const SHEET_NAMES = {
 export const INV_COLS = [
   textColumn('Invoice No', 'invNo', ['InvoiceNo', 'INV_NO', 'Inv No', 'Invoice Number']), dateColumn('Invoice Date', 'invDate', ['InvoiceDate', 'INV_DATE']),
   upperColumn('Currency', 'currency', ['CURRENCY', 'Invoice Currency']), textColumn('Invoice Value', 'value', ['TotalValue', 'TOTAL_VALUE', 'Value', 'Invoice Amount']),
-  upperColumn('Terms', 'terms', ['TERMS', 'Terms of Invoice']),
+  textColumn('Terms', 'terms', ['TERMS', 'Terms of Invoice'], termsText),
   numberColumn('Freight Amount', 'freightValue', ['FrtAmt', 'Freight', 'FREIGHT']), upperColumn('Freight Currency', 'freightCurrency', ['FrtCur']), numberColumn('Freight Rate %', 'freightRate', ['FrtRate', 'Freight Rate']),
   numberColumn('Insurance Amount', 'insuranceValue', ['InsAmt', 'Insurance', 'INSURANCE']), upperColumn('Insurance Currency', 'insuranceCurrency', ['InsCur']), numberColumn('Insurance Rate %', 'insuranceRate', ['InsRate', 'Insurance Rate']),
   flagColumn('Freight Actual (Y/N)', 'whetherFreightActual', ['FreightActual']),
@@ -421,6 +424,25 @@ const itemFromRow = (values, index, { invSrNo, itemSrNo, ritc, invNo }) => {
  *  - containers: jobData.containers rows; jobDocs: BE / invoice level e-Sanchit rows (tab 5 shape); statements: BE / invoice
  *    level statement rows (jobData._statements shape)
  */
+// What the Invoice tab's Terms window would have asked about the freight and insurance of an invoice read from a file:
+// one figure per charge, none where the terms already include it, and a word when the estimate has to assume one.
+function chargeWarnings(invoice) {
+  const given = (key) => parseFloat(invoice[key]) > 0;
+  const terms = invoice.terms || '';
+  const notes = [];
+  const charges = [
+    { name: 'freight', amount: 'freightValue', rate: 'freightRate', includedIn: ['CIF', 'CF'], assumed: '20 % of the invoice value' },
+    { name: 'insurance', amount: 'insuranceValue', rate: 'insuranceRate', includedIn: ['CIF', 'CI'], assumed: '1.125 % of the invoice value' },
+  ];
+  for (const charge of charges) {
+    const hasCharge = given(charge.amount) || given(charge.rate);
+    if (given(charge.amount) && given(charge.rate)) notes.push(`${invoice.invNo}: ${charge.name} has an amount and a rate % - ICEGATE takes only one, keep one of them`);
+    if (charge.includedIn.includes(terms) && hasCharge) notes.push(`${invoice.invNo}: terms ${terms} already include ${charge.name} - ICES refuses a ${charge.name} figure with them (clear it or change the terms)`);
+    if (['FOB', 'CF', 'CI'].includes(terms) && !charge.includedIn.includes(terms) && !hasCharge) notes.push(`${invoice.invNo}: terms ${terms} but no ${charge.name} given - the duty estimate takes ${charge.assumed}`);
+  }
+  return notes;
+}
+
 export function readJobWorkbook(arrayBuffer, invoices = [], startSrByInv = {}, existingItems = []) {
   const workbook = readWorkbook(arrayBuffer);
   const warnings = [];
@@ -437,6 +459,7 @@ export function readJobWorkbook(arrayBuffer, invoices = [], startSrByInv = {}, e
     if (values.valuationMethod && /^rule\s*4$/i.test(values.valuationMethod)) values.valuationMethod = 'Rule4 Transaction Value';
     if (values.terms && !['CIF', 'FOB', 'CF', 'CI'].includes(values.terms)) warnings.push(`${values.invNo}: terms "${values.terms}" is not CIF/FOB/CF/CI`);
     if (!(parseFloat(values.value) > 0)) warnings.push(`${values.invNo}: invoice value missing`);
+    warnings.push(...chargeWarnings(values));
     // the other ERP's rate / amount columns both carry 0.0 when unused - cellAmount() already drops zeros
     Object.keys(values).forEach((key) => { if (values[key] === '') delete values[key]; });
     fileInvoices.push({ id: newId(index), ...values });
@@ -779,9 +802,12 @@ export function recalcDuty(items, invoices, jobData) {
   let cif = 0;
   let duty = 0;
   let noRate = 0;
+  // currencies of freight / insurance / other charges that have no exchange rate (those charges are not in the figures)
+  const chargeRatesMissing = new Set();
   const recalculated = items.map((item) => {
     const estimate = computeItemDuty(item, invoices, jobData);
     if (!estimate.rateFound) { noRate++; return item; }
+    estimate.chargeRatesMissing.forEach((currency) => chargeRatesMissing.add(currency));
     cif += estimate.av;
     duty += estimate.total;
     let igst = item.igstData;
@@ -799,5 +825,13 @@ export function recalcDuty(items, invoices, jobData) {
     };
   });
   const itemTotal = recalculated.reduce((sum, item) => sum + ((parseFloat(item.qty || item.quantity) * parseFloat(item.price || item.unitPrice)) || parseFloat(item.value) || 0), 0);
-  return { items: recalculated, totals: { itemTotal: itemTotal.toFixed(2), cifTotalInr: cif.toFixed(2), invTotal: cif.toFixed(2), totalDuty: duty.toFixed(2) }, noRate, cif, duty };
+  return {
+    items: recalculated, totals: { itemTotal: itemTotal.toFixed(2), cifTotalInr: cif.toFixed(2), invTotal: cif.toFixed(2), totalDuty: duty.toFixed(2) },
+    noRate, cif, duty, chargeRatesMissing: [...chargeRatesMissing],
+  };
 }
+
+// the line the screens show when a charge could not be turned into rupees
+export const chargeRatesNote = (currencies) => (currencies.length
+  ? `Exchange rate missing for ${currencies.join(', ')}: the freight / insurance / other charges in that currency are NOT in the estimate - use "Update Exchange Rate" then Re-Calculate`
+  : '');

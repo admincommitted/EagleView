@@ -145,7 +145,11 @@ function costCentreNote(centreCount, untaggedLines) {
 export async function costCentreReport(query) {
   const { from, to } = reportPeriod(query);
   const [categories, centres] = await Promise.all([CostCategory.findAll(), CostCentre.findAll()]);
-  const vouchers = await Voucher.findAll({ where: { date: { [Op.between]: [from, to] } }, attributes: ['id'] });
+  // a rejected voucher (also the voucher of a voided GST invoice) is not in the books
+  const vouchers = await Voucher.findAll({
+    where: { date: { [Op.between]: [from, to] }, status: { [Op.or]: [{ [Op.ne]: 'Rejected' }, null] } },
+    attributes: ['id'],
+  });
   const voucherIds = vouchers.map((voucher) => voucher.id);
   const lines = voucherIds.length
     ? await VoucherDetail.findAll({ where: { voucherId: { [Op.in]: voucherIds }, costCentreId: { [Op.ne]: null } } })

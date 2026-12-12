@@ -29,14 +29,16 @@ function firstFilledField(row, keys) {
   return '';
 }
 
+// Every report here leaves out rejected vouchers (coalesce(v.status, '') <> 'Rejected'): a voided GST invoice only
+// marks its voucher Rejected, so without it a voided sale was still counted as business.
 const MIS_VOUCHERS_SQL = `SELECT v.id, v.jobNo, v.totalAmount, t.baseType FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId
-            WHERE v.date BETWEEN ? AND ? AND t.baseType IN ('Sales', 'Purchase')`;
+            WHERE v.date BETWEEN ? AND ? AND t.baseType IN ('Sales', 'Purchase') AND coalesce(v.status, '') <> 'Rejected'`;
 // the party of a sales voucher: its largest Dr line
 const SALES_PARTY_SQL = `SELECT voucherId, ledgerName FROM (SELECT d.voucherId, l.name ledgerName,
                 row_number() OVER (PARTITION BY d.voucherId ORDER BY TRY_CAST(d.amount AS FLOAT) DESC, d.id) rn
               FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId
               LEFT JOIN AccountLedgers l ON l.id = d.ledgerId
-              WHERE v.date BETWEEN ? AND ? AND t.baseType = 'Sales' AND d.dc = 'Dr') x WHERE rn = 1`;
+              WHERE v.date BETWEEN ? AND ? AND t.baseType = 'Sales' AND d.dc = 'Dr' AND coalesce(v.status, '') <> 'Rejected') x WHERE rn = 1`;
 
 const voucherAmount = (voucher) => parseFloat(voucher.totalAmount) || 0;
 
@@ -167,7 +169,7 @@ export async function directorMis(query) {
 }
 
 const BILLED_JOBS_SQL =
-  "SELECT DISTINCT v.jobNo FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId WHERE t.baseType = 'Sales' AND v.jobNo IS NOT NULL AND v.jobNo <> ''";
+  "SELECT DISTINCT v.jobNo FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId WHERE t.baseType = 'Sales' AND v.jobNo IS NOT NULL AND v.jobNo <> '' AND coalesce(v.status, '') <> 'Rejected'";
 const CLIENT_KEYS = ['autoField_4', 'nameOfImporter', 'importerName', 'shipperName', 'exporterName', 'partyName'];
 const REFERENCE_KEYS = ['hawbNo', 'mawbNo', 'blNo', 'beNo', 'sbNo'];
 const DESTINATION_KEYS = ['portCode', 'customHouseCode', 'portOfDestination', 'autoField_2'];
@@ -261,12 +263,13 @@ const expenseLinesSql = (
 ) => `SELECT v.id, v.date, v.voucherNumber, v.jobNo, v.refNo, t.name tname, t.baseType, d.amount, d.remarks, l.name lname, l.groupId
                 FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId JOIN VoucherDetails d ON d.voucherId = v.id JOIN AccountLedgers l ON l.id = d.ledgerId
                 WHERE v.date BETWEEN ? AND ? AND t.baseType IN ('Purchase', 'Payment', 'Journal') AND d.dc = 'Dr' AND l.groupId IN (${groupIds.join(',')})
+                AND coalesce(v.status, '') <> 'Rejected'
                 ORDER BY v.date DESC, v.id DESC, d.id`;
 // the vendor of a voucher: its largest Cr line
 const EXPENSE_VENDOR_SQL = `SELECT voucherId, lname FROM (SELECT d.voucherId, l.name lname,
                     row_number() OVER (PARTITION BY d.voucherId ORDER BY TRY_CAST(d.amount AS FLOAT) DESC, d.id) rn
                   FROM VoucherDetails d JOIN Vouchers v ON v.id = d.voucherId JOIN VoucherTypes t ON t.id = v.voucherTypeId JOIN AccountLedgers l ON l.id = d.ledgerId
-                  WHERE v.date BETWEEN ? AND ? AND t.baseType IN ('Purchase', 'Payment', 'Journal') AND d.dc = 'Cr') x WHERE rn = 1`;
+                  WHERE v.date BETWEEN ? AND ? AND t.baseType IN ('Purchase', 'Payment', 'Journal') AND d.dc = 'Cr' AND coalesce(v.status, '') <> 'Rejected') x WHERE rn = 1`;
 const EXPENSES_NOTE =
   'Direct cost vs overhead comes from each ledger’s account group (Direct Expenses / Purchase Accounts vs Indirect Expenses). ' +
   'A head sitting directly under no expense group shows as "Expense (ungrouped)" rather than being guessed at.';
@@ -331,7 +334,7 @@ export async function expenseRegister(query) {
 
 const BILLED_AND_COLLECTED_SQL = `SELECT d.ledgerId, max(l.name) name, CASE WHEN t.baseType = 'Sales' THEN 'B' ELSE 'R' END k, sum(d.amount) amt
             FROM Vouchers v JOIN VoucherTypes t ON t.id = v.voucherTypeId JOIN VoucherDetails d ON d.voucherId = v.id JOIN AccountLedgers l ON l.id = d.ledgerId
-            WHERE v.date BETWEEN ? AND ? AND ((t.baseType = 'Sales' AND d.dc = 'Dr') OR (t.baseType IN ('Receipt', 'Contra') AND d.dc = 'Cr'))
+            WHERE v.date BETWEEN ? AND ? AND coalesce(v.status, '') <> 'Rejected' AND ((t.baseType = 'Sales' AND d.dc = 'Dr') OR (t.baseType IN ('Receipt', 'Contra') AND d.dc = 'Cr'))
             GROUP BY d.ledgerId, CASE WHEN t.baseType = 'Sales' THEN 'B' ELSE 'R' END`;
 const NO_OVERDUE_YET = -99999;
 

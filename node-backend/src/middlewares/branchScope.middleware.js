@@ -23,6 +23,11 @@ const BRANCH_CACHE_TTL_MS = 60000;
 const USER_BRANCH_CACHE_TTL_MS = 30000;
 const ALL_BRANCHES_KEY = 'ALL';
 const VOUCHER_CHANGE_PATH = /\/(?:vouchers|update-status|purchase-info|documents)\/(\d+)(?:\/|$)/;
+// a GST invoice opened by its id (change, void, IRN, PDF, mail, WhatsApp): it carries its own branch
+const INVOICE_CHANGE_PATH = /\/gst-invoice\/(\d+)(?:\/|$)/;
+// POST calls that only read vouchers (nothing is saved): limited to the branches in scope like a GET
+const READ_ONLY_POST_PATHS = [/\/gstr2b-match\/?$/];
+const MISSING_TABLE = /Invalid object name/i;
 
 const requestScope = new AsyncLocalStorage();
 
@@ -40,7 +45,11 @@ async function activeBranches() {
   if (Date.now() - branchCache.checkedAt < BRANCH_CACHE_TTL_MS) return branchCache;
   const rows = await selectRows(
     "SELECT branchCode, isDefault FROM CompanyBranches WHERE coalesce(status, 'Active') <> 'Inactive' ORDER BY isDefault DESC, id",
-  ).catch(() => []);
+  ).catch((error) => {
+    // no branch table yet (a new installation) = one branch; any other failure must not be read as "no branches"
+    if (MISSING_TABLE.test(String(error && error.message))) return [];
+    throw error;
+  });
   const codes = rows.map((row) => String(row.branchCode || '').toUpperCase()).filter((code) => BRANCH_CODE.test(code));
   branchCache = { checkedAt: Date.now(), def: codes[0] || FALLBACK_DEFAULT_BRANCH, codes };
   return branchCache;
@@ -55,7 +64,9 @@ export async function allowedFor(user) {
   if (String(user.role || '').toLowerCase() === 'admin') return null;
   const cached = userBranchCache.get(user.id);
   if (cached && Date.now() - cached.checkedAt < USER_BRANCH_CACHE_TTL_MS) return cached.list;
-  const userRow = (await selectRows('SELECT branch FROM Users WHERE id = ?', [user.id]).catch(() => []))[0] || {};
+  // a failed lookup is an error (the request is refused), not "the default branch": that would show head office
+  // data to a user of another branch
+  const userRow = (await selectRows('SELECT branch FROM Users WHERE id = ?', [user.id]))[0] || {};
   let list = String(userRow.branch || '')
     .toUpperCase()
     .split(/[,;\s]+/)
@@ -113,18 +124,31 @@ function patchSequelizeQuery() {
   };
 }
 
-// a change to an existing voucher must be in the user's branches; returns the refusal text, or null
+const branchOf = (row, def) =>
+  String(row.branchCode || '')
+    .trim()
+    .toUpperCase() || def;
+
+// A change to an existing voucher must be in the user's branches (reading one is limited by the SQL scope). A GST
+// invoice opened by id is checked for reading too: its own table is not part of that scope.
+// Returns the refusal text, or null.
 async function voucherBranchRefusal(req, allowed, def) {
-  const match = VOUCHER_CHANGE_PATH.exec(req.path);
-  if (!match) return null;
-  const voucher = (await selectRows('SELECT branchCode FROM Vouchers WHERE id = ?', [match[1]]))[0];
-  if (!voucher) return null;
-  const branch =
-    String(voucher.branchCode || '')
-      .trim()
-      .toUpperCase() || def;
-  if (allowed.includes(branch)) return null;
-  return `This voucher belongs to branch ${branch} - you do not have access to it`;
+  const voucherMatch = req.method === 'GET' ? null : VOUCHER_CHANGE_PATH.exec(req.path);
+  if (voucherMatch) {
+    const voucher = (await selectRows('SELECT branchCode FROM Vouchers WHERE id = ?', [voucherMatch[1]]))[0];
+    if (voucher && !allowed.includes(branchOf(voucher, def))) {
+      return `This voucher belongs to branch ${branchOf(voucher, def)} - you do not have access to it`;
+    }
+    return null;
+  }
+  const invoiceMatch = INVOICE_CHANGE_PATH.exec(req.path);
+  if (invoiceMatch) {
+    const invoice = (await selectRows('SELECT branchCode FROM AccSalesInvoices WHERE id = ?', [invoiceMatch[1]]))[0];
+    if (invoice && !allowed.includes(branchOf(invoice, def))) {
+      return `This invoice belongs to branch ${branchOf(invoice, def)} - you do not have access to it`;
+    }
+  }
+  return null;
 }
 
 export async function middleware(req, res, next) {
@@ -158,11 +182,12 @@ export async function middleware(req, res, next) {
       clause: null,
     };
 
-    if (req.method !== 'GET' && allowed) {
+    if (allowed) {
       const refusalText = await voucherBranchRefusal(req, allowed, def);
       if (refusalText) return res.status(403).json({ error: refusalText });
     }
-    if (req.method === 'GET') store.clause = branchClause(list, def);
+    const readsOnly = req.method === 'GET' || READ_ONLY_POST_PATHS.some((readPath) => readPath.test(req.path));
+    if (readsOnly) store.clause = branchClause(list, def);
     return requestScope.run(store, next);
   } catch (error) {
     return next(error);

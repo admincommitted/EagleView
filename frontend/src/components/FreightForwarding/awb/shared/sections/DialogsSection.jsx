@@ -1,4 +1,5 @@
-import { NotebookPen } from 'lucide-react';
+import { useState } from 'react';
+import { Mail, NotebookPen } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { Button, DataTable, Input, Modal } from '@/components/ui';
@@ -7,6 +8,7 @@ import { errorMessage } from '@/services/axiosInstance';
 import { freightApi } from '../../../freightApi';
 import PersistedDoc, { saveExtraDoc } from '../../PersistedDoc';
 import AWBVaultModal from '../../../AWBVaultModal';
+import EdiMessagesModal from '../../../EdiMessagesModal';
 import AddPartyModal from '../../../Modals/AddPartyModal';
 import BookingConfirmationModal from '../../../Modals/BookingConfirmationModal';
 import CCAModal from '../../../Modals/CCAModal';
@@ -54,12 +56,26 @@ const LOG_COLUMNS = [
   { key: 'details', header: 'Details', className: 'tw:whitespace-normal' },
 ];
 
-function LogsModal({ ctx }) {
-  const { logsData, setShowLogsModal, showLogsModal } = ctx;
+// The log says what was done and by whom; AIRLINE MESSAGES opens the files themselves (what was sent, what came
+// back). The log closes first, so only one window is open at a time.
+function LogsModal({ ctx, awbType }) {
+  const { awbPrefix, awbSuffix, hawbNumber, logsData, setShowLogsModal, showLogsModal } = ctx;
+  const [showMessages, setShowMessages] = useState(false);
+  const masterNumber = awbPrefix && awbSuffix ? `${awbPrefix}-${awbSuffix}` : '';
+  const houseNumber = awbType === 'HAWB' ? String(hawbNumber || '').trim() : '';
+  const openMessages = () => { setShowLogsModal(false); setShowMessages(true); };
   return (
-    <Modal open={showLogsModal} onClose={() => setShowLogsModal(false)} title="AWB Logs" width={600} bodyClassName="tw:max-h-[70vh] tw:overflow-y-auto">
-      <DataTable columns={LOG_COLUMNS} rows={logsData || []} rowKey={(_, index) => index} emptyText="No logs found." />
-    </Modal>
+    <>
+      <Modal open={showLogsModal} onClose={() => setShowLogsModal(false)} title="AWB Logs" width={600} bodyClassName="tw:max-h-[70vh] tw:overflow-y-auto">
+        {(masterNumber || houseNumber) && (
+          <div className="tw:mb-2 tw:flex tw:justify-end">
+            <Button title="The files sent to the airline and received from it" onClick={openMessages}><Mail /> AIRLINE MESSAGES</Button>
+          </div>
+        )}
+        <DataTable columns={LOG_COLUMNS} rows={logsData || []} rowKey={(_, index) => index} emptyText="No logs found." />
+      </Modal>
+      {showMessages && <EdiMessagesModal awbNumber={masterNumber} hawbNumber={houseNumber} onClose={() => setShowMessages(false)} />}
+    </>
   );
 }
 
@@ -195,7 +211,7 @@ export default function DialogsSection({ ctx, awbType, vaultAwbNumber, manifestM
 
   return (
     <>
-      <LogsModal ctx={ctx} />
+      <LogsModal ctx={ctx} awbType={awbType} />
       {linkHawbs && <LinkHawbModal ctx={ctx} />}
 
       <RateLineModal densityGroup={ctx.densityGroup} isOpen={showRateLine} onClose={() => setShowRateLine(false)} initialData={rateLineStart} onSave={saveRateLine} />

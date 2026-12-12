@@ -1,6 +1,40 @@
 <!doctype html>
 <html lang="en">
-  <head><script>window.onerror = function(msg, url, line, col, error) { document.body.innerHTML = '<div style="color:red;padding:20px;font-size:20px;z-index:999999;position:fixed;background:white;width:100%;height:100%;">ERROR: ' + msg + ' at ' + line + ':' + col + '<br/><br/>' + (error && error.stack ? error.stack : '') + '</div>'; }; window.addEventListener('unhandledrejection', function(e) { document.body.innerHTML = '<div style="color:red;padding:20px;font-size:20px;z-index:999999;position:fixed;background:white;width:100%;height:100%;">PROMISE ERROR: ' + (e.reason && e.reason.stack ? e.reason.stack : e.reason) + '</div>'; });</script>
+  <head><script>
+    // An error on the page must never wipe the screen: the operator would lose the job being typed. It goes to the
+    // console (F12) and to a small note at the bottom that closes on a click; the page itself is left as it is.
+    (function () {
+      var IGNORED = /ResizeObserver loop|^Script error\.?$/i;
+      var hideTimer = null;
+      function show(text) {
+        try {
+          text = String(text == null ? '' : text);
+          console.error('[EagleView] page error: ' + text);
+          if (!text || IGNORED.test(text) || !document.body) return;
+          var bar = document.getElementById('ev-page-error');
+          if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'ev-page-error';
+            bar.title = 'Click to close';
+            bar.style.cssText = 'position:fixed;left:12px;bottom:12px;max-width:520px;z-index:2147483647;background:#fff;border:1px solid #dc2626;border-left:5px solid #dc2626;border-radius:6px;padding:10px 12px;font:13px/1.4 Arial,sans-serif;color:#7f1d1d;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer;white-space:pre-wrap;word-break:break-word';
+            bar.onclick = function () { bar.remove(); };
+            document.body.appendChild(bar);
+          }
+          // textContent, never innerHTML: the error text can carry what a user typed
+          bar.textContent = 'Something went wrong on this screen. What you typed is still here - save it; if the screen misbehaves, press F5.\n' + text.slice(0, 300);
+          clearTimeout(hideTimer);
+          hideTimer = setTimeout(function () { bar.remove(); }, 20000);
+        } catch (ignored) { /* showing the note must not fail the page */ }
+      }
+      window.addEventListener('error', function (e) {
+        if (e && e.message) show(e.message + (e.lineno ? ' (' + e.lineno + ':' + e.colno + ')' : ''));
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        var reason = e && e.reason;
+        show(reason && reason.message ? reason.message : reason);
+      });
+    })();
+  </script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

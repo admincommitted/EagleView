@@ -51,8 +51,9 @@ ON_SIGNED = []        # functions(record: dict)
 LOG = print           # the tool sends this to its log window
 
 # ---------------------------------------------------------------------------------------------------------------
-# Which web pages may call the signer from the browser. Calls without an Origin header (EagleView backend, curl, the
-# tool itself) are always allowed. The tool keeps this list in its settings.
+# Which web pages may call the signer from the browser. Calls without an Origin header (curl, a script, the tool
+# itself) are let through, but they never get a remembered PIN - the tool always asks in its window (see get_pin).
+# The tool keeps this list in its settings.
 # ---------------------------------------------------------------------------------------------------------------
 DEFAULT_ORIGINS = [
     "http://localhost:5001", "http://127.0.0.1:5001", "http://localhost:5173", "http://127.0.0.1:5173",
@@ -202,7 +203,13 @@ def resolve_dll(force=False):
         if DLL_PATH and TOKEN_INFO.get("token_present") and not force:
             return DLL_PATH
         tried, first_loadable, picked, picked_labels = [], None, None, []
-        for c in _candidates():
+        cands = _candidates()
+        # Try the driver we already use first: when the token is still there, a routine
+        # re-check is then a single quick probe instead of a walk through every DLL.
+        if DLL_PATH and DLL_PATH in cands:
+            cands.remove(DLL_PATH)
+            cands.insert(0, DLL_PATH)
+        for c in cands:
             ok, labels, err = _probe(c)
             tried.append({"dll": c, "loads": ok, "tokens": labels, **({"error": err} if err else {})})
             if ok and first_loadable is None:
@@ -228,7 +235,15 @@ def refresh_async():
     def run():
         global _checking, _last_check
         try:
-            resolve_dll(force=True)
+            # The probe opens the token's DLL in a second process. Doing that while we are in
+            # the middle of a signature confuses some tokens (ePass / HYP2003) and the signing
+            # fails with "token removed". So if a signature is running, skip this round.
+            if not SIGN_LOCK.acquire(blocking=False):
+                return
+            try:
+                resolve_dll(force=True)
+            finally:
+                SIGN_LOCK.release()
             if TOKEN_INFO.get("token_present"):
                 read_certificate(quiet=True)
         except Exception as e:
@@ -326,8 +341,16 @@ def _cert_facts(cert):
     }
 
 
-def _pick_key_and_cert(session):
-    """The signing key of the token and its certificate (a token can hold a signing and an encryption pair)."""
+def _public_modulus(cert):
+    try:
+        return int(cert.public_key.native["public_key"]["modulus"])
+    except Exception:
+        return None
+
+
+def _pick_key_and_cert(session, need_key=True):
+    """The signing key of the token and its certificate (a token can hold a signing and an encryption pair).
+    need_key=False is for reading the certificate without a PIN, when private keys are not visible anyway."""
     import pkcs11
     from pkcs11 import Attribute, ObjectClass
     from asn1crypto import x509 as _x
@@ -376,8 +399,7 @@ def _pick_key_and_cert(session):
     keys = []
     try:
         for k in session.get_objects({Attribute.CLASS: ObjectClass.PRIVATE_KEY}):
-            kid = None
-            lab = None
+            kid = lab = mod = None
             try:
                 kid = bytes(k[Attribute.ID]) or None
             except Exception:
@@ -386,15 +408,35 @@ def _pick_key_and_cert(session):
                 lab = k[Attribute.LABEL]
             except Exception:
                 pass
-            keys.append({"key": k, "id": kid, "label": lab})
+            try:
+                mod = int.from_bytes(bytes(k[Attribute.MODULUS]), "big")
+            except Exception:
+                pass
+            keys.append({"key": k, "id": kid, "label": lab, "modulus": mod})
     except Exception:
+        # Before: any error here quietly became "No private key found on the token", which hid
+        # the real cause (token pulled out, session dropped...). Only the PIN-less certificate
+        # read may ignore it - there the keys are not visible anyway.
+        if need_key:
+            raise
         keys = []
     for ci in certs:
         for k in keys:
             if (ci["id"] and k["id"] == ci["id"]) or (not ci["id"] and ci["label"] and k["label"] == ci["label"]):
                 return k, ci
+    # IDs / labels did not line up. Pair them by the RSA modulus instead, which is the one thing a
+    # key and its certificate always share.
+    for ci in certs:
+        cm = _public_modulus(ci["cert"])
+        for k in keys:
+            if cm is not None and k["modulus"] == cm:
+                return k, ci
+    if len(keys) == 1:
+        return keys[0], certs[0]     # one key on the token and nothing to compare with: the old behaviour
     if keys:
-        return keys[0], certs[0]
+        # Guessing here would put the encryption certificate next to the signing key (or the other
+        # way round), and ICEGATE would then reject the signature as invalid.
+        raise SignError("Could not tell which certificate on the token belongs to the signing key.")
     return None, certs[0]
 
 
@@ -407,7 +449,7 @@ def read_certificate(quiet=False):
                 key = "%s|%s" % (DLL_PATH, getattr(token, "serial", b""))
                 if key in CERT_CACHE:
                     return CERT_CACHE[key]
-                _, ci = _pick_key_and_cert(session)
+                _, ci = _pick_key_and_cert(session, need_key=False)
                 facts = _cert_facts(ci["cert"])
                 facts["token"] = (token.label or "").strip()
                 CERT_CACHE.clear()
@@ -431,10 +473,22 @@ def _with_key(pin, fn):
     with SIGN_LOCK:
         try:
             _, session = _open_session(pin)
-        except SignError:
-            raise
         except Exception as e:
+            # Not opened (wrong PIN, no token ...): the PIN is not known to be right, so the tool does not keep it.
+            if PIN_CHECKED is not None:
+                try:
+                    PIN_CHECKED(pin, False)
+                except Exception:
+                    pass
+            if isinstance(e, SignError):
+                raise
             raise SignError(friendly(e))
+        # The token took the PIN - tell the tool, so it remembers a PIN only once it is known to be right.
+        if PIN_CHECKED is not None:
+            try:
+                PIN_CHECKED(pin, True)
+            except Exception:
+                pass
         try:
             k, ci = _pick_key_and_cert(session)
             if k is None:
@@ -607,6 +661,9 @@ class Cancelled(Exception):
 def get_pin(given, meta):
     if given:
         return given
+    # A call without an Origin header did not come from a web page - it is some program on this PC.
+    # The tool must then always show its PIN window, and never sign silently with a remembered PIN.
+    meta = {**meta, "from_program": not request.headers.get("Origin")}
     if ASK_PIN is None:
         raise SignError("Token PIN is required.")
     pin = ASK_PIN(meta)
@@ -626,8 +683,9 @@ def _record(kind, name, ok, signer="", error="", source=""):
 
 
 def _source():
+    # No Origin means no web page asked - we cannot know it was EagleView, so we do not claim it was.
     o = request.headers.get("Origin")
-    return o or "EagleView server"
+    return o or "a program on this PC (not a web page)"
 
 
 def _fail(kind, name, e, pin_given):
@@ -635,7 +693,7 @@ def _fail(kind, name, e, pin_given):
         _record(kind, name, False, error="cancelled", source=_source())
         return jsonify({"error": str(e), "cancelled": True}), 409
     msg = friendly(e) if not isinstance(e, SignError) else str(e)
-    if "Wrong PIN" in msg and not pin_given and FORGET_PIN is not None:
+    if ("Wrong PIN" in msg or "locked" in msg.lower()) and not pin_given and FORGET_PIN is not None:
         FORGET_PIN()
     _record(kind, name, False, error=msg, source=_source())
     LOG(f"[{kind}] {name}: {msg}")
@@ -643,6 +701,7 @@ def _fail(kind, name, e, pin_given):
 
 
 FORGET_PIN = None     # the tool clears a kept PIN after a wrong PIN
+PIN_CHECKED = None    # function(pin, ok): the token accepted (ok=True) or refused the PIN
 
 
 # ---------------------------------------------------------------------------------------------------------------

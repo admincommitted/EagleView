@@ -115,7 +115,10 @@ export async function listHeldBills(ledgerId) {
   );
 }
 
-/** Used by the payment vouchers: which of these bills have their payment held? ([] when it cannot be read) */
+/**
+ * Used by the payment vouchers: which of these bills have their payment held? When it cannot be read the payment is
+ * refused: a bill on hold must not be paid because the check did not answer.
+ */
 export async function heldBills(ids) {
   try {
     await ensurePurchaseInfoTable();
@@ -125,8 +128,11 @@ export async function heldBills(ids) {
       `SELECT p.voucherId, v.voucherNumber, p.billNo, p.holdReason FROM AccPurchaseInfo p JOIN Vouchers v ON v.id = p.voucherId WHERE p.holdPayment = 1 AND p.voucherId IN (${voucherIds.map(() => '?').join(',')})`,
       voucherIds,
     );
-  } catch {
-    return [];
+  } catch (error) {
+    console.warn('[Accounts] payment holds could not be read:', error.message);
+    throw new Error(
+      'Could not check whether payment is on hold for these bills. Nothing was saved - try again in a moment.',
+    );
   }
 }
 

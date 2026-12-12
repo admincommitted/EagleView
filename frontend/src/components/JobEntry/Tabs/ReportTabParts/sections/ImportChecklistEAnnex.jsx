@@ -395,6 +395,8 @@ export default function ImportChecklistEAnnex({ jobData, items, esanchitDocs, ma
     ].filter(Boolean)))].join('; ')
     : '';
   if (notionalNote) notes.push(notionalNote);
+  const chargeRatesMissing = [...new Set(dutyRows.flatMap((row) => row.duty.chargeRatesMissing || []))];
+  if (chargeRatesMissing.length) notes.push(`Exchange rate missing for ${chargeRatesMissing.join(', ')}: charges in that currency are NOT in the estimate`);
   // our Job No (Query / header). Not the ICEGATE "jobNumber", which is only a running number (a time-based one for an unsaved job)
   const jobNoText = jobData?.jobNo && jobData.jobNo !== 'DRAFT' ? jobData.jobNo : 'DRAFT';
   const pan = String(taxDetails.commercialTaxRegistrationNo || '').length === 15 ? String(taxDetails.commercialTaxRegistrationNo).slice(2, 12) : '';
@@ -447,7 +449,7 @@ export default function ImportChecklistEAnnex({ jobData, items, esanchitDocs, ma
             {notes.slice(0, 12).map((note, index) => <li key={index}>{note}</li>)}
             {notes.length > 12 && <li>...and {notes.length - 12} more</li>}
           </ul>
-          Enter the rates in 4. Items (IGST popup / BCD rate) or use &quot;Fetch Item&quot;.
+          Enter the rates in 4. Items (IGST popup / BCD rate) or use &quot;Fetch Tariff&quot;.
         </ReportNote>
       )}
 
@@ -717,10 +719,11 @@ export default function ImportChecklistEAnnex({ jobData, items, esanchitDocs, ma
       )}
       {(master.ctrlModel || []).length > 0 && (
         <ListSection title="Single Window Control">
-          <ChecklistList widths={[12, 10, 14, 11, 11, 12, 30]}
-            columns={['Inv/Itm No', 'Type', 'Location', 'Start Dt', 'End Dt', 'Result Code', 'Result Text']}
+          {/* Qty and Unit (11-Dec-2026): they go in the BE file but the checklist left them out */}
+          <ChecklistList widths={[12, 9, 13, 8, 6, 10, 10, 10, 22]}
+            columns={['Inv/Itm No', 'Type', 'Location', 'Qty', 'Unit', 'Start Dt', 'End Dt', 'Result Code', 'Result Text']} rightAligned={['Qty']}
             rows={master.ctrlModel.map((row) => [
-              invItem(row), row.controlTypeCode, row.controlLocation, toDmy(row.controlStartDate), toDmy(row.controlEndDate), row.controlResultCode, row.controlResultText,
+              invItem(row), row.controlTypeCode, row.controlLocation, row.controlMsr, row.controlUqc, toDmy(row.controlStartDate), toDmy(row.controlEndDate), row.controlResultCode, row.controlResultText,
             ])} />
         </ListSection>
       )}
@@ -763,9 +766,10 @@ export default function ImportChecklistEAnnex({ jobData, items, esanchitDocs, ma
             rows={master.supportingDocsModel.map((row) => [
               invItem(row),
               String(row.invoiceSerialNumber) === '0' ? 'BE' : String(row.itemSerialNumber) === '0' ? 'INVOICE' : 'ITEM',
-              { value: row.imageReferenceNo, className: 'tw:break-all' },
+              // the IRN, and under it the document's own reference no (DRN) - it is filed too and was not shown
+              { value: <>{row.imageReferenceNo}{row.documentReferenceNo ? <><br />DRN: {row.documentReferenceNo}</> : null}</>, className: 'tw:break-all' },
               <>{row.documentTypeCode}<br />{docTypeName(row.documentTypeCode)}</>,
-              [row.documentIssuingPartyName, row.documentIssuingPartyNameAddress1, row.documentIssuingPartyNameAddress2, row.documentIssuingPartyNameCity].filter((part) => part && part !== ',').join(' '),
+              [row.documentIssuingPartyName, row.documentIssuingPartyNameAddress1, row.documentIssuingPartyNameAddress2, row.documentIssuingPartyNameCity, row.documentIssuingPartyNamePin].filter((part) => part && part !== ',').join(' '),
               row.placeOfIssue,
               toDmy(row.documentIssueDate),
               [row.documentBeneficiaryPartyName, row.documentBeneficiaryPartyNameAddress1, row.documentBeneficiaryPartyNameAddress2, row.documentBeneficiaryPartyNameCity, row.documentBeneficiaryPartyPin].filter(Boolean).join(' '),
@@ -866,7 +870,7 @@ function InvoiceBlock({ invoice, last, miscRows, conditions, rateLine, country, 
     ...optionalRow(invoice.otherRelevantInform, 'Other Info', invoice.otherRelevantInform),
   ];
   const rightRows = [
-    ['Supplier Detail', <>{invoice.supplierName}<br />{[invoice.supplierAddress1, invoice.supplierAddress2, invoice.supplierAddress3].filter((part) => part && part !== ',').join(' ')}<br />{countryText(invoice.supplierCountryName)}</>],
+    ['Supplier Detail', <>{invoice.supplierName}<br />{[invoice.supplierAddress1, invoice.supplierAddress2, invoice.supplierAddress3, invoice.supplierPin].filter((part) => part && part !== ',').join(' ')}<br />{countryText(invoice.supplierCountryName)}</>],
     ['B/S Related', yesNo(invoice.whetherBuyerAndSellerAreRelated) === 'Yes' ? 'YES' : 'NO'],
     ['Exchange Rate', (
       <>
@@ -877,8 +881,8 @@ function InvoiceBlock({ invoice, last, miscRows, conditions, rateLine, country, 
       </>
     )],
     ['LOC No-Date', [invoice.lcNumber, toDmy(invoice.lcDate)].filter(Boolean).join(' - ')],
-    ...optionalRow(invoice.sellerName, 'Seller Detail', <>{invoice.sellerName}<br />{[invoice.sellerAddress1, invoice.sellerAddress2, invoice.sellerAddress3].filter(Boolean).join(' ')} {countryText(invoice.sellerCountryName)}</>),
-    ...optionalRow(invoice.brokerName, 'Broker Detail', <>{invoice.brokerName}<br />{[invoice.brokerAddress1, invoice.brokerAddress2, invoice.brokerAddress3].filter(Boolean).join(' ')} {country(invoice.brokerCountry)}</>),
+    ...optionalRow(invoice.sellerName, 'Seller Detail', <>{invoice.sellerName}<br />{[invoice.sellerAddress1, invoice.sellerAddress2, invoice.sellerAddress3, invoice.sellerPin].filter(Boolean).join(' ')} {countryText(invoice.sellerCountryName)}</>),
+    ...optionalRow(invoice.brokerName, 'Broker Detail', <>{invoice.brokerName}<br />{[invoice.brokerAddress1, invoice.brokerAddress2, invoice.brokerAddress3, invoice.brokerPin].filter(Boolean).join(' ')} {country(invoice.brokerCountry)}</>),
     ...optionalRow(invoice.thirdPartyName, 'Third Party', <>{invoice.thirdPartyName}<br />{[invoice.thirdPartyAddress1, invoice.thirdPartyAddress2, invoice.thirdPartyCity, invoice.thirdPartyCntrySubDvsn].filter(Boolean).join(' ')} {country(invoice.thirdPartyCountryCode)}{invoice.thirdPartyPin ? ' - ' + invoice.thirdPartyPin : ''}</>),
     ...optionalRow(invoice.authorizedEconomicOperatorCode, 'AEO', [invoice.authorizedEconomicOperatorCode, invoice.authorizedEconomicOperatorCountry, invoice.authorizedEconomicOperatorRole].filter(Boolean).join(' / ')),
     ...optionalRow(invoice.svbReferenceNumber || invoice.svbLoadAssessableValue || invoice.svbLoadOnDuty, 'SVB (Invoice)', svbText(invoice)),
@@ -901,6 +905,10 @@ function ItemRows({ item, duty, screen, country, svbText, aidcRow, igstRow, cess
   // full description as typed on the item (the JSON splits it at 60 characters, sometimes mid-word)
   const description = String(screen.desc || screen.productDescription || '').trim() || [item.itemDescription1, item.itemDescription2].filter(Boolean).join(' ');
   const generic = item.genericDescriptionOfTheItem && item.genericDescriptionOfTheItem !== item.itemDescription1 ? item.genericDescriptionOfTheItem : '';
+  // "Desc Only in Checklist" of the Items tab (11-Dec-2026): it is meant for this page only - it does not go in the
+  // BE file - and until now it was printed nowhere. A bare Y / N from an old Excel column is not a description.
+  const checklistOnly = String(screen.descOnlyInChecklist || '').trim();
+  const checklistOnlyText = /^[YN]$/i.test(checklistOnly) ? '' : checklistOnly;
   const otherDuty = parseJsonObject(screen.otherDutyData);
   const ncd = parseJsonObject(screen.ncdData);
   const antiDumpingLabel = 'Anti-dumping Duty' + (item.cthSerialNumber || item.supplierSerialNumber
@@ -918,7 +926,7 @@ function ItemRows({ item, duty, screen, country, svbText, aidcRow, igstRow, cess
       <ReportRow>
         <Cell className="tw:pt-[6px] tw:font-bold">{item.itemSerialNumber}</Cell>
         <Cell className="tw:pt-[6px]">{item.ritcCode}</Cell>
-        <Cell className="tw:pt-[6px]" colSpan={4}>{generic ? `(${generic}) ` : ''}{description}{item.model && item.model !== 'NA' && !description.includes(item.model) ? ` (${item.model})` : ''}</Cell>
+        <Cell className="tw:pt-[6px]" colSpan={4}>{generic ? `(${generic}) ` : ''}{description}{item.model && item.model !== 'NA' && !description.includes(item.model) ? ` (${item.model})` : ''}{checklistOnlyText ? <><br />{checklistOnlyText}</> : null}</Cell>
         <Cell align="right" className="tw:pt-[6px]">{item.svbFlag || ''}</Cell>
       </ReportRow>
       <ReportRow>
@@ -941,7 +949,8 @@ function ItemRows({ item, duty, screen, country, svbText, aidcRow, igstRow, cess
       </ReportRow>
       {aidcRow && <DutyLine label="AIDC Duty (C)" notification={`${aidcRow.notificationNo} ${aidcRow.notificationSrNo}`} rate={otherDuty['Infra Cess_rate'] || 0} amount={duty.aidc || 0} />}
       <DutyLine label="Social Welfare Surcharge" notification={joinNotification(item.socialWelfareNotn, item.socialWelfareNotnSlno)} rate={screen.swsRate || 10} amount={duty.sws} />
-      {duty.health > 0 && <DutyLine label="Health Cess" notification={joinNotification(item.healthNotn, item.healthSrNo)} rate={screen.healthCessRate} amount={duty.health} />}
+      {/* a Health Cess notification typed without a rate goes in the BE file too, so it is printed as well */}
+      {(duty.health > 0 || item.healthNotn) && <DutyLine label="Health Cess" notification={joinNotification(item.healthNotn, item.healthSrNo)} rate={screen.healthCessRate} amount={duty.health} />}
       <DutyLine label="IGST" notification={igstRow ? `${igstRow.notificationNo} ${igstRow.notificationSrNo}` : ''} rate={igstRate} amount={duty.igst} />
       {(cessRow || duty.compCess > 0) && <DutyLine label="GST Compensation Cess" notification={cessRow ? `${cessRow.notificationNo} ${cessRow.notificationSrNo}` : ''} rate={parseJsonObject(screen.igstData).cessRate || 0} amount={duty.compCess || 0} />}
       {item.antiDumpingDutyNotification && <DutyLine label={antiDumpingLabel} notification={joinNotification(item.antiDumpingDutyNotification, item.antiDumpingDutySerialNumber)} rate={parseJsonObject(screen.addData).rate} amount={duty.add} />}

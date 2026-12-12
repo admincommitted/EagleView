@@ -14,6 +14,24 @@ const succeeded = (data) => {
 
 const sentText = (kind, data) => `${kind} sent${data.fileName ? ` · ${data.fileName}` : ''}`;
 
+// the server refuses to send a message a second time on its own (409 + alreadySent); those are asked about together
+const sentEarlier = (error) => error.response?.status === 409 && !!error.response.data?.alreadySent;
+
+// YES must be typed: the airline receives every copy, and a list of ticked rows is easy to send by mistake
+async function askSendAgain(kind, targets) {
+  const typed = await askText({
+    title: `${targets.length} ${kind} already sent`,
+    message: 'These went to the airline before and were NOT sent again:',
+    label: 'Type YES to send them again',
+    note: targets.map((target) => target.text).join('\n'),
+    okLabel: 'Send again',
+    cancelLabel: 'Leave them',
+    upper: true,
+    check: (text) => (text === 'YES' ? '' : 'Type YES to send them again, or leave them'),
+  });
+  return typed === 'YES';
+}
+
 export function useAwbActions(afterChange) {
   const [busy, setBusy] = useState('');
   const [results, setResults] = useState(null);
@@ -63,9 +81,24 @@ export function useAwbActions(afterChange) {
   const sendEach = async (targets, kind, send, initial = []) => {
     setBusy(BULK);
     const outcome = [...initial];
+    const alreadySent = [];
     for (const target of targets) {
       try {
         outcome.push({ no: target.no, ok: true, text: sentText(kind, succeeded(await send(target.id))) });
+      } catch (error) {
+        if (sentEarlier(error)) alreadySent.push({ ...target, text: errorMessage(error) });
+        else outcome.push({ no: target.no, ok: false, text: errorMessage(error) });
+      }
+    }
+    // the ones that went out before: sent again only if the user types YES, else listed as not sent again
+    const sendAgain = alreadySent.length > 0 && (await askSendAgain(kind, alreadySent));
+    for (const target of alreadySent) {
+      if (!sendAgain) {
+        outcome.push({ no: target.no, ok: false, text: target.text });
+        continue;
+      }
+      try {
+        outcome.push({ no: target.no, ok: true, text: `${sentText(kind, succeeded(await send(target.id, { resend: true })))} (sent again)` });
       } catch (error) {
         outcome.push({ no: target.no, ok: false, text: errorMessage(error) });
       }

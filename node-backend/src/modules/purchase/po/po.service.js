@@ -1,6 +1,7 @@
 import { Op } from 'sequelize';
 import { ApiError, BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../core/http/index.js';
 import { POItem, PurchaseOrder, Vendor } from '../../../models/index.js';
+import { linkConfirmPage } from '../../../utils/common/linkConfirmPage.js';
 import { ensureColumns } from '../../../utils/db/ensureColumns.js';
 import { sendMail } from '../../../utils/integrations/mailer.js';
 import { sendMessage as sendWhatsappMessage } from '../../../utils/integrations/WhatsappWebService.js';
@@ -36,9 +37,9 @@ const DECIDED_STATUSES = ['Approved', 'Rejected'];
 const PORTAL_DECISIONS = ['Approved', 'Rejected', 'Hold'];
 const APPROVER_ROLES = ['admin', 'director'];
 const LINK_ACTIONS = {
-  Approve: { status: 'Approved', remarksPrefix: 'APPROVED BY: ' },
-  Reject: { status: 'Rejected', remarksPrefix: 'REJECTED BY: ' },
-  Hold: { status: 'Hold', remarksPrefix: 'ON HOLD BY: ' },
+  Approve: { status: 'Approved', remarksPrefix: 'APPROVED BY: ', question: 'Approve', button: 'Yes, approve' },
+  Reject: { status: 'Rejected', remarksPrefix: 'REJECTED BY: ', question: 'Reject', button: 'Yes, reject' },
+  Hold: { status: 'Hold', remarksPrefix: 'ON HOLD BY: ', question: 'Put on hold', button: 'Yes, put on hold' },
 };
 const MAX_REMARKS_LENGTH = 500;
 const MIN_SEARCH_LENGTH = 2;
@@ -309,7 +310,7 @@ function assertLinkIsGenuine(poId, query) {
  * The Approve / Reject / Hold link from the e-mail / WhatsApp (opened without login). Returns the page to show;
  * a refused link throws an ApiError whose message is the text to show.
  */
-export async function applyLinkAction(poId, query) {
+export async function applyLinkAction(poId, query, { confirmed = false } = {}) {
   assertLinkIsGenuine(poId, query);
   const po = await PurchaseOrder.findByPk(poId);
   if (!po) throw new NotFoundError('Purchase Order not found');
@@ -318,6 +319,19 @@ export async function applyLinkAction(poId, query) {
   const isKnownAction = typeof query.action === 'string' && Object.hasOwn(LINK_ACTIONS, query.action);
   if (!isKnownAction) throw new BadRequestError('Invalid action');
   const linkAction = LINK_ACTIONS[query.action];
+  // opening the link only asks; the button of that page sends it back confirmed (see linkConfirmPage.js)
+  if (!confirmed) {
+    return linkConfirmPage({
+      heading: `${linkAction.question} Purchase Order ${po.poNumber || ''}?`,
+      lines: [
+        po.totalAmount == null ? '' : `Amount: ${po.totalAmount}`,
+        `Status now: ${po.status || '-'}`,
+        `Will be recorded as: ${linkAction.remarksPrefix}${decidedBy}`,
+      ],
+      buttonLabel: linkAction.button,
+      danger: query.action === 'Reject',
+    });
+  }
   po.status = linkAction.status;
   po.directorRemarks = linkAction.remarksPrefix + decidedBy;
   po.actionAt = new Date();

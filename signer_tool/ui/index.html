@@ -275,6 +275,74 @@
 
   .toast { position: fixed; right: 20px; bottom: 20px; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.2); max-width: 420px; z-index: 20; }
   .toast[hidden] { display: none; }
+
+  /* ---------------------------------------------------------------------------------------------------------
+     12-Dec-2026: a calmer, tidier look. This block only overrides the rules above (same classes, nothing in the
+     page or its script changed), so taking it out brings the old look back.
+     - lighter background, soft shadows instead of hard borders, one corner radius everywhere
+     - a little denser: smaller page padding, 32px buttons, tighter table rows
+     - one focus ring for every field, row hover in tables, an accent bar on the open menu item
+     --------------------------------------------------------------------------------------------------------- */
+  :root {
+    --bg: #F3F5F9; --line: #E2E7EF; --muted: #5F6E82; --radius: 10px;
+    --shadow: 0 1px 2px rgba(14,27,44,.05), 0 2px 8px rgba(14,27,44,.04);
+  }
+  body { font-size: 13.5px; -webkit-font-smoothing: antialiased; }
+  main { padding: 22px 28px 36px; }
+  .head { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 20px; font-weight: 600; }
+  .sub { font-size: 13px; }
+
+  .rail { padding: 16px 10px; gap: 2px; background: linear-gradient(180deg, #0F1D30 0%, #0B1626 100%); }
+  .brand { padding: 2px 8px 16px; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .nav { position: relative; padding: 8px 10px; font-size: 13.5px; transition: background .12s, color .12s; }
+  .nav[aria-current="page"] { background: rgba(255,255,255,.10); }
+  .nav[aria-current="page"]::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: #6E8BFF; }
+  .railfoot { border-top: 1px solid rgba(255,255,255,.07); padding-top: 12px; }
+
+  .panel { border-color: var(--line); box-shadow: var(--shadow); }
+  .btn { height: 32px; padding: 0 12px; border-radius: 7px; font-size: 13px; transition: background .12s, border-color .12s, box-shadow .12s; }
+  .btn:hover { border-color: #C3CDDB; background: #FAFBFD; }
+  .btn.primary { box-shadow: 0 1px 2px rgba(35,70,184,.25); }
+  .btn.primary:hover { background: #1F3EA6; }
+  .btn.small { height: 26px; border-radius: 6px; }
+  .link:hover { text-decoration: underline; }
+
+  input:not([type=checkbox]):not([type=radio]), select, textarea { transition: border-color .12s, box-shadow .12s; }
+  input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(35,70,184,.14); }
+  input[type=checkbox] { accent-color: var(--accent); }
+  .pin { height: 32px; }
+
+  th { font-size: 11.5px; letter-spacing: .03em; text-transform: uppercase; padding: 8px 12px; background: #F8FAFC; }
+  td { padding: 8px 12px; border-bottom-color: #EEF1F5; }
+  tbody tr { transition: background .1s; }
+  tbody tr:hover td { background: #F8FAFD; }
+  .empty { padding: 28px; }
+
+  .note { border-left: 3px solid var(--warn); border-radius: 6px; }
+  .note.bad { border-left-color: var(--bad); }
+  .note.warn { font-weight: 600; }
+  .cert { padding: 22px 24px 20px; box-shadow: var(--shadow); }
+  .cert .who b { font-size: 21px; }
+  .pick { border-color: #C9D3E1; background: #FAFBFD; }
+  .signbar, .sbar, .fbar, .icebar { padding: 10px 14px; }
+  .stick { box-shadow: 0 -4px 14px rgba(14,27,44,.06); }
+
+  .tag, .st { padding: 1px 8px; font-size: 11.5px; font-weight: 600; }
+  .seg { background: var(--surface); }
+  .seg button { padding: 5px 12px; font-size: 12.5px; }
+  .seg button { white-space: nowrap; }
+  #histRows td.mono { white-space: nowrap; }
+
+  .row { padding: 14px 18px; }
+  .ask { border-radius: 12px; }
+  .ask header { padding: 18px 20px 4px; }
+  .ask footer { padding: 12px 20px 18px; }
+  .veil { backdrop-filter: blur(2px); }
+  .toast { border-radius: 8px; font-size: 13px; }
+
+  main::-webkit-scrollbar, .jobs::-webkit-scrollbar, pre.log::-webkit-scrollbar { width: 10px; height: 10px; }
+  main::-webkit-scrollbar-thumb, .jobs::-webkit-scrollbar-thumb, pre.log::-webkit-scrollbar-thumb { background: #C9D2DE; border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
 </style>
 </head>
 <body>
@@ -363,6 +431,7 @@
       <div class="panel" id="fJob" hidden style="margin-top:14px">
         <div class="fjob"><b id="fJobTitle"></b><span class="muted" id="fJobSub"></span><span class="spacer"></span>
           <span class="mono muted" id="fPath"></span><button class="btn small" id="fShow">Open folder</button><button class="btn small" id="fRefresh">Refresh</button></div>
+        <div class="note warn" id="fWarn" hidden style="margin:14px 16px"></div>
         <div class="note" id="fNoFolder" hidden style="margin:14px 16px">There is no folder <span class="mono" id="fPath2"></span> yet. <button class="btn small primary" id="fCreate">Make the folder</button> then put the PDFs of the job in it.</div>
         <table id="fTable"><thead><tr><th class="ck"><input type="checkbox" id="fAll" aria-label="Choose all"></th><th>File</th><th>Size</th><th>Document code</th><th>Details</th><th>Status</th><th>IRN / DRN</th></tr></thead><tbody id="fRows"></tbody></table>
       </div>
@@ -971,6 +1040,7 @@ function paintFolder() {
   $('#fJobSub').textContent = [j.module, j.party, j.no ? (j.module === 'Import' ? 'BE ' : 'SB ') + j.no : ''].filter(Boolean).join(' · ');
   $('#fPath').textContent = fd.folder; $('#fPath2').textContent = fd.folder;
   $('#fNoFolder').hidden = !!fd.exists; $('#fTable').hidden = !fd.exists;
+  $('#fWarn').hidden = !fd.warning; $('#fWarn').textContent = fd.warning || '';
   const files = fd.files || [];
   const can = (f) => f.status === 'new' || f.status === 'added' || f.status === 'signed';
   [...fPicked].forEach(n => { const f = files.find(x => x.name === n); if (!f || !can(f)) fPicked.delete(n); });
@@ -1211,7 +1281,8 @@ window.evs = {
   askPin(m) {
     ask = m; $('#askPurpose').textContent = m.purpose || ''; $('#askName').textContent = m.name || '';
     $('#askSize').textContent = m.size ? kb(m.size) : '-'; $('#askFrom').textContent = m.source || '';
-    $('#askTitle').textContent = m.kind === 'PDF' ? 'EagleView wants to sign a PDF' : m.kind === 'JSON' ? 'EagleView wants to sign a filing' : 'EagleView wants to sign a file';
+    const who = m.from_program ? 'A program on this PC' : 'EagleView';   // no web page behind the call: do not say it is EagleView
+    $('#askTitle').textContent = who + (m.kind === 'PDF' ? ' wants to sign a PDF' : m.kind === 'JSON' ? ' wants to sign a filing' : ' wants to sign a file');
     $('#askKeep').checked = !!m.keepDefault; keepText(m.keepMinutes || 5);
     $('#askErr').textContent = ''; $('#askPin').value = ''; $('#askVeil').hidden = false; $('#askPin').focus();
     let left = 120; const bar = $('#askTimer'); bar.style.width = '100%';

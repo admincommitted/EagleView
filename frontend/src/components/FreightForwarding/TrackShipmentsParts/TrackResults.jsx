@@ -1,4 +1,4 @@
-import { Bell, ExternalLink, FileSpreadsheet, History, RefreshCw } from 'lucide-react';
+import { Bell, ExternalLink, FileSpreadsheet, History, Mail, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Card, CardContent, CardHeader, CardTitle, DataTable } from '@/components/ui';
 import { MILESTONES, pageCountOf, pageSlice, shortDateTime, showingText } from '../AirExportParts/airExport';
@@ -41,7 +41,7 @@ const trackColumns = (airlines, onHistory) => [
   { key: 'links', header: 'LINKS', align: 'center', cell: (row) => <RowLinks row={row} airlines={airlines} onHistory={onHistory} /> },
 ];
 
-export default function TrackResults({ tracking, onHistory, onOpenRow, onExcel, onCustomerUpdates }) {
+export default function TrackResults({ tracking, onHistory, onOpenRow, onExcel, onCustomerUpdates, onAirlineMessages }) {
   const { rows, airlines, loading, page, pageSize, polling, pollMessage } = tracking;
 
   return (
@@ -59,10 +59,11 @@ export default function TrackResults({ tracking, onHistory, onOpenRow, onExcel, 
           </Button>
           <Button variant="success" disabled={!rows.length} onClick={onExcel}><FileSpreadsheet /> Excel</Button>
           <Button variant="default" title="Automatic email / WhatsApp to customers on milestones" onClick={onCustomerUpdates}><Bell /> Customer updates</Button>
+          <Button title="Every file sent to the airline and received from it" onClick={onAirlineMessages}><Mail /> Airline messages</Button>
           <PageSizeSelect value={pageSize} sizes={PAGE_SIZES} onValueChange={tracking.changePageSize} />
         </div>
 
-        {pollMessage && <div className={cn('tw:text-entry', pollMessage.startsWith('Error') ? 'tw:text-destructive' : 'tw:text-success')}>{pollMessage}</div>}
+        {pollMessage && <div className={cn('tw:text-entry', /^Error|could not be read/.test(pollMessage) ? 'tw:text-destructive' : 'tw:text-success')}>{pollMessage}</div>}
 
         <DataTable
           columns={trackColumns(airlines, onHistory)}

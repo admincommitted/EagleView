@@ -1,4 +1,5 @@
 import { sequelize, DataTypes } from '../config/database.js';
+import { secretField } from '../utils/security/secretBox.js';
 
 // Settings screens kept in their own SQL tables (Settings > System Setup / Network-SFTP / ULIP / AI / WhatsApp / Email).
 // Old key/value rows of AppSetting are copied in once (utils/settingsStore.js migrate()) and left in place;
@@ -8,6 +9,9 @@ import { sequelize, DataTypes } from '../config/database.js';
 // List tables: AiModuleConfig (one row per module), WhatsappModuleNumber, EmailTemplate (one row per email type).
 const S = (len = 255) => ({ type: DataTypes.STRING(len), allowNull: true });
 const T = () => ({ type: DataTypes.TEXT, allowNull: true });
+// a password / API key: sealed in the table when SECRETS_KEY is set (utils/security/secretBox.js)
+const SECRET_S = (name, len = 255) => secretField(name, S(len), len);
+const SECRET_T = (name) => secretField(name, T());
 const B = (d = false) => ({ type: DataTypes.BOOLEAN, allowNull: false, defaultValue: d });
 
 const CompanyProfile = sequelize.define(
@@ -63,9 +67,9 @@ const SftpConfig = sequelize.define(
     prodHost: S(),
     port: { type: DataTypes.INTEGER, defaultValue: 22 },
     username: S(),
-    password: S(),
-    privateKey: T(),
-    passphrase: S(),
+    password: SECRET_S('password'),
+    privateKey: SECRET_T('privateKey'),
+    passphrase: SECRET_S('passphrase'),
     publicKey: T(),
     vanSenderPima: S(50),
     vanRecipientId: S(50),
@@ -80,7 +84,7 @@ const UlipConfig = sequelize.define(
   'UlipConfig',
   {
     username: S(),
-    password: S(),
+    password: SECRET_S('password'),
     baseUrl: S(),
   },
   { tableName: 'UlipConfig' },
@@ -111,7 +115,7 @@ const AiConfig = sequelize.define(
   'AiConfig',
   {
     provider: { type: DataTypes.STRING(20), defaultValue: 'GEMINI' },
-    geminiApiKey: T(),
+    geminiApiKey: SECRET_T('geminiApiKey'),
     chatbotUseAi: B(true),
   },
   { tableName: 'AiConfig' },
@@ -133,7 +137,7 @@ const WhatsappConfig = sequelize.define(
     enabled: B(false),
     mode: { type: DataTypes.STRING(10), defaultValue: 'qr' },
     provider: S(30),
-    apiKey: T(),
+    apiKey: SECRET_T('apiKey'),
     fromNumber: S(30),
     senderId: S(30),
     notifyMode: { type: DataTypes.STRING(12), defaultValue: 'instant' },
@@ -163,7 +167,7 @@ const EmailConfig = sequelize.define(
     smtpHost: S(),
     smtpPort: { type: DataTypes.INTEGER, defaultValue: 587 },
     smtpUser: S(),
-    smtpPass: S(),
+    smtpPass: SECRET_S('smtpPass'),
     smtpSecure: B(false),
     fromName: S(),
   },

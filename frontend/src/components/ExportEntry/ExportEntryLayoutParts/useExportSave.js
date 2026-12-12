@@ -24,6 +24,19 @@ function problemsMessage(problems) {
   return `Not saved - fix these:\n${shown}${more}`;
 }
 
+// Items whose Inv Sr is not an invoice of the job: they are saved under invoice 1 (as always), and the Shipping Bill
+// check stops them ("Invoice n does not exist") - the operator is told at the save already.
+function itemsWithWrongInvoice(invoices, items) {
+  const invoiceCount = (invoices || []).length;
+  if (!invoiceCount) return [];
+  return (items || []).filter((item) => {
+    const typed = String(item.invSr ?? '').trim();
+    if (!typed) return false;
+    const serial = parseInt(typed, 10);
+    return !(serial >= 1 && serial <= invoiceCount);
+  });
+}
+
 const confirmDuplicate = (message) => askConfirm({
   title: 'Same invoice / HAWB on another job',
   message,
@@ -48,8 +61,9 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
     else if (items?.length) payload.invoices = [{ invoiceNo: `${payload.jobNo || 'DRAFT'}-INV`, items }];
     // the SB Header list is the one on the screen; when it is empty the containers loaded with the job / read from a
     // file are kept
-    const headerContainers = Array.isArray(payload.Containers) ? toSavedContainers(payload.Containers) : [];
-    payload.containers = headerContainers.length ? headerContainers : savedContainersWithNo(containers);
+    // (an EMPTY header list is the operator's word too: the last container removed must stay removed - before, the
+    // old rows were sent again and came back on the job and on the SB)
+    payload.containers = Array.isArray(payload.Containers) ? toSavedContainers(payload.Containers) : savedContainersWithNo(containers);
     payload.docs = docs;
     payload.dbkItems = dbkItems;
     payload.licenseItems = licenseItems;
@@ -57,11 +71,12 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
     return payload;
   };
 
+  // answers true when the job was saved (Send to ICEGATE saves first and goes on only then)
   const saveDraft = async () => {
-    if (await stopForUnsavedEdits('save the job')) return;
+    if (await stopForUnsavedEdits('save the job')) return false;
     if (saving.current) {
       toast('Saving... please wait', { icon: '⏳' });
-      return;
+      return false;
     }
     saving.current = true;
     const isUpdate = !!exportData.id;
@@ -71,7 +86,7 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
       const missing = missingFieldMessage(payload);
       if (missing) {
         toast.error(missing, { id: toastId });
-        return;
+        return false;
       }
       if (!payload.jobNo) payload.jobNo = 'DRAFT';
 
@@ -80,15 +95,24 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
       if (!reply.success && reply.duplicate) {
         if (!(await confirmDuplicate(reply.error))) {
           toast(`Not saved - ${reply.error}`, { id: toastId, icon: '⚠️', duration: 8000 });
-          return;
+          return false;
         }
         reply = await serverReply(exportEntryApi.saveJob({ ...payload, _dupOk: true }));
       }
 
       if (reply.success) {
         toast.success(`Job ${reply.data.jobNo}${isUpdate ? ' updated' : ' saved'} successfully!`, { id: toastId });
+        const wrongInvoice = itemsWithWrongInvoice(exportData.invoices, items);
+        if (wrongInvoice.length) {
+          const shown = wrongInvoice.slice(0, 4).map((item) => `item ${item.itemSr || '?'} (Inv Sr ${item.invSr})`).join(', ');
+          toast(`Check the Items tab: ${shown}${wrongInvoice.length > 4 ? ' ...' : ''} - the job has ${exportData.invoices.length} invoice(s). Saved under invoice 1; the Shipping Bill check will not pass until the Inv Sr is corrected.`, { icon: '⚠️', duration: 12000 });
+        }
         setExportData(reply.data);
         onSaved();
+        return true;
+      }
+      if (reply.stale) {
+        toast.error(reply.error, { id: toastId, duration: 15000 });
       } else if (Array.isArray(reply.problems) && reply.problems.length) {
         toast.error(problemsMessage(reply.problems), { id: toastId, duration: 10000 });
       } else {
@@ -100,6 +124,7 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
     } finally {
       saving.current = false;
     }
+    return false;
   };
 
   return { saveDraft };

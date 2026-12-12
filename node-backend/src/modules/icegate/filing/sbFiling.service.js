@@ -14,6 +14,7 @@ import { writeFlat } from '../../../utils/customs/sbFileReader.js';
 import { checkSbAck } from '../../../utils/customs/icegateAck.js';
 import { logIcegate } from '../../../utils/customs/icegateLog.js';
 import { loadExportJob } from '../../customs/export-job/exportJob.service.js';
+import { savedSbRequest } from './savedSbRequest.service.js';
 import { attachDigSign } from './dscSigner.service.js';
 import {
   buildFilingForm,
@@ -57,26 +58,24 @@ const filedSbNote = (filed) =>
   `This job already has SB No ${filed.no}${filed.date ? ' dt ' + filed.date : ''} (filed).` +
   ' A file made now is a NEW Shipping Bill, so its SB No / date are left blank. For a change to the filed SB use Amend in the Export job list.';
 
-/** The SB state of the job: the saved job counts as well as the screen (the screen may be older than the SB No). */
+/**
+ * The SB state of the job: the saved job counts as well as the screen (the screen may be older than the SB No).
+ * When the saved job cannot be read the error goes on (nothing is sent): "was it sent already?" must not be answered
+ * from the browser's copy alone.
+ */
 async function savedSbFields(exportData) {
-  let jobData = exportData || {};
-  if (!jobData.id) return jobData;
-  try {
-    const job = await ExportJob.findByPk(jobData.id, { attributes: SB_STATE_ATTRIBUTES });
-    if (job) {
-      const extra = parseAdditionalData(job.additionalData);
-      const savedNumber = job.sbNo || extra.sbNumber;
-      jobData = {
-        sbNo: savedNumber || jobData.sbNo || jobData.sbNumber,
-        sbDate: (savedNumber ? job.sbDate || extra.sbDate : jobData.sbDate) || '',
-        icegateUniqueId: job.icegateUniqueId || jobData.icegateUniqueId,
-        icegateStatus: job.icegateStatus || jobData.icegateStatus,
-      };
-    }
-  } catch (error) {
-    console.warn('[ICEGATE] SB state of job', jobData.id, error.message);
-  }
-  return jobData;
+  const screenJob = exportData || {};
+  if (!screenJob.id) return screenJob;
+  const job = await ExportJob.findByPk(screenJob.id, { attributes: SB_STATE_ATTRIBUTES });
+  if (!job) return screenJob;
+  const extra = parseAdditionalData(job.additionalData);
+  const savedNumber = job.sbNo || extra.sbNumber;
+  return {
+    sbNo: savedNumber || screenJob.sbNo || screenJob.sbNumber,
+    sbDate: (savedNumber ? job.sbDate || extra.sbDate : screenJob.sbDate) || '',
+    icegateUniqueId: job.icegateUniqueId || screenJob.icegateUniqueId,
+    icegateStatus: job.icegateStatus || screenJob.icegateStatus,
+  };
 }
 
 /** filed = the job has an SB No; sent = ICEGATE took the SB and the SB No is not back yet. */
@@ -204,14 +203,60 @@ async function buildCheckedShippingBill(request) {
   return cache01Json;
 }
 
-async function fileShippingBill(request, author) {
+/**
+ * The request with the job read from the database in place of the one the browser sent; the ICEGATE ID, the PIN and
+ * the amendment choice stay as sent. What is filed must be the job saved in EagleView: a screen that was changed and
+ * not saved would otherwise go to Customs while the job in EagleView says something else. An unsaved job (no id) has
+ * nothing to read: the request is used as it is and the file checks stop it.
+ */
+async function savedShippingBillRequest(request) {
+  const screenJob = (request && request.exportData) || {};
+  if (!screenJob.id) return request;
+  const saved = await savedSbRequest(screenJob.id);
+  return { ...request, ...saved };
+}
+
+/**
+ * The parts of the Shipping Bill that would have been different had it been made from the screen instead of the
+ * saved job; [] when both are the same, null when the screen's copy could not be built. Only reported.
+ */
+async function sbPartsDifferentOnScreen(screenRequest, savedJson, buildOptions) {
+  try {
+    const { exportData, items, invoices, indicator, amendment, amendmentType, amendReason, profileId } = screenRequest;
+    // buildOptions: the options the saved job's SB was built with (a fresh flat file is built without the amendment)
+    const options = buildOptions || {
+      indicator: indicator || FRESH_SB_INDICATOR,
+      amendment: !!amendment,
+      amendmentType,
+      amendReason,
+      profileId,
+      signerCn: null,
+      signedAt: null,
+    };
+    const screenJson = await buildSB_CACHE01(exportData, items || [], invoices || [], options);
+    // headerField carries the control number and the time of the file, different in every build
+    const partsOf = (json) => ({ ...(json.master && typeof json.master === 'object' ? json.master : json) });
+    const savedParts = partsOf(savedJson);
+    const screenParts = partsOf(screenJson);
+    return [...new Set([...Object.keys(savedParts), ...Object.keys(screenParts)])]
+      .filter((part) => part !== 'headerField')
+      .filter((part) => JSON.stringify(savedParts[part]) !== JSON.stringify(screenParts[part]));
+  } catch (error) {
+    console.warn('[ICEGATE] submit-sb: the screen copy of the SB could not be built for comparison:', error.message);
+    return null;
+  }
+}
+
+async function fileShippingBill(screenRequest, author) {
+  await checkJobCanBeSent(screenRequest);
+  if (!screenRequest.exportData) throw new BadRequestError('exportData is required');
+  const request = await savedShippingBillRequest(screenRequest);
   const { profileId, pin, exportData, amendment } = request;
-  await checkJobCanBeSent(request);
   const config = await getIcegateConfig(profileId);
   const tokenData = await getAuthToken(config);
-  if (!exportData) throw new BadRequestError('exportData is required');
 
   const cache01Json = await buildCheckedShippingBill(request);
+  const differentParts = request === screenRequest ? [] : await sbPartsDifferentOnScreen(screenRequest, cache01Json);
   const jsonText = JSON.stringify(cache01Json, null, 2);
   const fileName = 'SB_' + Date.now() + '_CACHE01.json';
   const signing = await signFilingFile(cache01Json, jsonText, pin, {
@@ -230,6 +275,14 @@ async function fileShippingBill(request, author) {
   if (!fileTaken(response.status, answer)) await rejectNotTaken(exportData, config, response, cache01Json, author);
 
   await markJobSent(exportData, answer, amendment, config);
+  if (differentParts && differentParts.length) {
+    const note =
+      'The SB was filed from the SAVED job. The screen it was sent from differed in: ' +
+      differentParts.join(', ') +
+      '.';
+    console.warn('[ICEGATE] submit-sb: job', exportData.id, '-', note);
+    await logIcegate('EXPORT', exportData.id, 'ICEGATE_SAVED_JOB', note, author);
+  }
   await logIcegate(
     'EXPORT',
     exportData && exportData.id,
@@ -245,6 +298,7 @@ async function fileShippingBill(request, author) {
     fileName,
     signerCn: signing.signerCn,
     signWarning: signing.signWarning,
+    screenDiffered: differentParts && differentParts.length ? differentParts : undefined,
     cache01: cache01Json,
   };
 }
@@ -337,9 +391,11 @@ export async function getStoredSbAcknowledgement(jobId) {
  * POST /sign-sb-file: the Shipping Bill signed exactly as Confirm Submit signs it, to download and verify on
  * filesign.icegate.gov.in. NOTHING is sent to ICEGATE.
  */
-export async function signShippingBillFile(request, author) {
+export async function signShippingBillFile(screenRequest, author) {
+  // made from the saved job, as Confirm Submit makes it
+  const request = await savedShippingBillRequest(screenRequest);
   const { exportData, items, invoices, profileId, pin, amendment, amendmentType, amendReason } = request;
-  const cache01Json = await buildSB_CACHE01(exportData, items || [], invoices || [], {
+  const signOptions = {
     indicator: FRESH_SB_INDICATOR,
     amendment: !!amendment,
     amendmentType,
@@ -347,7 +403,10 @@ export async function signShippingBillFile(request, author) {
     profileId,
     signerCn: null,
     signedAt: null,
-  });
+  };
+  const cache01Json = await buildSB_CACHE01(exportData, items || [], invoices || [], signOptions);
+  const differentParts =
+    request === screenRequest ? [] : await sbPartsDifferentOnScreen(screenRequest, cache01Json, signOptions);
   const validation = validateIcegateJson('SB', cache01Json, screenChecks(exportData, invoices));
   if (!amendment) await checkJobNo('SB', validation, exportData, cache01Json);
   const jsonText = JSON.stringify(cache01Json, null, 2);
@@ -375,6 +434,7 @@ export async function signShippingBillFile(request, author) {
     signerCn: signature.signerCn,
     senderId: headerField.senderID || '',
     certificate: !!signature.certificateB64,
+    screenDiffered: differentParts && differentParts.length ? differentParts : undefined,
     validation,
   };
 }
@@ -404,8 +464,24 @@ function warnServiceTaxRefundLeftOut(cache01, validation) {
 }
 
 /** POST /flat-sb: the same shipping bill as an ICES 1.5 flat file (.sb), always a fresh SB (SB No / date blank). */
-export async function makeSbFlatFile(request) {
+export async function makeSbFlatFile(screenRequest) {
+  // made from the saved job, as Confirm Submit makes it: the file is uploaded to ICEGATE by hand
+  const request = await savedShippingBillRequest(screenRequest);
   const { cache01, validation } = await buildFreshShippingBill(request);
+  const differentParts =
+    request === screenRequest
+      ? []
+      : await sbPartsDifferentOnScreen(screenRequest, cache01, {
+          indicator: FRESH_SB_INDICATOR,
+          profileId: request.profileId,
+        });
+  if (differentParts && differentParts.length) {
+    validation.warnings.unshift(
+      'This file is made from the SAVED job. The screen differs from it in: ' +
+        differentParts.join(', ') +
+        ' - save the job and make the file again if the screen is right.',
+    );
+  }
   const { filed } = await shippingBillState(request.exportData);
   if (filed) validation.warnings.unshift('Job: ' + filedSbNote(filed));
   warnServiceTaxRefundLeftOut(cache01, validation);

@@ -31,6 +31,11 @@ const ITEM_INSERT_BATCH = 50;
 const LOCKED_AMENDMENT_STATUSES = ['Submitted', 'Accepted', 'Void'];
 // the filed copy and its stamps are written by the filing route only
 const FILING_STAMP_KEYS = ['filedJson', 'filedAt', 'filedFileName', 'filedSigner', 'icegateJobNo'];
+// What ICEGATE said about the job, written by the server when the BE is sent and when the answer comes. Once the job
+// has them a save cannot change them: "Filed" turned into something else by a browser would let the same BE be sent
+// again as a new one. (A job that has none yet may still get them from the screen - the screen shows "Filed" right
+// after a send, and that save is the second chance when the server could not stamp the job itself.)
+const SERVER_SET_ICEGATE_KEYS = ['icegateStatus', 'icegateUniqueId', 'icegateAck', 'icegateAckAt', 'isAmended'];
 
 const isTrue = (value) => value === true || value === 'true';
 
@@ -227,7 +232,16 @@ function checkNotSavedByOthers(existingJob, payload) {
   }
 }
 
+function keepServerStamps(existingJob, payload) {
+  // the unlock for amendment is recorded by the server only (recordAmendmentUnlock)
+  delete payload.amendUnlockedAt;
+  delete payload.amendUnlockedBy;
+  if (!existingJob || !(existingJob.icegateStatus || existingJob.icegateUniqueId)) return;
+  for (const key of SERVER_SET_ICEGATE_KEYS) delete payload[key];
+}
+
 async function checkJobMayBeChanged(existingJob, payload, user, transaction) {
+  keepServerStamps(existingJob, payload);
   if (existingJob) {
     await checkAmendedJobIsOpen(existingJob, transaction);
     checkFiledJobIsUnlocked(existingJob, payload);

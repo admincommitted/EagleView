@@ -9,7 +9,9 @@ import path from 'node:path';
 import { UPLOADS_DIR } from '../../config/env.js';
 
 const ROOT = path.join(UPLOADS_DIR, 'esanchit_archive');
-const URL_RX = /^\/uploads\/esanchit_archive\/([^/]+)\/([^/?#]+)$/;
+// The folder and the file name become parts of a path on disk, so neither may be "." / ".." or carry a back slash or a
+// colon (on Windows a back slash is a path separator too): /uploads/esanchit_archive/..\\..\\x/y.pdf must not match.
+const URL_RX = /^\/uploads\/esanchit_archive\/((?!\.+\/)[^/\\:]+)\/((?!\.+$)[^/\\?#:]+)$/;
 const TEMP = /^(draft|misc|job-\d+)$/;
 const ARCHIVE_URL_PREFIX = '/uploads/esanchit_archive/';
 const MAX_FOLDER_NAME_LENGTH = 60;

@@ -1,8 +1,10 @@
 import { Edit2, FileSpreadsheet, FileText, PlusCircle, Search, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { perUnit } from '@/utils/cbicExchange';
 import { Button, FileButton, Input, NumberInput, SelectBox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
 import { invoiceSerialOf } from '../itemForm';
+import FetchByNumber from '../../../../JobEntry/Tabs/FetchByNumber';
 
 const CONTROL_SELECTOR = 'button, input, select, svg, [role="combobox"]';
 const PMV_TYPES = ['%', 'M'];
@@ -110,6 +112,27 @@ export default function ItemListSection({ ctx }) {
   const invoiceItems = items.filter((item) => invoiceSerialOf(item) === invoiceSerial);
   const columns = itemColumns(ctx);
 
+  const openPosition = items.length > 0 ? (items.findIndex((item) => item.id === selectedRowId) + 1 || 1) : 0;
+
+  // Fetch Item (11-Dec-2026): the number typed beside the button is the item's place in the list ("7"), or
+  // invoice / item ("2/5"). The item opens the same way as a click on its row - unsaved typing is asked about.
+  const fetchItem = async (typedText) => {
+    const typed = String(typedText ?? '').trim();
+    if (!items.length) { toast.error('This job has no items yet'); return false; }
+    if (!typed) { toast.error('Type the item number first'); return false; }
+    const invoiceAndItem = typed.match(/^(\d+)\s*\/\s*(\d+)$/);
+    let item;
+    if (invoiceAndItem) item = items.find((entry) => invoiceSerialOf(entry) === Number(invoiceAndItem[1]) && parseInt(entry.itemSr, 10) === Number(invoiceAndItem[2]));
+    else if (/^\d+$/.test(typed)) item = items[Number(typed) - 1];
+    else { toast.error('Type the item number, for example 7 (or 2/5 for invoice 2, item 5)'); return false; }
+    if (!item) {
+      toast.error(invoiceAndItem ? `Item ${invoiceAndItem[1]}/${invoiceAndItem[2]} is not on this job` : `Item ${Number(typed)} is not on this job - it has ${items.length} item(s)`);
+      return false;
+    }
+    if (item.id === selectedRowId) toast(`Item ${item.itemSr || ''} of invoice ${invoiceSerialOf(item)} is already open`);
+    return openItem(item);
+  };
+
   const openOnRowClick = (event, item) => {
     if (!event.currentTarget.contains(event.target) || event.target.closest(CONTROL_SELECTOR)) return;
     openItem(item);
@@ -122,7 +145,11 @@ export default function ItemListSection({ ctx }) {
           Item Details (Invoice {invoiceSerial}: {invoice.no || invoice.invoiceNo || 'N/A'}){' '}
           <span className="tw:text-[11px] tw:font-medium tw:text-muted-foreground">{invoiceItems.length} of {items.length} item(s)</span>
         </h3>
-        <div className="tw:flex tw:flex-wrap tw:gap-1.5">
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
+          <div className="tw:md:mr-2">
+            <FetchByNumber what="Item" openPosition={openPosition} total={items.length} onFetch={fetchItem} gridRef={gridContainerRef}
+              hint="Type the item's number in the list (or invoice/item, such as 2/5) and press Fetch Item or Enter - that item opens below" />
+          </div>
           <FileButton variant="success" accept=".xlsx,.xls,.csv" onFiles={importItemsFile}><FileSpreadsheet /> Import Excel</FileButton>
           <Button variant="destructive" onClick={() => window.dispatchEvent(new Event('export-open-ai-pdf'))}><FileText /> Import PDF</Button>
           <Button onClick={addNewItem}><PlusCircle /> Add Item</Button>

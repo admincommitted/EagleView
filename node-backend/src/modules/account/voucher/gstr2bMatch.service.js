@@ -143,7 +143,7 @@ function readGstr2bJson(file, body) {
  */
 async function purchaseBooks() {
   const vouchers = await readOnlyQuery(`SELECT v.id, v.date, v.voucherNumber, v.refNo, v.totalAmount FROM Vouchers v
-    JOIN VoucherTypes t ON t.id = v.voucherTypeId WHERE t.baseType = 'Purchase' ORDER BY v.id`);
+    JOIN VoucherTypes t ON t.id = v.voucherTypeId WHERE t.baseType = 'Purchase' AND coalesce(v.status, '') <> 'Rejected' ORDER BY v.id`);
   const gstParties = new Map(
     (
       await readOnlyQuery(`SELECT voucherId, name, gstin FROM (SELECT d.voucherId, l.name, l.gstin,

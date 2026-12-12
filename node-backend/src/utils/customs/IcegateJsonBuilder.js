@@ -2031,6 +2031,24 @@ async function indianStateCodes() {
   };
 }
 
+// A list field as a list: an array as it is, a list saved as JSON text parsed, anything else null.
+function listOrNull(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string' && value.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+// The containers of the SB: the SB Header list (Containers) when it is a list - also an empty one - else the saved
+// container rows. A value that is not a list (text left by an old save or a file) no longer stops the SB.
+const sbContainerRows = (d) => listOrNull(d.Containers) || listOrNull(d.containers) || [];
+
 async function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {}) {
   const stateCodeOf = await indianStateCodes();
   let icegateId = '';
@@ -2308,7 +2326,7 @@ async function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {})
           totalNumberOfPackages: n(d.autoField_14 || d.totalPackages || d.totalPkgs) || 0,
           marksNumbers: s([d.autoField_15, d.autoField_16].filter(Boolean).join(' ') || d.marksNumbers || '', 300),
           numberOfLoosePackets: n(d.autoField_17 || d.loosePackets || 0),
-          numberOfContainers: n(d.Containers ? d.Containers.length : d.containers ? d.containers.length : 0),
+          numberOfContainers: n(sbContainerRows(d).length),
           mawbnumber: s(d.autoField_22 || d.mawbNo || d.mawbnumber || '', 15),
           hawbnumber: s(d.autoField_24 || d.hawbNo || d.hawbnumber || '', 15),
           // 3-letter type (GSN = GSTIN, PAN ...) as in the schema.
@@ -2357,7 +2375,7 @@ async function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {})
             /^I(ND)?$/i.test(String(l.indImp || '').trim()) || /^INDIG/i.test(String(l.indImp || '')) ? 'I' : 'M',
         })),
       // both container shapes: header screen (ContainerNumber ...) and saved rows (containerNo, size, sealNo ...).
-      containerModel: (d.Containers || d.containers || []).map((c) => ({
+      containerModel: sbContainerRows(d).map((c) => ({
         containerNumber: s(c.ContainerNumber || c.containerNo || '', 15),
         containerSize: s(c.ContainerSize || c.size || '', 4),
         exciseSealNo: s(c.ExciseSealNo || c.exciseSealNo || c.sealNo || '', 35),

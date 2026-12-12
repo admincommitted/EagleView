@@ -1,6 +1,8 @@
 # ============================================================
 #  EDI_AUTOMATION — Auto Backup Script
-#  Saves: frontend/src + node-backend (source only)
+#  Saves: the SOURCE CODE only (frontend, node-backend\src, signer). NOT the data:
+#         the database and the uploaded files are backed up by BACKUP_EDI_DB.bat
+#         (node-backend\scripts\backupDatabase.js). .env is not copied (it holds passwords).
 #  Location: EDI_AUTOMATION_BACKUPS\ next to the project folder
 #  Keeps: Last 10 backups
 # ============================================================
@@ -14,18 +16,18 @@ $MaxBackups   = 10
 
 $IncludeFolders = @(
     "frontend\src",
-    "node-backend\models",
-    "node-backend\routes",
-    "node-backend\utils",
-    "node-backend\middleware",
-    "node-backend\migrations",
-    "node-backend\server.js",
-    "node-backend\db.js",
-    "node-backend\database.sqlite",
-    "node-backend\package.json",
+    "frontend\public",
     "frontend\package.json",
+    "frontend\package-lock.json",
     "frontend\vite.config.js",
-    "frontend\index.html"
+    "frontend\index.html",
+    "node-backend\src",
+    "node-backend\scripts",
+    "node-backend\field-app-src",
+    "node-backend\package.json",
+    "node-backend\package-lock.json",
+    "signer_tool",
+    "local_signer"
 )
 
 Write-Host "========================================"

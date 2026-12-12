@@ -96,8 +96,9 @@ export async function getPendingApprovals(req, res) {
 }
 
 export async function changeVoucherStatus(req, res) {
-  const { status, rejectionReason, userId } = req.body;
-  res.json(await updateVoucherStatus(req.params.id, { status, rejectionReason, userId }));
+  // the approver is the logged-in user: a user id sent by the screen is not taken
+  const { status, rejectionReason } = req.body || {};
+  res.json(await updateVoucherStatus(req.params.id, { status, rejectionReason, user: userOf(req) }));
 }
 
 export async function getOutstanding(req, res) {

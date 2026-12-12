@@ -52,12 +52,13 @@ function groupAndChildren(rootId, allGroups) {
   return ids;
 }
 
-// one plain query for all ledgers, grouped per ledger (a model include is far too slow on the iCAFFE history)
+// one plain query for all ledgers, grouped per ledger (a model include is far too slow on the iCAFFE history).
+// A rejected voucher (also the voucher of a voided GST invoice) is not in the books, as in the Accounts Hub reports.
 async function loadLedgerLines(ledgerIds, asOn) {
   const rows = await VoucherDetail.sequelize.query(
     `SELECT d.ledgerId, d.dc, d.amount, v.id vid, v.voucherNumber, v.date, v.narration, v.refNo, v.jobNo
            FROM AccountLedgers l JOIN VoucherDetails d ON d.ledgerId = l.id JOIN Vouchers v ON v.id = d.voucherId
-          WHERE l.id IN (${ledgerIds.join(',') || '0'}) AND v.date <= ?`,
+          WHERE l.id IN (${ledgerIds.join(',') || '0'}) AND v.date <= ? AND coalesce(v.status, '') <> 'Rejected'`,
     { replacements: [asOn], type: QueryTypes.SELECT },
   );
   const linesByLedger = new Map();
@@ -80,11 +81,25 @@ async function loadLedgerLines(ledgerIds, asOn) {
   return linesByLedger;
 }
 
+// The vouchers with bill-wise allocations that were rejected (also the voucher of a voided GST invoice). Their lines are
+// not read (loadLedgerLines), so their allocations must not knock a bill off either. Read for every branch, as the
+// allocations themselves are (__noScope: the branch filter of a scoped request is not wanted here).
+async function rejectedAllocationVoucherIds() {
+  const rows = await VoucherDetail.sequelize.query(
+    "SELECT DISTINCT a.voucherId FROM VoucherAllocations a JOIN Vouchers v ON v.id = a.voucherId WHERE v.status = 'Rejected'",
+    { type: QueryTypes.SELECT, __noScope: true },
+  );
+  return new Set(rows.map((row) => Number(row.voucherId)));
+}
+
 // bill-wise allocations recorded on receipts: used exactly; only the unallocated rest falls back to FIFO
 async function loadAllocations(ledgers) {
-  const allocations = await VoucherAllocation.findAll({
-    where: { ledgerId: { [Op.in]: ledgers.map((ledger) => ledger.id) } },
-  });
+  const rejectedVoucherIds = await rejectedAllocationVoucherIds();
+  const allocations = (
+    await VoucherAllocation.findAll({
+      where: { ledgerId: { [Op.in]: ledgers.map((ledger) => ledger.id) } },
+    })
+  ).filter((allocation) => !rejectedVoucherIds.has(Number(allocation.voucherId)));
   const allocationsByLedger = new Map();
   const allocatedVoucherIds = new Set();
   allocations.forEach((allocation) => {

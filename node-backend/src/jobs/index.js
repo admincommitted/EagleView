@@ -3,6 +3,7 @@ import { startExchangeRateSyncJob } from './cbicExchangeRates.job.js';
 import { startCustomsWatchJob } from './cbicCustomsWatch.job.js';
 import { startDbMaintenanceJob } from './dbMaintenance.job.js';
 import { runEmailListener } from './emailListener.job.js';
+import { logUsersWithoutRights } from './rightsCheck.job.js';
 import { startFsuPollingJob } from './fsuPolling.job.js';
 import { startIcegateAckJob } from './icegateAck.job.js';
 import { startOfflineAgentAlertJob } from './offlineAgents.job.js';
@@ -18,6 +19,7 @@ export { restartEmailListeners, runEmailListener } from './emailListener.job.js'
  */
 export function startBackgroundJobs({ app }) {
   startDbMaintenanceJob();
+  logUsersWithoutRights();
   if (env.jobsDisabled) {
     console.log('[Jobs] off (DISABLE_JOBS=1)');
     return;

@@ -53,10 +53,10 @@ const fieldsFor = (text) => [
   { name: 'poNo', label: 'PO No.', placeholder: 'PO NO.' },
   { name: 'serviceType', label: 'Service Type', placeholder: 'SERVICE TYPE' },
   { name: 'headDesc', label: 'Head Desc', placeholder: 'HEAD DESC' },
-  { name: 'referenceNo1', label: 'Refernce No1', placeholder: 'REFERENCE NO1' },
+  { name: 'referenceNo1', label: 'Reference No1', placeholder: 'REFERENCE NO1' },
   { name: 'packingDetails', special: 'packing' },
   { name: 'containerDetails', special: 'containers' },
-  { name: 'referenceNo2', label: 'Refernce No2', placeholder: 'REFERENCE NO2' },
+  { name: 'referenceNo2', label: 'Reference No2', placeholder: 'REFERENCE NO2' },
   { name: 'etpDetails', special: 'etp' },
 ];
 

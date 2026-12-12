@@ -69,6 +69,8 @@ const ExportData = lazy(() => import('@/components/FreightForwarding/ExportData'
 const ForwarderTransactionsReport = lazy(() => import('@/components/FreightForwarding/ForwarderTransactionsReport'));
 const EFreightDashboard = lazy(() => import('@/pages/EFreightDashboard'));
 const EFreightAWBForm = lazy(() => import('@/pages/EFreightAWBForm'));
+const ConsolManifest = lazy(() => import('@/pages/ConsolManifest'));
+const CsnFiling = lazy(() => import('@/pages/CsnFiling'));
 
 export const guestRoutes = [
   { path: '/login', element: <Login /> },
@@ -146,6 +148,8 @@ export const privateRoutes = [
   { path: '/freight/track-shipments', element: <TrackShipments /> },
   { path: '/freight/tonnage-report', element: <TonnageReport /> },
   { path: '/freight/csr-statement', element: <CsrStatement /> },
+  { path: '/freight/consol-manifest', element: <ConsolManifest /> },
+  { path: '/freight/csn', element: <CsnFiling /> },
 
   { path: '/reports/export-data', element: <ExportData /> },
   { path: '/reports/forwarder-transactions', element: <ForwarderTransactionsReport /> },

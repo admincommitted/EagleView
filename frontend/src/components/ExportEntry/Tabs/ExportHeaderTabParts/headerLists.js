@@ -1,8 +1,12 @@
 export const FIELD_ROW = 'tw:flex tw:flex-col tw:gap-2 tw:lg:flex-row tw:lg:items-center tw:lg:gap-4';
 export const FIVE_COLUMNS = 'tw:grid tw:grid-cols-1 tw:gap-x-4 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:lg:grid-cols-5 tw:lg:items-center';
-// Exporter (left half) and Consignee / SubAgent (right half): side by side from xl, every field the same width
-export const PARTY_HALVES = 'tw:grid tw:grid-cols-1 tw:items-start tw:gap-x-6 tw:gap-y-1 tw:xl:grid-cols-2';
-export const PARTY_COLUMNS = 'tw:grid tw:grid-cols-1 tw:items-start tw:gap-x-3 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:lg:grid-cols-3 tw:xl:grid-cols-2 tw:2xl:grid-cols-3';
+// Exporter, Consignee and SubAgent run the full width, one under the other, laid out as the importer is on the BE
+// screen: every line is two halves (FIELD_ROW holding a field or a HALF_ROW of fields), and a box is as wide as what
+// goes in it - a name or an address takes the rest of its half, a PIN or a Y/N only a few characters.
+export const HALF_ROW = 'tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center tw:md:gap-4';
+// the label column of the left half and of the right half, so the boxes of each half start on one line
+export const LEFT_LABEL = '125px';
+export const RIGHT_LABEL = '110px';
 
 export const includesText = (text, query) => String(text || '').toLowerCase().includes(String(query || '').toLowerCase());
 
