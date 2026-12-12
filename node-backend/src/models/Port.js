@@ -8,6 +8,9 @@ const Port = sequelize.define('Port', {
   isSez: { type: DataTypes.BOOLEAN, defaultValue: false },
   chaCode: { type: DataTypes.STRING },
   chaName: { type: DataTypes.STRING },
+  // the office's consol agent registration number (CARN) at this custom house: PAN + CN + place, AAACC1234DCNDEL4.
+  // Freight > Air Consol Manifest puts it into the .cgm file.
+  consolAgentId: { type: DataTypes.STRING(16) },
   division: { type: DataTypes.STRING },
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
 });

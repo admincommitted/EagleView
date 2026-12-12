@@ -118,6 +118,13 @@ const GROUPS = [
       },
       { key: 'e-CSD', label: 'e-CSD', routes: ['/freight/ecsd'], api: [] },
       {
+        key: 'Air Consol Manifest',
+        label: 'Air Consol Manifest (CGM filing)',
+        routes: ['/freight/consol-manifest'],
+        api: ['/api/consol-manifest'],
+      },
+      { key: 'SCMTR CSN', label: 'SCMTR CSN (sea cargo summary)', routes: ['/freight/csn'], api: ['/api/csn'] },
+      {
         key: 'Freight Reports',
         label: 'Freight reports',
         routes: [],

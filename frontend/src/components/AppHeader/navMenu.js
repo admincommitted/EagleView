@@ -71,6 +71,13 @@ export const NAV_MENU = [
           { label: 'HAWB (House AWB)', to: '/freight/create-hawb', icon: Home },
         ],
       },
+      {
+        heading: 'Manifest Filing',
+        links: [
+          { label: 'Air Consol Manifest (CGM)', to: '/freight/consol-manifest', icon: FileText },
+          { label: 'SCMTR CSN (sea)', to: '/freight/csn', icon: FileText },
+        ],
+      },
     ]],
   },
   { label: 'Accounts', icon: Briefcase, accounts: true },

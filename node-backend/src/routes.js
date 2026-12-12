@@ -54,6 +54,8 @@ import salesDealsRoutes from './modules/sales/sales-deals/salesDeals.routes.js';
 import fleetRoutes from './modules/freight/fleet/fleet.routes.js';
 import freightOpsRoutes from './modules/freight/freight-ops/freightOps.routes.js';
 import shipmentsRoutes from './modules/freight/shipments/shipments.routes.js';
+import consolManifestRoutes from './modules/freight/consol-manifest/consolManifest.routes.js';
+import csnRoutes from './modules/freight/csn/csn.routes.js';
 import inventoryRoutes from './modules/purchase/inventory/inventory.routes.js';
 import bulkZipRoutes from './modules/customs/bulk-zip/bulkZip.routes.js';
 import aiExtractorRoutes from './modules/ai-search/ai-extractor/aiExtractor.routes.js';
@@ -117,6 +119,8 @@ const PROTECTED_ROUTES = [
   ['/fleet', fleetRoutes],
   ['/freight', freightOpsRoutes],
   ['/shipments', shipmentsRoutes],
+  ['/consol-manifest', consolManifestRoutes],
+  ['/csn', csnRoutes],
   ['/inventory', inventoryRoutes],
   ['/bulk-zip', bulkZipRoutes],
   ['/ai-extractor', aiExtractorRoutes],

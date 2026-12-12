@@ -581,4 +581,5 @@ function startAckPolling(helpers, everyMs = TEN_MINUTES_MS) {
   return pollTimer;
 }
 
-export { checkJobAck, checkSbAck, startAckPolling };
+// fetchAck and metaStatusOf are also used for a CSN (modules/freight/csn/csn.icegate.js)
+export { checkJobAck, checkSbAck, startAckPolling, fetchAck, metaStatusOf };
