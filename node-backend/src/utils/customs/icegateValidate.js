@@ -5,6 +5,8 @@
  * warnings = probably wrong or usually needed              → shown, submit allowed
  */
 
+import { cutsOf } from './textCuts.js';
+
 const IEC = /^[A-Z0-9]{10}$/;
 const GSTIN = /^[0-9]{2}[A-Z0-9]{10}[0-9A-Z][Z1-9A-Z][0-9A-Z]$/;
 const PIN6 = /^[1-9][0-9]{5}$/;
@@ -1010,7 +1012,9 @@ function validateSB(json, opts = {}) {
       W,
       `EPZ/ICD "${str(opts.epzTyped)}" is not sent - the SB takes a 1-character EPZ code (leave the box empty when there is none)`,
     );
-  c.len(W, sb.authorizedDealerCode, 'AD Code', 10);
+  // the authorised dealer code of the bank is always 7 digits
+  if (str(sb.authorizedDealerCode) && !/^\d{7}$/.test(str(sb.authorizedDealerCode)))
+    c.err(W, `AD Code must be 7 digits ("${str(sb.authorizedDealerCode)}" is not)`);
   if (str(sb.gstnType).toUpperCase().startsWith('GST') && str(sb.gstnId) && !GSTIN.test(str(sb.gstnId).toUpperCase()))
     c.err(W, 'GSTIN format is wrong (15 characters)');
   if (!str(sb.gstnId)) c.warn(W, 'GSTIN is empty');
@@ -1478,7 +1482,88 @@ function validateSB(json, opts = {}) {
     )
       c.err(w, 'End date is before the start date');
   }
+  textCutCheck(json, c);
   return c;
+}
+
+// ---- text too long for its field ----
+// The builder cuts a text that is longer than the ICEGATE field takes (textCuts.js). The file then fits the schema,
+// but customs would get a shortened name or address. Every such cut is reported here: an error for real text, a
+// warning for the short code fields (2 - 3 characters), where a long entry is usually a name typed in place of a code.
+const SB_PLACES = { sbModel: 'SB Header', invoiceModel: 'Invoice', itemModel: 'Item', containerModel: 'Container' };
+const SB_LABELS = {
+  impExpName: 'Exporter name',
+  impExpAddress1: 'Exporter address 1',
+  impExpAddress2: 'Exporter address 2',
+  impExpCity: 'Exporter city',
+  impExpState: 'Exporter state',
+  impExpPin: 'Exporter PIN',
+  marksNumbers: 'Marks & numbers',
+  mawbnumber: 'MAWB / MBL no',
+  hawbnumber: 'HAWB / HBL no',
+  actualInvoiceNo: 'Invoice no',
+  exporterContractNumber: 'Exporter contract no',
+  endUseOfItem: 'End use',
+  hawbNo: 'HAWB no',
+};
+const CODE_FIELD_LENGTH = 3;
+const SHOWN_LOST_TEXT = 40;
+
+// thirdPartyAddress1 -> "Third party address 1"
+const wordsOf = (key) => {
+  const words = String(key)
+    .replace(/([a-z])([A-Z0-9])/g, '$1 $2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+// where in the file the kept part of a cut text sits: [{ where, label }]
+function fieldsHolding(master, kept) {
+  const found = [];
+  for (const [model, rows] of Object.entries(master || {})) {
+    if (!Array.isArray(rows)) continue;
+    rows.forEach((row, index) => {
+      for (const [key, value] of Object.entries(row || {})) {
+        if (typeof value !== 'string' || (value !== kept && value !== kept.trim())) continue;
+        const place = SB_PLACES[model] || wordsOf(model.replace(/Model$/, ''));
+        const where = model === 'sbModel' ? place : `${place} ${index + 1}`;
+        found.push({ where, label: SB_LABELS[key] || wordsOf(key) });
+      }
+    });
+  }
+  return found;
+}
+
+function textCutCheck(json, c) {
+  const report = (where, label, cut) => {
+    const lost = cut.typed.substring(cut.max).trim();
+    const shownLost = lost.length > SHOWN_LOST_TEXT ? lost.slice(0, SHOWN_LOST_TEXT) + '...' : lost;
+    const said = `${label} is ${cut.typed.length} characters, the Shipping Bill takes ${cut.max}: "${shownLost}" would be left out - shorten it`;
+    if (cut.max <= CODE_FIELD_LENGTH) c.warn(where, said);
+    else c.err(where, said);
+  };
+  // texts that begin alike are cut to the same words: such cuts are taken together with the fields holding those words
+  const groups = new Map();
+  for (const cut of cutsOf(json)) {
+    // a cut the builder named itself comes as "where: label"
+    if (cut.label) {
+      const [where, ...label] = cut.label.split(': ');
+      report(where, label.join(': '), cut);
+      continue;
+    }
+    const key = `${cut.max}|${cut.typed.substring(0, cut.max)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(cut);
+  }
+  for (const cuts of groups.values()) {
+    const fields = fieldsHolding(json.master, cuts[0].typed.substring(0, cuts[0].max));
+    // every field is reported once; with as many cuts as fields each field gets its own, else the longest one
+    const longest = cuts.reduce((one, other) => (other.typed.length > one.typed.length ? other : one));
+    fields.forEach((field, index) =>
+      report(field.where, field.label, cuts.length === fields.length ? cuts[index] : longest),
+    );
+  }
 }
 
 function validateIcegateJson(kind, json, opts = {}) {

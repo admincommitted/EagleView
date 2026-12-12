@@ -14,10 +14,10 @@ async function loadList(read, setList, what, rowsOf = arrayOnly) {
   }
 }
 
-// masters of the Items tab; the ICEGATE profile marked default (else the first) is the one documents are signed for
+// masters of the Items tab (tariff lines are not loaded here: they are asked for when needed, see tariffLines.js);
+// the ICEGATE profile marked default (else the first) is the one documents are signed for
 export default function useItemMasters() {
   const [states, setStates] = useState([]);
-  const [tariffs, setTariffs] = useState([]);
   const [drawbacksMaster, setDrawbacksMaster] = useState([]);
   const [rodtepsMaster, setRodtepsMaster] = useState([]);
   const [exportPoliciesMaster, setExportPoliciesMaster] = useState([]);
@@ -30,7 +30,6 @@ export default function useItemMasters() {
   useEffect(() => {
     loadList(() => getMaster('/masters/states'), setStates, 'states');
     loadList(() => getMaster('/masters/schemecodes'), setSchemesList, 'scheme codes', arrayOrData);
-    loadList(exportEntryApi.itemTariffHeaders, setTariffs, 'tariff headers');
     loadList(exportEntryApi.itemDrawbacks, setDrawbacksMaster, 'drawbacks');
     loadList(exportEntryApi.itemRodteps, setRodtepsMaster, 'RoDTEP rates');
     loadList(exportEntryApi.itemExportPolicies, setExportPoliciesMaster, 'export policies');
@@ -53,7 +52,7 @@ export default function useItemMasters() {
   }, []);
 
   return {
-    states, tariffs, drawbacksMaster, rodtepsMaster, exportPoliciesMaster, esanchitMasters, schemesList,
+    states, drawbacksMaster, rodtepsMaster, exportPoliciesMaster, esanchitMasters, schemesList,
     icegateProfiles, defaultIcegateId, selectedIcegateProfile, setSelectedIcegateProfile,
   };
 }

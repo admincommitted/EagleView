@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { Button, ComboInput, DateInput, Field, Input, Section, SelectBox } from '@/components/ui';
 import { CustomsPortSelect, PartySelect, TextField, WarningText } from '../helpers';
 import { FIELD_ROW, HALF_ROW, includesText, LEFT_LABEL, RIGHT_LABEL } from '../headerLists';
+import { SB_HEADER_LIMITS } from '../../../sbTextLimits';
 
 const YES_NO = ['Y', 'N'];
 const NO_YES = ['No', 'Yes'];
@@ -23,6 +24,7 @@ const MERC_MANUF = [
 ];
 const EXPORTER_CLASSES = [{ value: 'P', label: 'Private [P]' }, { value: 'G', label: 'Government [G]' }, { value: 'W', label: 'Warehouse Shipping Bill [W]' }];
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+const AD_CODE_PATTERN = /^[0-9]{7}$/;
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
 
 const chaFields = (cha) => ({
@@ -83,6 +85,21 @@ function IecField({ exportData, setField }) {
   );
 }
 
+// The AD code of the bank is 7 digits. What is typed in the box also searches the exporter's AD codes by bank name, so
+// letters may be typed; only the digits are kept as the code, and the box says so while they are not 7. A code picked
+// from the Party Master is taken as it is kept there: a wrong one shows up here instead of hiding.
+function AdCodeField({ exportData, setField, shipperAdCodes }) {
+  const adCode = String(exportData.adCode || '');
+  const invalid = adCode.length > 0 && !AD_CODE_PATTERN.test(adCode);
+  return (
+    <Field label="AD Code" className="tw:md:w-[220px]" note={invalid ? <WarningText>AD Code is 7 digits ({adCode.length} now)</WarningText> : null}>
+      <ComboInput placeholder="AD CODE" aria-invalid={invalid} options={shipperAdCodes} getValue={(row) => row.adCode} getLabel={(row) => row.bankName}
+        filter={(row, query) => includesText(row.adCode, query) || includesText(row.bankName, query)}
+        value={adCode} onValueChange={(typed) => setField('adCode')(typed.replace(/\D/g, ''))} onSelect={(row) => setField('adCode')(row.adCode)} />
+    </Field>
+  );
+}
+
 function NfeiFields({ exportData, setField, setIsCategoryModalOpen }) {
   return (
     <div className={FIELD_ROW}>
@@ -92,7 +109,7 @@ function NfeiFields({ exportData, setField, setIsCategoryModalOpen }) {
       </Field>
       <div className={HALF_ROW}>
         <Field label="RBI No" labelWidth={RIGHT_LABEL} className="tw:flex-1">
-          <Input value={exportData.rbiNo || ''} onChange={(event) => setField('rbiNo')(event.target.value)} />
+          <Input maxLength={SB_HEADER_LIMITS.rbiNo} value={exportData.rbiNo || ''} onChange={(event) => setField('rbiNo')(event.target.value)} />
         </Field>
         <Field label="RBI Date" className="tw:md:w-[190px]">
           <DateInput value={exportData.rbiWaiverDate || ''} onValueChange={setField('rbiWaiverDate')} />
@@ -142,14 +159,14 @@ export default function ExporterDetailsSection({ ctx }) {
       </div>
 
       <div className={FIELD_ROW}>
-        <TextField label="Address 1" name="shipperAddress1" required maxLength={50} labelWidth={LEFT_LABEL} className="tw:flex-1" exportData={exportData} onChange={handleChange} />
-        <TextField label="Address 2" name="shipperAddress2" maxLength={35} labelWidth={RIGHT_LABEL} className="tw:flex-1" exportData={exportData} onChange={handleChange} />
+        <TextField label="Address 1" name="shipperAddress1" required labelWidth={LEFT_LABEL} className="tw:flex-1" exportData={exportData} onChange={handleChange} />
+        <TextField label="Address 2" name="shipperAddress2" labelWidth={RIGHT_LABEL} className="tw:flex-1" exportData={exportData} onChange={handleChange} />
       </div>
 
       <div className={FIELD_ROW}>
         <div className={HALF_ROW}>
           <Field label="City" labelWidth={LEFT_LABEL} className="tw:flex-1">
-            <ComboInput placeholder="CITY" options={cities} getValue={(city) => city.cityName} getLabel={() => ''} filter={(city, query) => includesText(city.cityName, query)}
+            <ComboInput placeholder="CITY" maxLength={SB_HEADER_LIMITS.shipperCity} options={cities} getValue={(city) => city.cityName} getLabel={() => ''} filter={(city, query) => includesText(city.cityName, query)}
               value={exportData.shipperCity || ''} onValueChange={(text) => { setField('shipperCity')(text); searchCities(text); }} onSelect={(city) => setField('shipperCity')(city.cityName)} />
           </Field>
           <Field label="State" className="tw:flex-1">
@@ -160,11 +177,7 @@ export default function ExporterDetailsSection({ ctx }) {
         </div>
         <div className={HALF_ROW}>
           <TextField label="PinCode" name="shipperPin" required labelWidth={RIGHT_LABEL} className="tw:md:w-[220px]" exportData={exportData} onChange={handleChange} />
-          <Field label="AD Code" className="tw:md:w-[220px]">
-            <ComboInput placeholder="AD CODE" options={shipperAdCodes} getValue={(adCode) => adCode.adCode} getLabel={(adCode) => adCode.bankName}
-              filter={(adCode, query) => includesText(adCode.adCode, query) || includesText(adCode.bankName, query)}
-              value={exportData.adCode || ''} onValueChange={setField('adCode')} onSelect={(adCode) => setField('adCode')(adCode.adCode)} />
-          </Field>
+          <AdCodeField exportData={exportData} setField={setField} shipperAdCodes={shipperAdCodes} />
         </div>
       </div>
 

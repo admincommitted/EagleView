@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
@@ -11,6 +12,8 @@ import { FORM_TARGET } from '../hooks/useItemPopups';
 import ItemSwitch from './ItemSwitch';
 import ItemActionsBar from './ItemActionsBar';
 import ItemDetailWindow from './ItemDetailWindow';
+import { SB_ITEM_LIMITS } from '../../../sbTextLimits';
+import { fieldsFromTariffLine, tariffLineOf } from '../tariffLines';
 
 const END_USE_OPTIONS = [
   ['GNX100', 'Generic -For Consumer use under commercial distribution'],
@@ -56,7 +59,8 @@ function SearchButton({ title, onClick }) {
 }
 
 function ItemDetailsFields({ ctx }) {
-  const { exportData, formData, handleFormChange, schemesList, tariffs, openSchemeSearch, openRitcSearch, showCcr } = ctx;
+  const { exportData, formData, handleFormChange, schemesList, openSchemeSearch, openRitcSearch, showCcr } = ctx;
+  const ritcWhenEntered = useRef(null);
   const invoices = exportData?.invoices || [];
   const invoiceOptions = invoices.length
     ? invoices.map((invoice, index) => ({ value: String(index + 1), label: `${index + 1} - ${invoice.no || 'NEW'}` }))
@@ -68,12 +72,19 @@ function ItemDetailsFields({ ctx }) {
     const found = schemesList.find((scheme) => scheme.code === code);
     if (found) handleFormChange('scheme', `${found.code} - ${found.desc}`);
   };
-  const completeRitc = () => {
-    const found = tariffs.find((tariff) => tariff.hsnCode === String(formData.ritc || '').trim());
-    if (!found) return;
-    handleFormChange('desc', found.description);
-    handleFormChange('unit', found.uqc);
-    handleFormChange('rateUnit', found.uqc);
+  // A RITC that was just typed or changed brings its description and unit from the tariff. Passing through the box
+  // without changing it brings nothing, so an item that is being corrected keeps its own description.
+  const completeRitc = async () => {
+    const ritc = String(formData.ritc || '').replace(/\D/g, '');
+    if (ritc.length !== 8 || ritc === ritcWhenEntered.current) return;
+    ritcWhenEntered.current = ritc;
+    try {
+      const line = await tariffLineOf(ritc);
+      if (!line) { toast(`RITC ${ritc} is not in the Tariff master - check the code`, { icon: 'ℹ️' }); return; }
+      Object.entries(fieldsFromTariffLine(formData, line)).forEach(([field, value]) => handleFormChange(field, value));
+    } catch (error) {
+      toast.error(`The Tariff master could not be read: ${error.message}`);
+    }
   };
   const searchRitc = () => {
     const typed = formData.ritc || '';
@@ -103,13 +114,14 @@ function ItemDetailsFields({ ctx }) {
           <Input readOnly tabIndex={-1} title="Scheme description" value={schemeDescriptionOf(formData.scheme)} />
         </Field>
         <Field label="RITC" labelWidth="34px">
-          <Input maxLength={8} value={formData.ritc || ''} onChange={(event) => handleFormChange('ritc', event.target.value)} onBlur={completeRitc} />
+          <Input maxLength={8} value={formData.ritc || ''} onChange={(event) => handleFormChange('ritc', event.target.value)}
+            onFocus={() => { ritcWhenEntered.current = String(formData.ritc || '').replace(/\D/g, ''); }} onBlur={completeRitc} />
           <SearchButton title="Search RITC" onClick={searchRitc} />
           <Button variant="warning" tabIndex={-1} title="Compulsory compliance requirements of this RITC" onClick={() => showCcr(formData)}>CCRs</Button>
         </Field>
       </div>
       <Field label="Description" labelWidth="86px">
-        <Input data-allow-text="" className="tw:border-success tw:bg-success/10" value={formData.desc ?? ''} onChange={(event) => handleFormChange('desc', event.target.value)} />
+        <Input data-allow-text="" maxLength={SB_ITEM_LIMITS.desc} className="tw:border-success tw:bg-success/10" value={formData.desc ?? ''} onChange={(event) => handleFormChange('desc', event.target.value)} />
       </Field>
       <Field label="Checklist" labelWidth="86px">
         <Input data-allow-text="" placeholder="only printed on the checklist, not sent to customs" value={formData.chkDesc ?? ''} onChange={(event) => handleFormChange('chkDesc', event.target.value)} />
@@ -119,7 +131,7 @@ function ItemDetailsFields({ ctx }) {
           <Field key={key} label={label} labelWidth={labelWidth}>
             {number
               ? numberBox(key, { className })
-              : <Input data-allow-text="" className={className} value={formData[key] ?? ''} onChange={(event) => handleFormChange(key, event.target.value)} />}
+              : <Input data-allow-text="" maxLength={SB_ITEM_LIMITS[key]} className={className} value={formData[key] ?? ''} onChange={(event) => handleFormChange(key, event.target.value)} />}
           </Field>
         ))}
         <Field label="PMV" labelWidth="62px">
@@ -162,7 +174,7 @@ function GstOriginFields({ ctx }) {
           value={formData.jobWorkNotificationNo || ''} onChange={(event) => handleFormChange('jobWorkNotificationNo', event.target.value.toUpperCase())} />
       </Field>
       <Field label="End Use" labelWidth="86px">
-        <ComboInput upper placeholder="e.g. GNX100" listClassName="tw:min-w-80" options={END_USE_OPTIONS}
+        <ComboInput upper placeholder="e.g. GNX100" maxLength={SB_ITEM_LIMITS.endUse} listClassName="tw:min-w-80" options={END_USE_OPTIONS}
           value={formData.endUse || ''} onValueChange={(code) => handleFormChange('endUse', code.toUpperCase())} />
       </Field>
       <Field label="IGST Status" labelWidth="86px">
@@ -183,7 +195,7 @@ function GstOriginFields({ ctx }) {
           value={formData.districtCode || ''} onValueChange={(code) => handleFormChange('districtCode', code)} />
       </Field>
       <Field label="HAWB No" labelWidth="86px">
-        <Input data-allow-text="" value={formData.hawb || ''} onChange={(event) => handleFormChange('hawb', event.target.value.toUpperCase())} />
+        <Input data-allow-text="" maxLength={SB_ITEM_LIMITS.hawb} value={formData.hawb || ''} onChange={(event) => handleFormChange('hawb', event.target.value.toUpperCase())} />
       </Field>
       <Field label="Total Pkgs" labelWidth="86px">
         <NumberInput decimals={0} align="right" value={formData.totalPkgs || ''} onValueChange={(packages) => handleFormChange('totalPkgs', packages)} />

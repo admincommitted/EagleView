@@ -9,6 +9,7 @@ import path from 'node:path';
 import { IcegateProfile, Port, Country, Currency, State } from '../../models/index.js';
 import { historyOf } from './cbicExchangeRates.js';
 import { runningNo } from './icegateJobNo.js';
+import { noteCut, withCutLog } from './textCuts.js';
 
 // is this customs location an Inland Container Depot? The Port master's category (ICD) decides; a code
 // not in the master is taken as an ICD when it ends in 6 (INTKD6 Tughlakabad, INPPG6 Patparganj ...).
@@ -298,9 +299,11 @@ function fmtDate(d) {
   return dt.getFullYear() + String(dt.getMonth() + 1).padStart(2, '0') + String(dt.getDate()).padStart(2, '0');
 }
 
-// Helper: safe string trim
+// Helper: safe string trim. A text longer than the field takes is cut, and the cut is noted for the checks
+// (textCuts.js; only while a Shipping Bill is being built).
 function s(v, max) {
   const str = String(v || '').trim();
+  if (max && str.length > max) noteCut(str, max);
   return max ? str.substring(0, max) : str;
 }
 
@@ -2049,7 +2052,15 @@ function listOrNull(value) {
 // container rows. A value that is not a list (text left by an old save or a file) no longer stops the SB.
 const sbContainerRows = (d) => listOrNull(d.Containers) || listOrNull(d.containers) || [];
 
-async function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {}) {
+/**
+ * The Shipping Bill JSON (CACHE01). Text too long for its field is cut as before; what was cut is kept with the file
+ * (cutsOf in textCuts.js), so that the checks can refuse it instead of letting it go to customs shortened.
+ */
+function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {}) {
+  return withCutLog(() => buildShippingBillJson(exportData, items, invoices, opts));
+}
+
+async function buildShippingBillJson(exportData, items = [], invoices = [], opts = {}) {
   const stateCodeOf = await indianStateCodes();
   let icegateId = '';
   if (opts.profileId) {
@@ -2170,7 +2181,10 @@ async function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {})
     // What the Items tab shows (desc / qty / scheme) comes first: productDescription / quantity are copies made at
     // the first save and description / quantity / schemeCode come with a file, so a change on the screen must win.
     // chkDesc is "only printed on the checklist" - it is not sent.
-    const desc = s(item.desc || item.description || item.productDescription || item.itemDescription || '', 120);
+    const fullDesc = s(item.desc || item.description || item.productDescription || item.itemDescription || '');
+    // the file has three lines of 40: what comes after 120 characters would be lost, and the checks say so
+    noteCut(fullDesc, 120, `Item ${i + 1}: Description`);
+    const desc = fullDesc.substring(0, 120);
     return {
       invoiceSerialNumber: n(item.invoiceSrNo || item.invSrNo || item.invSr || 1),
       // item Sr within its invoice (the Items tab numbers items per invoice, so item 1 of invoice 2 matches its

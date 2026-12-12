@@ -8,7 +8,8 @@ const deleteData = async (url, config) => (await axiosInstance.delete(url, confi
 export const exportEntryApi = {
   // append new calls at the end; several screens add to this object
   itemIcegateProfiles: () => getData('/icegate-profiles'),
-  itemTariffHeaders: () => getData('/masters/tariffheaders/all'),
+  // tariff lines by RITC or description, searched on the server (the tariff is too long to load whole)
+  itemTariffSearch: (query, limit) => getData('/masters/tariffheaders/all', { params: { q: query, limit } }),
   itemDrawbacks: () => getData('/masters/drawbacks'),
   itemRodteps: () => getData('/masters/rodteps'),
   itemExportPolicies: () => getData('/masters/exportpolicies'),
