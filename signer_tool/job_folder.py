@@ -132,7 +132,14 @@ def guess_code(name, module, codes, memory):
 
 # ------------------------------------------------------------------------------------------------- making a PDF smaller
 def is_signed_pdf(data):
-    return b"/ByteRange" in data and b"/Sig" in data
+    """Does the PDF carry a real, filled-in signature?
+    The old test (b"/Sig" anywhere) also matched "/SigFlags" of a form with an empty signature box, so such an
+    unsigned PDF was taken as signed. Now pyHanko is asked; the byte test is only the fallback."""
+    try:
+        from pyhanko.pdf_utils.reader import PdfFileReader
+        return bool(PdfFileReader(io.BytesIO(data), strict=False).embedded_signatures)
+    except Exception:
+        return b"/ByteRange" in data and b"/Contents" in data
 
 
 def compress_pdf(data, limit=FIT_BYTES):
@@ -183,6 +190,7 @@ class JobFolders:
         self.job = None          # the job (from /api/icegate/signer/jobs)
         self.codes = {}          # code -> name (e-Sanchit master)
         self.docs = []           # the job's rows in EagleView (/job-docs)
+        self.docs_ok = False     # True once /job-docs answered for the open job (an empty list is then a real answer)
         self.busy = False
 
     # ---- where
@@ -198,20 +206,60 @@ class JobFolders:
         jn = self.job["jobNo"]
         for p in folder_candidates(self.root, jn):
             if os.path.isdir(p):
+                try:
+                    if self._other_job(self._read_state(os.path.join(p, STATE_FILE))):
+                        continue                    # claimed by another job with the same number - look further
+                except RuntimeError:
+                    pass
                 return p
         return os.path.join(self.root, folder_name(jn))
 
     def _state_path(self):
         return os.path.join(self.folder(), STATE_FILE)
 
-    def _state(self):
+    @staticmethod
+    def _read_state(path):
+        """The folder's notes. No file yet -> {}. A file that is there but cannot be read raises: treating it as
+        empty made every PDF look new, and Sign then added them to the job in EagleView a second time."""
         try:
-            with open(self._state_path(), "r", encoding="utf-8") as f:
+            with open(path, "r", encoding="utf-8") as f:
                 return json.load(f) or {}
-        except Exception:
+        except FileNotFoundError:
             return {}
+        except Exception as e:
+            raise RuntimeError(f"cannot read {STATE_FILE} in the job folder ({e}) - close it if it is open, or check it") from e
 
-    def _save_state(self, st):
+    def _state(self):
+        return self._read_state(self._state_path())
+
+    def _me(self):
+        j = self.job or {}
+        return {"module": j.get("module"), "jobId": str(j.get("jobId")), "jobNo": j.get("jobNo")}
+
+    def _other_job(self, st):
+        """The job this folder was claimed by, when it is not the open one (None when it is ours or unclaimed)."""
+        o = st.get("_job")
+        if isinstance(o, dict) and (o.get("module"), str(o.get("jobId"))) != (self._me()["module"], self._me()["jobId"]):
+            return o
+        return None
+
+    def _foreign(self, st):
+        """Why this folder must not be used for the open job ('' when it is fine).
+        A folder found by the number alone (D:\\JOBS\\1002) can belong to another job with the same number
+        (import 1002 and export 1002) - its PDFs then went on the wrong job and to ICEGATE under the wrong BE / SB."""
+        o = self._other_job(st)
+        if o:
+            return f"This folder belongs to job {o.get('jobNo')} ({o.get('module')}), not to this one."
+        if not st.get("_job") and self.docs_ok:
+            mine = {d.get("origUrl") for d in self.docs}
+            used = [e.get("origUrl") for k, e in st.items() if not k.startswith("_") and isinstance(e, dict) and e.get("origUrl")]
+            if used and not any(u in mine for u in used):
+                return "The PDFs of this folder were added to another job in EagleView - this folder is not this job's."
+        return ""
+
+    def _save_state(self, st, claim=False):
+        if claim and not self._other_job(st):
+            st["_job"] = self._me()          # the folder now says which job it belongs to
         try:
             os.makedirs(self.folder(), exist_ok=True)
             tmp = self._state_path() + ".tmp"
@@ -256,12 +304,12 @@ class JobFolders:
         return {"ok": True, "jobs": found}
 
     def open(self, job):
-        self.job = job
+        self.job, self.docs, self.docs_ok = job, [], False       # no rows of the previous job left over if EagleView does not answer
         self._codes()
         return self.state(refresh=True)
 
     def close(self):
-        self.job, self.docs = None, []
+        self.job, self.docs, self.docs_ok = None, [], False
         return {"ok": True}
 
     def _job_docs(self):
@@ -269,6 +317,7 @@ class JobFolders:
         try:
             r = self.get_ev()._req("GET", f"/api/icegate/signer/job-docs?module={j['module']}&jobId={j['jobId']}")
             self.docs = r.get("docs") or []
+            self.docs_ok = True
         except Exception as e:
             self.log(f"[folder] job documents: {e}")
         return self.docs
@@ -324,7 +373,7 @@ class JobFolders:
                           "details": d, "ownDetails": bool(e.get("details")), "status": status, "irn": (doc or {}).get("irn", ""), "drn": (doc or {}).get("drn", ""),
                           "signedUrl": (doc or {}).get("fileUrl", "") if doc and doc.get("signed") else "", "note": e.get("note", ""), "error": e.get("error", ""),
                           "presigned": False, "big": size > MAX_BYTES})
-        for n in [k for k in st if k not in names]:
+        for n in [k for k in st if k not in names and not k.startswith("_")]:
             if not st[n].get("origUrl"):
                 del st[n]
                 changed = True
@@ -333,7 +382,11 @@ class JobFolders:
         if exists:
             self._write_irn_csv(files)
         j = self.job
-        return {"ok": True, "root": self.root, "folder": fld, "exists": exists, "busy": self.busy,
+        warning = self._foreign(st) if exists else ""
+        if exists and not warning and not st.get("_job") and os.path.basename(fld) != folder_name(j["jobNo"]):
+            warning = (f"This folder is named only by the number ({os.path.basename(fld)}). Check that its PDFs are of job "
+                       f"{j['jobNo']} before signing - another job can have the same number.")
+        return {"ok": True, "root": self.root, "folder": fld, "exists": exists, "busy": self.busy, "warning": warning,
                 "job": {k: j.get(k) for k in ("module", "jobId", "jobNo", "party", "no", "date", "branch", "issuers", "bene", "place", "docDates")}, "files": files,
                 "codes": [{"code": c, "name": nm} for c, nm in sorted(self.codes.items())]}
 
@@ -363,13 +416,17 @@ class JobFolders:
     # ---- changes from the page
     def create(self):
         os.makedirs(self.folder(), exist_ok=True)
+        self._save_state(self._state(), claim=True)
         return self.state()
 
     def set_code(self, name, code):
         code = str(code or "").strip().upper()
         if code and self.codes and code not in self.codes:
             return {"ok": False, "error": f"{code} is not an e-Sanchit document code"}
-        st = self._state()
+        try:
+            st = self._state()
+        except RuntimeError as e:
+            return {"ok": False, "error": str(e)}
         e = st.get(name) or {}
         if e.get("origUrl"):
             return {"ok": False, "error": "This file is already on the job in EagleView - change its code on the job screen."}
@@ -385,7 +442,10 @@ class JobFolders:
         return self.state()
 
     def set_details(self, name, details):
-        st = self._state()
+        try:
+            st = self._state()
+        except RuntimeError as e:
+            return {"ok": False, "error": str(e)}
         e = st.get(name) or {}
         if e.get("origUrl"):
             return {"ok": False, "error": "This file is already on the job in EagleView - change its details on the job screen."}
@@ -401,6 +461,8 @@ class JobFolders:
         self.busy = True
         try:
             return self._sign(names, pin)
+        except RuntimeError as e:                # the folder's notes could not be read, or the folder is not this job's
+            return {"ok": False, "error": str(e)}
         finally:
             self.busy = False
 
@@ -409,6 +471,9 @@ class JobFolders:
         self._job_docs()
         by_orig = {d["origUrl"]: d for d in self.docs}
         st = self._state()
+        why = self._foreign(st)
+        if why:
+            raise RuntimeError(why + " Nothing was signed.")
         results = []
         for n in names or []:
             e = st.get(n) or {}
@@ -426,7 +491,6 @@ class JobFolders:
                     raise RuntimeError("choose the document code")
                 if not data.startswith(b"%PDF-"):
                     raise RuntimeError("not a PDF")
-                presigned = is_signed_pdf(data)
                 note = ""
                 if len(data) > FIT_BYTES:
                     self.push("folderProgress", {"name": n, "step": "Making it smaller..."})
@@ -450,13 +514,12 @@ class JobFolders:
                     e["origUrl"] = r["fileUrl"]
                     e["addedAt"] = datetime.now().isoformat(timespec="seconds")
                     st[n] = e
-                    self._save_state(st)
-                # 2. signed (a PDF that is already signed is used as it is)
-                if presigned:
-                    out, cn = data, "signed before"
-                else:
-                    self.push("folderProgress", {"name": n, "step": "Signing..."})
-                    out, cn = self.sign_pdf(data, pin)
+                    self._save_state(st, claim=True)
+                # 2. signed with this PC's token. A PDF that came signed already (a supplier's e-invoice) is signed
+                # again on top - the signature is added as a new revision, so the supplier's one stays valid. Before,
+                # it went on as "signed before" without our signature, which e-Sanchit expects from the uploader.
+                self.push("folderProgress", {"name": n, "step": "Signing..."})
+                out, cn = self.sign_pdf(data, pin)
                 os.makedirs(os.path.join(self.folder(), SIGNED_DIR), exist_ok=True)
                 local = os.path.join(self.folder(), SIGNED_DIR, re.sub(r"\.pdf$", "", n, flags=re.I) + "_signed.pdf")
                 with open(local, "wb") as fh:
@@ -469,7 +532,7 @@ class JobFolders:
                         raise
                 e.update(signedAt=datetime.now().isoformat(timespec="seconds"), signer=cn, note=note, error="")
                 st[n] = e
-                self._save_state(st)
+                self._save_state(st, claim=True)
                 res.update(ok=True, signer=cn, note=note, size=len(out), over=len(out) > MAX_BYTES)
                 self.log(f"[folder] {self.job['jobNo']}/{n}: added and signed ({cn}){' - ' + note if note else ''}")
                 self.add_history({"time": datetime.now().strftime("%d-%m-%Y %H:%M:%S"), "kind": "PDF", "name": f"{self.job['jobNo']} - {n}", "ok": True,

@@ -231,6 +231,11 @@ class Uploader:
             return {"ok": False, "error": "Over 2 MB (ICEGATE takes at most 2 MB per file): " + ", ".join(big)}
         if len({d["portalName"].lower() for d in docs}) != len(docs):
             return {"ok": False, "error": "Two files have the same name - ICEGATE needs unique file names."}
+        # Always fetch the batch fresh from EagleView. A copy cached earlier in this run could be an older
+        # signed version of the same document, and that is what would then go to ICEGATE.
+        for d in docs:
+            self.files.pop(d["key"], None)
+            self.checks.pop(d["key"], None)
         err = self._get_files(docs)
         if err:
             return {"ok": False, "error": err}
@@ -536,7 +541,7 @@ class Uploader:
 
     def _said(self, ok, text, extra=None):
         with self.lock:
-            self.msg, self.good = text, ok and False
+            self.msg, self.good = text, ok            # was "ok and False", so a success never showed green
             self.panel_sig = None
         self.push("esnChanged", None)
         out = {"ok": ok, ("text" if ok else "error"): text}
