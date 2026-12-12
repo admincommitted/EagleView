@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ComboInput, Field, Input } from '@/components/ui';
 import { partyClass, partyMerc, registrationTypeOf } from './hooks/partyCodes';
+import { withFollowers } from './followFields';
 import { includesText, PORT_LIST } from './headerLists';
 
 // one letter matches thousands of ports / party branches: only the best matches are drawn
@@ -40,7 +41,7 @@ export function PortCodeInput({ name, exportData, setExportData }) {
       aria-invalid={Boolean(code) && code.length !== 5 && code.length !== 6}
       className="tw:w-[60px] tw:flex-none"
       value={code}
-      onChange={(event) => { const typed = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); setExportData((prev) => ({ ...prev, [name]: typed })); }}
+      onChange={(event) => { const typed = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); setExportData((prev) => withFollowers(prev, { [name]: typed })); }}
     />
   );
 }
@@ -62,11 +63,12 @@ const bestPortMatches = (ports, typed) => {
     .slice(0, MAX_ROWS);
 };
 
-// Location (customs port): typed text only searches, the port is taken when picked
+// Location (customs port): typed text only searches, the port is taken when picked. The loading port takes the same
+// port, unless another one was already chosen there.
 export function CustomsPortSelect({ ports, exportData, setExportData, id, className }) {
   const [query, setQuery] = useState('');
   const matches = useMemo(() => (query ? bestPortMatches(ports, query) : []), [ports, query]);
-  const selectPort = (port) => setExportData((prev) => ({ ...prev, customsPortCode: port.portCode, customsPortName: port.portName }));
+  const selectPort = (port) => setExportData((prev) => withFollowers(prev, { customsPortCode: port.portCode, customsPortName: port.portName }));
 
   return (
     <ComboInput id={id} required placeholder="PORT CODE" className={className} listClassName="tw:min-w-72"

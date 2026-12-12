@@ -1,4 +1,5 @@
 import { Input, Section } from '@/components/ui';
+import { withFollowers } from '../followFields';
 import { NameCodeField, PortCodeInput } from '../helpers';
 import { COUNTRY_LIST, FIELD_ROW, includesText, PORT_LIST } from '../headerLists';
 
@@ -15,14 +16,16 @@ function ReadOnlyCode({ value, width = 'tw:w-[40px]' }) {
 export default function PortDetailsSection({ ctx }) {
   const { exportData, setExportData, setField, countries, states, indianPorts, foreignPorts } = ctx;
   const countryName = (code) => countries.find((country) => country.code === code)?.name || code;
+  // what is entered on the destination side is taken to the discharge side too, until that is changed by hand
+  const change = (changes) => setExportData((prev) => withFollowers(prev, changes));
 
   const countryCombo = (nameKey, codeKey) => ({
     ...COUNTRY_LIST,
     placeholder: 'Country Name',
     options: countries,
     value: exportData[nameKey] || '',
-    onValueChange: setField(nameKey),
-    onSelect: (country) => setExportData((prev) => ({ ...prev, [nameKey]: country.name, [codeKey]: country.code })),
+    onValueChange: (name) => change({ [nameKey]: name }),
+    onSelect: (country) => change({ [nameKey]: country.name, [codeKey]: country.code }),
     code: <ReadOnlyCode value={exportData[codeKey]} />,
   });
 
@@ -32,9 +35,9 @@ export default function PortDetailsSection({ ctx }) {
     placeholder: 'Port Name',
     options: foreignPorts,
     value: exportData[nameKey] || '',
-    onValueChange: setField(nameKey),
-    onSelect: (port) => setExportData((prev) => ({
-      ...prev, [nameKey]: port.portName, [codeKey]: port.portCode,
+    onValueChange: (name) => change({ [nameKey]: name }),
+    onSelect: (port) => setExportData((prev) => withFollowers(prev, {
+      [nameKey]: port.portName, [codeKey]: port.portCode,
       ...(!prev[countryCodeKey] && port.countryCode ? { [countryCodeKey]: port.countryCode, [countryNameKey]: countryName(port.countryCode) } : {}),
     })),
     code: <PortCodeInput name={codeKey} exportData={exportData} setExportData={setExportData} />,
