@@ -13,11 +13,13 @@ export const helpDocs = {
   `,
   invoices: `
     <h3 style="font-family: Georgia, serif; font-size: 18px; text-transform: none; border-bottom: 1px dashed #4a3b32; padding-bottom: 5px;">Invoices Guide</h3>
+    <p><b>Fetch Invoice:</b> To change an invoice, type its Sr No in the box before 'of' and press 'Fetch Invoice' (or Enter). The invoice opens in the form, the same as a click on its row. Change it and press Modify.</p>
     <p><b>Duty Recalculation:</b> Clicking 'Recalculate Duty for All' will pull the latest assessable values and duty rates from all attached items and update the invoice-level totals.</p>
   `,
   items: `
     <h3 style="font-family: Georgia, serif; font-size: 18px; text-transform: none; border-bottom: 1px dashed #4a3b32; padding-bottom: 5px;">Items & Single Window Guide</h3>
-    <p><b>1. Auto-Duty Fetch:</b> Type an HS Code in the RITC box and click 'Fetch Item'. The system will auto-fill the Description, BCD, and IGST rates from the Customs Tariff Master.</p>
+    <p><b>1. Auto-Duty Fetch:</b> Type an HS Code in the RITC box and click 'Fetch Tariff'. The system will auto-fill the Description, BCD, and IGST rates from the Customs Tariff Master.</p>
+    <p><b>Fetch Item:</b> To change an item, type its number in the box before 'of' and press 'Fetch Item' (or Enter). The item opens in the form, the same as a click on its row. On a job with several invoices, 2/5 opens item 5 of invoice 2. Change it and press Modify.</p>
     <p><b>2. Auto-Calculations:</b> Quantity × Unit Price automatically calculates the Assessable Value. BCD Rate automatically generates the BCD Amount and SWS Amount.</p>
     <p><b>3. Single Window 'Apply to All':</b> Inside any Single Window popup (InfoType, Statement, etc.), click the 'Apply to All in Invoice' button to instantly copy that data to all other items in the same invoice.</p>
     <p><b>4. Multi-Sheet Excel Upload:</b> Click 'Download Template' to get a 6-sheet Excel file. Fill it out and upload it to map hundreds of items and their Single Window details in 1 second.</p>

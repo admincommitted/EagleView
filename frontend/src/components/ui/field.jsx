@@ -12,9 +12,17 @@ import { SearchSelect } from "@/components/ui/search-select"
 import { MultiSelect } from "@/components/ui/multi-select"
 import { Textarea } from "@/components/ui/textarea"
 
-// The label sits inside the box and moves up onto its border on focus or once the box has a value.
-// Set to false to go back to labels beside / above the boxes everywhere; a single Field can opt out with floatLabel={false}.
-const FLOATING_LABELS = true
+// 11-Dec-2026: the label sits beside its box again (above it on a phone). A row of a form is then about 28px high
+// instead of 40px, so far more of a job fits on one screen - the screens already carry their label widths.
+// Set to true for labels that rest inside the box and float up onto its border on focus or once it has a value;
+// while that is on, a single Field can still opt out with floatLabel={false}.
+const FLOATING_LABELS = false
+
+// The label column of a Field beside its box: its own labelWidth, else the labelWidth of the Section it sits in
+// (--field-label-w), else just the label's own length. The column is never narrower than the label's text, so a long
+// label takes the room it needs instead of being cut; in a cell too narrow for the whole column it closes up to the
+// text, and the box keeps at least 40px (a Y/N flag) - it never shuts.
+const LABEL_COLUMN = "tw:md:w-[var(--label-w,var(--field-label-w,auto))] tw:md:min-w-min"
 
 const FLOATING_CONTROLS = new Set([Input, NumberInput, PasswordInput, DateInput, ComboInput, SelectBox, SearchSelect, MultiSelect, Textarea])
 const TYPED_CONTROLS = new Set([Input, NumberInput, PasswordInput, ComboInput, Textarea])
@@ -106,7 +114,9 @@ function Field({
         "tw:flex tw:min-w-0",
         layout === "row"
           ? "tw:flex-col tw:items-stretch tw:gap-0.5 tw:md:flex-row tw:md:items-center tw:md:gap-2"
-          : "tw:flex-col tw:gap-0.5",
+          // a label above its box: the two together stay 34px high, as before the labels came out of the boxes
+          // (a taller pair made the freight and AWB screens longer)
+          : "tw:flex-col tw:gap-0",
         className
       )}
     >
@@ -114,13 +124,15 @@ function Field({
         <Label
           htmlFor={id}
           required={required}
-          className={cn(layout === "row" && "tw:shrink-0", labelWidth && "tw:md:w-(--label-w)", labelClassName)}
+          title={typeof label === "string" ? label : undefined}
+          // the 3px on the right keep the slanted last letter of a mandatory (italic) label from being cut off
+          className={cn(layout === "row" ? cn("tw:overflow-hidden tw:pr-[3px] tw:md:shrink", LABEL_COLUMN) : "tw:text-[11px] tw:leading-3", labelClassName)}
           style={labelWidth ? { "--label-w": labelWidth } : undefined}
         >
           {label}
         </Label>
       )}
-      <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-0.5">
+      <div className={cn("tw:flex tw:flex-1 tw:flex-col tw:gap-0.5", layout === "row" ? "tw:min-w-10" : "tw:min-w-0")}>
         <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-1.5">
           {control}
           {hint && <InfoTip>{hint}</InfoTip>}

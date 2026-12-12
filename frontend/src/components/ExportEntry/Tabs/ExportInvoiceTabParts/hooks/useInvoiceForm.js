@@ -82,9 +82,10 @@ export default function useInvoiceForm({ exportData, registerPendingEdits }) {
     setBuyerDetails(EMPTY_BUYER);
   };
 
-  // an invoice clicked in the list: asks first when the form has changes; the same invoice keeps its changes
+  // an invoice clicked in the list: asks first when the form has changes; the same invoice keeps its changes.
+  // Answers true when the invoice is the open one afterwards.
   const openInvoice = async (invoice) => {
-    if (invoice.id === selectedId && edits.isEdited()) return;
+    if (invoice.id === selectedId && edits.isEdited()) return true;
     const other = `invoice ${invoiceNoOf(invoice)}`;
     const action = selectedId != null ? 'MODIFY' : 'SAVE';
     if (edits.isEdited() && !(await askConfirm({
@@ -93,8 +94,9 @@ export default function useInvoiceForm({ exportData, registerPendingEdits }) {
       note: `Drop the changes: ${other} opens, and what was typed here is lost.\nStay here: press ${action} first, then open ${other}.`,
       okLabel: 'Drop the changes',
       cancelLabel: 'Stay here',
-    }))) return;
+    }))) return false;
     selectInvoice(invoice);
+    return true;
   };
 
   return {

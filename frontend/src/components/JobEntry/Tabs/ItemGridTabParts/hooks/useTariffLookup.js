@@ -284,7 +284,7 @@ export default function useTariffLookup(grid) {
       warnIgstVaries(ritc, tariff);
       warnPgaAgencies(ritc, tariff);
     } catch {
-      // server not reachable: Fetch Item still works
+      // server not reachable: Fetch Tariff still works
     }
   };
 
@@ -306,12 +306,13 @@ export default function useTariffLookup(grid) {
     if (field === 'ritc') setTimeout(() => autoTariff(code), 50);
   };
 
-  // Fetch Item: fills BLANK boxes from the Tariff master
-  const handleFetchItem = async () => {
+  // Fetch Tariff (the button was called Fetch Item until 11-Dec-2026; that name now opens an item by its number):
+  // fills BLANK boxes from the Tariff master
+  const handleFetchTariff = async () => {
     if (!selectedRowId || !selectedItem) { toast.error('Please select an item first'); return; }
     const form = getItemForm();
     const ritc = digitsOnly((form && form.elements.ritc && form.elements.ritc.value) || selectedItem.ritc || selectedItem.hsCode);
-    if (!ritc) { toast.error('RITC is required to fetch item details'); return; }
+    if (!ritc) { toast.error('RITC is required to fetch the tariff'); return; }
     try {
       const response = await responseBody(jobEntryApi.tariffLine(ritc));
       if (!response || !response.success) { toast.error(response?.message || 'RITC not found in Tariff master'); return; }
@@ -358,7 +359,7 @@ export default function useTariffLookup(grid) {
   return {
     tariffSearch, setTariffSearch, openTariffSearch, runTariffSearch, pickTariff, autoDesc, setAutoDesc,
     autoTariff, takePendingIgst, itemHistory, setItemHistory, askItemHistory, applyItemHistory, bcdExemptions, setBcdExemptions, applyBcdExemption,
-    handleFetchItem,
+    handleFetchTariff,
   };
 }
 

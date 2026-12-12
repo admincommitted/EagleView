@@ -1,7 +1,7 @@
 import toast from 'react-hot-toast';
 import askConfirm from '@/components/common/askConfirm';
 import { useJobContext } from '../../../JobContext';
-import { downloadInvoiceSample, fillRatesFromTariff, mergeJobWorkbook, readJobWorkbook, recalcDuty } from '../../jobExcel';
+import { chargeRatesNote, downloadInvoiceSample, fillRatesFromTariff, mergeJobWorkbook, readJobWorkbook, recalcDuty } from '../../jobExcel';
 
 const MAX_NOTES_SHOWN = 8;
 const NOTES_TOAST_MS = 9000;
@@ -50,10 +50,21 @@ export default function useInvoiceExcel({ invoices, commitInvoices, addMissingRa
       if (tariff.notFound.length) notes.push(`RITC not in Tariff master (type the BCD / IGST rate): ${tariff.notFound.join(', ')}`);
       if (duty.noRate) notes.push(`${duty.noRate} item(s): exchange rate missing for the invoice currency - use "Update Exchange Rate" then Re-Calculate`);
       else notes.push(`Duty estimate ₹${duty.duty.toFixed(2)} on CIF ₹${duty.cif.toFixed(2)}${tariff.filled ? ` (rates from Tariff master for ${tariff.filled} item(s))` : ''}`);
+      if (duty.chargeRatesMissing.length) notes.push(chargeRatesNote(duty.chargeRatesMissing));
+    }
+    // Invoices only in the file: their terms, freight, insurance or other charges may have changed, and the duty of
+    // the job's own items hangs on them - it is worked out again as Re-Calculate does (their rates are not touched)
+    let ownItems = read.itemsOnJob ? merged.items : null;
+    if (!newItems && read.invoices.length && (ownItems || jobItems).length) {
+      const duty = recalcDuty(ownItems || jobItems, merged.invoices, { ...jobData, ...jobPatch, _exchangeRates: rates });
+      ownItems = duty.items;
+      Object.assign(jobPatch, duty.totals);
+      if (duty.noRate) notes.push(`${duty.noRate} item(s): exchange rate missing for the invoice currency - use "Update Exchange Rate" then Re-Calculate`);
+      else notes.push(`Duty of the job's ${ownItems.length} item(s) worked out again: ₹${duty.duty.toFixed(2)} on CIF ₹${duty.cif.toFixed(2)}`);
+      if (duty.chargeRatesMissing.length) notes.push(chargeRatesNote(duty.chargeRatesMissing));
     }
     if (Object.keys(jobPatch).length) setJobData((previous) => ({ ...previous, ...jobPatch }));
-    // SW rows for the job's own items (no item rows in the file) are not re-rated or re-calculated
-    commitInvoices(merged.invoices, newItems || (read.itemsOnJob ? merged.items : null), {
+    commitInvoices(merged.invoices, newItems || ownItems, {
       ...jobPatch, _exchangeRates: rates, ...(read.jobDocs.length ? { esanchitDocs: merged.esanchitDocs } : {}),
     });
     toast.success(merged.summary);

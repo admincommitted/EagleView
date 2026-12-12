@@ -1,6 +1,7 @@
 import { Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
+import { igstBasisOf } from '@/utils/exportFob';
 import { Button, Checkbox, ComboInput, Field, Input, Label, NumberInput, SelectBox } from '@/components/ui';
 import { PanelBand } from '../../ExportInvoiceTabParts/sections/FormPanel';
 import SegmentedChoice from '../../ExportInvoiceTabParts/sections/SegmentedChoice';
@@ -147,6 +148,12 @@ function GstOriginFields({ ctx }) {
   const igstBox = (key, extra) => (
     <NumberInput align="right" disabled={!igstPaid} value={formData[key] || ''} onValueChange={(value) => handleFormChange(key, value)} {...extra} />
   );
+  // the taxable value is typed only when the invoice says MANUAL; with CIF / FOB the screen works it out
+  const igstBasis = igstBasisOf((ctx.exportData?.invoices || [])[(parseInt(formData.invSr, 10) || 1) - 1]);
+  const taxableWorkedOut = igstPaid && igstBasis !== 'MANUAL';
+  const taxableTitle = taxableWorkedOut
+    ? `Worked out from the item's ${igstBasis} value ("IGST Based On" on the invoice). Choose MANUAL there to type it.`
+    : 'IGST taxable value (INR)';
 
   return (
     <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:px-2.5 tw:py-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-4">
@@ -161,7 +168,7 @@ function GstOriginFields({ ctx }) {
       <Field label="IGST Status" labelWidth="86px">
         <SelectBox options={IGST_STATUSES} value={formData.igstPayStatus} onValueChange={(status) => handleFormChange('igstPayStatus', status)} />
       </Field>
-      <Field label="Taxable ₹" labelWidth="86px">{igstBox('taxableValue')}</Field>
+      <Field label="Taxable ₹" labelWidth="86px">{igstBox('taxableValue', { readOnly: taxableWorkedOut, tabIndex: taxableWorkedOut ? -1 : undefined, title: taxableTitle })}</Field>
       <Field label="IGST % / ₹" labelWidth="86px">
         {igstBox('igstRate', { className: 'tw:w-[30%] tw:flex-none', title: 'IGST rate %' })}
         {igstBox('igstAmt', { title: 'IGST amount (INR)' })}

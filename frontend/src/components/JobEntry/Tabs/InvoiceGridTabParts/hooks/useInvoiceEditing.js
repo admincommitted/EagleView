@@ -6,6 +6,13 @@ import { cleanInvoice, indexOfInvoiceNumber, invoiceNumberOf, invoiceSerialOf, r
 const ICEGATE_INVOICE_NO_LENGTH = 16;
 const VALID_TERMS = ['CIF', 'FOB', 'CF', 'CI'];
 
+const numberOf = (value) => parseFloat(String(value ?? '').replace(/,/g, '')) || 0;
+// [label, amount box, % box] of the charges an invoice can carry
+const CHARGE_PAIRS = [
+  ['Freight', 'freightValue', 'freightRate'], ['Insurance', 'insuranceValue', 'insuranceRate'], ['Misc. charges', 'miscCharges', 'miscChargesRate'],
+  ['Agency commission', 'agencyCommAmount', 'agencyCommRate'], ['Loading charges', 'loadingAmount', 'loadingRate'], ['Discount', 'discountAmount', 'discountRate'],
+];
+
 const checkInvoiceForm = (form) => {
   const invoiceNumber = invoiceNumberOf(form);
   if (!invoiceNumber) { toast.error('Invoice No is mandatory!'); return false; }
@@ -14,6 +21,10 @@ const checkInvoiceForm = (form) => {
   if (!upperTrim(form.currency || form.invoiceCurrency)) { toast.error('Currency is mandatory'); return false; }
   const terms = upperTrim(form.terms || form.termsOfInvoice);
   if (terms && !VALID_TERMS.includes(terms)) { toast.error('Terms must be CIF, FOB, CF or CI'); return false; }
+  // A charge is declared as an amount or as a %: the BE file takes one of the two. With both typed it carried the %
+  // and dropped the amount without a word, so the invoice is not put in until one of them is cleared (11-Dec-2026).
+  const doubled = CHARGE_PAIRS.filter(([, amount, rate]) => numberOf(form[amount]) > 0 && numberOf(form[rate]) > 0).map(([label]) => label);
+  if (doubled.length) { toast.error(`${doubled.join(', ')}: give an amount OR a %, not both - clear one of the two`); return false; }
   return true;
 };
 

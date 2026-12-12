@@ -3,7 +3,7 @@ import askConfirm from '../../../../common/askConfirm';
 import { jobEntryApi } from '../../../jobEntryApi';
 import { serverReply } from '../../../JobEntryLayoutParts/serverReply';
 import { applyWarehouseBalances } from '../../../JobEntryLayoutParts/warehouseLink';
-import { readJobWorkbook, mergeJobWorkbook, fillRatesFromTariff, recalcDuty } from '../../jobExcel';
+import { chargeRatesNote, readJobWorkbook, mergeJobWorkbook, fillRatesFromTariff, recalcDuty } from '../../jobExcel';
 import { planExBondQty, readExBondQtyWorkbook } from '../../exBondQtyExcel';
 import { computeItemDuty } from '../helpers';
 import { getItemForm } from './itemForm';
@@ -205,6 +205,7 @@ export default function useItemSave(grid) {
       const notes = [...merged.notes];
       if (withRates.notFound.length) notes.push('RITC not in Tariff master (type the BCD / IGST rate): ' + withRates.notFound.join(', '));
       if (recalculated.noRate) notes.push(`${recalculated.noRate} item(s): exchange rate missing for the invoice currency - use "Update Exchange Rate" then Re-Calculate`);
+      if (recalculated.chargeRatesMissing.length) notes.push(chargeRatesNote(recalculated.chargeRatesMissing));
       toast.success(merged.summary
         + (withRates.filled ? ` - rates from Tariff master for ${withRates.filled} item(s)` : '')
         + (recalculated.noRate ? '' : `, duty estimate ₹${recalculated.duty.toFixed(2)}`)
@@ -222,9 +223,11 @@ export default function useItemSave(grid) {
     let cif = 0;
     let duty = 0;
     let withoutRate = 0;
+    const chargeRatesMissing = new Set();
     const nextItems = items.map((item) => {
       const estimate = computeItemDuty(item, invoices, jobData);
       if (!estimate.rateFound) { withoutRate++; return item; }
+      estimate.chargeRatesMissing.forEach((currency) => chargeRatesMissing.add(currency));
       cif += estimate.av;
       duty += estimate.total;
       return withDutyEstimate({ ...item, value: item.value || (estimate.itemValue ? estimate.itemValue.toFixed(2) : item.value) }, estimate);
@@ -234,6 +237,7 @@ export default function useItemSave(grid) {
     setJobData((previous) => ({ ...previous, itemTotal: itemTotal.toFixed(2), cifTotalInr: cif.toFixed(2), invTotal: cif.toFixed(2), totalDuty: duty.toFixed(2) }));
     if (withoutRate) toast.error(`${withoutRate} item(s) skipped: exchange rate missing for their invoice currency`);
     else toast.success(`Recalculated: CIF ₹${cif.toFixed(2)}, duty ₹${duty.toFixed(2)} (estimate)`);
+    if (chargeRatesMissing.size) toast.error(chargeRatesNote([...chargeRatesMissing]), { duration: 9000 });
   };
 
   // Quick Quantity Entry (ex-bond): the quantities typed in the window are written on their items in one go - value =
@@ -263,6 +267,7 @@ export default function useItemSave(grid) {
     DUTY_FORM_FIELDS.forEach((name) => { const value = formData?.get(name); if (value !== null && value !== undefined) liveItem[name] = value; });
     const estimate = computeItemDuty(liveItem, invoices, jobData);
     if (!estimate.rateFound) { toast.error(`Exchange rate for ${estimate.currency || 'the invoice currency'} is missing (Job Header / Invoice)`); return; }
+    if (estimate.chargeRatesMissing.length) toast.error(chargeRatesNote(estimate.chargeRatesMissing), { duration: 9000 });
     const setBox = (name, value) => { const element = form && form.elements[name]; if (element) element.value = value; };
     setBox('bcdAmount', estimate.bcd.toFixed(2));
     setBox('swsAmount', estimate.sws.toFixed(2));

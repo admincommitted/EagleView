@@ -63,13 +63,13 @@ const bestPortMatches = (ports, typed) => {
 };
 
 // Location (customs port): typed text only searches, the port is taken when picked
-export function CustomsPortSelect({ ports, exportData, setExportData, id }) {
+export function CustomsPortSelect({ ports, exportData, setExportData, id, className }) {
   const [query, setQuery] = useState('');
   const matches = useMemo(() => (query ? bestPortMatches(ports, query) : []), [ports, query]);
   const selectPort = (port) => setExportData((prev) => ({ ...prev, customsPortCode: port.portCode, customsPortName: port.portName }));
 
   return (
-    <ComboInput id={id} required placeholder="PORT CODE" listClassName="tw:min-w-72"
+    <ComboInput id={id} required placeholder="PORT CODE" className={className} listClassName="tw:min-w-72"
       options={matches} filter={() => true} limit={MAX_ROWS} {...PORT_LIST}
       value={exportData.customsPortCode || ''} onValueChange={setQuery} onFocus={() => setQuery('')} onSelect={selectPort} />
   );

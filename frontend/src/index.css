@@ -1,8 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap');
+/* 11-Dec-2026: Inter in place of Plus Jakarta Sans - narrower letters and even-width digits, so more of a label or
+   an amount fits in the same box. Without the internet the screens fall back to Segoe UI. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
 /* ── Global Font Override ─────────────────────────────────────────────── */
 *, *::before, *::after {
-  font-family: 'Plus Jakarta Sans', 'Inter', 'Segoe UI', sans-serif !important;
+  font-family: 'Inter', 'Segoe UI', sans-serif !important;
 }
 
 :root {

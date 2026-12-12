@@ -1,6 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Copy, Download, Edit, FileText, RefreshCw } from 'lucide-react';
+import toast from 'react-hot-toast';
 import askConfirm from '../../../../common/askConfirm';
+import FetchByNumber from '../../FetchByNumber';
 import { Badge, Button, DataTable, FileButton, Label, NumberInput } from '@/components/ui';
 
 const SCREEN_ONLY_FIELDS = new Set(['enterFilter', 'searchBy', 'searchByCert', 'searchByWh', 'cumulativeFreight', 'cumulativeInsurance', 'cumulativeMiscCharge', 'items']);
@@ -42,6 +44,8 @@ export default function EditSection({ ctx }) {
   } = ctx;
 
   const openInvoice = invoices.find((invoice) => invoice.id === selectedRowId);
+  const openPosition = invoices.length > 0 ? (invoices.findIndex((invoice) => invoice.id === selectedRowId) + 1 || 1) : 0;
+  const gridRef = useRef(null);
 
   const hasUnsavedChanges = () => {
     if (!openInvoice) return false;
@@ -56,8 +60,9 @@ export default function EditSection({ ctx }) {
     )
   );
 
+  // answers true when the invoice is the open one afterwards
   const pickInvoice = async (invoice) => {
-    if (invoice.id === selectedRowId) return;
+    if (invoice.id === selectedRowId) return true;
     if (hasUnsavedChanges()) {
       const nextName = invoiceName(invoice, 'the other invoice');
       const dropChanges = await askConfirm({
@@ -67,14 +72,28 @@ export default function EditSection({ ctx }) {
         okLabel: 'Drop the changes',
         cancelLabel: 'Stay here',
       });
-      if (!dropChanges) return;
+      if (!dropChanges) return false;
     }
     setSelectedRowId(invoice.id);
+    return true;
+  };
+
+  // Fetch Invoice: the number typed beside the button is the invoice's Sr No in the list. The invoice opens the same
+  // way as a click on its row - unsaved typing is asked about.
+  const fetchInvoice = async (typedText) => {
+    const typed = String(typedText ?? '').trim();
+    if (!invoices.length) { toast.error('This job has no invoices yet'); return false; }
+    if (!typed) { toast.error('Type the invoice Sr No first'); return false; }
+    if (!/^\d+$/.test(typed)) { toast.error('Type the invoice Sr No, for example 2'); return false; }
+    const invoice = invoices[Number(typed) - 1];
+    if (!invoice) { toast.error(`Invoice Sr No ${Number(typed)} is not on this job - it has ${invoices.length} invoice(s)`); return false; }
+    if (invoice.id === selectedRowId) toast(`Invoice Sr No ${Number(typed)} is already open`);
+    return pickInvoice(invoice);
   };
 
   return (
     <>
-      <div className="glass-panel tw:mb-1 tw:h-[180px] tw:flex-none tw:overflow-hidden">
+      <div ref={gridRef} className="glass-panel tw:mb-1 tw:h-[180px] tw:flex-none tw:overflow-hidden">
         <DataTable
           columns={INVOICE_COLUMNS}
           rows={invoices}
@@ -86,7 +105,12 @@ export default function EditSection({ ctx }) {
         />
       </div>
 
-      <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:overflow-x-auto tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5 tw:lg:flex-nowrap">
+      {/* the buttons go on a second line when the screen is too narrow for all of them - none hides behind a sideways scroll */}
+      <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5">
+        <div className="tw:border-border tw:lg:border-r tw:lg:pr-2">
+          <FetchByNumber what="Invoice" openPosition={openPosition} total={invoices.length} onFetch={fetchInvoice} gridRef={gridRef}
+            hint="Type the invoice's Sr No and press Fetch Invoice or Enter - that invoice opens below" />
+        </div>
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1 tw:border-border tw:lg:flex-nowrap tw:lg:border-r tw:lg:pr-2">
           <Label className="tw:font-semibold">Cumulative</Label>
           {CUMULATIVE_FIELDS.map(({ key, label }) => (

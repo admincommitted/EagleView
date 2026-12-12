@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import askConfirm from '@/components/common/askConfirm';
-import { itemFobFromInvoice } from '@/utils/exportFob';
+import { itemFobFromInvoice, withItemIgst } from '@/utils/exportFob';
 import { perUnit } from '@/utils/cbicExchange';
 import { formFromItem, invoiceSerialOf, renumberItems } from '../itemForm';
 
@@ -70,19 +70,22 @@ export default function useItemList({
         const rupeesPerUnit = exchangeRateOf(next.invSr);
         if (fobShare) next.itemFob = fobShare;
         else if (rupeesPerUnit && total) next.itemFob = (total * rupeesPerUnit).toFixed(2);
+        // the IGST of an item that pays it follows the new quantity / price (it used to stay on the old value)
+        return invoice ? withItemIgst(next, invoice) : next;
       }
       return next;
     }));
   };
 
   // a click on a row (or its pencil) opens the item in the form; changes in the form are asked about first, a click
-  // on the item already open keeps them
+  // on the item already open keeps them. Answers true when the item is the open one afterwards.
   const openItem = async (item) => {
-    if (item.id === selectedRowId && formEdited()) return;
-    if (!(await leaveFormOk(`item ${item.itemSr || ''} of invoice ${item.invSr || 1} opens`))) return;
+    if (item.id === selectedRowId && formEdited()) return true;
+    if (!(await leaveFormOk(`item ${item.itemSr || ''} of invoice ${item.invSr || 1} opens`))) return false;
     clearFormEdits();
     setSelectedRowId(item.id);
     setFormData(formFromItem(item, exportData, states));
+    return true;
   };
 
   const deleteListedItem = async (item, index) => {

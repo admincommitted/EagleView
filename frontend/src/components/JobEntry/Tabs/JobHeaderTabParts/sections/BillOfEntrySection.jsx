@@ -106,7 +106,10 @@ export default function BillOfEntrySection({ ctx }) {
           onValueChange={jobFlag('provAssess', setIsProvAssessModalOpen)} />
         <FlagField label="First Check [Y/N]" required value={firstCheck} onValueChange={jobFlag('firstCheckRequested', setIsFirstCheckModalOpen)} />
 
-        <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center">
+        <FlagField label="Additional Details" value={addtlDetails} onValueChange={jobFlag('addtlDetails')} />
+
+        {/* the reference is up to 35 characters: with its label beside it, it takes two columns of the grid */}
+        <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center tw:lg:col-span-2">
           <TextField label="UCR No" labelWidth="130px" className="tw:flex-1" name="ucr" maxLength={35} placeholder="unique consignment reference"
             title="Unique Consignment Reference quoted on the BE (optional)" value={jobData.ucr || ''} onChange={handleChange} />
           <Field label="UCR Type">
@@ -114,8 +117,6 @@ export default function BillOfEntrySection({ ctx }) {
               options={UCR_TYPES} value={jobData.ucrType || ''} onValueChange={setField('ucrType')} />
           </Field>
         </div>
-
-        <FlagField label="Additional Details" value={addtlDetails} onValueChange={jobFlag('addtlDetails')} />
 
         {addtlDetails.toUpperCase() === 'Y' && (
           <div className="tw:col-span-full tw:flex tw:flex-col tw:gap-1 tw:border-t tw:border-border tw:pt-2">

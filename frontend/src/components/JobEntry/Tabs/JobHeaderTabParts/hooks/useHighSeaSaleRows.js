@@ -5,7 +5,14 @@ import { upsertRow } from './jobHeaderData';
 import useJobRows from './useJobRows';
 
 const FIRST_LEVEL = 'Level- 0';
-const SELLER_FORM_BLANK = { autoField_40: '', autoField_41: '', autoField_42: '', autoField_43: '', autoField_44: '', autoField_45: '', autoField_60: '' };
+const SELLER_ADDRESS_BLANK = { autoField_42: '', autoField_43: '', autoField_44: '', autoField_45: '', autoField_60: '' };
+const SELLER_FORM_BLANK = { autoField_40: '', autoField_41: '', ...SELLER_ADDRESS_BLANK };
+
+const upperTrim = (value) => String(value ?? '').trim().toUpperCase();
+const isBlank = (value) => String(value ?? '').trim() === '';
+// a branch or an address in the seller boxes with neither a seller name nor an IEC beside it
+const hasAddressWithoutSeller = (job) => isBlank(job.autoField_40) && isBlank(job.autoField_41)
+  && Object.keys(SELLER_ADDRESS_BLANK).some((box) => !isBlank(job[box]));
 
 const levelNumber = (level) => {
   const digits = String(level ?? '').match(/\d+/);
@@ -33,9 +40,23 @@ export default function useHighSeaSaleRows({ parties }) {
   const { rows: hssRows, editIndex: hssEditIdx, setEditIndex, saveRows, removeRow, cancelEdit } = useJobRows('_hssRows');
   const [isHighSeaSaleModalOpen, setIsHighSeaSaleModalOpen] = useState(false);
 
-  const sellerName = jobData.autoField_40;
-  const sellerParty = useMemo(() => parties.find((party) => party.name === sellerName || party.partyName === sellerName), [parties, sellerName]);
+  // The seller's party in the Party Master, by the name in the Importer Name box. No name, no party: an empty box
+  // used to match the first party of the master, so that party's branches were offered and picking one put its
+  // address into the seller boxes (11-Dec-2026).
+  const sellerName = upperTrim(jobData.autoField_40);
+  const sellerParty = useMemo(
+    () => (sellerName ? parties.find((party) => upperTrim(party.name || party.partyName) === sellerName) : undefined),
+    [parties, sellerName],
+  );
   const hssBranches = sellerParty?.branches || [];
+
+  // A branch / address left in the boxes without a seller (from the fault above, or after the name and IEC were wiped)
+  // is emptied when the window opens, so it cannot ride along with the next seller that is typed in. A row that is
+  // being edited is left alone.
+  const openHighSeaSaleModal = (open) => {
+    if (open && hssEditIdx === null) setJobData((previous) => (hasAddressWithoutSeller(previous) ? { ...previous, ...SELLER_ADDRESS_BLANK } : previous));
+    setIsHighSeaSaleModalOpen(open);
+  };
 
   const handleHssBranchChange = (event) => {
     const branchSrNo = event.target.value;
@@ -83,6 +104,6 @@ export default function useHighSeaSaleRows({ parties }) {
 
   return {
     hssRows, hssEditIdx, hssBranches, handleHssBranchChange, handleHssAdd, handleHssEdit, handleHssRemove, cancelHssEdit: cancelEdit,
-    isHighSeaSaleModalOpen, setIsHighSeaSaleModalOpen,
+    isHighSeaSaleModalOpen, setIsHighSeaSaleModalOpen: openHighSeaSaleModal,
   };
 }
