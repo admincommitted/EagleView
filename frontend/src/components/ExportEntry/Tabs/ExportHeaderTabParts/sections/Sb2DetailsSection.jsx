@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { Button, ComboInput, DateInput, Field, FlagInput, Input, Section, SelectBox } from '@/components/ui';
 import { TextField } from '../helpers';
 import { FIELD_ROW, FIVE_COLUMNS, includesText, UQC_LIST } from '../headerLists';
+import { SB_HEADER_LIMITS } from '../../../sbTextLimits';
 
 const LABEL_WIDTH = '120px';
 const NO_YES = ['No', 'Yes'];
@@ -146,7 +147,7 @@ function MarksRow({ exportData, handleChange, setIsMarksNoModalOpen }) {
   return (
     <div className={FIELD_ROW}>
       <Field label="Marks No" labelWidth={LABEL_WIDTH} className="tw:lg:flex-[1.4]">
-        <Input name="autoField_16" value={exportData.autoField_16 || ''} onChange={handleChange} />
+        <Input name="autoField_16" maxLength={SB_HEADER_LIMITS.autoField_16} value={exportData.autoField_16 || ''} onChange={handleChange} />
         <Button variant="default" onClick={() => setIsMarksNoModalOpen(true)}>Show Marks No</Button>
       </Field>
       <Input name="thisDisplayOnlyInChecklistNotInCustomFlatFile" className="tw:flex-1 tw:text-muted-foreground" title="Shown only on the checklist, not sent to Customs"

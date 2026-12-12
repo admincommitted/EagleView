@@ -2,6 +2,7 @@ import { Download, Edit, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { downloadBlob } from '@/lib/download';
 import { Button, DataTable, DateInput, Field, Input, Modal, Tabs, TabsList, TabsTrigger, Textarea } from '@/components/ui';
+import { SB_HEADER_LIMITS } from '../../../sbTextLimits';
 
 const ETP_FIELDS = [
   { key: 'JobNo', label: 'Job No', required: true },
@@ -123,7 +124,7 @@ function MarksNoModal({ ctx }) {
   return (
     <Modal open={isMarksNoModalOpen} title="MARKS & NUMBERS" width={600} onClose={close} footer={<Button variant="default" onClick={close}>OK</Button>}>
       <Field label="Marks & Numbers (Customs Flat File)" layout="col">
-        <Textarea name="autoField_16" rows={6} placeholder="Enter Marks & Numbers here..." value={exportData.autoField_16 || ''} onChange={handleChange} />
+        <Textarea name="autoField_16" rows={6} maxLength={SB_HEADER_LIMITS.autoField_16} placeholder="Enter Marks & Numbers here..." value={exportData.autoField_16 || ''} onChange={handleChange} />
       </Field>
       <Field label="Checklist Display Only (Not in Flat File)" layout="col">
         <Textarea name="thisDisplayOnlyInChecklistNotInCustomFlatFile" rows={6} placeholder="Additional Marks info for Checklist..."

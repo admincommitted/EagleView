@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { ComboInput, Field, Input, Modal } from '@/components/ui';
+import { SB_INVOICE_LIMITS } from '../../../sbTextLimits';
 
 const ADDRESS_LINES = ['address1', 'address2', 'address3', 'address4'];
 const MAX_ADDRESS3 = 35;
@@ -54,12 +55,12 @@ export default function BuyerDetailsModal({ ctx }) {
   return (
     <Modal open={showBuyerModal} title="Buyer Details" width={500} closeOnOutside={false} onOk={confirm} onClose={cancel}>
       <Field label="Buyer Name" required labelWidth="100px">
-        <ComboInput required placeholder="BUYER NAME" options={buyerOptions} getValue={(party) => party.name} filter={nameMatches} renderOption={partyOption}
+        <ComboInput required placeholder="BUYER NAME" maxLength={SB_INVOICE_LIMITS.buyerName} options={buyerOptions} getValue={(party) => party.name} filter={nameMatches} renderOption={partyOption}
           value={buyerDetails.name} onValueChange={(name) => setDetail('name', name)} onSelect={pickParty} />
       </Field>
       {ADDRESS_LINES.map((key, index) => (
         <Field key={key} label={`Address${index + 1}`} labelWidth="100px">
-          <Input data-allow-text="" placeholder={`ADDRESS ${index + 1}`} value={buyerDetails[key]} onChange={(event) => setDetail(key, event.target.value)} />
+          <Input data-allow-text="" maxLength={SB_INVOICE_LIMITS.buyerAddress} placeholder={`ADDRESS ${index + 1}`} value={buyerDetails[key]} onChange={(event) => setDetail(key, event.target.value)} />
         </Field>
       ))}
     </Modal>

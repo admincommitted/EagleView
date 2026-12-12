@@ -1,15 +1,16 @@
 import { cn } from '@/lib/utils';
 import { Modal } from '@/components/ui';
+import { useTariffLine } from '../tariffLines';
 
 const MAX_DRAWBACK_ROWS = 5;
 const POLICY_LABEL = 'Export policy (DGFT)';
 
 // compliance requirements of a RITC from the masters of this system (Tariff, Export Policy, RoDTEP, Drawback)
 export default function CcrModal({ ctx }) {
-  const { ccrItem, setCcrItem, tariffs, exportPoliciesMaster, drawbacksMaster, rodtepsMaster } = ctx;
+  const { ccrItem, setCcrItem, exportPoliciesMaster, drawbacksMaster, rodtepsMaster } = ctx;
+  const tariff = useTariffLine(ccrItem?.ritc);
   if (!ccrItem) return null;
   const { ritc } = ccrItem;
-  const tariff = tariffs.find((row) => String(row.hsnCode) === ritc);
   const policy = exportPoliciesMaster.find((row) => String(row.tariffItem) === ritc);
   const drawbacks = drawbacksMaster.filter((row) => String(row.tariffItem || '').replace(/\D/g, '').startsWith(ritc.slice(0, 4))).slice(0, MAX_DRAWBACK_ROWS);
   const rodtep = rodtepsMaster.find((row) => String(row.tariffItem) === ritc);

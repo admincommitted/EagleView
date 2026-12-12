@@ -3,6 +3,7 @@ import { perUnit, rateText, toNotation, unitsOf, PER_100_CURRENCIES } from '@/ut
 import FormPanel from './FormPanel';
 import SegmentedChoice from './SegmentedChoice';
 import { ADD_FLAG_OF_CONTRACT } from '../invoiceRules';
+import { SB_INVOICE_LIMITS } from '../../../sbTextLimits';
 
 const LABEL_WIDTH = '92px';
 const STANDARD_RATE_OPTIONS = [{ value: 'N', label: 'Std' }, { value: 'Y', label: 'Non-std' }];
@@ -61,7 +62,7 @@ export default function InvoiceDetailsSection({ ctx }) {
     >
       <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-4">
         <Field label="Invoice No" required labelWidth={LABEL_WIDTH}>
-          <Input data-allow-text="" required maxLength={17} value={formData.no || ''} onChange={(event) => setField('no', event.target.value.toUpperCase())} />
+          <Input data-allow-text="" required maxLength={SB_INVOICE_LIMITS.no} value={formData.no || ''} onChange={(event) => setField('no', event.target.value.toUpperCase())} />
         </Field>
         <Field label="Invoice Date" required labelWidth={LABEL_WIDTH}>
           <DateInput required value={formData.date} onValueChange={(date) => setField('date', date)} />
@@ -93,7 +94,7 @@ export default function InvoiceDetailsSection({ ctx }) {
             value={formData.pymtPeriod || ''} onValueChange={(days) => setField('pymtPeriod', days.slice(0, 3))} />
         </Field>
         <Field label="Contract No." labelWidth={LABEL_WIDTH}>
-          <Input name="contractNo" data-allow-text="" value={formData.contractNo || ''} onChange={(event) => setField('contractNo', event.target.value)} />
+          <Input name="contractNo" data-allow-text="" maxLength={SB_INVOICE_LIMITS.contractNo} value={formData.contractNo || ''} onChange={(event) => setField('contractNo', event.target.value)} />
         </Field>
         <Field label={titled('Cons = Buyer', 'Is Consignee and Buyer same [Y/N]? Y = consignee of the SB Header goes as buyer')} labelWidth={LABEL_WIDTH}>
           <SelectBox className="tw:w-[130px] tw:flex-none" options={CONSIGNEE_IS_BUYER_OPTIONS} value={consigneeSame} onValueChange={handleConsigneeSameChange} />
@@ -120,7 +121,7 @@ export default function InvoiceDetailsSection({ ctx }) {
         </Field>
 
         <Field label="AEO Code" labelWidth={LABEL_WIDTH}>
-          <Input name="aeoCode" data-allow-text="" value={formData.aeoCode || ''} onChange={(event) => setField('aeoCode', event.target.value)} />
+          <Input name="aeoCode" data-allow-text="" maxLength={SB_INVOICE_LIMITS.aeoCode} value={formData.aeoCode || ''} onChange={(event) => setField('aeoCode', event.target.value)} />
         </Field>
         <Field label="AEO Country" labelWidth={LABEL_WIDTH}>
           <Input name="aeoCountry" data-allow-text="" placeholder="country name" value={formData.aeoCountry || ''} onChange={(event) => setField('aeoCountry', event.target.value)} />
@@ -129,10 +130,10 @@ export default function InvoiceDetailsSection({ ctx }) {
             onChange={(event) => setFormData((previous) => ({ ...previous, aeoCountryCode: event.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2), aeoRoleCntr: '' }))} />
         </Field>
         <Field label="AEO Role" labelWidth={LABEL_WIDTH}>
-          <Input name="aeoRole" data-allow-text="" value={formData.aeoRole || ''} onChange={(event) => setField('aeoRole', event.target.value)} />
+          <Input name="aeoRole" data-allow-text="" maxLength={SB_INVOICE_LIMITS.aeoRole} value={formData.aeoRole || ''} onChange={(event) => setField('aeoRole', event.target.value)} />
         </Field>
         <Field label="Term Place" labelWidth={LABEL_WIDTH}>
-          <Input name="termPlace" data-allow-text="" value={formData.termPlace || ''} onChange={(event) => setField('termPlace', event.target.value)} />
+          <Input name="termPlace" data-allow-text="" maxLength={SB_INVOICE_LIMITS.termPlace} value={formData.termPlace || ''} onChange={(event) => setField('termPlace', event.target.value)} />
         </Field>
       </div>
     </FormPanel>
