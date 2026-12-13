@@ -81,6 +81,7 @@ export const mastersFormApi = {
   dutyListRows: (kind, params) => getData(`/tariff/dutylists/${kind}`, { params }),
   saveDutyListRow: (kind, row) => (row.id ? putData(`/tariff/dutylists/${kind}/${row.id}`, row) : postData(`/tariff/dutylists/${kind}`, row)),
   setDutyListRowActive: (kind, id, isActive) => putData(`/tariff/dutylists/${kind}/${id}/active`, { isActive }),
+  setDutyListNotificationActive: (kind, notifNo, isActive) => putData(`/tariff/dutylists/${kind}/notification/active`, { notifNo, isActive }),
 };
 
 export { getData, postData, putData, deleteData };
