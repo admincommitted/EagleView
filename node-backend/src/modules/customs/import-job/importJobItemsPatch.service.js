@@ -45,8 +45,9 @@ function fallbackReasonForJob(job) {
   return null;
 }
 
-function checkNotSavedByOthers(job, loadedAt) {
-  if (loadedAt && savedSinceLoaded(loadedAt, job.updatedAt)) {
+function checkNotSavedByOthers(job, loadedAt, user) {
+  const who = { lastSavedBy: job.updatedBy, savingNow: whoSaved(user) };
+  if (loadedAt && savedSinceLoaded(loadedAt, job.updatedAt, who)) {
     const error = staleSaveMessage(job);
     throw new ConflictError(error, { body: { success: false, stale: true, error } });
   }
@@ -221,7 +222,7 @@ export async function patchImportItems(jobId, body, user) {
   const job = await ImportJob.findByPk(jobId);
   const jobFallbackReason = fallbackReasonForJob(job);
   if (jobFallbackReason) return fallback(jobFallbackReason);
-  checkNotSavedByOthers(job, request._loadedAt);
+  checkNotSavedByOthers(job, request._loadedAt, user);
 
   const invoiceRows = await ImportInvoice.findAll({ where: { importJobId: job.id }, order: [['id', 'ASC']] });
   if (!invoiceRows.length) return fallback('no invoices');

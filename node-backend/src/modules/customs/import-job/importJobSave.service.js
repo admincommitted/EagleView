@@ -225,9 +225,10 @@ async function recordAmendmentUnlock(existingJob, payload, user, transaction) {
   }
 }
 
-function checkNotSavedByOthers(existingJob, payload) {
+function checkNotSavedByOthers(existingJob, payload, user) {
   if (!existingJob || !payload._loadedAt) return;
-  if (savedSinceLoaded(payload._loadedAt, existingJob.updatedAt)) {
+  const who = { lastSavedBy: existingJob.updatedBy, savingNow: whoSaved(user) };
+  if (savedSinceLoaded(payload._loadedAt, existingJob.updatedAt, who)) {
     throw Object.assign(new ConflictError(staleSaveMessage(existingJob)), { stale: true });
   }
 }
@@ -250,7 +251,7 @@ async function checkJobMayBeChanged(existingJob, payload, user, transaction) {
   delete payload._amendMode;
   delete payload._amendReason;
   for (const key of FILING_STAMP_KEYS) delete payload[key];
-  checkNotSavedByOthers(existingJob, payload);
+  checkNotSavedByOthers(existingJob, payload, user);
   delete payload._loadedAt;
 }
 
