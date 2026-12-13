@@ -5,6 +5,7 @@
  * warnings = probably wrong or usually needed              → shown, submit allowed
  */
 
+import fs from 'node:fs';
 import { cutsOf } from './textCuts.js';
 
 const IEC = /^[A-Z0-9]{10}$/;
@@ -942,6 +943,8 @@ function validateBE(json, opts = {}) {
     if (docs.findIndex((x) => dk(x) === dk(sd)) !== i)
       c.warn(w, 'IRN ' + str(sd.imageReferenceNo) + ' is attached twice to the same item - only one copy is filed');
   }
+  textCutCheck(json, c, 'BE');
+  schemaLengthCheck('BE', json, c);
   return c;
 }
 
@@ -1482,7 +1485,7 @@ function validateSB(json, opts = {}) {
     )
       c.err(w, 'End date is before the start date');
   }
-  textCutCheck(json, c);
+  textCutCheck(json, c, 'SB');
   return c;
 }
 
@@ -1490,6 +1493,7 @@ function validateSB(json, opts = {}) {
 // The builder cuts a text that is longer than the ICEGATE field takes (textCuts.js). The file then fits the schema,
 // but customs would get a shortened name or address. Every such cut is reported here: an error for real text, a
 // warning for the short code fields (2 - 3 characters), where a long entry is usually a name typed in place of a code.
+const FILE_NAMES = { SB: 'Shipping Bill', BE: 'Bill of Entry' };
 const SB_PLACES = { sbModel: 'SB Header', invoiceModel: 'Invoice', itemModel: 'Item', containerModel: 'Container' };
 const SB_LABELS = {
   impExpName: 'Exporter name',
@@ -1506,6 +1510,72 @@ const SB_LABELS = {
   endUseOfItem: 'End use',
   hawbNo: 'HAWB no',
 };
+// the same for the Bill of Entry, with the names its other checks use
+const BE_PLACES = {
+  beModel: 'Header',
+  invoiceModel: 'Invoice',
+  itemsModel: 'Item',
+  igmsModel: 'IGM',
+  containerModel: 'Container',
+  bondModel: 'Bond',
+  certModel: 'Certificate',
+  hssModel: 'High Sea Sale',
+  ctxModel: 'CTX',
+  licenseModel: 'Licence',
+  rspModel: 'RSP',
+  depbModel: 'Exemption',
+  reimportModel: 'Re-import',
+  permissionModel: 'Permission',
+  misc_chModel: 'Misc charge',
+  sbedutyModel: 'Duty',
+  infoTypeModel: 'SW info',
+  sw_ConstModel: 'SW constituent',
+  sw_ProdModel: 'SW production',
+  ctrlModel: 'SW control',
+  statementModel: 'Statement',
+  supportingDocsModel: 'Document',
+};
+const BE_LABELS = {
+  nameOfImporter: 'Importer name',
+  address1: 'Importer address 1',
+  address2: 'Importer address 2',
+  city: 'Importer city',
+  state: 'Importer state',
+  pin: 'Importer PIN',
+  chaCode: 'CHA code',
+  iec: 'IEC',
+  actualInvoiceNumber: 'Invoice no',
+  genericDescriptionOfTheItem: 'Generic description',
+  ritcCode: 'RITC',
+  cth: 'CTH',
+  mawbNo: 'MAWB / MBL no',
+  hawbNo: 'HAWB / HBL no',
+  contNumber: 'Container no',
+  sealNumber: 'Seal no',
+  truckNumber: 'Truck no',
+  commercialTaxRegistrationNo: 'Registration no',
+  icegateUserId: 'ICEGATE user id',
+  imageReferenceNo: 'IRN',
+  documentTypeCode: 'Document type code',
+  documentReferenceNo: 'Document reference no',
+  documentIssuingPartyCode: 'Issuing party code',
+  documentIssuingPartyName: 'Issuing party name',
+  documentIssuingPartyNameAddress1: 'Issuing party address 1',
+  documentIssuingPartyNameAddress2: 'Issuing party address 2',
+  documentIssuingPartyNameCity: 'Issuing party city',
+  documentIssuingPartyNamePin: 'Issuing party PIN',
+  documentBeneficiaryPartyCode: 'Beneficiary code',
+  documentBeneficiaryPartyName: 'Beneficiary name',
+  documentBeneficiaryPartyNameAddress1: 'Beneficiary address 1',
+  documentBeneficiaryPartyNameAddress2: 'Beneficiary address 2',
+  documentBeneficiaryPartyNameCity: 'Beneficiary city',
+  documentBeneficiaryPartyPin: 'Beneficiary PIN',
+  miscChargesDscrptn: 'Description',
+  reasonsForRequest: 'Reasons for request',
+};
+const PLACES = { SB: SB_PLACES, BE: BE_PLACES };
+const LABELS = { SB: SB_LABELS, BE: BE_LABELS };
+const HEADER_MODELS = new Set(['sbModel', 'beModel']);
 const CODE_FIELD_LENGTH = 3;
 const SHOWN_LOST_TEXT = 40;
 
@@ -1518,28 +1588,43 @@ const wordsOf = (key) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-// where in the file the kept part of a cut text sits: [{ where, label }]
-function fieldsHolding(master, kept) {
+// "Invoice 2", "SB Header", "SW info 5 (invoice 1 item 3)": the row of a model as the operator knows it
+function placeOfRow(kind, model, row, index) {
+  const place = PLACES[kind][model] || wordsOf(model.replace(/Model$/, ''));
+  if (HEADER_MODELS.has(model)) return place;
+  const itemNo = row.itemSerialNumberInvoice ?? row.itemSerialNumber;
+  const ofItem =
+    kind === 'BE' && !['itemsModel', 'invoiceModel'].includes(model) && str(itemNo) && str(itemNo) !== '0'
+      ? ` (invoice ${str(row.invoiceSerialNumber) || '1'} item ${str(itemNo)})`
+      : '';
+  return `${place} ${index + 1}${ofItem}`;
+}
+
+// where in the file the kept part of a cut text sits: [{ where, label, max }] (max = the field's length in the schema)
+function fieldsHolding(kind, master, kept) {
+  const schema = (schemaOf(kind) || {}).master || {};
   const found = [];
   for (const [model, rows] of Object.entries(master || {})) {
     if (!Array.isArray(rows)) continue;
     rows.forEach((row, index) => {
       for (const [key, value] of Object.entries(row || {})) {
         if (typeof value !== 'string' || (value !== kept && value !== kept.trim())) continue;
-        const place = SB_PLACES[model] || wordsOf(model.replace(/Model$/, ''));
-        const where = model === 'sbModel' ? place : `${place} ${index + 1}`;
-        found.push({ where, label: SB_LABELS[key] || wordsOf(key) });
+        found.push({
+          where: placeOfRow(kind, model, row, index),
+          label: LABELS[kind][key] || wordsOf(key),
+          max: ((schema[model] || {})[key] || [])[1],
+        });
       }
     });
   }
   return found;
 }
 
-function textCutCheck(json, c) {
+function textCutCheck(json, c, kind) {
   const report = (where, label, cut) => {
     const lost = cut.typed.substring(cut.max).trim();
     const shownLost = lost.length > SHOWN_LOST_TEXT ? lost.slice(0, SHOWN_LOST_TEXT) + '...' : lost;
-    const said = `${label} is ${cut.typed.length} characters, the Shipping Bill takes ${cut.max}: "${shownLost}" would be left out - shorten it`;
+    const said = `${label} is ${cut.typed.length} characters, the ${FILE_NAMES[kind]} takes ${cut.max}: "${shownLost}" would be left out - shorten it`;
     if (cut.max <= CODE_FIELD_LENGTH) c.warn(where, said);
     else c.err(where, said);
   };
@@ -1557,12 +1642,54 @@ function textCutCheck(json, c) {
     groups.get(key).push(cut);
   }
   for (const cuts of groups.values()) {
-    const fields = fieldsHolding(json.master, cuts[0].typed.substring(0, cuts[0].max));
+    const holding = fieldsHolding(kind, json.master, cuts[0].typed.substring(0, cuts[0].max));
+    // two short codes can be cut to the same letters: the fields of exactly that length are the ones meant
+    const sameLength = holding.filter((field) => field.max === cuts[0].max);
+    const fields = sameLength.length ? sameLength : holding;
     // every field is reported once; with as many cuts as fields each field gets its own, else the longest one
     const longest = cuts.reduce((one, other) => (other.typed.length > one.typed.length ? other : one));
     fields.forEach((field, index) =>
       report(field.where, field.label, cuts.length === fields.length ? cuts[index] : longest),
     );
+  }
+}
+
+// ---- text longer than the ICEGATE schema allows ----
+// Many fields of the Bill of Entry go into the file exactly as typed. One that is longer than its length in the
+// ICEGATE schema (icegateSchema.json) is shown as a warning: ICEGATE may refuse the file for it. Fields that have a
+// check of their own above are not repeated.
+let schemaCopy = null;
+function schemaOf(kind) {
+  try {
+    schemaCopy = schemaCopy || JSON.parse(fs.readFileSync(new URL('./icegateSchema.json', import.meta.url), 'utf8'));
+  } catch {
+    return null;
+  }
+  return schemaCopy[kind] || null;
+}
+
+function schemaLengthCheck(kind, json, c) {
+  const schema = schemaOf(kind);
+  if (!schema || !schema.master) return;
+  for (const [model, rows] of Object.entries((json && json.master) || {})) {
+    const fields = schema.master[model];
+    if (!fields || !Array.isArray(rows)) continue;
+    rows.forEach((row, index) => {
+      for (const [key, value] of Object.entries(row || {})) {
+        const [type, max] = fields[key] || [];
+        if (type !== 's' || !(max > 0) || typeof value !== 'string' || value.length <= max) continue;
+        const where = placeOfRow(kind, model, row, index);
+        const alreadySaid = c.errors.some(
+          (said) => said.startsWith(`${where}: `) && said.endsWith(`(now ${value.length})`),
+        );
+        if (alreadySaid) continue;
+        const label = LABELS[kind][key] || wordsOf(key);
+        c.warn(
+          where,
+          `${label} is ${value.length} characters, the ICEGATE schema takes ${max} - shorten it, ICEGATE may refuse it`,
+        );
+      }
+    });
   }
 }
 

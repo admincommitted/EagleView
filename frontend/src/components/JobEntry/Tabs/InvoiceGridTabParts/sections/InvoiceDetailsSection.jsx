@@ -1,5 +1,6 @@
 import { Search } from 'lucide-react';
 import { Button, ComboInput, DateInput, Field, FlagInput, Input, NumberInput, Section } from '@/components/ui';
+import { BE_INVOICE_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
 
 const TERMS = [
   { value: 'FOB', label: 'free on board (freight and insurance are declared)' },
@@ -71,7 +72,7 @@ export default function InvoiceDetailsSection({ ctx }) {
             <Input readOnly value={serialNo} title="Set by the order of the invoices (use Arrange Sr No)" />
           </Field>
           <Field label="Invoice No" required className="tw:flex-[1.5] tw:min-w-48">
-            <Input name="invNo" required value={form.invNo || ''} onChange={handleInvoiceFieldChange} />
+            <Input name="invNo" required {...beLimit(BE_INVOICE_LIMITS.invNo, form.invNo || '')} value={form.invNo || ''} onChange={handleInvoiceFieldChange} />
           </Field>
           <Field label="Invoice Date" className="tw:flex-[1.2] tw:min-w-44">
             <DateInput name="invDate" value={form.invDate || form.invoiceDate || ''} onValueChange={setField('invDate')} />
@@ -111,7 +112,7 @@ export default function InvoiceDetailsSection({ ctx }) {
       <div className="tw:flex tw:flex-1 tw:flex-wrap tw:gap-4">
         <Section title="Supplier's Details" className="tw:w-full tw:md:w-auto tw:md:min-w-[420px] tw:md:flex-[1.2]">
           <Field label="Supplier Name" labelWidth="150px">
-            <ComboInput name="supplierName" placeholder="Search supplier..." options={masters?.parties || []}
+            <ComboInput name="supplierName" {...beLimit(BE_INVOICE_LIMITS.supplierName, form.supplierName || '')} placeholder="Search supplier..." options={masters?.parties || []}
               getValue={(party) => party.name} filter={(party, query) => String(party.name || '').toLowerCase().includes(query.toLowerCase())}
               renderOption={(party) => (
                 <div className="tw:flex tw:min-w-0 tw:flex-col">
@@ -124,11 +125,11 @@ export default function InvoiceDetailsSection({ ctx }) {
               onSelect={(party) => setInvoiceFormData((previous) => ({ ...previous, ...supplierAddressFrom(party, previous) }))} />
           </Field>
           <Field label="Address1" labelWidth="150px">
-            <Input name="supplierAddress1" value={form.supplierAddress1 || ''} onChange={handleInvoiceFieldChange} />
+            <Input name="supplierAddress1" {...beLimit(BE_INVOICE_LIMITS.supplierAddress1, form.supplierAddress1 || '')} value={form.supplierAddress1 || ''} onChange={handleInvoiceFieldChange} />
             <Button size="icon-sm" variant="default" onClick={() => setIsAddressModalOpen(true)} title="Pick one of the supplier's addresses (Party master)"><Search /></Button>
           </Field>
-          <Field label="Address2" labelWidth="150px"><Input name="supplierAddress2" value={form.supplierAddress2 || ''} onChange={handleInvoiceFieldChange} /></Field>
-          <Field label="Address3" labelWidth="150px"><Input name="supplierAddress3" value={form.supplierAddress3 || ''} onChange={handleInvoiceFieldChange} /></Field>
+          <Field label="Address2" labelWidth="150px"><Input name="supplierAddress2" {...beLimit(BE_INVOICE_LIMITS.supplierAddress2, form.supplierAddress2 || '')} value={form.supplierAddress2 || ''} onChange={handleInvoiceFieldChange} /></Field>
+          <Field label="Address3" labelWidth="150px"><Input name="supplierAddress3" {...beLimit(BE_INVOICE_LIMITS.supplierAddress3, form.supplierAddress3 || '')} value={form.supplierAddress3 || ''} onChange={handleInvoiceFieldChange} /></Field>
           <Field label="Country" labelWidth="150px">
             <ComboInput name="supplierCountry" upper placeholder="Search..." options={masters?.countries || []}
               getValue={(country) => country.code} getLabel={(country) => country.name}

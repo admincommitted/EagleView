@@ -307,6 +307,13 @@ function s(v, max) {
   return max ? str.substring(0, max) : str;
 }
 
+// A short copy the file makes on purpose - the first 40 characters of the description on an RSP row, a country name
+// from the master: cut like s(), but nothing the operator typed is lost, so it is not noted as a cut.
+const shortCopy = (v, max) =>
+  String(v || '')
+    .trim()
+    .substring(0, max);
+
 // Helper: safe number
 function n(v) {
   return Number(v) || 0;
@@ -434,7 +441,15 @@ function flattenItemPopups(item) {
   return it;
 }
 
-async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
+/**
+ * The Bill of Entry JSON (CACHI01). Text too long for its field is cut as before; what was cut is kept with the file
+ * (cutsOf in textCuts.js), so that the checks can refuse it instead of letting it go to customs shortened.
+ */
+function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
+  return withCutLog(() => buildBillOfEntryJson(jobData, items, invoices, opts));
+}
+
+async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {}) {
   items = (items || []).map(flattenItemPopups);
   // Get sender ID from selected profile or default
   let icegateId = '';
@@ -564,13 +579,13 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
     supplierAddress1: s(inv.supplierAddress1 || '', 70),
     supplierAddress2: s(inv.supplierAddress2 || '', 35),
     supplierAddress3: s(inv.supplierAddress3 || '', 35),
-    supplierCountryName: s(countryName(inv.supplierCountryName || inv.supplierCountry || ''), 35),
+    supplierCountryName: shortCopy(countryName(inv.supplierCountryName || inv.supplierCountry || ''), 35),
     supplierPin: s(inv.supplierPin || ''),
     sellerName: s(inv.sellerName || ''),
     sellerAddress1: s(inv.sellerAddress1 || ''),
     sellerAddress2: s(inv.sellerAddress2 || ''),
     sellerAddress3: s(inv.sellerAddress3 || ''),
-    sellerCountryName: s(countryName(inv.sellerCountryName || inv.sellerCountry || ''), 35),
+    sellerCountryName: shortCopy(countryName(inv.sellerCountryName || inv.sellerCountry || ''), 35),
     sellerPin: s(inv.sellerPin || ''),
     brokerName: s(inv.brokerName || ''),
     brokerAddress1: s(inv.brokerAddress1 || ''),
@@ -665,6 +680,11 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
         )
           iv[k] = '';
     });
+
+  // the description goes out as two fields of 60 characters: what is typed after the 120th would be left out
+  (items || []).forEach((item, i) =>
+    noteCut(String(item.desc || item.description || '').trimEnd(), 120, `Item ${i + 1}: Description`),
+  );
 
   // Build full itemsModel with all ICEGATE fields
   const itemsModel = (items && items.length > 0 ? items : []).map((item, i) => ({
@@ -1543,7 +1563,8 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
           address1: s(d.autoField_6, 35),
           address2: s(d.autoField_7, 35),
           city: s(d.autoField_8, 35),
-          state: s(d.autoField_9, 25),
+          // the State master has names longer than 25 (ANDAMAN AND NICOBAR ISLANDS): the file carries the first 25
+          state: shortCopy(d.autoField_9, 25),
           pin: s(d.autoField_10, 6),
           // The BE Message Format (CACHI01 v2.27) gives the BE class as always N, but iCAFFE files every BE (and its BE
           // JSON) with class P and ICEGATE accepts it, so P is the default. A class on the job (read from an imported file
@@ -1778,7 +1799,7 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
           itemSrNoRsp: s(k + 1),
           rsp: fx(x.rspValue, 2),
           quantity: fx(x.rspQty || (live.length === 1 ? item.qty || item.quantity : ''), 3),
-          descItem: s(item.desc || item.description || '', 40),
+          descItem: shortCopy(item.desc || item.description || '', 40),
           rspNotification: s(x.rspNotificationNo || '', 10),
           rspNotificationSrNo: s(x.rspSrNo || '', 10),
         }));
@@ -1957,7 +1978,8 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
         // schema names: igmNumber, igmDate, lclfcl, contNumber, sealNumber, truckNumber.
         igmNumber: s(c.igmNumber || c.igmNo || ''),
         igmDate: fmtDate(c.igmDate || ''),
-        lclfcl: s(c.lclFcl || c.lclfcl || '', 1),
+        // the screen keeps LCL / FCL, the file its first letter
+        lclfcl: shortCopy(c.lclFcl || c.lclfcl || '', 1),
         contNumber: s(c.contNo || c.containerNo || '', 11),
         sealNumber: s(c.sealNo || '', 10),
         truckNumber: s(c.truckNo || '', 20),

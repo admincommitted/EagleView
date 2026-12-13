@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { DateInput, Field, FlagInput, Input, Modal, NumberInput, SearchSelect, Textarea } from '@/components/ui';
+import { BE_INVOICE_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
 
 const CONDITION_LINES = [1, 2, 3, 4, 5];
 const ADDRESS_LINES = [1, 2, 3];
@@ -9,11 +10,11 @@ function AddressFields({ prefix, countryKey, form, onChange, onCountryChange, co
   return (
     <>
       <Field label="Name" labelWidth="90px">
-        <Input name={`${prefix}Name`} value={valueOf('Name')} onChange={onChange} placeholder="Name" />
+        <Input name={`${prefix}Name`} {...beLimit(BE_INVOICE_LIMITS[`${prefix}Name`], valueOf('Name'))} value={valueOf('Name')} onChange={onChange} placeholder="Name" />
       </Field>
       {ADDRESS_LINES.map((line) => (
         <Field key={line} label={`Address${line}`} labelWidth="90px">
-          <Input name={`${prefix}Address${line}`} value={valueOf(`Address${line}`)} onChange={onChange} placeholder={`Address${line}`} />
+          <Input name={`${prefix}Address${line}`} {...beLimit(BE_INVOICE_LIMITS[`${prefix}Address${line}`], valueOf(`Address${line}`))} value={valueOf(`Address${line}`)} onChange={onChange} placeholder={`Address${line}`} />
         </Field>
       ))}
       <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center tw:md:gap-3">
@@ -21,7 +22,7 @@ function AddressFields({ prefix, countryKey, form, onChange, onCountryChange, co
           <SearchSelect options={countryOptions} value={form[countryKey] ?? ''} onValueChange={onCountryChange} placeholder="Country" allowCustom />
         </Field>
         <Field label="Pin" className="tw:md:w-36">
-          <Input name={`${prefix}Pin`} value={valueOf('Pin')} onChange={onChange} />
+          <Input name={`${prefix}Pin`} {...beLimit(BE_INVOICE_LIMITS[`${prefix}Pin`], valueOf('Pin'))} value={valueOf('Pin')} onChange={onChange} />
         </Field>
       </div>
     </>
@@ -54,7 +55,7 @@ export default function SvbLoadingInvoiceSection({ ctx }) {
       <Modal open={isSvbModalOpen} title="SVB Loading Invoice" width={650} onClose={() => setIsSvbModalOpen(false)} onOk={confirmSvb} closeOnOutside={false}>
         <div className="tw:grid tw:grid-cols-1 tw:gap-x-4 tw:gap-y-2.5 tw:sm:grid-cols-2">
           <Field label="Ref No." required labelWidth="70px">
-            <Input required value={form.svbReferenceNumber || ''} onChange={(event) => setField('svbReferenceNumber')(event.target.value)} />
+            <Input required {...beLimit(BE_INVOICE_LIMITS.svbReferenceNumber, form.svbReferenceNumber || '')} value={form.svbReferenceNumber || ''} onChange={(event) => setField('svbReferenceNumber')(event.target.value)} />
           </Field>
           <Field label="Custom House" required labelWidth="96px">
             <Input required maxLength={6} placeholder="e.g. INDEL4" value={form.customHouseCodeWhichHasImposedLoad || ''}
@@ -87,13 +88,13 @@ export default function SvbLoadingInvoiceSection({ ctx }) {
       </Modal>
 
       <Modal open={isOtherInfoModalOpen} title="Other Relevant Information" width={500} {...closeOnly(setIsOtherInfoModalOpen)}>
-        <Textarea name="otherRelevantInform" value={form.otherRelevantInform ?? ''} onChange={handleInvoiceFieldChange} className="tw:h-[150px] tw:resize-none" />
+        <Textarea name="otherRelevantInform" {...beLimit(BE_INVOICE_LIMITS.otherRelevantInform, form.otherRelevantInform ?? '')} value={form.otherRelevantInform ?? ''} onChange={handleInvoiceFieldChange} className="tw:h-[150px] tw:resize-none" />
       </Modal>
 
       <Modal open={isConditionsModalOpen} title="Conditions of Restrictions Attached with Sale" width={600} {...closeOnly(setIsConditionsModalOpen)}>
         {CONDITION_LINES.map((line) => (
           <Field key={line} label={`${line}. Condition`} labelWidth="80px">
-            <Input name={`conditionsAttachedWithSale${line}`} value={form[`conditionsAttachedWithSale${line}`] ?? ''} onChange={handleInvoiceFieldChange} />
+            <Input name={`conditionsAttachedWithSale${line}`} {...beLimit(BE_INVOICE_LIMITS.conditionsAttachedWithSale, form[`conditionsAttachedWithSale${line}`] ?? '')} value={form[`conditionsAttachedWithSale${line}`] ?? ''} onChange={handleInvoiceFieldChange} />
           </Field>
         ))}
       </Modal>

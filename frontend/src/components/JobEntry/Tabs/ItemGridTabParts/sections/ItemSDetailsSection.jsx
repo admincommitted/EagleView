@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils';
 import { refreshItemDutyBoxes } from '../helpers';
 import PopupFlagField, { OpenPopupButton } from './PopupFlagField';
 import { BcdExemptionsPanel, ItemHistoryPanel } from './ItemSuggestionPanels';
+import { BE_ITEM_LIMITS } from '@/components/JobEntry/beTextLimits';
+import LengthCheckedInput from './LengthCheckedInput';
 
 const FIRST_LABEL_WIDTH = '160px';
 const SHIPMENT_MODE_TEXT = { A: '(Air Shipment)', L: '(Land Shipment)' };
@@ -142,7 +144,7 @@ export default function ItemSDetailsSection({ ctx }) {
           <Switch id={`${descriptionId}-auto`} checked={Boolean(autoDesc)} onClick={() => setAutoDesc(!autoDesc)}
             title={autoDesc ? 'Auto: the picked RITC\'s tariff description replaces this box (click to switch off)' : 'Manual: a picked RITC fills this box only when it is empty (click to switch on)'} />
           <span className="tw:text-[10px] tw:whitespace-nowrap tw:text-muted-foreground">{autoDesc ? 'from tariff' : 'manual'}</span>
-          <Input id={descriptionId} name="desc" required defaultValue={selectedItem.desc || selectedItem.productDescription || ''}
+          <LengthCheckedInput id={descriptionId} name="desc" required limit={BE_ITEM_LIMITS.desc} defaultValue={selectedItem.desc || selectedItem.productDescription || ''}
             className="tw:flex-1" onBlur={() => askItemHistory(false)} />
         </Field>
 

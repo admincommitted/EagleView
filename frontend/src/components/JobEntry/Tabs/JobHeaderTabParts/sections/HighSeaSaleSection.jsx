@@ -1,6 +1,7 @@
 import { PlusSquare } from 'lucide-react';
 import { Button, DataTable, Field, Input, Modal, SelectBox, Textarea } from '@/components/ui';
 import { RichPartySelect } from '../RichPartySelect';
+import { BE_HEADER_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
 import { editColumn, removeColumn } from './rowActionColumns';
 
 // 0 = the seller who bought from abroad, 1 = who bought from level 0, and so on
@@ -42,7 +43,7 @@ function PermissionModal({ code, reasonKey, open, onClose, jobData, setJobData }
         <Input readOnly value={code} className="tw:text-primary" />
       </Field>
       <Field label="Reason" labelWidth="120px" className="tw:items-start">
-        <Textarea name={reasonKey} className="tw:h-[150px] tw:resize-none" value={jobData[reasonKey] || ''}
+        <Textarea name={reasonKey} {...beLimit(BE_HEADER_LIMITS.permissionReason, jobData[reasonKey] || '')} className="tw:h-[150px] tw:resize-none" value={jobData[reasonKey] || ''}
           onChange={(event) => { const { name, value } = event.target; setJobData((previous) => ({ ...previous, [name]: value })); }} />
       </Field>
     </Modal>
@@ -64,7 +65,7 @@ function HighSeaSaleModal({ ctx }) {
           <RichPartySelect parties={parties} jobData={jobData} setJobData={setJobData} type="HIGH_SEA" masters={masters} />
         </Field>
         <Field label="IEC Code" required layout="col" className="tw:flex-1">
-          <Input name="autoField_41" required className="tw:bg-success/10" value={jobData.autoField_41 || ''} onChange={handleChange} />
+          <Input name="autoField_41" required {...beLimit(BE_HEADER_LIMITS.autoField_41, jobData.autoField_41 || '')} className="tw:bg-success/10" value={jobData.autoField_41 || ''} onChange={handleChange} />
         </Field>
         <Field label="Branch Sr. No" required layout="col" className="tw:flex-1">
           <SelectBox name="autoField_60" required placeholder={branchPlaceholder} clearable clearLabel={branchPlaceholder}
@@ -73,14 +74,14 @@ function HighSeaSaleModal({ ctx }) {
         </Field>
         {SELLER_ADDRESS_FIELDS.map(({ name, label }) => (
           <Field key={name} label={label} layout="col" className="tw:flex-1">
-            <Input name={name} value={jobData[name] || ''} onChange={handleChange} />
+            <Input name={name} {...beLimit(BE_HEADER_LIMITS[name], jobData[name] || '')} value={jobData[name] || ''} onChange={handleChange} />
           </Field>
         ))}
       </div>
 
       <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center tw:md:gap-4">
         <Field label="Pin" labelWidth="30px">
-          <Input name="autoField_45" className="tw:w-full tw:md:w-[120px]" value={jobData.autoField_45 || ''} onChange={handleChange} />
+          <Input name="autoField_45" {...beLimit(BE_HEADER_LIMITS.autoField_45, jobData.autoField_45 || '')} className="tw:w-full tw:md:w-[120px]" value={jobData.autoField_45 || ''} onChange={handleChange} />
         </Field>
         <Field label="Preceeding Level" required>
           <SelectBox name="autoField_61" required className="tw:w-full tw:md:w-[120px]" placeholder="Level- 0" options={PRECEDING_LEVELS}

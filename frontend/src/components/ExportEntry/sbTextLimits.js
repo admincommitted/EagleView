@@ -1,3 +1,5 @@
+import { lengthProps } from '@/lib/textLimit';
+
 // How long a text of the Shipping Bill may be: the field lengths of the ICEGATE SB JSON (CACHE01), under the names the
 // export screens keep the values by. A box with one of these names takes no more characters than the file does, so
 // nothing typed is cut off later. Text that is already longer (an old job, a job read from a file) stays as it is on
@@ -42,3 +44,6 @@ export const SB_CONTAINER_LIMITS = {
   exciseSealNo: 35,
   deviceId: 35,
 };
+
+/** Props of a box with one of these lengths: typing stops there, a longer text already in the box shows red. */
+export const sbLimit = (limit, text) => lengthProps(limit, text, 'Shipping Bill');

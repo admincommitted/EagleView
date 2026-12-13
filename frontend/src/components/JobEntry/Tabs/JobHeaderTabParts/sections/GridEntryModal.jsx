@@ -1,10 +1,12 @@
 import { Plus, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, ComboInput, DataTable, DateInput, Field, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
+import { beLimit } from '@/components/JobEntry/beTextLimits';
 
 /**
  * field: { name, label, kind: 'text' | 'number' | 'date' | 'select' | 'combo', required, placeholder, className,
- *          options, getOptionValue, getOptionLabel, upper, onSearch }
+ *          options, getOptionValue, getOptionLabel, upper, onSearch, maxLength (text and combo boxes: typing stops there,
+ *          and a longer text already in the box shows red) }
  * onChange(name, value) receives the plain value of every kind of box.
  */
 function EntryControl({ id, field, value, onChange }) {
@@ -16,11 +18,11 @@ function EntryControl({ id, field, value, onChange }) {
   if (kind === 'select') return <SelectBox {...common} placeholder="Select" clearable clearLabel="Select" options={options} onValueChange={change} />;
   if (kind === 'combo') {
     return (
-      <ComboInput {...common} placeholder={placeholder} upper={field.upper} options={options}
+      <ComboInput {...common} {...beLimit(field.maxLength, value)} placeholder={placeholder} upper={field.upper} options={options}
         getValue={field.getOptionValue} getLabel={field.getOptionLabel} onValueChange={change} />
     );
   }
-  return <Input {...common} placeholder={placeholder} onChange={(event) => change(event.target.value)} />;
+  return <Input {...common} {...beLimit(field.maxLength, value)} placeholder={placeholder} onChange={(event) => change(event.target.value)} />;
 }
 
 function SearchButton({ onClick }) {

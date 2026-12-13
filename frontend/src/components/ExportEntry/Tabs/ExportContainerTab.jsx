@@ -1,7 +1,7 @@
 import { PlusCircle, Trash2 } from 'lucide-react';
 import { Button, DataTable, DateInput, Input, Section, SelectBox } from '@/components/ui';
 import { useExportContext } from '../ExportContext';
-import { SB_CONTAINER_LIMITS } from '../sbTextLimits';
+import { SB_CONTAINER_LIMITS, sbLimit } from '../sbTextLimits';
 
 const CONTAINER_SIZES = ['20', '40', '45'];
 
@@ -24,7 +24,7 @@ export default function ExportContainerTab() {
   const textCell = (field, placeholder) => (container) => (
     <Input
       data-allow-text
-      maxLength={SB_CONTAINER_LIMITS[field]}
+      {...sbLimit(SB_CONTAINER_LIMITS[field], container[field] || '')}
       placeholder={placeholder}
       value={container[field] || ''}
       onChange={(event) => updateContainer(container.id, field, event.target.value.toUpperCase())}

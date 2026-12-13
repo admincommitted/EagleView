@@ -1,11 +1,12 @@
 import { ArrowUpDown, CheckSquare, Copy, Pencil, RefreshCw, Settings2, Trash2, X } from 'lucide-react';
 import { Button, ComboInput, Field, FlagInput, Input, NumberInput, Section } from '@/components/ui';
+import { BE_INVOICE_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
 
 export default function ThirdPartyDetailsSection({ ctx }) {
   const { masters, handleArrangeSerial, handleClear, handleDelete, handleDeleteMultiple, handleDuplicateInvoice, handleInvoiceFieldChange, handleModify, handleSave, invoiceFormData, setInvoiceFormData, showAdditionalDetails, showAeoDetails, showThirdPartyDetails } = ctx;
   const form = invoiceFormData || {};
   const setField = (name) => (value) => handleInvoiceFieldChange({ target: { name, value } });
-  const text = (name, props = {}) => <Input name={name} value={form[name] || ''} onChange={handleInvoiceFieldChange} {...props} />;
+  const text = (name, props = {}) => <Input name={name} {...beLimit(BE_INVOICE_LIMITS[name], form[name] || '')} value={form[name] || ''} onChange={handleInvoiceFieldChange} {...props} />;
   const country = (name) => (
     <ComboInput name={name} upper placeholder="Country" options={masters?.countries || []} getValue={(option) => option.code} getLabel={(option) => option.name}
       value={form[name] || ''} onValueChange={setField(name)} />

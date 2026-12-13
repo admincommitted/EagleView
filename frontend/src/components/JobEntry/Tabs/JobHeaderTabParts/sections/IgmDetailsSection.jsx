@@ -5,6 +5,7 @@ import { Button, ComboInput, DataTable, DateInput, Field, Input, NumberInput, Se
 import IcegateIgmModal from './IcegateIgmModal';
 import { dateColumn } from './igmDisplay';
 import { editColumn, removeColumn } from './rowActionColumns';
+import { BE_HEADER_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
 
 const LABEL_WIDTH = '75px';
 const FIELD_ROW = 'tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2 tw:lg:flex tw:lg:items-center tw:lg:gap-4';
@@ -20,11 +21,11 @@ const PACKAGE_CODES = [
 ].map(([value, label]) => ({ value, label }));
 
 const REFERENCE_FIELDS = [
-  { name: 'igmNumber', fallback: 'igmNo', label: 'IGM No', placeholder: 'IGM NO' },
+  { name: 'igmNumber', fallback: 'igmNo', label: 'IGM No', placeholder: 'IGM NO', maxLength: BE_HEADER_LIMITS.igmNumber },
   { name: 'igmDate', fallback: 'autoField_14', label: 'IGM Date', date: true },
-  { name: 'mawbNo', fallback: 'mawbblNo', label: 'MAWB No.', nonAirLabel: 'BL No.', placeholder: 'MAWB/BL NO' },
+  { name: 'mawbNo', fallback: 'mawbblNo', label: 'MAWB No.', nonAirLabel: 'BL No.', placeholder: 'MAWB/BL NO', maxLength: BE_HEADER_LIMITS.mawbNo },
   { name: 'mawbDate', fallback: 'autoField_15', label: 'MAWB Date', nonAirLabel: 'BL Date', date: true },
-  { name: 'hawbNo', fallback: 'hawbhblNo', label: 'HAWB No.', nonAirLabel: 'HBL No.', placeholder: 'HAWB/HBL NO' },
+  { name: 'hawbNo', fallback: 'hawbhblNo', label: 'HAWB No.', nonAirLabel: 'HBL No.', placeholder: 'HAWB/HBL NO', maxLength: BE_HEADER_LIMITS.hawbNo },
   { name: 'hawbDate', fallback: 'autoField_16', label: 'HAWB Date', nonAirLabel: 'HBL Date', date: true },
 ];
 
@@ -45,11 +46,11 @@ const IGM_GRID_COLUMNS = [
   { key: 'lineNo', header: 'Line No.' },
 ];
 
-function JobField({ jobData, onChange, name, fallback, label, title, date, placeholder, required, labelWidth = LABEL_WIDTH, className = 'tw:flex-1' }) {
+function JobField({ jobData, onChange, name, fallback, label, title, date, placeholder, maxLength, required, labelWidth = LABEL_WIDTH, className = 'tw:flex-1' }) {
   const box = { name, required, value: jobData[name] || jobData[fallback] || '', onChange };
   return (
     <Field label={title ? <span title={title}>{label}</span> : label} required={required} labelWidth={labelWidth} className={className}>
-      {date ? <DateInput {...box} /> : <Input {...box} placeholder={placeholder} />}
+      {date ? <DateInput {...box} /> : <Input {...box} {...beLimit(maxLength, box.value)} placeholder={placeholder} />}
     </Field>
   );
 }
@@ -132,7 +133,7 @@ export default function IgmDetailsSection({ ctx }) {
         </div>
 
         <div className={FIELD_ROW}>
-          <JobField {...fieldProps} name="marksAndNumbers1" fallback="marks1" label="Marks & No." placeholder="MARKS & NO" required={igmRequired} className="tw:lg:flex-[2]" />
+          <JobField {...fieldProps} name="marksAndNumbers1" fallback="marks1" label="Marks & No." placeholder="MARKS & NO" maxLength={BE_HEADER_LIMITS.marksAndNumbers1} required={igmRequired} className="tw:lg:flex-[2]" />
           <JobField {...fieldProps} name="lineNo" label="Line No" placeholder="LINE NO" />
           <span className="tw:hidden tw:lg:block tw:lg:flex-[3]" />
         </div>
@@ -140,7 +141,7 @@ export default function IgmDetailsSection({ ctx }) {
         {transportMode === 'S' && (
           <Section title="ICD Specification" className="tw:my-1 tw:rounded-sm tw:border tw:border-border tw:p-2">
             <div className={FIELD_ROW}>
-              <JobField {...fieldProps} name="gatewayIgmNo" label="Gateway IGM No." placeholder="NO." labelWidth="110px" />
+              <JobField {...fieldProps} name="gatewayIgmNo" label="Gateway IGM No." placeholder="NO." maxLength={BE_HEADER_LIMITS.gatewayIgmNo} labelWidth="110px" />
               <JobField {...fieldProps} name="gatewayIgmDate" fallback="autoField_19" label="Gateway IGM Date" date labelWidth="120px" />
               <Field label="Reporting Port" required labelWidth="90px" className="tw:lg:flex-[1.5]">
                 <ComboInput name="portName" required placeholder="PORT NAME" className="tw:flex-[2]" options={ports}

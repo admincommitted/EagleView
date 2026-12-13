@@ -3,6 +3,8 @@ import { DataTable, Field, Input, Section, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { FLAG_NAMES, itemAssessableINR, computeItemDuty, refreshItemDutyBoxes, dutyBasisText } from '../helpers';
 import PopupFlagField from './PopupFlagField';
+import { BE_ITEM_LIMITS } from '@/components/JobEntry/beTextLimits';
+import LengthCheckedInput from './LengthCheckedInput';
 
 const DUTY_LINES = [
   { prefix: 'bcd', label: 'BCD' },
@@ -151,7 +153,7 @@ export default function ItemSDutySection({ ctx }) {
         const name = line.prefix + box.suffix;
         const extras = BOX_EXTRAS[name] || {};
         return (
-          <Input name={name} defaultValue={selectedItem[name] || line.defaults?.[box.suffix] || ''} title={extras.title} className={cn('tw:min-w-[70px]', extras.className)}
+          <LengthCheckedInput name={name} limit={BE_ITEM_LIMITS[box.suffix]} defaultValue={selectedItem[name] || line.defaults?.[box.suffix] || ''} title={extras.title} className={cn('tw:min-w-[70px]', extras.className)}
             onChange={RECALCULATING_BOXES.includes(name) ? recalcDuty : undefined} />
         );
       },

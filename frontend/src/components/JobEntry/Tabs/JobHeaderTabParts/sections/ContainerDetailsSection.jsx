@@ -4,6 +4,7 @@ import { BOND_CODES, mergeCodes, filterCodes } from '../icegateCodes';
 import { GridEntryModal } from './GridEntryModal';
 import { editColumn, removeColumn } from './rowActionColumns';
 import { LookupSearchModal } from './LookupSearchModal';
+import { BE_HEADER_LIMITS } from '@/components/JobEntry/beTextLimits';
 
 const CONTAINER_TYPES = [
   { value: 'GP', label: 'General Purpose (Dry)' },
@@ -20,16 +21,16 @@ const CONTAINER_TYPES = [
 const CONTAINER_FIELD_ROWS = [
   [
     { name: 'srNo', label: 'Sr No', required: true, placeholder: 'Sr No', className: 'tw:md:w-24' },
-    { name: 'igmNumber', label: 'IGM No', required: true, className: 'tw:md:w-36' },
+    { name: 'igmNumber', label: 'IGM No', required: true, maxLength: BE_HEADER_LIMITS.igmNumber, className: 'tw:md:w-36' },
     { name: 'igmDate', label: 'IGM Date', kind: 'date', className: 'tw:md:w-32' },
   ],
   [
-    { name: 'contNo', label: 'Container No', required: true, className: 'tw:md:flex-[1.5]' },
-    { name: 'sealNo', label: 'Seal No', required: true, className: 'tw:md:flex-[1.5]' },
+    { name: 'contNo', label: 'Container No', required: true, maxLength: BE_HEADER_LIMITS.contNo, className: 'tw:md:flex-[1.5]' },
+    { name: 'sealNo', label: 'Seal No', required: true, maxLength: BE_HEADER_LIMITS.sealNo, className: 'tw:md:flex-[1.5]' },
     { name: 'lclFcl', label: 'LCL/FCL', kind: 'select', required: true, options: ['LCL', 'FCL'] },
     { name: 'contSize', label: 'Container Size', kind: 'select', options: [{ value: '20', label: '20 FT' }, { value: '40', label: '40 FT' }, { value: '45', label: '45 FT' }] },
     { name: 'contType', label: 'Container Type', kind: 'combo', upper: true, placeholder: 'GP / HC / RF ...', options: CONTAINER_TYPES },
-    { name: 'truckNo', label: 'Truck No' },
+    { name: 'truckNo', label: 'Truck No', maxLength: BE_HEADER_LIMITS.truckNo },
   ],
 ];
 
@@ -83,9 +84,9 @@ function ContainerModal({ ctx }) {
 function BondModal({ ctx, onSearchCode, onSearchPort }) {
   const { isBondModalOpen, setIsBondModalOpen, jobData, handleChange, handleBondAdd, handleBondEdit, handleBondRemove, bondRows, bondEditIdx, ports = [] } = ctx;
   const fieldRows = [[
-    { name: 'autoField_24', label: 'Bond No', required: true },
+    { name: 'autoField_24', label: 'Bond No', required: true, maxLength: BE_HEADER_LIMITS.autoField_24 },
     { name: 'autoField_25', label: 'Bond Amount', kind: 'number' },
-    { name: 'autoField_26', label: 'Bond Code', required: true, onSearch: onSearchCode },
+    { name: 'autoField_26', label: 'Bond Code', required: true, maxLength: BE_HEADER_LIMITS.autoField_26, onSearch: onSearchCode },
     {
       name: 'autoField_27', label: 'Bond Port', kind: 'combo', required: true, className: 'tw:md:flex-[1.2]', onSearch: onSearchPort,
       options: ports, getOptionValue: (port) => port.portCode, getOptionLabel: (port) => port.portName,

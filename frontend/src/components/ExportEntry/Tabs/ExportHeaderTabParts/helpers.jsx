@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ComboInput, Field, Input } from '@/components/ui';
 import { partyClass, partyMerc, registrationTypeOf } from './hooks/partyCodes';
-import { SB_HEADER_LIMITS } from '../../sbTextLimits';
+import { SB_HEADER_LIMITS, sbLimit } from '../../sbTextLimits';
 import { withFollowers } from './followFields';
 import { includesText, PORT_LIST } from './headerLists';
 
@@ -17,7 +17,7 @@ export function WarningText({ children }) {
 export function TextField({ label, name, exportData, onChange, required, labelWidth, className, ...inputProps }) {
   return (
     <Field label={label} required={required} labelWidth={labelWidth} className={className}>
-      <Input name={name} required={required} maxLength={SB_HEADER_LIMITS[name]} value={exportData[name] || ''} onChange={onChange} {...inputProps} />
+      <Input name={name} required={required} {...sbLimit(SB_HEADER_LIMITS[name], exportData[name] || '')} value={exportData[name] || ''} onChange={onChange} {...inputProps} />
     </Field>
   );
 }
@@ -177,7 +177,7 @@ export function PartySelect({ parties, type, exportData, setExportData, id }) {
     <ComboInput
       id={id}
       required={role.required}
-      maxLength={SB_HEADER_LIMITS[role.nameKey]}
+      {...sbLimit(SB_HEADER_LIMITS[role.nameKey], exportData[role.nameKey] || '')}
       placeholder={`Search ${type}...`}
       listClassName="tw:min-w-80"
       options={matches}
