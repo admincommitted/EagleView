@@ -11,7 +11,7 @@ import { migrateBeFields } from '../utils/db/beFieldsMigrate.js';
 import { ensureJobIndexes, optimizeDb } from '../utils/db/dbIndexes.js';
 import { ensureFieldColumns, registerDbColumns } from '../utils/db/dynamicColumns.js';
 import { ensureColumns } from '../utils/db/ensureColumns.js';
-import { allowManyNullsInUniques } from '../utils/db/sqlServer.js';
+import { allowManyNullsInUniques, makeTextColumnsUnlimited } from '../utils/db/sqlServer.js';
 import * as knownFormFieldColumns from '../utils/db/formFieldColumns.js';
 
 // the Import / Export form models whose extra (screen-added) columns are loaded into the model at startup
@@ -31,6 +31,10 @@ const FORM_FIELD_MODELS = [
 
 // formFieldColumns is a { modelName: [field, ...] } map, exported per model or as one default object
 const KNOWN_FORM_FIELD_COLUMNS = knownFormFieldColumns.default ?? { ...knownFormFieldColumns };
+
+// Columns that keep a whole list as one JSON text: [model, columns]. The SB Header's container rows and packing rows
+// are saved this way, and a list does not fit a fixed length (a dozen container rows are already past 4000 characters).
+const LIST_TEXT_COLUMNS = [[ExportJob, ['Containers', 'PackingDetails']]];
 
 // tables synced once more after the column pass, each with its own warning label
 const LATE_SYNC_TABLES = [
@@ -78,6 +82,19 @@ async function addFormFieldColumns() {
   }
 }
 
+// a list column must take text of any length; a column that already does is left alone, so this changes it only once
+async function removeListLengthLimits() {
+  for (const [model, columns] of LIST_TEXT_COLUMNS) {
+    const table = model.getTableName();
+    try {
+      const changed = await makeTextColumnsUnlimited(table, columns);
+      if (changed.length) console.log(`[DB] ${table}: ${changed.join(', ')} now take a list of any length`);
+    } catch (error) {
+      console.warn(`[DB] ${table} list columns:`, error.original?.message || error.message);
+    }
+  }
+}
+
 // BE No / dates: extendedData JSON -> columns (idempotent)
 async function moveBeFieldsToColumns() {
   try {
@@ -120,6 +137,7 @@ export async function prepareDatabase() {
   } catch (error) {
     console.warn('[DB] ensureColumns warning:', error.message);
   }
+  await removeListLengthLimits();
   await moveBeFieldsToColumns();
   await prepareIndexes();
   for (const [model, label] of LATE_SYNC_TABLES) syncTableAndColumns(model, label);
