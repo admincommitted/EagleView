@@ -267,6 +267,10 @@ async function writeJobRow(existingJob, payload, user, transaction) {
   // every form field is kept: non-column fields go into extendedData (JSON)
   const jobRow = packExtra(ImportJob, payload, 'extendedData', existingJob && existingJob.extendedData);
   if (existingJob) {
+    // Every save stamps the job row, also one that changes nothing on the row itself (only an invoice, an item or a
+    // container). The row's updatedAt is what tells the next save "this job was saved after you opened it"; left
+    // alone when the same person saved again, it let an older screen save over the newer invoices unnoticed.
+    existingJob.changed('updatedBy', true);
     await existingJob.update(jobRow, { transaction });
     return existingJob;
   }

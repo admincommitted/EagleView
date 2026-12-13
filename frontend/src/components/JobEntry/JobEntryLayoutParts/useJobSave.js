@@ -9,6 +9,8 @@ import { itemsUnderInvoices, itemTotalOf, savedProblemsMessage, saveProblem } fr
 
 const MAX_PATCHED_ITEMS = 25;
 const AUTO_SAVE_DELAY_MS = 800;
+// a save that has not answered after this long no longer holds back the Save button (a request has no time limit)
+const SAVE_WAIT_LIMIT_MS = 120000;
 // fields the server changes on every save; they do not make a full save necessary
 const SERVER_SET_FIELDS = ['id', 'jobNo', 'updatedAt', 'updatedBy', 'createdBy', 'amendUnlockedAt', 'amendUnlockedBy', 'itemTotal'];
 
@@ -63,6 +65,11 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
   const autoSaveTimer = useRef(null);
   const autoSaveChanges = useRef({});
   const toldToSaveFirst = useRef(false);
+  // The saves that are on their way to the server. A second click on Save while one is still out would reach the
+  // server with the job as this screen knew it BEFORE that save, and be refused as "changed after you opened it" -
+  // changed by yourself, a moment ago. So the button waits for the answer (the quiet row saves are not held back).
+  const savesOnTheWay = useRef(new Set());
+  const isSaving = () => [...savesOnTheWay.current].some((save) => Date.now() - save.startedAt < SAVE_WAIT_LIMIT_MS);
 
   useEffect(() => () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); }, []);
 
@@ -123,11 +130,22 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
   // change to announce once it is saved (errors are always shown).
   const saveJob = async (changeSet = {}, isAuto = false) => {
     let overrides = isChangeSet(changeSet) ? changeSet : {};
+    if (!isAuto && isSaving()) {
+      toast('Saving... please wait', { icon: '⏳' });
+      return null;
+    }
+    // A Save from a button also carries the row changes still waiting for their quiet save, and that quiet save is
+    // called off: sent a moment later it would arrive with the job as it was before this Save, and be refused.
+    const waitingRows = isAuto ? null : takeWaitingAutoSave();
+    if (waitingRows) overrides = { ...waitingRows, ...overrides };
+    let rowsStillWaiting = !!waitingRows;
     const notify = overrides._notify;
     if (notify) {
       overrides = { ...overrides };
       delete overrides._notify;
     }
+    const thisSave = { startedAt: Date.now() };
+    savesOnTheWay.current.add(thisSave);
     try {
       if (filedLock.isFiledLocked) {
         toast.error(`This BE was ${jobData.icegateStatus} on ICEGATE and is locked. Click "Unlock for amendment" (top bar) to change it.`, { duration: 6000 });
@@ -169,12 +187,15 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
       if (!reply.success && reply.saved && reply.data?.id) reply = { ...reply, success: true };
 
       if (reply.success) {
+        rowsStillWaiting = false;
         rememberSaved(reply, overrides, payload, allItems);
         if (!isAuto) toast.success(`Job ${reply.data.jobNo} saved successfully!`);
         else if (notify) toast.success(`${notify} - job ${reply.data.jobNo} saved`, { duration: 4000 });
         return reply.data;
       }
       if (reply.stale) {
+        // this screen is behind the saved job: its rows would be refused again a moment later
+        rowsStillWaiting = false;
         toast.error(reply.error, { duration: 10000 });
         const reopen = await askConfirm({ title: 'Job changed elsewhere', message: reply.error, note: 'Re-open: the saved job is loaded and your unsaved changes on this screen are lost.', okLabel: 'Re-open the job', cancelLabel: 'Stay here', tone: 'danger' });
         if (reopen) reloadJob(payload.id);
@@ -186,8 +207,38 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
     } catch (error) {
       console.error(error);
       toast.error('Error saving draft');
+    } finally {
+      savesOnTheWay.current.delete(thisSave);
+      // not saved after all: the rows go back to wait for their quiet save, as if this Save had not been pressed
+      if (rowsStillWaiting) giveBackWaitingAutoSave(waitingRows);
     }
     return null;
+  };
+
+  const armAutoSave = () => {
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = setTimeout(() => {
+      autoSaveTimer.current = null;
+      const changes = autoSaveChanges.current;
+      autoSaveChanges.current = {};
+      saveJob(changes, true);
+    }, AUTO_SAVE_DELAY_MS);
+  };
+
+  // the row changes waiting for their quiet save, taken out of the queue (null when nothing waits)
+  const takeWaitingAutoSave = () => {
+    if (!autoSaveTimer.current) return null;
+    clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = null;
+    const waiting = autoSaveChanges.current;
+    autoSaveChanges.current = {};
+    return Object.keys(waiting).length ? waiting : null;
+  };
+
+  // put back in front of whatever was changed since: the newer change of the same rows wins
+  const giveBackWaitingAutoSave = (waiting) => {
+    autoSaveChanges.current = { ...waiting, ...autoSaveChanges.current };
+    armAutoSave();
   };
 
   // Row changes in 3. Invoices / 4. Items: joined into one quiet save per burst of edits, and only once the job has
@@ -201,12 +252,7 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
       return;
     }
     autoSaveChanges.current = { ...autoSaveChanges.current, ...(isChangeSet(changeSet) ? changeSet : {}) };
-    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-    autoSaveTimer.current = setTimeout(() => {
-      const changes = autoSaveChanges.current;
-      autoSaveChanges.current = {};
-      saveJob(changes, true);
-    }, AUTO_SAVE_DELAY_MS);
+    armAutoSave();
   };
 
   return { saveJob, autoSave };
