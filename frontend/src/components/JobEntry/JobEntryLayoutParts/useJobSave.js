@@ -9,8 +9,15 @@ import { itemsUnderInvoices, itemTotalOf, savedProblemsMessage, saveProblem } fr
 
 const MAX_PATCHED_ITEMS = 25;
 const AUTO_SAVE_DELAY_MS = 800;
-// a save that has not answered after this long no longer holds back the Save button (a request has no time limit)
+// while another save of the screen is on its way, a quiet save looks again this often
+const AUTO_SAVE_RETRY_MS = 250;
+// once that save has answered, the quiet save waits until the screen shows the answer (the job's new save time):
+// it looks again this often, and for this long at most
+const ANSWER_SHOWN_RETRY_MS = 40;
+const ANSWER_SHOWN_LIMIT_MS = 3000;
+// a save that has not answered after this long no longer holds back the other saves (a request has no time limit)
 const SAVE_WAIT_LIMIT_MS = 120000;
+const MAX_OWN_SAVES_FOLLOWED = 500;
 // fields the server changes on every save; they do not make a full save necessary
 const SERVER_SET_FIELDS = ['id', 'jobNo', 'updatedAt', 'updatedBy', 'createdBy', 'amendUnlockedAt', 'amendUnlockedBy', 'itemTotal'];
 
@@ -48,6 +55,34 @@ function useSavedSnapshot() {
   return { snapshot, changedItemsOnly };
 }
 
+const sameJob = (one, other) => one != null && other != null && String(one) === String(other);
+
+// The save times this screen itself gave the job. Each of its own saves moves the job from the save time it was sent
+// with to the one the server answered. Rows that waited for their quiet save may go out with the newest state of
+// the screen only when every move since they were changed is one of these: then nobody else's save lies in between.
+function useOwnSaveTimes() {
+  const moves = useRef({ jobId: null, next: new Map() });
+
+  const record = (jobId, from, to) => {
+    if (!from || !to || from === to) return;
+    if (!sameJob(moves.current.jobId, jobId)) moves.current = { jobId, next: new Map() };
+    moves.current.next.set(from, to);
+  };
+
+  const leadsTo = (jobId, from, to) => {
+    if (from === to) return true;
+    if (!sameJob(moves.current.jobId, jobId)) return false;
+    let at = from;
+    for (let followed = 0; followed < MAX_OWN_SAVES_FOLLOWED && at !== to; followed++) {
+      at = moves.current.next.get(at);
+      if (at === undefined) return false;
+    }
+    return at === to;
+  };
+
+  return { record, leadsTo };
+}
+
 async function sendChangedItems(payload, changedItems) {
   try {
     const reply = await serverReply(jobEntryApi.saveChangedItems(payload.id, { _loadedAt: payload._loadedAt, itemTotal: payload.itemTotal, items: changedItems }));
@@ -65,11 +100,28 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
   const autoSaveTimer = useRef(null);
   const autoSaveChanges = useRef({});
   const toldToSaveFirst = useRef(false);
-  // The saves that are on their way to the server. A second click on Save while one is still out would reach the
+  // The saves that are on their way to the server. A second save sent while one is still out would reach the
   // server with the job as this screen knew it BEFORE that save, and be refused as "changed after you opened it" -
-  // changed by yourself, a moment ago. So the button waits for the answer (the quiet row saves are not held back).
+  // changed by yourself, a moment ago. So one save goes at a time: the button says "please wait", a quiet row save
+  // waits for the answer.
   const savesOnTheWay = useRef(new Set());
   const isSaving = () => [...savesOnTheWay.current].some((save) => Date.now() - save.startedAt < SAVE_WAIT_LIMIT_MS);
+  // the answer of this screen's last save, until the screen shows it: { jobId, shownBefore, at }
+  const answerToShow = useRef(null);
+  const answerNotShownYet = () => !!answerToShow.current && Date.now() - answerToShow.current.at < ANSWER_SHOWN_LIMIT_MS;
+  const ownSaveTimes = useOwnSaveTimes();
+  // whose rows are waiting for the quiet save: the job and its save time as the screen had them when the rows were
+  // changed, and the save of that render
+  const waitingFor = useRef(null);
+  // the screen as of its last render: a timer started in an older render finds the newest job and its save here
+  const screenNow = useRef(null);
+  // (saveJob is declared further down; the effect reads it after the render, when it exists)
+  useEffect(() => {
+    screenNow.current = { jobId: jobData.id, savedAt: jobData.updatedAt, saveJob };
+    // the answer counts as shown as soon as the screen no longer has the save time it had before that answer
+    const answer = answerToShow.current;
+    if (answer && !(sameJob(answer.jobId, jobData.id) && jobData.updatedAt === answer.shownBefore)) answerToShow.current = null;
+  });
 
   useEffect(() => () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); }, []);
 
@@ -114,7 +166,16 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
         items: allItems,
       };
     const saved = reply.data;
-    setJobData((job) => ({
+    ownSaveTimes.record(saved.id, payload._loadedAt, saved.updatedAt);
+    // An answer that comes back after another job was opened on the screen belongs to the job that was sent, not to
+    // the one showing now: put there, it would give that job the id of the saved one, and its next Save would
+    // write it over the saved job.
+    const sentJobId = payload.id;
+    const shown = screenNow.current;
+    if (shown && sameJob(shown.jobId, sentJobId) && saved.updatedAt && saved.updatedAt !== shown.savedAt) {
+      answerToShow.current = { jobId: sentJobId, shownBefore: shown.savedAt, at: Date.now() };
+    }
+    setJobData((job) => (sentJobId && !sameJob(job.id, sentJobId) ? job : {
       ...job,
       id: saved.id,
       jobNo: saved.jobNo,
@@ -198,7 +259,11 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
         rowsStillWaiting = false;
         toast.error(reply.error, { duration: 10000 });
         const reopen = await askConfirm({ title: 'Job changed elsewhere', message: reply.error, note: 'Re-open: the saved job is loaded and your unsaved changes on this screen are lost.', okLabel: 'Re-open the job', cancelLabel: 'Stay here', tone: 'danger' });
-        if (reopen) reloadJob(payload.id);
+        if (reopen) {
+          // the rows changed meanwhile are among the unsaved changes the operator just gave up
+          dropWaitingRowsOf(payload.id);
+          reloadJob(payload.id);
+        }
       } else if (Array.isArray(reply.problems) && reply.problems.length) {
         toast.error(savedProblemsMessage(reply.problems), { duration: 12000, className: 'tw:whitespace-pre-line tw:max-w-[560px]' });
       } else {
@@ -215,30 +280,56 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
     return null;
   };
 
-  const armAutoSave = () => {
-    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-    autoSaveTimer.current = setTimeout(() => {
-      autoSaveTimer.current = null;
-      const changes = autoSaveChanges.current;
-      autoSaveChanges.current = {};
-      saveJob(changes, true);
-    }, AUTO_SAVE_DELAY_MS);
+  // True when the waiting rows were changed on this job, and only this screen has saved it between then and the
+  // save time given. Then the rows sit on top of everything that save time holds.
+  const waitingRowsFit = (jobId, savedAt) => {
+    const armed = waitingFor.current;
+    return !!armed && sameJob(armed.jobId, jobId) && ownSaveTimes.leadsTo(jobId, armed.savedAt, savedAt);
   };
 
-  // the row changes waiting for their quiet save, taken out of the queue (null when nothing waits)
-  const takeWaitingAutoSave = () => {
-    if (!autoSaveTimer.current) return null;
-    clearTimeout(autoSaveTimer.current);
+  // the waiting rows, taken out of the queue (null when nothing waits)
+  const takeWaitingRows = () => {
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = null;
     const waiting = autoSaveChanges.current;
     autoSaveChanges.current = {};
+    waitingFor.current = null;
     return Object.keys(waiting).length ? waiting : null;
   };
+
+  // The quiet save of the waiting rows. It waits while another save of this screen is on its way, and until the
+  // screen shows that save's answer, so it goes out with the save time that save left behind. It then saves the
+  // job as the screen shows it now - unless the screen has moved on to another job, or somebody else's save lies
+  // in between: then the rows go as the screen was when they were changed, and the server judges them.
+  const runAutoSave = () => {
+    if (isSaving() || answerNotShownYet()) {
+      autoSaveTimer.current = setTimeout(runAutoSave, isSaving() ? AUTO_SAVE_RETRY_MS : ANSWER_SHOWN_RETRY_MS);
+      return;
+    }
+    const armed = waitingFor.current;
+    const screen = screenNow.current;
+    const save = screen && waitingRowsFit(screen.jobId, screen.savedAt) ? screen.saveJob : (armed || screen).saveJob;
+    save(takeWaitingRows() || {}, true);
+  };
+
+  const armAutoSave = () => {
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = setTimeout(runAutoSave, AUTO_SAVE_DELAY_MS);
+  };
+
+  // For a Save from a button: the waiting rows, when they belong on top of the job this Save sends. Rows changed on
+  // another job, or before somebody else's save was loaded, are left to their own quiet save.
+  const takeWaitingAutoSave = () => (autoSaveTimer.current && waitingRowsFit(jobData.id, jobData.updatedAt) ? takeWaitingRows() : null);
 
   // put back in front of whatever was changed since: the newer change of the same rows wins
   const giveBackWaitingAutoSave = (waiting) => {
     autoSaveChanges.current = { ...waiting, ...autoSaveChanges.current };
+    if (!waitingFor.current) waitingFor.current = { jobId: jobData.id, savedAt: jobData.updatedAt, saveJob };
     armAutoSave();
+  };
+
+  const dropWaitingRowsOf = (jobId) => {
+    if (waitingFor.current && sameJob(waitingFor.current.jobId, jobId)) takeWaitingRows();
   };
 
   // Row changes in 3. Invoices / 4. Items: joined into one quiet save per burst of edits, and only once the job has
@@ -251,7 +342,15 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
       }
       return;
     }
+    // Rows already waiting that were changed on another job, or on the other side of somebody else's save, must not
+    // be mixed with this change: they are sent off first, as the screen was when they were changed.
+    const waiting = waitingFor.current;
+    const isLaterRender = !!waiting && waitingRowsFit(jobData.id, jobData.updatedAt);
+    const isEarlierRender = !!waiting && sameJob(waiting.jobId, jobData.id) && ownSaveTimes.leadsTo(jobData.id, jobData.updatedAt, waiting.savedAt);
+    if (waiting && !isLaterRender && !isEarlierRender) waiting.saveJob(takeWaitingRows() || {}, true);
     autoSaveChanges.current = { ...autoSaveChanges.current, ...(isChangeSet(changeSet) ? changeSet : {}) };
+    // the newest render that rows were changed in stands for all the waiting rows
+    if (!waitingFor.current || isLaterRender) waitingFor.current = { jobId: jobData.id, savedAt: jobData.updatedAt, saveJob };
     armAutoSave();
   };
 
