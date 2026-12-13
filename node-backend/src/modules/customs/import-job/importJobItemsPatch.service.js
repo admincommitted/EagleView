@@ -1,10 +1,11 @@
-import { QueryTypes } from 'sequelize';
+import { QueryTypes, TableHints } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { BadRequestError, ConflictError } from '../../../core/http/index.js';
 import { ImportInvoice, ImportItem, ImportJob } from '../../../models/index.js';
 import { packExtra, unpackExtra } from '../../../utils/db/extraFields.js';
 import { columnNames } from '../../../utils/db/sqlServer.js';
 import { validateImportSave } from '../../../utils/customs/importJobValidate.js';
+import { rollbackQuietly } from '../../../utils/customs/afterJobSave.js';
 import { lightBalances } from '../warehouse-be/warehouseBe.service.js';
 import {
   applyItemColumnAliases,
@@ -184,9 +185,15 @@ function patchedItemRow(entry) {
   return packed;
 }
 
-async function writePatchedItems(job, work, itemTotal, user) {
+// Writes the changed items and stamps the job, in one transaction; answers the job row as it was saved.
+async function writePatchedItems(jobId, work, { itemTotal, loadedAt, user }) {
   const transaction = await sequelize.transaction();
   try {
+    // The job is read again with an update lock (MS SQL: WITH (UPDLOCK)), held until this write commits: a save of the
+    // same job that arrives in the same moment waits here, and "saved by someone else" is checked on the row it left.
+    const job = await ImportJob.findByPk(jobId, { transaction, tableHint: TableHints.UPDLOCK });
+    if (!job) throw new Error('the job is no longer there');
+    checkNotSavedByOthers(job, loadedAt, user);
     for (const entry of work) {
       const [written] = await ImportItem.update(patchedItemRow(entry), { where: { id: entry.row.id }, transaction });
       if (written !== 1) throw new Error(`item row ${entry.key} was not written`);
@@ -203,8 +210,9 @@ async function writePatchedItems(job, work, itemTotal, user) {
     job.changed('updatedBy', true);
     await job.update(jobPatch, { transaction });
     await transaction.commit();
+    return job;
   } catch (error) {
-    await transaction.rollback();
+    await rollbackQuietly(transaction);
     throw error;
   }
 }
@@ -238,10 +246,14 @@ export async function patchImportItems(jobId, body, user) {
   checkPatchedItems(job, invoices, work);
   checkItemsWithinInvoiceValues(invoices, invoiceRows, savedItems, work);
   await checkExBondWithinWarehouseBalance(job, work);
-  await writePatchedItems(job, work, request.itemTotal, user);
+  const saved = await writePatchedItems(job.id, work, {
+    itemTotal: request.itemTotal,
+    loadedAt: request._loadedAt,
+    user,
+  });
   return {
     success: true,
     patched: work.length,
-    data: { id: job.id, jobNo: job.jobNo, updatedAt: job.updatedAt, updatedBy: job.updatedBy },
+    data: { id: saved.id, jobNo: saved.jobNo, updatedAt: saved.updatedAt, updatedBy: saved.updatedBy },
   };
 }

@@ -164,6 +164,10 @@ export function useJobSave({ jobData, setJobData, items, esanchitDocs, transport
         reply = await serverReply(jobEntryApi.saveJob({ ...payload, _dupOk: true }));
       }
 
+      // Saved, but the server could not send the job back (it was busy). The answer still carries what the screen
+      // keeps from a save (id, job no, save time), so it is taken like any other saved answer.
+      if (!reply.success && reply.saved && reply.data?.id) reply = { ...reply, success: true };
+
       if (reply.success) {
         rememberSaved(reply, overrides, payload, allItems);
         if (!isAuto) toast.success(`Job ${reply.data.jobNo} saved successfully!`);
