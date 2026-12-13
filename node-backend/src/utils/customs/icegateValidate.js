@@ -1254,12 +1254,17 @@ function validateSB(json, opts = {}) {
   const schemes = new Set(items.map((it) => str(it.schemeCode)));
   if (schemes.has('99') && schemes.size > 1)
     c.err('Item', 'Scheme 99 (NFEI) cannot be mixed with other schemes in one SB');
+  // the SW info rows of every item, sorted out once: they are asked for several times per item below, and going
+  // through the whole list each time made a Shipping Bill of some thousand items take seconds to check
+  const infoByItem = new Map();
+  for (const r of m.infoType || []) {
+    const key = `${num(r.invoiceSerialNumber) || 1}/${num(r.itemSerialNumber)}`;
+    if (!infoByItem.has(key)) infoByItem.set(key, []);
+    infoByItem.get(key).push(r);
+  }
+  const noInfo = [];
   const infoOf = (it) =>
-    (m.infoType || []).filter(
-      (r) =>
-        (num(r.invoiceSerialNumber) || 1) === (num(it.invoiceSerialNumber) || 1) &&
-        num(r.itemSerialNumber) === num(it.itemSerialNumberInvoice),
-    );
+    infoByItem.get(`${num(it.invoiceSerialNumber) || 1}/${num(it.itemSerialNumberInvoice)}`) || noInfo;
   for (const [i, it] of items.entries()) {
     const w = `Item ${i + 1}`;
     if (!/^\d{2}$/.test(str(it.schemeCode))) c.err(w, 'Scheme Code must be 2 digits (e.g. 00, 19, 60)');
@@ -1671,6 +1676,12 @@ function schemaOf(kind) {
 function schemaLengthCheck(kind, json, c) {
   const schema = schemaOf(kind);
   if (!schema || !schema.master) return;
+  // "<where>: ... (now <length>)" is how the checks above say a text is too long: those are not said again
+  const alreadySaid = new Set();
+  for (const said of c.errors) {
+    const length = /\(now (\d+)\)$/.exec(said);
+    if (length) alreadySaid.add(`${said.slice(0, said.indexOf(': '))}|${length[1]}`);
+  }
   for (const [model, rows] of Object.entries((json && json.master) || {})) {
     const fields = schema.master[model];
     if (!fields || !Array.isArray(rows)) continue;
@@ -1679,10 +1690,7 @@ function schemaLengthCheck(kind, json, c) {
         const [type, max] = fields[key] || [];
         if (type !== 's' || !(max > 0) || typeof value !== 'string' || value.length <= max) continue;
         const where = placeOfRow(kind, model, row, index);
-        const alreadySaid = c.errors.some(
-          (said) => said.startsWith(`${where}: `) && said.endsWith(`(now ${value.length})`),
-        );
-        if (alreadySaid) continue;
+        if (alreadySaid.has(`${where}|${value.length}`)) continue;
         const label = LABELS[kind][key] || wordsOf(key);
         c.warn(
           where,

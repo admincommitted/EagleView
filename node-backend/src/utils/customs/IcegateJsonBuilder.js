@@ -301,8 +301,17 @@ function fmtDate(d) {
 
 // Helper: safe string trim. A text longer than the field takes is cut, and the cut is noted for the checks
 // (textCuts.js; only while a Shipping Bill is being built).
+// What a box holds, as text. A text written the way data is written - {"A":"B"} - is read back from the database as
+// that data; it goes into the file as the words that were typed, not as "[object Object]".
+function textOf(v) {
+  const isData = v && typeof v === 'object' && !(v instanceof Date);
+  if (!isData) return String(v || '');
+  if (Array.isArray(v)) return v.some((part) => part && typeof part === 'object') ? JSON.stringify(v) : String(v);
+  return Object.keys(v).length ? JSON.stringify(v) : '';
+}
+
 function s(v, max) {
-  const str = String(v || '').trim();
+  const str = textOf(v).trim();
   if (max && str.length > max) noteCut(str, max);
   return max ? str.substring(0, max) : str;
 }
@@ -313,6 +322,21 @@ const shortCopy = (v, max) =>
   String(v || '')
     .trim()
     .substring(0, max);
+
+// The rows of a list, whatever reached the builder in its place: a list kept as JSON text is read, and anything that
+// is not a list of rows (text of an old job, an empty object, a row that is null) counts as no rows - so that a broken
+// list gives a file with that part empty and a message from the checks, not a server error.
+function rowsOf(value) {
+  let list = value;
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      list = [];
+    }
+  }
+  return Array.isArray(list) ? list.filter((row) => row && typeof row === 'object') : [];
+}
 
 // Helper: safe number
 function n(v) {
@@ -446,7 +470,7 @@ function flattenItemPopups(item) {
  * (cutsOf in textCuts.js), so that the checks can refuse it instead of letting it go to customs shortened.
  */
 function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
-  return withCutLog(() => buildBillOfEntryJson(jobData, items, invoices, opts));
+  return withCutLog(() => buildBillOfEntryJson(jobData, rowsOf(items), rowsOf(invoices), opts));
 }
 
 async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {}) {
@@ -699,8 +723,8 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     ritcCode: s(item.ritc || item.hsnCode || item.ritcCode || '', 8),
     // split at 60 raw characters, then trimmed - exactly as the other ERP's JSON of two filed W BEs (its .be keeps the
     // spaces; ICES does not mind either way).
-    itemDescription1: s((item.desc || item.description || '').substring(0, 60)),
-    itemDescription2: s((item.desc || item.description || '').substring(60, 120)),
+    itemDescription1: s(String(item.desc || item.description || '').substring(0, 60)),
+    itemDescription2: s(String(item.desc || item.description || '').substring(60, 120)),
     itemCategory: s(item.itemCategory || ''),
     // blank generic description -> the first 60 characters of the description, as iCAFFE files it (8870:
     // 282 of 283 items, the other one typed; 7342 too). An X BE still sends it blank (below).
@@ -1970,7 +1994,7 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
       }),
       sbedutyModel: sbedutyModel,
       igmsModel: beType === 'X' ? [] : igmsModel,
-      containerModel: (d.containers || []).map((c) => ({
+      containerModel: rowsOf(d.containers).map((c) => ({
         messageType: opts.isAmendment ? 'A' : 'F',
         customHouseCode: portCode,
         beNumber: '',
@@ -2079,7 +2103,7 @@ const sbContainerRows = (d) => listOrNull(d.Containers) || listOrNull(d.containe
  * (cutsOf in textCuts.js), so that the checks can refuse it instead of letting it go to customs shortened.
  */
 function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {}) {
-  return withCutLog(() => buildShippingBillJson(exportData, items, invoices, opts));
+  return withCutLog(() => buildShippingBillJson(exportData, rowsOf(items), rowsOf(invoices), opts));
 }
 
 async function buildShippingBillJson(exportData, items = [], invoices = [], opts = {}) {
@@ -2707,7 +2731,7 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
         })),
       itemRawMaterialModel: [],
       jobWorkModel: [],
-      packingListModel: (d.PackingDetails || []).map((p) => ({
+      packingListModel: rowsOf(d.PackingDetails).map((p) => ({
         packingNumberFrom: n(p.PackingNumberFrom || 0),
         packingNumberTo: n(p.PackingNumberTo || 0),
         packingCode: s(p.PackingCode || '', 3),
