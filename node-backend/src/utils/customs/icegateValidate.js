@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import { cutsOf } from './textCuts.js';
+import { schemePartProblems } from './sbSchemeParts.js';
 
 const IEC = /^[A-Z0-9]{10}$/;
 const GSTIN = /^[0-9]{2}[A-Z0-9]{10}[0-9A-Z][Z1-9A-Z][0-9A-Z]$/;
@@ -1490,6 +1491,11 @@ function validateSB(json, opts = {}) {
     )
       c.err(w, 'End date is before the start date');
   }
+  // Rotation, EOU Detail and Job Work are checked on the job itself, as the screen checks them (opts.schemeParts =
+  // { job, items, unitCodes }): the file cannot show a Rotation No typed without its date, nor a typed row of an
+  // item that is gone. Each problem comes with its place already said.
+  if (opts.schemeParts) c.errors.push(...schemePartProblems(opts.schemeParts.job, opts.schemeParts));
+
   textCutCheck(json, c, 'SB');
   return c;
 }

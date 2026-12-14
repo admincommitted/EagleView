@@ -5,14 +5,26 @@ import { errorMessage } from '@/services/axiosInstance';
 import askConfirm from '../../common/askConfirm';
 import { validateFullJob } from '../../../utils/calculations';
 import { validateIcegateRules } from '../../../utils/IcegateValidators';
+import { schemePartProblems } from '../../../utils/exportSchemeParts';
+import { loadUnitCodes } from '../../../utils/unitCodes';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
 import { exportEntryApi } from '../exportEntryApi';
 import { amendmentFields, invoicesWithItems, sbRequestOf } from './sbRequest';
 
 const IDLE = { loading: false, result: null, error: null };
 
-export const screenRuleErrors = ({ exportData, items }) =>
-  validateIcegateRules(exportData, items, exportData.invoices || []).map((error) => `Screen: ${error}`);
+// What the screen itself finds before the server is asked: the ICEGATE rules of the boxes and, as iCAFFE does before
+// it saves a job, the rows of Rotation / EOU Detail / Job Work. An error here stops Send to ICEGATE and the flat file.
+// `masters` = { unitCodes }: the unit codes of the UQC master, when they could be read.
+export const screenRuleErrors = ({ exportData, items }, masters) =>
+  [...validateIcegateRules(exportData, items, exportData.invoices || []), ...schemePartProblems(exportData, { ...masters, items })].map((error) => `Screen: ${error}`);
+
+// The server makes the Rotation / EOU Detail / Job Work checks as well, in the same words (sbSchemeParts.js): a
+// problem both found is shown once, as the server said it.
+export const withoutRepeats = (screenErrors, serverErrors) => {
+  const saidByServer = new Set(serverErrors || []);
+  return screenErrors.filter((error) => !saidByServer.has(String(error).replace(/^Screen: /, '')));
+};
 
 // Validate Job / Send to ICEGATE / signed file of the job on the screen.
 // screen = { exportData, setExportData, items, dbkItems, licenseItems }; showValidation opens the check window.
@@ -29,24 +41,26 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation, saveJ
     if (await stopForUnsavedEdits('validate')) return;
     const payload = { ...exportData };
     if (payload.invoices?.length) payload.invoices = invoicesWithItems(payload.invoices, items);
-    const jobCheck = validateFullJob(payload);
+    const jobCheck = validateFullJob(payload, { items, unitCodes: await loadUnitCodes() });
     const screenErrors = validateIcegateRules(exportData, items, exportData.invoices || []);
-    const errors = [...new Set([...screenErrors, ...jobCheck.errors].map((error) => `Screen: ${error}`))];
+    const screenFound = [...new Set([...screenErrors, ...jobCheck.errors].map((error) => `Screen: ${error}`))];
+    const serverFound = [];
     let warnings = jobCheck.warnings.map((warning) => `Screen: ${warning}`);
     setValidating(true);
     try {
       const reply = await serverReply(exportEntryApi.previewSb(sbRequestOf(screen, { amendment: !!exportData._amend })));
       if (reply.success && reply.validation) {
-        errors.push(...reply.validation.errors);
+        serverFound.push(...reply.validation.errors);
         warnings = [...warnings, ...reply.validation.warnings];
       } else {
-        errors.push(`ICEGATE check: ${reply.error || 'could not build the SB'}`);
+        serverFound.push(`ICEGATE check: ${reply.error || 'could not build the SB'}`);
       }
     } catch (error) {
-      errors.push(`ICEGATE check: server not reached (${errorMessage(error)})`);
+      serverFound.push(`ICEGATE check: server not reached (${errorMessage(error)})`);
     } finally {
       setValidating(false);
     }
+    const errors = [...withoutRepeats(screenFound, serverFound), ...serverFound];
     if (!errors.length && !warnings.length) toast.success('Job validated - no problems found');
     showValidation({ errors, warnings, title: errors.length ? 'Validate Job - fix before sending' : 'Validate Job' });
   };
@@ -64,7 +78,7 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation, saveJ
       toast.error('The job could not be saved, so it was not sent to ICEGATE');
       return;
     }
-    const screenErrors = screenRuleErrors(screen);
+    const screenErrors = screenRuleErrors(screen, { unitCodes: await loadUnitCodes() });
     let validation = { errors: [], warnings: [] };
     try {
       const reply = await serverReply(exportEntryApi.previewSb(sbRequestOf(screen, { amendment: !!exportData._amend })));
@@ -77,7 +91,7 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation, saveJ
       toast.error(`Could not validate: ${errorMessage(error)}`);
       return;
     }
-    const findings = { errors: [...screenErrors, ...validation.errors], warnings: validation.warnings };
+    const findings = { errors: [...withoutRepeats(screenErrors, validation.errors), ...validation.errors], warnings: validation.warnings };
     if (findings.errors.length || findings.warnings.length) {
       showValidation({ ...findings, title: 'Shipping Bill - Pre-Validation', onContinue: () => setShowSubmitModal(true) });
       return;

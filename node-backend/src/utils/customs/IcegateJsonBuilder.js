@@ -343,6 +343,50 @@ function n(v) {
   return Number(v) || 0;
 }
 
+const yesNo = (value) => (/^y/i.test(String(value ?? '').trim()) ? 'Y' : 'N');
+const typed = (value) => String(value ?? '').trim();
+
+// EOU Detail of the Scheme tab is typed against the items, but the file has no item on these rows: the same
+// examination typed for several items goes once. A row nobody filled in is left out.
+const EOU_BOXES = [
+  'iecCode',
+  'branchSrNo',
+  'examDate',
+  'examinerName',
+  'examinerDesig',
+  'supervisorName',
+  'supervisorDesig',
+  'commissionerate',
+  'division',
+  'range',
+  'sealNo',
+  'itemValueVerified',
+  'sample',
+];
+function eouRowsOf(value) {
+  const seen = new Set();
+  return rowsOf(value).filter((row) => {
+    if (!row || !['iecCode', 'examDate', 'examinerName', 'sealNo'].some((box) => typed(row[box]))) return false;
+    const key = EOU_BOXES.map((box) => typed(row[box]).toUpperCase()).join('|');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// Bill of Entry Particulars - JOBWORK: a row counts once it names its Bill of Entry; the rows of one item are
+// numbered 1, 2, 3 in the order they were typed.
+function jobWorkRowsOf(value) {
+  const countOfItem = new Map();
+  return rowsOf(value)
+    .filter((row) => row && typed(row.beNo))
+    .map((row) => {
+      const item = (n(row.invSr) || 1) + '/' + (n(row.itemSr) || 1);
+      countOfItem.set(item, (countOfItem.get(item) || 0) + 1);
+      return { ...row, srno: countOfItem.get(item) };
+    });
+}
+
 // Fixed decimals as text, the way production BE files carry them (quantity 6, value 2, rate 4, weight 3).
 // Empty stays empty (checked against 5 BE JSON files made by Icaffe).
 function fx(v, dec) {
@@ -2505,7 +2549,21 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
       depbModel: [],
       depbParentModel: [],
       dfiaModel: [],
-      eouModel: [],
+      eouModel: eouRowsOf(d.eouRows).map((row) => ({
+        ieCodeOfTheEOU: s(row.iecCode, 10),
+        branchSrNumberOfIE: n(row.branchSrNo),
+        examinationDate: fmtDate(row.examDate || ''),
+        examiningOfficerName: s(row.examinerName, 30),
+        examiningOfficerDesignation: s(row.examinerDesig, 30),
+        supervisingOfficerName: s(row.supervisorName, 30),
+        supervisingOfficerDesignation: s(row.supervisorDesig, 30),
+        commissionerate: s(row.commissionerate, 20),
+        division: s(row.division, 20),
+        range: s(row.range, 20),
+        sealNo: s(row.sealNo, 100),
+        itemValuesVerifiedByExaminingOfficer: yesNo(row.itemValueVerified),
+        sampleForwarded: yesNo(row.sample),
+      })),
       // one row for every invoice currency (standard ones too, INR at 1), as the production SB files.
       // built from the invoices on the screen, so a changed or added invoice currency gets its row. A file row is
       // still used for its currency when the invoice has the same rate (it carries the notification date of the file).
@@ -2730,7 +2788,21 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           itemAccessoriesValue: s(/^Y/i.test(String(it.accessoryValue || '')) ? 'Y' : 'N', 1),
         })),
       itemRawMaterialModel: [],
-      jobWorkModel: [],
+      // the item's job-work notification number goes with the item (jobWorkNotificationNo); freight and insurance
+      // of the row have no place in the file
+      jobWorkModel: jobWorkRowsOf(d.jobWorkRows).map((row) => ({
+        invoiceSerialNumber: n(row.invSr) || 1,
+        itemSerialNumberInvoice: n(row.itemSr) || 1,
+        srno: row.srno,
+        beNumber: n(row.beNo),
+        beDate: fmtDate(row.beDate || ''),
+        beInvoiceSerialNo: n(row.beInvSr),
+        beInvoiceNumber: s(row.actualInvoice, 16),
+        beItemNumber: n(row.itemSrInInv),
+        bePortCode: s(row.port, 6),
+        beQtyUsed: n(row.qty),
+        qtyUnits: s(row.unit, 3),
+      })),
       packingListModel: rowsOf(d.PackingDetails).map((p) => ({
         packingNumberFrom: n(p.PackingNumberFrom || 0),
         packingNumberTo: n(p.PackingNumberTo || 0),
@@ -2787,7 +2859,11 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
             modvatRepaid: yn(r.reExpField22),
           }));
       }),
-      rotationModel: [],
+      // Rotation No and Rotation / LEO Date of Other Details go together or not at all
+      rotationModel:
+        typed(d.rotationNo) && typed(d.rotationDate)
+          ? [{ rotationDate: fmtDate(d.rotationDate), rotationNumber: n(d.rotationNo) }]
+          : [],
       servTaxRefund: [],
       statement: [
         ...(opts.statements || d._statements || []),

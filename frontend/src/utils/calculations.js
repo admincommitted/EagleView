@@ -1,4 +1,5 @@
 import { igstBasisOf, invoiceFobInr, invoiceRate, itemIgstTaxable, itemValueFc, paysIgst } from './exportFob';
+import { schemePartProblems } from './exportSchemeParts';
 
 /**
  * Item FOB for the save (fobValue in the invoice currency, fobValueInr in rupees).
@@ -24,9 +25,11 @@ export const apportionInvoiceCharges = (invoices, currencies) => {
 };
 
 /**
- * Validates a full export job data object (which includes invoices and containers inside it)
+ * Validates a full export job data object (which includes invoices and containers inside it).
+ * `masters` is optional: { items, unitCodes } - the job's items as the screen holds them and the unit codes of the
+ * UQC master, for the Rotation / EOU Detail / Job Work checks.
  */
-export const validateFullJob = (jobData) => {
+export const validateFullJob = (jobData, masters) => {
   const errors = [];
   const warnings = [];
 
@@ -83,6 +86,9 @@ export const validateFullJob = (jobData) => {
   // 3. Optional checks / Warnings
   if (!jobData.adCode) warnings.push("AD Code (Bank) is missing. Required for Drawback/IGST.");
   if (!jobData.iecCode && !jobData.shipperIec && !jobData.panNo) warnings.push("IEC/PAN not found. Ensure Shipper Master is updated.");
+
+  // Rotation, EOU Detail and Job Work rows: what iCAFFE asks for before a job is saved
+  errors.push(...schemePartProblems(jobData, masters));
 
   return { errors, warnings };
 };

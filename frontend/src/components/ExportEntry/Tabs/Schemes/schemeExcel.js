@@ -1,8 +1,9 @@
-// Excel template and upload of the Scheme tab (Dbk, License, AR4). Sheet rows are matched to the rows of the tab by
-// INV NO + ITEM NO only; a row with other numbers is reported as not found.
+// Excel template and upload of the Scheme tab (Dbk, License, AR4, Job Work). Sheet rows are matched to the rows of the
+// tab by INV NO + ITEM NO only; a row with other numbers is reported as not found.
 import { invOf, itemNoOf, toIsoDate, num, dbkAmount, itemFobInr, flagOn } from './schemeUtils';
+import { jobWorkRowsFromSheet, jobWorkSheetRows } from '../../../../utils/exportSchemeParts';
 
-export const EXCEL_TABS = ['dbk', 'license', 'ar4'];
+export const EXCEL_TABS = ['dbk', 'license', 'ar4', 'jobwork'];
 
 const pick = (sheetRow, ...keys) => {
   const key = keys.find((name) => sheetRow[name] !== undefined && sheetRow[name] !== '');
@@ -16,7 +17,7 @@ const keyOfSheetRow = (sheetRow) => ({
 const notFoundText = ({ inv, itm }) => `${inv || '?'}/${itm || '?'}`;
 const definedOnly = (values) => Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
 
-export function templateOf(tab, { dbkItems, licenseItems, ar4Rows }) {
+export function templateOf(tab, { dbkItems, licenseItems, ar4Rows, jobWorkRows }) {
   if (tab === 'dbk') {
     return {
       fileName: 'DBK_Template.xlsx',
@@ -44,8 +45,12 @@ export function templateOf(tab, { dbkItems, licenseItems, ar4Rows }) {
       })),
     };
   }
+  if (tab === 'jobwork') return { fileName: 'JobWork_Template.xlsx', rows: jobWorkSheetRows(jobWorkRows) };
   return null;
 }
+
+// Job Work (iCAFFE's "Read Excel"): the rules are with the rest of that tab's; the sheet dates are read as everywhere here
+export const jobWorkFromSheet = (sheetRows, savedRows, items) => jobWorkRowsFromSheet(sheetRows, savedRows, items, toIsoDate);
 
 // A DBK Val from the sheet counts as "typed by hand" only when it differs from the value the rates give: the template
 // carries the worked-out values, so uploading it again must not freeze every amount.
