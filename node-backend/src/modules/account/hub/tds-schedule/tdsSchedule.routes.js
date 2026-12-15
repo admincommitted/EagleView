@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { validate } from '../../../../middlewares/validate.middleware.js';
 import { OLD_ERROR_SHAPE, handleHubRoute } from '../shared/hubHttp.js';
-import { tdsNatureBody } from './tdsSchedule.validation.js';
+import { tdsNatureBody, tdsScheduleBody } from './tdsSchedule.validation.js';
 import {
   addStandardSections,
   addTdsNature,
@@ -30,7 +30,7 @@ router.post(
 );
 router.put(
   '/tds-schedule/:id',
-  validate({ body: tdsNatureBody }, OLD_ERROR_SHAPE),
+  validate({ body: tdsScheduleBody }, OLD_ERROR_SHAPE),
   handleHubRoute(changeTdsNature, DUPLICATE_AS_BAD_REQUEST),
 );
 router.delete('/tds-schedule/:id', handleHubRoute(removeTdsNature));

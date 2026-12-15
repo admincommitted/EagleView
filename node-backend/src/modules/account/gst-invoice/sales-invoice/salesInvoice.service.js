@@ -1,5 +1,6 @@
 import { current as currentBranchScope } from '../../../../middlewares/branchScope.middleware.js';
 import { firstIssueMessage } from '../../shared/firstIssue.js';
+import { isJobClosed } from '../../hub/job-closing/jobClosing.service.js';
 import {
   DELETED_INVOICES_TABLE_SQL,
   badRequest,
@@ -22,6 +23,7 @@ import {
   fromIcaffe,
   realRemark,
 } from '../shared/invoiceKinds.js';
+import { jobsOfInvoices } from '../shared/invoiceJobs.js';
 import { divisionOfInvoice, invoiceNumberFor } from '../shared/invoiceNumbering.js';
 import { ourGst } from '../shared/ourCompany.js';
 import { partyLedgerOrRefuse } from '../shared/partyLedger.js';
@@ -237,6 +239,14 @@ const isMonthClosed = async (date) => {
   }
 };
 
+/** A closed job takes no invoice till it is opened again in Job Closing - the same stop a voucher gets. */
+async function checkJobsAreOpen(...invoices) {
+  for (const jobNo of jobsOfInvoices(...invoices)) {
+    if (await isJobClosed(jobNo))
+      throw badRequest('Job ' + jobNo + ' is closed (Job Closing) - re-open it to bill this job');
+  }
+}
+
 async function previousInvoice(invoice, transaction) {
   if (!invoice.prevInvoiceNo || invoice.withOut) return null;
   const previous = (
@@ -388,6 +398,7 @@ export async function createInvoice(body, userName) {
     await ensureInvoiceTables();
     checkInvoice(invoice);
     if (await isMonthClosed(invoice.date)) throw badRequest('The month of ' + invoice.date + ' is closed for posting');
+    await checkJobsAreOpen(invoice);
     const computed = computeInvoice(invoice, await ourGst());
     transaction = await startTransaction();
     const previous = await previousInvoice(invoice, transaction);
@@ -531,6 +542,8 @@ export async function updateInvoice(id, body, userName) {
     checkInvoice(invoice);
     if ((await isMonthClosed(existing.date)) || (await isMonthClosed(invoice.date)))
       throw badRequest('The month is closed for posting');
+    // the job it billed before and the job it bills now
+    await checkJobsAreOpen(existing, invoice);
     const computed = computeInvoice(invoice, await ourGst());
     transaction = await startTransaction();
     const previous = await previousInvoice(invoice, transaction);

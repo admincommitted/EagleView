@@ -5,6 +5,7 @@ import { loadGroupTree } from '../shared/groupTree.service.js';
 import { LEDGER_EXTRA_COLUMNS, ensureLedgerColumns, ledgerColumnNames } from '../shared/ledgerColumns.service.js';
 import { NO_MOVEMENT, ledgerMovements, signedOpening } from '../shared/ledgerMovements.service.js';
 import { badRequest, notFound } from '../shared/hubHttp.js';
+import { LIST_FIELDS, ledgerAccountProblem, listOf, creditLimitOf } from './ledgerAccountRules.js';
 
 const DEFAULT_LIST_LIMIT = 500;
 const MAX_LIST_LIMIT = 3000;
@@ -44,10 +45,20 @@ const LEDGER_FIELDS = [
   'contactPerson',
   'email',
   'phone',
+  'partyId',
   ...Object.keys(LEDGER_EXTRA_COLUMNS).filter((column) => !['createdByName', 'modifiedByName'].includes(column)),
 ];
-const NUMBER_FIELDS = ['openingBalance', 'creditLimit', 'gstRate', 'monthlyBudget'];
-const INTEGER_FIELDS = ['creditDays', 'groupId', 'tdsNatureId', 'partyTdsLedgerId', 'msmeAgreementDays'];
+const NUMBER_FIELDS = [
+  'openingBalance',
+  'creditLimit',
+  'gstRate',
+  'monthlyBudget',
+  'depRateIt',
+  'depRateCo',
+  'assetLifeCo',
+  'assetLifeAs6',
+];
+const INTEGER_FIELDS = ['creditDays', 'groupId', 'tdsNatureId', 'partyTdsLedgerId', 'msmeAgreementDays', 'partyId'];
 const FLAG_FIELDS = [
   'isTdsApplicable',
   'isTdsDeductible',
@@ -60,8 +71,13 @@ const FLAG_FIELDS = [
   'isFixedDeposit',
   'isTdsExempt',
   'isActive',
+  'isMsme',
+  'isTdsAccount',
 ];
-const UPPERCASE_FIELDS = ['gstin', 'pan', 'bankIfsc', 'msmeNo', 'accountCode'];
+const UPPERCASE_FIELDS = ['gstin', 'pan', 'bankIfsc', 'msmeNo', 'accountCode', 'tan'];
+// a window that keeps one set of boxes (not rows) is an object; the others are lists
+const OBJECT_LISTS = ['branchVisibility', 'bankDetails'];
+const emptyListOf = (field) => (OBJECT_LISTS.includes(field) ? {} : []);
 
 const isTrue = (value) => value === true || value === 1 || value === '1' || value === 'true';
 
@@ -148,6 +164,7 @@ export async function getLedger(id) {
   ]);
   return {
     ...ledger,
+    ...Object.fromEntries(LIST_FIELDS.map((field) => [field, listOf(ledger[field], emptyListOf(field))])),
     ...balanceWithSide(balance),
     entries: entries.n || 0,
     totalDr: round2(entries.dr),
@@ -160,6 +177,7 @@ export async function getLedger(id) {
 }
 
 function cleanLedgerValue(field, value) {
+  if (LIST_FIELDS.includes(field)) return JSON.stringify(listOf(value, emptyListOf(field)));
   if (NUMBER_FIELDS.includes(field)) return value === '' || value == null ? 0 : Number(value);
   if (INTEGER_FIELDS.includes(field)) return value === '' || value == null ? null : Number(value);
   if (FLAG_FIELDS.includes(field)) return isTrue(value) ? 1 : 0;
@@ -185,13 +203,19 @@ function checkLedgerFormats(ledger, body) {
 }
 
 /** The ledger fields sent (only columns the table has), cleaned and checked. */
-async function cleanLedger(body) {
+async function cleanLedger(body, isNew = false) {
   await ensureLedgerColumns();
+  // the screen's own checks, in the order of its boxes (a request that changes a few fields is checked on those)
+  const problem = ledgerAccountProblem(body, isNew);
+  if (problem) throw badRequest(problem);
   const columns = await ledgerColumnNames();
   const ledger = {};
   for (const field of LEDGER_FIELDS) {
     if (columns.has(field) && body[field] !== undefined) ledger[field] = cleanLedgerValue(field, body[field]);
   }
+  // credit control and the dashboard read one limit per account: it follows the Credit Limit window
+  if (body.creditLimits !== undefined && columns.has('creditLimit'))
+    ledger.creditLimit = creditLimitOf(listOf(body.creditLimits));
   if (ledger.name) ledger.name = ledger.name.replace(/\s+/g, ' ');
   for (const field of UPPERCASE_FIELDS) {
     if (ledger[field]) ledger[field] = ledger[field].toUpperCase();
@@ -223,7 +247,7 @@ const nameTaken = async (name, exceptId) =>
   ).length > 0;
 
 export async function createLedger(body, userName) {
-  const ledger = await cleanLedger(body);
+  const ledger = await cleanLedger(body, true);
   if (!ledger.name) throw badRequest('Enter the account name');
   if (!ledger.groupId) throw badRequest('Choose the under group');
   if (await nameTaken(ledger.name)) throw badRequest('An account with this name already exists');
@@ -286,14 +310,24 @@ export async function updateLedger(id, body, userName) {
 export async function deleteLedger(id, userName) {
   await ensureLedgerColumns();
   const entries = (await selectRows('SELECT count(*) n FROM VoucherDetails WHERE ledgerId = ?', [id]))[0].n;
-  if (entries)
-    throw badRequest(
-      `This account has ${entries} voucher entries - use Merge Account to move them first, or untick Active`,
-    );
+  if (entries) throw badRequest(`This account has ${entries} voucher entries - use Merge Account to move them first`);
   const deleted = (await selectRows('SELECT * FROM AccountLedgers WHERE id = ?', [id]))[0];
   await runSql('DELETE FROM AccLedgerAddresses WHERE ledgerId = ?', [id]);
   await runSql('DELETE FROM AccLedgerBanks WHERE ledgerId = ?', [id]);
   await runSql('DELETE FROM AccLedgerOpenings WHERE ledgerId = ?', [id]);
   await runSql('DELETE FROM AccountLedgers WHERE id = ?', [id]);
   await auditLedgerQuietly(null, id, 'DELETED', userName, deleted || null, null);
+}
+
+/** Audit Trail of one account: who made, changed, merged or deleted it and when - the newest first. */
+export async function listLedgerAudit(id) {
+  try {
+    return await selectRows(
+      'SELECT TOP 200 id, ledgerName, action, byUser, afterJson, createdAt FROM AccLedgerAudit WHERE ledgerId = ? ORDER BY id DESC',
+      [id],
+    );
+  } catch {
+    // no change has been written yet: the audit table is made with the first one
+    return [];
+  }
 }

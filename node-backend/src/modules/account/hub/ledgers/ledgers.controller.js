@@ -1,5 +1,12 @@
 import { userNameOf } from '../shared/hubHttp.js';
-import { createLedger, deleteLedger, getLedger, listLedgers, updateLedger } from './ledgers.service.js';
+import {
+  createLedger,
+  deleteLedger,
+  getLedger,
+  listLedgerAudit,
+  listLedgers,
+  updateLedger,
+} from './ledgers.service.js';
 import { addLedgerChildren, deleteLedgerChild, updateLedgerChild } from './ledgerChildren.service.js';
 
 export async function getLedgers(req, res) {
@@ -8,6 +15,10 @@ export async function getLedgers(req, res) {
 
 export async function getOneLedger(req, res) {
   res.json(await getLedger(req.params.id));
+}
+
+export async function getLedgerAudit(req, res) {
+  res.json(await listLedgerAudit(Number(req.params.id)));
 }
 
 export async function addLedger(req, res) {

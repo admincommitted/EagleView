@@ -1,110 +1,247 @@
-import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Download, Pencil, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+// Groups the way iCAFFE has it: one tree of account groups. Right-click a group (or press Space on it) for Add, Edit,
+// Cut, Paste, Delete; F2 or a double-click renames it in place; a group can be dragged onto another one. Add and Edit
+// open the "Node Details" window. A group under another one always carries its parent's Group Type and Sub Type.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, RotateCcw, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge, Button, Input, SelectBox } from '@/components/ui';
-import { ActionBar, Box, Empty, Grid, Money, inr } from '../../ui';
-import { NATURES, downloadCsvFile } from '../mastersData';
-import useGroups from '../hooks/useGroups';
-import { FormField, GRID_3, ListPanel, Stat, TWO_PANE, listRowClass } from './masterParts';
+import { errorMessage } from '@/services/axiosInstance';
+import { askConfirm } from '@/components/common/askConfirm';
+import { Button, Checkbox, Input, Label, Modal, SelectBox } from '@/components/ui';
+import { ActionBar, Box, Btn, Field, lookup } from '../../ui';
+import { accountsApi } from '../../accountsApi';
 
-const INDENT_PX = 16;
-const BASE_INDENT_PX = 8;
+const INDENT_PX = 18;
+const ROOT = { id: 0, name: 'Root' };
+// [value kept with the group, name on the screen]
+const GROUP_TYPES = [{ value: 'Assets', label: 'Asset' }, { value: 'Liabilities', label: 'Liabilities' }, { value: 'Income', label: 'Income' }, { value: 'Expenses', label: 'Expense' }];
+const SUB_TYPES = ['None', 'Airline', 'OtherIata', 'SubAgent', 'Shipper', 'Tieup', 'Employee', 'OtherParty', 'Shipline', 'Bank', 'Cash', 'Journal', 'Others', 'Expense', 'Income', 'UnderBalSheet'];
+const ADD_ORDERS = [{ value: 'begin', label: 'At Beginning' }, { value: 'end', label: 'At End' }];
+const TICKS = [['isPrimary', 'Is Primary'], ['isEditable', 'Editable'], ['affectsProfit', 'Affects Profit'], ['toTally', 'To Tally'], ['tallyAlter', 'Tally(Alter)']];
+const MENU = ['Add', 'Edit', 'Cut', 'Paste', 'Delete', 'Cancel'];
+const isOn = (value) => Boolean(Number(value));
 
+// ---------------------------------------------------------------- Node Details (Add / Edit)
+function NodeDetails({ details, onChange, onOk, onClose, message }) {
+  const underParent = Boolean(details.parentId);
+  const set = (key, value) => onChange({ ...details, [key]: value });
+  return (
+    <Modal
+      open onClose={onClose} width={520} title="Node Details" closeOnOutside={false}
+      footer={<><Button variant="success" onClick={onOk}>OK</Button><Button onClick={onClose}>Close</Button></>}
+    >
+      <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2">
+        <Field label="Group Name" required span={2}>
+          <Input id="gd-name" data-allow-text="" autoFocus value={details.name} onChange={(event) => set('name', event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') onOk(); }} />
+        </Field>
+        <Field label="Parent Group"><Input id="gd-parent" readOnly tabIndex={-1} value={details.parentName} className="tw:bg-muted" /></Field>
+        <Field label="Add Order">
+          <SelectBox id="gd-order" options={ADD_ORDERS} value={details.addOrder} onValueChange={(value) => set('addOrder', value)} disabled={Boolean(details.id)} />
+        </Field>
+        <Field label="Group Type">
+          <SelectBox id="gd-type" options={GROUP_TYPES} value={details.nature} onValueChange={(value) => set('nature', value)} disabled={underParent} />
+        </Field>
+        <Field label="Sub Type">
+          <SelectBox id="gd-subtype" options={SUB_TYPES} value={details.subType} onValueChange={(value) => set('subType', value)} disabled={underParent} />
+        </Field>
+        <div className="tw:flex tw:flex-wrap tw:gap-x-4 tw:gap-y-1.5 tw:sm:col-span-2">
+          {TICKS.map(([key, label]) => (
+            <Label key={key} className="tw:cursor-pointer">
+              <Checkbox id={'gd-' + key} checked={isOn(details[key])} onCheckedChange={(checked) => set(key, checked === true ? 1 : 0)} /> {label}
+            </Label>
+          ))}
+        </div>
+        {message && <div className="tw:text-entry tw:font-bold tw:text-destructive tw:sm:col-span-2">{message}</div>}
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------- the tree
 function GroupNode({ group, depth, tree }) {
-  if (!tree.matches(group)) return null;
   const children = tree.childrenOf(group.id);
-  const isOpen = tree.open[group.id] || !!tree.search;
-  const on = tree.selected && tree.selected.id === group.id;
+  const isOpen = tree.open[group.id];
+  const isRoot = group.id === ROOT.id;
+  const selected = tree.selectedId === group.id;
   return (
     <>
-      <div onClick={() => tree.pick(group)} style={{ '--indent': BASE_INDENT_PX + depth * INDENT_PX + 'px' }}
-        className={cn(listRowClass(on), 'tw:flex tw:items-center tw:gap-1 tw:py-1.5 tw:pl-(--indent)')}>
-        <span onClick={(event) => { event.stopPropagation(); tree.toggleOpen(group.id); }} className="tw:inline-flex tw:w-3.5 tw:text-muted-foreground">
+      <div
+        role="treeitem" aria-selected={selected} aria-level={depth + 1} aria-expanded={children.length ? Boolean(isOpen) : undefined}
+        draggable={!isRoot && tree.renamingId !== group.id}
+        onDragStart={(event) => { event.dataTransfer.setData('text/plain', String(group.id)); tree.setDraggedId(group.id); }}
+        onDragOver={(event) => { if (tree.draggedId && tree.draggedId !== group.id) event.preventDefault(); }}
+        onDrop={(event) => { event.preventDefault(); tree.moveUnder(tree.draggedId, group); tree.setDraggedId(null); }}
+        onClick={() => tree.select(group.id)}
+        onDoubleClick={() => { if (!isRoot) tree.startRename(group); }}
+        onContextMenu={(event) => { event.preventDefault(); tree.openMenu(group, event.clientX, event.clientY); }}
+        style={{ '--indent': 6 + depth * INDENT_PX + 'px' }}
+        className={cn('tw:flex tw:cursor-pointer tw:items-center tw:gap-1 tw:py-1 tw:pr-2 tw:pl-(--indent) tw:text-[11.5px]', selected ? 'tw:bg-accent tw:font-bold' : 'tw:hover:bg-accent/50', tree.cutId === group.id && 'tw:opacity-50')}
+      >
+        <span onClick={(event) => { event.stopPropagation(); tree.toggle(group.id); }} className="tw:inline-flex tw:w-3.5 tw:text-muted-foreground">
           {children.length ? (isOpen ? <ChevronDown className="tw:size-3" /> : <ChevronRight className="tw:size-3" />) : null}
         </span>
-        <span className={cn('tw:flex-1 tw:truncate tw:text-[11.5px]', depth ? 'tw:font-semibold tw:text-foreground' : 'tw:font-extrabold tw:text-head')}>{group.name}</span>
-        {group.ledgers > 0 && <span className="tw:text-[9.5px] tw:text-muted-foreground">{group.ledgers}</span>}
+        {tree.renamingId === group.id ? (
+          <Input
+            aria-label="Rename group" data-allow-text="" autoFocus value={tree.renameText} className="tw:max-w-[320px]"
+            onChange={(event) => tree.setRenameText(event.target.value)} onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { event.stopPropagation(); if (event.key === 'Enter') tree.finishRename(); if (event.key === 'Escape') tree.dropRename(); }}
+            onBlur={tree.leaveRename}
+          />
+        ) : (
+          <span className={cn('tw:truncate', depth <= 1 && !isRoot && 'tw:font-extrabold tw:text-head')}>{group.name}</span>
+        )}
       </div>
       {isOpen && children.map((child) => <GroupNode key={child.id} group={child} depth={depth + 1} tree={tree} />)}
     </>
   );
 }
 
-function GroupForm({ tree }) {
-  const { form, setForm, selected, groups, pathOf } = tree;
-  const builtIn = selected && selected.isBuiltIn;
-  const parentOptions = groups.filter((group) => !form.id || group.id !== form.id).map((group) => ({ value: group.id, label: pathOf(group) }));
-  const balance = selected && selected.balance;
+export function GroupsScreen() {
+  const [groups, setGroups] = useState([]);
+  const [open, setOpen] = useState({ [ROOT.id]: true });
+  const [selectedId, setSelectedId] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const [details, setDetails] = useState(null);
+  const [detailsMessage, setDetailsMessage] = useState('');
+  const [cutId, setCutId] = useState(null);
+  const [draggedId, setDraggedId] = useState(null);
+  const [renamingId, setRenamingId] = useState(null);
+  const [renameText, setRenameText] = useState('');
+  const [message, setMessage] = useState('');
+  const treeRef = useRef(null);
+
+  const load = async () => {
+    try {
+      setGroups(await accountsApi.mastersGroupsTree());
+    } catch (error) {
+      setMessage('Not loaded: ' + errorMessage(error));
+    }
+  };
+  useEffect(() => { load(); }, []);
+
+  const byId = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups]);
+  const childrenOf = (id) => groups.filter((group) => (group.parentId || ROOT.id) === id);
+  const isUnder = (group, ancestorId) => { let current = group; let depth = 0; while (current && depth++ < 30) { if (current.id === ancestorId) return true; current = byId.get(current.parentId); } return false; };
+  const changed = async (note) => { setMessage(note); lookup('groups', true); lookup('ledgers', true); await load(); };
+  const failed = (error) => setMessage('Not saved: ' + errorMessage(error));
+
+  // ---- Node Details
+  const addUnder = (parent) => {
+    const top = parent.id === ROOT.id;
+    setDetailsMessage('');
+    setDetails({ name: '', parentId: top ? '' : parent.id, parentName: parent.name, addOrder: 'end', nature: top ? 'Assets' : parent.nature, subType: top ? 'None' : parent.subType || 'None', isPrimary: top ? 1 : 0, isEditable: 1, affectsProfit: 0, toTally: 0, tallyAlter: 0 });
+  };
+  const edit = (group) => {
+    const parent = byId.get(group.parentId);
+    setDetailsMessage('');
+    setDetails({ ...Object.fromEntries(TICKS.map(([key]) => [key, isOn(group[key]) ? 1 : 0])), id: group.id, name: group.name, parentId: group.parentId || '', parentName: parent ? parent.name : ROOT.name, addOrder: 'end', nature: group.nature, subType: group.subType || 'None' });
+  };
+  const saveDetails = async () => {
+    if (!details.name.trim()) { setDetailsMessage('Enter Group Name.'); return; }
+    try {
+      if (details.id) await accountsApi.mastersUpdateGroup(details.id, details); else await accountsApi.mastersCreateGroup(details);
+      if (details.parentId) setOpen((current) => ({ ...current, [details.parentId]: true }));
+      setDetails(null);
+      await changed(details.id ? 'Updated' : 'Saved');
+    } catch (error) {
+      setDetailsMessage(errorMessage(error));
+    }
+  };
+
+  // ---- rename in place: Enter keeps, Esc drops
+  const startRename = (group) => { setRenamingId(group.id); setRenameText(group.name); };
+  // the keys go on working on the tree after a rename ends (F2 again, Space for the menu)
+  const backToTree = () => { if (treeRef.current) treeRef.current.focus(); };
+  const leaveRename = () => setRenamingId(null);
+  const dropRename = () => { setRenamingId(null); backToTree(); };
+  const finishRename = async () => {
+    const group = byId.get(renamingId);
+    setRenamingId(null);
+    backToTree();
+    if (!group || !renameText.trim() || renameText.trim() === group.name) return;
+    try { await accountsApi.mastersUpdateGroup(group.id, { name: renameText.trim() }); await changed('Updated'); } catch (error) { failed(error); }
+  };
+
+  // ---- move (drag, or Cut and Paste) and delete
+  const moveUnder = async (groupId, target) => {
+    const group = byId.get(groupId);
+    if (!group || group.id === target.id) return;
+    if (isUnder(target, group.id)) { setMessage('Cannot move a node to a sub node.'); return; }
+    try {
+      await accountsApi.mastersUpdateGroup(group.id, { parentId: target.id === ROOT.id ? '' : target.id });
+      setOpen((current) => ({ ...current, [target.id]: true }));
+      setCutId(null);
+      await changed('Updated');
+    } catch (error) {
+      failed(error);
+    }
+  };
+  const remove = async (group) => {
+    if (!(await askConfirm({ title: 'Delete group', message: 'Delete group "' + group.name + '"?', okLabel: 'Delete', tone: 'danger' }))) return;
+    try { await accountsApi.mastersDeleteGroup(group.id); setSelectedId(null); await changed('Deleted'); } catch (error) { setMessage('Not deleted: ' + errorMessage(error)); }
+  };
+
+  const choose = (action, group) => {
+    setMenu(null);
+    const isRoot = group.id === ROOT.id;
+    if (action === 'Add') addUnder(group);
+    if (action === 'Edit' && !isRoot) edit(group);
+    if (action === 'Cut' && !isRoot) { setCutId(group.id); setMessage(''); }
+    if (action === 'Paste' && cutId) moveUnder(cutId, group);
+    if (action === 'Delete' && !isRoot) remove(group);
+  };
+  const menuAllows = (action, group) => {
+    if (action === 'Paste') return Boolean(cutId) && cutId !== group.id;
+    return group.id !== ROOT.id || ['Add', 'Cancel'].includes(action);
+  };
+
+  // the tree top to bottom, as "Save" sends it
+  const orderedIds = () => { const ids = []; const walk = (id) => childrenOf(id).forEach((group) => { ids.push(group.id); walk(group.id); }); walk(ROOT.id); return ids; };
+  const saveOrder = async () => {
+    try { await accountsApi.mastersSaveGroupOrder(orderedIds()); await changed('Saved'); } catch (error) { failed(error); }
+  };
+  const clear = () => { setSelectedId(null); setCutId(null); setMenu(null); setRenamingId(null); setMessage(''); load(); };
+
+  const onTreeKey = (event) => {
+    const group = selectedId === ROOT.id ? ROOT : byId.get(selectedId);
+    if (!group || renamingId) return;
+    const control = event.ctrlKey || event.metaKey;
+    if (event.key === 'F2' && group.id !== ROOT.id) { event.preventDefault(); startRename(group); }
+    else if (event.key === ' ') { event.preventDefault(); const box = treeRef.current.getBoundingClientRect(); setMenu({ group, x: box.left + 60, y: box.top + 40 }); }
+    else if (control && event.key.toLowerCase() === 'x' && group.id !== ROOT.id) { event.preventDefault(); setCutId(group.id); }
+    else if (control && event.key.toLowerCase() === 'v' && cutId) { event.preventDefault(); moveUnder(cutId, group); }
+  };
+
+  const tree = {
+    open, selectedId, cutId, draggedId, setDraggedId, renamingId, renameText, setRenameText, childrenOf, moveUnder, startRename, finishRename, dropRename, leaveRename,
+    select: (id) => { setSelectedId(id); setMenu(null); },
+    toggle: (id) => setOpen((current) => ({ ...current, [id]: !current[id] })),
+    openMenu: (group, x, y) => { setSelectedId(group.id); setMenu({ group, x, y }); },
+  };
+
   return (
-    <Box title={form.id ? 'Group - ' + form.name : 'New group'} right={builtIn ? <Badge variant="info">Built-in</Badge> : null} className="tw:bg-card">
-      <div className={GRID_3}>
-        <FormField label="Group Name" required><Input data-allow-text required={!form.name} value={form.name} onChange={(event) => setForm((old) => ({ ...old, name: event.target.value }))} autoFocus /></FormField>
-        <FormField label="Under Group" hint="Leave blank for a primary group">
-          <SelectBox value={form.parentId || ''} disabled={builtIn} onValueChange={tree.changeParent} options={parentOptions} placeholder="Primary (no parent)" clearable clearLabel="Primary (no parent)" />
-        </FormField>
-        <FormField label="Nature" hint={form.parentId ? 'Same as the under group' : ' '}>
-          <SelectBox disabled={!!form.parentId} value={form.nature} onValueChange={(value) => setForm((old) => ({ ...old, nature: value }))} options={NATURES} />
-        </FormField>
-      </div>
-      {selected && (
-        <div className="tw:mt-3.5 tw:grid tw:grid-cols-2 tw:gap-3 tw:border-t tw:border-border tw:pt-3 tw:lg:grid-cols-4">
-          <Stat label="Path">{pathOf(selected)}</Stat>
-          <Stat label="Sub-groups">{selected.subGroups}</Stat>
-          <Stat label="Ledgers (incl. sub-groups)">{selected.ledgers}</Stat>
-          <Stat label="Closing balance">
-            <span className={!balance ? 'tw:text-foreground' : balance < 0 ? 'tw:text-success' : 'tw:text-destructive'}>{inr(Math.abs(balance))}{balance ? (balance < 0 ? ' Cr' : ' Dr') : ''}</span>
-          </Stat>
+    <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-2.5">
+      <Box title="Groups" pad={0} className="tw:bg-card">
+        <div ref={treeRef} role="tree" aria-label="Account groups" tabIndex={0} onKeyDown={onTreeKey} className="tw:max-h-[calc(100vh-250px)] tw:min-h-[220px] tw:overflow-auto tw:py-1 tw:outline-none">
+          <GroupNode group={ROOT} depth={0} tree={tree} />
+        </div>
+      </Box>
+      <ActionBar note={message}>
+        <Btn kind="save" onClick={saveOrder} disabled={!groups.length}><Save /> Save</Btn>
+        <Btn kind="clear" onClick={clear}><RotateCcw /> Clear</Btn>
+      </ActionBar>
+      {menu && (
+        <div role="menu" aria-label={'Group ' + menu.group.name} style={{ left: menu.x, top: menu.y }} className="tw:fixed tw:z-50 tw:min-w-[120px] tw:rounded-md tw:border tw:border-border tw:bg-card tw:py-1 tw:shadow-lg">
+          {MENU.map((action) => (
+            <button
+              key={action} type="button" role="menuitem" disabled={!menuAllows(action, menu.group)} onClick={() => choose(action, menu.group)}
+              className="tw:block tw:w-full tw:px-3 tw:py-1 tw:text-left tw:text-[11.5px] tw:hover:bg-accent tw:disabled:cursor-not-allowed tw:disabled:opacity-40"
+            >
+              {action}
+            </button>
+          ))}
         </div>
       )}
-    </Box>
-  );
-}
-
-const ledgerColumns = [
-  { label: 'Ledger', render: (ledger) => <b>{ledger.name}</b> },
-  { label: 'Group', render: (ledger) => ledger.groupName },
-  { label: 'GSTIN', render: (ledger) => ledger.gstin || '' },
-  { label: 'Balance', right: true, render: (ledger) => <Money v={ledger.balance} side={ledger.balance ? ledger.side : null} /> },
-  { label: '', render: (ledger) => (ledger.balance ? ledger.side : '') },
-];
-
-// tree on the left (balance and ledgers of each group), group form + its ledgers on the right
-export function GroupsScreen() {
-  const navigate = useNavigate();
-  const tree = useGroups();
-  const { groups, form, selected, ledgers, msg } = tree;
-  const roots = NATURES.map((nature) => ({ nature, list: groups.filter((group) => !group.parentId && group.nature === nature) }));
-  const exportLedgers = () => downloadCsvFile('Ledgers_' + selected.name, [['name', 'Ledger'], ['groupName', 'Group'], ['gstin', 'GSTIN'], [(row) => inr(row.balance) + ' ' + row.side, 'Balance']], ledgers);
-
-  return (
-    <div className={TWO_PANE}>
-      <ListPanel title="Chart of accounts" count={groups.length + ' groups'} search={tree.query} onSearch={tree.setQuery} placeholder="Search group"
-        tools={<div className="tw:flex tw:gap-1.5"><Button variant="ghost" onClick={tree.expandAll}>Expand all</Button><Button variant="ghost" onClick={tree.collapseAll}>Collapse</Button></div>}>
-        {roots.map(({ nature, list }) => list.length > 0 && (
-          <div key={nature}>
-            <div className="tw:border-b tw:border-border tw:bg-muted tw:px-2.5 tw:py-1.5 tw:text-[10px] tw:font-extrabold tw:text-muted-foreground tw:uppercase">{nature}</div>
-            {list.map((group) => <GroupNode key={group.id} group={group} depth={0} tree={tree} />)}
-          </div>
-        ))}
-      </ListPanel>
-
-      <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-2.5">
-        <GroupForm tree={tree} />
-        <ActionBar note={msg}>
-          <Button variant="success" size="lg" onClick={tree.save} disabled={!!form.id}><Save /> Save</Button>
-          <Button variant="success" size="lg" onClick={tree.save} disabled={!form.id}><Pencil /> Modify</Button>
-          <Button variant="destructive" size="lg" onClick={tree.remove} disabled={!form.id || (selected && selected.isBuiltIn)}><Trash2 /> Delete</Button>
-          <Button size="lg" onClick={() => tree.clear()}><RotateCcw /> Clear</Button>
-          {selected && <Button variant="secondary" size="lg" onClick={() => tree.clear(String(selected.id))}><Plus /> Add sub-group</Button>}
-          {selected && <Button variant="secondary" size="lg" onClick={() => navigate('/accounts-hub?item=ledgers&group=' + selected.id)}><Plus /> Add ledger here</Button>}
-        </ActionBar>
-        {selected && (
-          <Grid title={'Ledgers under ' + selected.name + ' (' + ledgers.length + ')'} maxHeight="calc(100vh - 470px)" rows={ledgers} rowKey={(ledger) => ledger.id}
-            onRow={(ledger) => navigate('/accounts-hub?item=ledgers&ledger=' + ledger.id)} empty="No ledgers in this group" cols={ledgerColumns}
-            right={ledgers.length > 0 && <Button variant="ghost" onClick={exportLedgers}><Download /> Excel</Button>} />
-        )}
-        {!selected && <Empty title="Pick a group on the left to see or change it">Or fill the form above to add a new group.</Empty>}
-      </div>
+      {details && <NodeDetails details={details} onChange={setDetails} onOk={saveDetails} onClose={() => setDetails(null)} message={detailsMessage} />}
     </div>
   );
 }

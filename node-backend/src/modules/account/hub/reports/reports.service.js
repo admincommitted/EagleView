@@ -27,6 +27,7 @@ import {
 } from './builders/salesReports.service.js';
 import { ageing } from './builders/outstandingReports.service.js';
 import { dayBook, tdsPayableReport } from './builders/bookReports.service.js';
+import { jobProfit } from './builders/jobReports.service.js';
 
 const DEFAULT_COMPANY_NAME = 'COMMITTED CARGO CARE LIMITED';
 
@@ -51,6 +52,7 @@ const REPORT_BUILDERS = {
   ageing,
   'day-book': dayBook,
   'ledger-lookalikes': ledgerLookalikes,
+  'job-profit': jobProfit,
 };
 
 /** Company block printed on top of every report, as iCAFFE does. */

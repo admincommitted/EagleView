@@ -1,6 +1,8 @@
 import { runSql, selectRows } from '../shared/hubQuery.service.js';
 import { nowIso } from '../shared/hubFormat.service.js';
+import { addColumnIfMissing } from '../../../../utils/db/sqlServer.js';
 import { badRequest } from '../shared/hubHttp.js';
+import { tdsScheduleValues } from './tdsScheduleRules.js';
 
 const DEFAULT_RATE_WITHOUT_PAN = 20;
 
@@ -17,11 +19,38 @@ const STANDARD_SECTIONS = [
   ['195', 'Payment to non-residents', 20],
 ];
 
-/** TDS schedule (TdsNatures) with how many ledgers use each section. */
-export const listTdsSchedule = () =>
+// the boxes of the TDS Schedule screen that the first table did not have; added the first time the screen is used
+const SCHEDULE_COLUMNS = {
+  rateHuf: 'FLOAT',
+  cutOffAmount: 'FLOAT',
+  invoiceLimit: 'FLOAT',
+  effectiveFrom: 'NVARCHAR(10)',
+  effectiveTo: 'NVARCHAR(10)',
+};
+let scheduleColumnsReady = false;
+
+async function ensureScheduleColumns() {
+  if (scheduleColumnsReady) return;
+  for (const [column, type] of Object.entries(SCHEDULE_COLUMNS)) await addColumnIfMissing('TdsNatures', column, type);
+  scheduleColumnsReady = true;
+}
+
+const readSchedule = () =>
   selectRows(
     'SELECT t.*, (SELECT count(*) FROM AccountLedgers l WHERE l.tdsNatureId = t.id) ledgers FROM TdsNatures t ORDER BY t.section, t.name',
   );
+
+/**
+ * TDS schedule (TdsNatures) with how many ledgers use each section. The sections come ready-made: an empty schedule
+ * is filled with the standard ones, because the screen itself only changes a section.
+ */
+export async function listTdsSchedule() {
+  await ensureScheduleColumns();
+  const schedule = await readSchedule();
+  if (schedule.length) return schedule;
+  await addStandardTdsSections();
+  return readSchedule();
+}
 
 // the body is checked by tdsSchedule.validation.js
 const tdsNatureValues = (body) => [
@@ -42,10 +71,12 @@ export async function createTdsNature(body) {
   );
 }
 
+/** Changes the limits, rates and dates of a section (checked by tdsSchedule.validation.js); its name and section stay. */
 export async function updateTdsNature(id, body) {
+  await ensureScheduleColumns();
   await runSql(
-    'UPDATE TdsNatures SET name = ?, section = ?, rate = ?, rateWithoutPan = ?, exemptionLimit = ?, updatedAt = ? WHERE id = ?',
-    [...tdsNatureValues(body), nowIso(), id],
+    'UPDATE TdsNatures SET cutOffAmount = ?, rateHuf = ?, rate = ?, invoiceLimit = ?, exemptionLimit = ?, effectiveFrom = ?, effectiveTo = ?, updatedAt = ? WHERE id = ?',
+    [...tdsScheduleValues(body), nowIso(), id],
   );
 }
 

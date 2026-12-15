@@ -1,4 +1,4 @@
-import { createGroup, deleteGroup, listGroupTree, updateGroup } from './groups.service.js';
+import { createGroup, deleteGroup, listGroupTree, saveGroupOrder, updateGroup } from './groups.service.js';
 
 export async function getGroupTree(req, res) {
   res.json(await listGroupTree());
@@ -16,4 +16,8 @@ export async function changeGroup(req, res) {
 export async function removeGroup(req, res) {
   await deleteGroup(Number(req.params.id));
   res.json({ success: true });
+}
+
+export async function changeGroupOrder(req, res) {
+  res.json({ success: true, groups: await saveGroupOrder(req.body) });
 }

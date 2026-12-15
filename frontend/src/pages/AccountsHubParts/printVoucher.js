@@ -56,7 +56,11 @@ function particularsRow(line) {
     + markup('td', line.dc === 'Cr' ? money(line.amount) : '', 'class="n"'));
 }
 
-export function printVoucher(voucher, company) {
+/** The style of the printed voucher, for a page that prints several of them. */
+export const VOUCHER_PRINT_CSS = PRINT_CSS;
+
+/** The printed voucher as the inside of a page: used on its own, and for several vouchers in one print or Word file. */
+export function voucherBody(voucher, company) {
   const lines = voucher.lines || [];
   const debit = sideTotal(lines, 'Dr');
   const credit = sideTotal(lines, 'Cr');
@@ -69,16 +73,20 @@ export function printVoucher(voucher, company) {
     + markup('tbody', lines.map(particularsRow).join(''))
     + markup('tfoot', markup('tr', markup('td', 'Total') + markup('td', money(debit), 'class="n"') + markup('td', money(credit), 'class="n"'))));
 
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(voucher.typeName)} ${escapeHtml(voucher.voucherNumber)}</title>
-<style>${PRINT_CSS}</style></head><body>
-<div class="head"><div class="co">${escapeHtml(company || 'COMMITTED CARGO CARE LIMITED')}</div><div class="vt">${escapeHtml(voucher.typeName)} Voucher</div></div>
+  return `<div class="head"><div class="co">${escapeHtml(company || 'COMMITTED CARGO CARE LIMITED')}</div><div class="vt">${escapeHtml(voucher.typeName)} Voucher</div></div>
 <div class="meta"><div><b>Voucher No:</b> ${escapeHtml(voucher.voucherNumber)}<br><b>Ref / Chq No:</b> ${escapeHtml(voucher.refNo || '-')}<br><b>Job No:</b> ${escapeHtml(voucher.jobNo || '-')}</div>
 <div class="right"><b>Date:</b> ${slashDate(voucher.date)}<br><b>Branch:</b> ${escapeHtml(voucher.branchCode || '-')}<br><b>Status:</b> ${escapeHtml(voucher.status || 'Pending')}</div></div>
 ${particulars}
 <div class="box"><b>Amount in words:</b> ${inWords(debit)}</div>
 ${bills}
 <div class="box"><b>Narration:</b> ${escapeHtml(voucher.narration || '-')}</div>
-<div class="sign"><div>Prepared by${voucher.createdByName ? '<br>' + escapeHtml(voucher.createdByName) : ''}</div><div>Checked by</div><div>Authorised signatory</div></div>
+<div class="sign"><div>Prepared by${voucher.createdByName ? '<br>' + escapeHtml(voucher.createdByName) : ''}</div><div>Checked by</div><div>Authorised signatory</div></div>`;
+}
+
+export function printVoucher(voucher, company) {
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(voucher.typeName)} ${escapeHtml(voucher.voucherNumber)}</title>
+<style>${PRINT_CSS}</style></head><body>
+${voucherBody(voucher, company)}
 <script>window.onload = function () { window.print(); };</script></body></html>`;
 
   const printWindow = window.open('', '_blank', 'width=900,height=1000');

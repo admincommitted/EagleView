@@ -305,8 +305,12 @@ async function postRcmJournal(voucher, { voucherTypeId, voucherNumber, date }, v
   );
 }
 
-/** Saves a voucher with its lines, bill allocations and (for RCM) the reverse-charge journal, in one transaction. */
-export async function createVoucher(body, user) {
+/**
+ * Saves a voucher with its lines, bill allocations and (for RCM) the reverse-charge journal, in one transaction.
+ * `afterCreate(voucher, transaction)` lets the screen that made the voucher keep its own boxes with it in that same
+ * transaction: if it fails, nothing is saved.
+ */
+export async function createVoucher(body, user, afterCreate) {
   const transaction = await sequelize.transaction();
   try {
     const { voucherTypeId, date, narration, details, jobNo, branchCode, refNo, allocations } = body;
@@ -338,6 +342,7 @@ export async function createVoucher(body, user) {
         transaction,
       });
     }
+    if (afterCreate) await afterCreate(voucher, transaction);
     await transaction.commit();
     return { success: true, data: voucher };
   } catch (error) {

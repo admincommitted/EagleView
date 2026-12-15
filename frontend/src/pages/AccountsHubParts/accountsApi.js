@@ -164,6 +164,99 @@ export const accountsApi = {
   ledgerReportCreateCostCentre: (centre) => postData('/accounting-masters/centres', centre),
   ledgerReportLedger: (id) => getData(`/accounts/ledgers/${id}`),
   ledgerReportSendEmail: (mail) => postData('/email/send', mail),
+  hubDivisionMapping: () => getData('/accounts-hub/division-mapping'),
+  hubSaveDivisionMapping: (mapping) => putData('/accounts-hub/division-mapping', mapping),
+  mastersSaveGroupOrder: (ids) => putData('/accounts-hub/groups-order', { ids }),
+  mastersPartySearch: (text) => getData('/masters/parties/search', { params: { q: text } }),
+  mastersLedgerAudit: (id) => getData(`/accounts-hub/ledgers/${id}/audit`),
+  voucherEntrySearch: (screen, params) => getData(`/accounts-hub/voucher-entry/${screen}`, { params }),
+  voucherEntryOpen: (screen, id) => getData(`/accounts-hub/voucher-entry/${screen}/${id}`),
+  voucherEntrySave: (screen, voucher) => postData(`/accounts-hub/voucher-entry/${screen}`, voucher),
+  voucherEntryModify: (screen, id, voucher) => putData(`/accounts-hub/voucher-entry/${screen}/${id}`, voucher),
+  voucherEntryRepeats: (screen, params) => getData(`/accounts-hub/voucher-entry/${screen}/repeats`, { params }),
+  voucherEntryTdsRate: (params) => getData('/accounts-hub/voucher-entry/tds-rate', { params }),
+  voucherEntryReversalPost: (screen, id, body) => postData(`/accounts-hub/voucher-entry/${screen}/${id}/reversal`, body),
+  voucherEntryReversalDelete: (screen, id) => deleteData(`/accounts-hub/voucher-entry/${screen}/${id}/reversal`),
+  purchaseEntrySearch: (screen, params) => getData(`/accounts-hub/purchase-entry/${screen}`, { params }),
+  purchaseEntryOpen: (screen, id) => getData(`/accounts-hub/purchase-entry/${screen}/${id}`),
+  purchaseEntrySave: (screen, bill) => postData(`/accounts-hub/purchase-entry/${screen}`, bill),
+  purchaseEntryModify: (screen, id, bill) => putData(`/accounts-hub/purchase-entry/${screen}/${id}`, bill),
+  purchaseEntryRepeats: (screen, params) => getData(`/accounts-hub/purchase-entry/${screen}/repeats`, { params }),
+  expenseListSearch: (params) => getData('/accounts-hub/expense-list', { params }),
+  expenseListOpen: (id) => getData(`/accounts-hub/expense-list/${id}`),
+  expenseListSave: (voucher) => postData('/accounts-hub/expense-list', voucher),
+  expenseListModify: (id, voucher) => putData(`/accounts-hub/expense-list/${id}`, voucher),
+  remittanceOnAccountSearch: (params) => getData('/accounts-hub/remittance-on-account', { params }),
+  remittanceOnAccountBills: (params) => getData('/accounts-hub/remittance-on-account/bills', { params }),
+  remittanceOnAccountPreview: (remittance) => postData('/accounts-hub/remittance-on-account/preview', remittance),
+  remittanceOnAccountOpen: (id) => getData(`/accounts-hub/remittance-on-account/${id}`),
+  remittanceOnAccountSave: (remittance) => postData('/accounts-hub/remittance-on-account', remittance),
+  remittanceOnAccountModify: (id, remittance) => putData(`/accounts-hub/remittance-on-account/${id}`, remittance),
+  // Remittance (Clubbing & Posting): the clubbing of an agent's invoices and the posting of its remittance
+  remittanceClubbingSearch: (params) => getData('/accounts-hub/remittance-clubbing', { params }),
+  remittanceClubbingInvoices: (params) => getData('/accounts-hub/remittance-clubbing/invoices', { params }),
+  remittanceClubbingOpen: (id) => getData(`/accounts-hub/remittance-clubbing/${id}`),
+  remittanceClubbingSave: (club) => postData('/accounts-hub/remittance-clubbing', club),
+  remittanceClubbingModify: (id, club) => putData(`/accounts-hub/remittance-clubbing/${id}`, club),
+  remittanceClubbingDelete: (id) => deleteData(`/accounts-hub/remittance-clubbing/${id}`),
+  remittanceClubbingPreview: (id, body) => postData(`/accounts-hub/remittance-clubbing/${id}/preview`, body),
+  remittanceClubbingPost: (id, body) => postData(`/accounts-hub/remittance-clubbing/${id}/posting`, body),
+  remittanceClubbingModifyPosting: (id, body) => putData(`/accounts-hub/remittance-clubbing/${id}/posting`, body),
+  remittanceClubbingDeletePosting: (id) => deleteData(`/accounts-hub/remittance-clubbing/${id}/posting`),
+  // GSTR 2: the portal's JSON uploaded and compared with the purchase bills
+  gstr2Search: (params) => getData('/accounts-hub/gstr2', { params }),
+  gstr2Uploads: () => getData('/accounts-hub/gstr2/uploads'),
+  gstr2Upload: (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return postData('/accounts-hub/gstr2/upload', form);
+  },
+  gstr2RemoveUpload: (params) => deleteData('/accounts-hub/gstr2/uploads', { params }),
+  // CSR Posting: the parties and AWBs of a fortnight, and the CSR of a party posted to the books
+  csrPostingParties: (params) => getData('/accounts-hub/csr-posting/parties', { params }),
+  csrPostingOpen: (id) => getData(`/accounts-hub/csr-posting/${id}`),
+  csrPostingPreview: (body) => postData('/accounts-hub/csr-posting/preview', body),
+  csrPostingPost: (body) => postData('/accounts-hub/csr-posting', body),
+  csrPostingDelete: (id) => deleteData(`/accounts-hub/csr-posting/${id}`),
+  // Bank Reconciliation: the cheques of a bank, their Clear Dates saved, and the CSV of clear dates
+  bankRecoSearch: (params) => getData('/accounts-hub/bank-reco', { params }),
+  bankRecoUpdate: (body) => postData('/accounts-hub/bank-reco/update', body),
+  bankRecoUpload: (ledgerId, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return postData('/accounts-hub/bank-reco/upload', form, { params: { ledgerId } });
+  },
+  // Cheque Book Management: cheque leaves added a book at a time, searched, cancelled and un-cancelled
+  chequeQuery: (params) => getData('/accounts-hub/cheque-management/cheques', { params }),
+  chequeAddBook: (book) => postData('/accounts-hub/cheque-management/books', book),
+  chequeCancel: (body) => postData('/accounts-hub/cheque-management/cancel', body),
+  chequeUncancel: (body) => postData('/accounts-hub/cheque-management/uncancel', body),
+  // Inter Branch Transfer: the Raise and Accept pages of a bank or cash transfer
+  branchRaised: (params) => getData('/accounts-hub/branch-transfer/raised', { params }),
+  branchPending: (params) => getData('/accounts-hub/branch-transfer/pending', { params }),
+  branchAccepted: (params) => getData('/accounts-hub/branch-transfer/accepted', { params }),
+  branchRaise: (body) => postData('/accounts-hub/branch-transfer/raise', body),
+  branchModifyRaise: (id, body) => putData(`/accounts-hub/branch-transfer/raise/${id}`, body),
+  branchDeleteRaise: (id, kind) => deleteData(`/accounts-hub/branch-transfer/raise/${id}`, { params: { kind } }),
+  branchAccept: (id, body) => postData(`/accounts-hub/branch-transfer/accept/${id}`, body),
+  branchModifyAccept: (id, body) => putData(`/accounts-hub/branch-transfer/accept/${id}`, body),
+  branchDeleteAccept: (id, kind) => deleteData(`/accounts-hub/branch-transfer/accept/${id}`, { params: { kind } }),
+  // Job Closing: the jobs searched, and the ones ticked closed or opened again with a remark
+  jobClosingSearch: (params) => getData('/accounts-hub/job-closing/jobs', { params }),
+  jobClosingClose: (body) => postData('/accounts-hub/job-closing/close', body),
+  jobClosingOpen: (body) => postData('/accounts-hub/job-closing/open', body),
+  // Month Closing: the twelve months of a financial year with their closing state
+  monthClosingList: (fyId) => getData('/accounts-hub/months', { params: { fyId } }),
+  // TDS Payable Updation: the TDS payment vouchers, the challan of one, the deductions, Save, Delete of a line, Print
+  tdsAccounts: () => getData('/accounts-hub/tds-updation/accounts'),
+  tdsVouchers: (params) => getData('/accounts-hub/tds-updation/vouchers', { params }),
+  tdsChallan: (voucherId) => getData('/accounts-hub/tds-updation/challan', { params: { voucherId } }),
+  tdsDeductions: (params) => getData('/accounts-hub/tds-updation/deductions', { params }),
+  tdsSubmitted: (params) => getData('/accounts-hub/tds-updation/submitted', { params }),
+  tdsSave: (body) => postData('/accounts-hub/tds-updation/save', body),
+  tdsDeleteLine: (paymentVoucherId, voucherId, tdsLedgerId) => deleteData(`/accounts-hub/tds-updation/lines/${paymentVoucherId}/${voucherId}/${tdsLedgerId}`),
+  // Approval System: the vouchers of a sub type with their approval status (approve / reject go through voucherDeskSetStatus)
+  approvalVouchers: (params) => getData('/accounts-hub/approval-system/vouchers', { params }),
 };
 
 export { getData, postData, putData, deleteData };
