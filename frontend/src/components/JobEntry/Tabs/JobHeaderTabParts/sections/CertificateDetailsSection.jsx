@@ -4,6 +4,7 @@ import { CERT_TYPES, filterCodes } from '../icegateCodes';
 import { GridEntryModal, SearchButton } from './GridEntryModal';
 import { editColumn, removeColumn } from './rowActionColumns';
 import { LookupSearchModal } from './LookupSearchModal';
+import { BE_HEADER_LIMITS } from '@/components/JobEntry/beTextLimits';
 
 const CERT_COLUMNS = [
   { key: 'certNo', header: 'CERT NO' },
@@ -39,9 +40,9 @@ function warehouseSearchHint(warehouses, query) {
 function CertificateModal({ ctx, onSearchCertType }) {
   const { isCertModalOpen, setIsCertModalOpen, jobData, handleChange, certRows = [], certEditIdx = null, handleCertAdd, handleCertEdit, handleCertRemove } = ctx;
   const fieldRows = [[
-    { name: 'autoField_30', label: 'Cert. No', required: true },
+    { name: 'autoField_30', label: 'Cert. No', required: true, maxLength: BE_HEADER_LIMITS.autoField_30 },
     { name: 'autoField_31', label: 'Cert. Date', required: true, placeholder: 'DD/MM/YYYY' },
-    { name: 'autoField_32', label: 'Cert. Type', required: true, onSearch: onSearchCertType },
+    { name: 'autoField_32', label: 'Cert. Type', required: true, maxLength: BE_HEADER_LIMITS.autoField_32, onSearch: onSearchCertType },
     { name: 'autoField_33', label: 'Comissionerate' },
     { name: 'autoField_34', label: 'Division' },
     { name: 'autoField_35', label: 'Range' },

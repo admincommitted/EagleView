@@ -200,9 +200,20 @@ function screenInvoice(invoiceRecord) {
   return invoice;
 }
 
+// Child rows are written in the order of the screen and get rising ids, but a query that joins six child tables
+// promises no order at all: the invoices, items and other rows are put back in the order they were saved in, so the
+// Items tab and the Shipping Bill list them as the operator entered them.
+const byId = (one, other) => (Number(one.id) || 0) - (Number(other.id) || 0);
+const CHILD_LISTS = ['invoices', 'containers', 'docs', 'dbkItems', 'licenseItems'];
+function inSavedOrder(jobData) {
+  for (const list of CHILD_LISTS) if (Array.isArray(jobData[list])) jobData[list].sort(byId);
+  for (const invoice of jobData.invoices || []) if (Array.isArray(invoice.items)) invoice.items.sort(byId);
+  return jobData;
+}
+
 /** A saved export job (Sequelize row with its children) as the screen loads it: additionalData fields merged in. */
 export async function toScreenExportJob(jobRow) {
-  let jobData = jobRow.toJSON();
+  let jobData = inSavedOrder(jobRow.toJSON());
   reviveJsonColumns(jobData);
   if (jobData.additionalData) {
     jobData = { ...jobData, ...parseExtra(jobData.additionalData) };

@@ -1,0 +1,175 @@
+// Rotation, EOU Detail and Bill of Entry Particulars - JOBWORK of an Export job: what stops the job before its
+// Shipping Bill is made, in the order and the words of iCAFFE.
+//
+// This is the server's copy of the rules the Export screen uses - keep the two the same:
+//   frontend/src/utils/exportSchemeParts.js   (schemePartProblems and the row helpers under it)
+// tests/sbSchemeParts.test.mjs puts the same jobs through both and fails when they differ.
+//
+// The screen makes these checks too, but a screen can be gone around and a request to the server cannot. They are
+// made on the job itself and not on the file: the file cannot show a Rotation No typed without its date (it is
+// simply left out), nor a typed row of an item that is no longer in the job.
+
+const typed = (value) => String(value ?? '').trim();
+
+/** A list of a saved job can come back as JSON text; anything in it that is not a row is dropped. */
+function rowsOf(value) {
+  let list = value;
+  if (typeof value === 'string' && value.trim().startsWith('[')) {
+    try {
+      list = JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(list) ? list.filter((row) => row && typeof row === 'object') : [];
+}
+
+// a row counts once one of these is typed (the Y / N boxes and the item's notification number do not count)
+const EOU_TYPED_BOXES = [
+  'iecCode',
+  'branchSrNo',
+  'examDate',
+  'examinerName',
+  'examinerDesig',
+  'supervisorName',
+  'supervisorDesig',
+  'commissionerate',
+  'division',
+  'range',
+  'sealNo',
+];
+const JOB_WORK_TYPED_BOXES = [
+  'beNo',
+  'beDate',
+  'beInvSr',
+  'actualInvoice',
+  'itemSrInInv',
+  'port',
+  'unit',
+  'qty',
+  'freight',
+  'insurance',
+];
+const isEouRowTyped = (row) => EOU_TYPED_BOXES.some((box) => typed(row && row[box]));
+const isJobWorkRowTyped = (row) => JOB_WORK_TYPED_BOXES.some((box) => typed(row && row[box]));
+
+const invOf = (item) => String((item && (item.invSr || item.invNo)) || 1);
+const itemNoOf = (item, index) => String((item && (item.itemSr || item.itemNo)) || index + 1);
+const itemOf = (row) => String(row.invSr || 1) + '/' + String(row.itemSr || 1);
+
+/** EOU Detail as the Scheme tab shows it: a row for every item, then the typed rows of items that are gone. */
+function eouRowsFor(saved, items) {
+  const kept = rowsOf(saved);
+  const used = new Set();
+  const rows = (items || []).map((item, index) => {
+    const key = invOf(item) + '/' + itemNoOf(item, index);
+    const own = kept.find((row) => itemOf(row) === key && !used.has(row));
+    if (own) used.add(own);
+    return { itemValueVerified: 'N', sample: 'N', ...own, invSr: invOf(item), itemSr: itemNoOf(item, index) };
+  });
+  const gone = kept.filter((row) => !used.has(row) && isEouRowTyped(row)).map((row) => ({ ...row, isGone: true }));
+  return [...rows, ...gone];
+}
+
+/** Job Work as the Scheme tab shows it: the rows of every item, each with the item's own notification number. */
+function jobWorkRowsFor(saved, items) {
+  const kept = rowsOf(saved);
+  const used = new Set();
+  const rows = (items || []).flatMap((item, index) => {
+    const key = invOf(item) + '/' + itemNoOf(item, index);
+    const own = kept.filter((row) => itemOf(row) === key);
+    own.forEach((row) => used.add(row));
+    return (own.length ? own : [{}]).map((row) => ({
+      ...row,
+      notificationNo: typed(item && item.jobWorkNotificationNo) || typed(row.notificationNo),
+      invSr: invOf(item),
+      itemSr: itemNoOf(item, index),
+    }));
+  });
+  const gone = kept.filter((row) => !used.has(row) && isJobWorkRowTyped(row)).map((row) => ({ ...row, isGone: true }));
+  return [...rows, ...gone];
+}
+
+const ITEM_GONE = 'Error while saving data. Please Update Item.';
+const EOU_NEEDS = [
+  ['examDate', 'Enter Examination Date.'],
+  ['division', 'Enter Division.'],
+  ['range', 'Enter Range.'],
+  ['examinerName', 'Enter Examiner Name.'],
+  ['examinerDesig', 'Enter Examining Officer designation.'],
+  ['supervisorName', 'Enter Supervising Officer Name.'],
+  ['supervisorDesig', 'Enter Supervising Officer designation.'],
+  ['sealNo', 'Enter Seal NO.'],
+  ['iecCode', 'Enter IE Code of the EOU .'],
+  ['branchSrNo', 'Enter Branch Sr Number of IE.'],
+];
+const isYesNo = (value) => ['Y', 'N'].includes(typed(value).toUpperCase());
+
+function eouRowProblem(row) {
+  if (row.isGone) return ITEM_GONE;
+  const missing = EOU_NEEDS.find(([box]) => !typed(row[box]));
+  if (missing) return missing[1];
+  if (!isYesNo(row.itemValueVerified)) return 'Item Value Verified must be Y or N';
+  return isYesNo(row.sample) ? '' : 'Sample must be Y or N';
+}
+
+/** The unit codes of the UQC master that are in use, as a set of upper-case codes. */
+export const unitCodesOf = (uqcRows) =>
+  new Set(
+    (Array.isArray(uqcRows) ? uqcRows : [])
+      .filter((row) => row && row.isActive !== false)
+      .map((row) => typed(row.uqcCode ?? row.code).toUpperCase())
+      .filter(Boolean),
+  );
+
+/** A unit the UQC master has; when the master has no codes to offer (not read, empty), two or three letters. */
+function isKnownUnit(unit, unitCodes) {
+  const code = typed(unit).toUpperCase();
+  const known = unitCodes instanceof Set ? unitCodes : new Set(Array.isArray(unitCodes) ? unitCodes : []);
+  return known.size ? known.has(code) : /^[A-Z]{2,3}$/.test(code);
+}
+
+const isZero = (value) => !typed(value) || Number(typed(value)) === 0;
+
+function jobWorkRowProblem(row, unitCodes) {
+  if (row.isGone) return ITEM_GONE;
+  if (!typed(row.notificationNo)) return 'Enter Notification No.';
+  if (isZero(row.beNo)) return 'Enter BE No.';
+  if (!typed(row.beDate)) return 'Enter BE Date.';
+  if (isZero(row.beInvSr)) return 'Enter BE Invoice Sr No .';
+  if (!typed(row.actualInvoice)) return 'Enter Actual Invoice No.';
+  if (isZero(row.itemSrInInv)) return 'Enter Itm Sr No in Inv.';
+  return isKnownUnit(row.unit, unitCodes) ? '' : 'Enter valid Unit Code';
+}
+
+/** Rotation No and Rotation / LEO Date go together. */
+function rotationProblem(job) {
+  const hasNo = Boolean(typed(job && job.rotationNo));
+  const hasDate = Boolean(typed(job && job.rotationDate));
+  if (hasNo && !hasDate) return 'Please Enter Rotation Date with Rotation No';
+  return hasDate && !hasNo ? 'Please Enter Rotation No with Rotation Date' : '';
+}
+
+/**
+ * Every problem of the three parts of a job, each said with its place. With the job's `items` the rows are the ones
+ * the Scheme tab shows (the item's own notification number, a typed row of an item that is gone); `unitCodes` are
+ * the codes of the UQC master (unitCodesOf).
+ */
+export function schemePartProblems(job, { items, unitCodes } = {}) {
+  const problems = [];
+  const rotation = rotationProblem(job);
+  if (rotation) problems.push('Other Details: ' + rotation);
+  const where = (name, row) => name + ', Inv ' + (row.invSr || 1) + ' Item ' + (row.itemSr || 1) + ': ';
+  const hasItems = Array.isArray(items);
+  const eouRows = hasItems ? eouRowsFor(job && job.eouRows, items) : rowsOf(job && job.eouRows);
+  const jobWorkRows = hasItems ? jobWorkRowsFor(job && job.jobWorkRows, items) : rowsOf(job && job.jobWorkRows);
+  for (const row of eouRows.filter(isEouRowTyped)) {
+    const problem = eouRowProblem(row);
+    if (problem) problems.push(where('EOU Detail', row) + problem);
+  }
+  for (const row of jobWorkRows.filter(isJobWorkRowTyped)) {
+    const problem = jobWorkRowProblem(row, unitCodes);
+    if (problem) problems.push(where('Job Work', row) + problem);
+  }
+  return problems;
+}

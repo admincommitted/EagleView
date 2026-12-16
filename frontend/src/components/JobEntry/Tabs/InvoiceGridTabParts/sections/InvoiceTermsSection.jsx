@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { Button, ComboInput, DataTable, Field, FlagInput, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { itemAssessableINR } from '../../ItemGridTabParts/helpers';
+import { BE_INVOICE_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
 
 const MISC_CHARGES = [
   'BROKERAGE AND COMMISSIONS', 'COST OF CONTAINERS', 'COST OF PACKING', 'HANDLING CHARGES', 'COST OF GOODS AND SERVICES', 'DOCUMENTATION',
@@ -179,7 +180,7 @@ function IncludedChargesModal({ open, form, currencies, setField, onFieldChange,
           </Fragment>
         ))}
         <span className="tw:text-entry">Nature of Discount</span>
-        <Input name="natureOfDiscount" className="tw:col-span-3" value={form.natureOfDiscount || ''} onChange={onFieldChange} />
+        <Input name="natureOfDiscount" {...beLimit(BE_INVOICE_LIMITS.natureOfDiscount, form.natureOfDiscount || '')} className="tw:col-span-3" value={form.natureOfDiscount || ''} onChange={onFieldChange} />
         <span className="tw:text-entry">Landing %</span>
         <NumberInput name="landingRate" placeholder="blank = default" title="Landing charges % (ICEGATE landingRate); leave blank unless a different rate is declared"
           value={form.landingRate || ''} onValueChange={(value) => setField('landingRate', value)} />

@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Field, Input, Section, SelectBox } from '@/components/ui';
+import { DateInput, Field, Input, Section, SelectBox } from '@/components/ui';
 import { TextField } from '../helpers';
 import { FIVE_COLUMNS } from '../headerLists';
 
@@ -25,6 +25,8 @@ const OTHER_FIELDS = [
   { name: 'dbkRs', label: 'DBK Rs.', placeholder: 'DBK RS', fromItems: 'the drawback rows' },
   { name: 'fobRs', label: 'FOB Rs.', placeholder: 'FOB RS', fromItems: 'the item FOB values' },
   { name: 'ifscCd', label: 'IFSC Code', placeholder: 'IFSC CD' },
+  { name: 'rotationNo', special: 'rotationNo' },
+  { name: 'rotationDate', special: 'rotationDate' },
 ];
 
 export default function OtherDetailsSection({ ctx }) {
@@ -44,6 +46,18 @@ export default function OtherDetailsSection({ ctx }) {
     pan: (
       <Field label="PAN No" labelWidth={LABEL_WIDTH}>
         <Input name="autoField_12" maxLength={10} value={exportData.autoField_12 || exportData.panNo || ''} onChange={changePan} />
+      </Field>
+    ),
+    // Rotation No and Rotation / LEO Date go together, as on iCAFFE: the one typed alone shows the other as missing
+    rotationNo: (
+      <Field label="Rotation No" labelWidth={LABEL_WIDTH}>
+        <Input name="rotationNo" maxLength={18} inputMode="numeric" placeholder="ROTATION NO" aria-invalid={Boolean(exportData.rotationDate) && !exportData.rotationNo}
+          value={exportData.rotationNo || ''} onChange={(event) => setField('rotationNo')(event.target.value.replace(/\D/g, ''))} />
+      </Field>
+    ),
+    rotationDate: (
+      <Field label="Rotation/LEO Dt" labelWidth={LABEL_WIDTH}>
+        <DateInput value={exportData.rotationDate || ''} onValueChange={setField('rotationDate')} aria-invalid={Boolean(exportData.rotationNo) && !exportData.rotationDate} />
       </Field>
     ),
     shipmentType: (

@@ -6,40 +6,63 @@ import { createIndexIfMissing, tableExists } from '../../../utils/db/sqlServer.j
 
 /*
  * Customs duty lists, mounted at /api/tariff/dutylists:
- *   add          anti-dumping duty rows      table AddDutyRates (filled from iCAFFE by load_icaffe_antidumping.js; view only)
+ *   add          anti-dumping duty rows      table AddDutyRates (loaded from iCAFFE; the import item screen reads it)
  *   cvd          countervailing duty rows    table CvdDutyRates
  *   cess         export cess rows            table ExportCessRates
  *   tariffvalue  tariff values (36/2001)     table TariffValueRates
- * The three editable tables are made on first use (only when missing), so the screen works before any loader
- * ran. A row is switched off from the screen, never deleted.
+ * Rows of all four are added, changed and switched off from the screen; a row is never deleted. The last three
+ * tables are made on first use (only when missing), so the screen works before any loader ran. The anti-dumping
+ * table comes with its load from iCAFFE: it is not made here, and it has no "source" column. CBIC rescinds or ends
+ * an anti-dumping notification as a whole, so that list can also be switched a whole notification at a time.
  */
 const TEXT = 's';
 const NUMBER = 'n';
 const column = (name, type, options = {}) => ({ name, type, ...options });
 
+// The flag of an anti-dumping row: S is a specific amount for a unit, A a rate on the value (ad valorem).
+const ADD_FLAGS = ['S', 'A'];
+
+/**
+ * A row typed by hand has to carry what the import item screen takes from it: the notification date (the look-up
+ * lists the newest notification first and greys the ones over five years old), the amount with its unit and
+ * currency when the flag is S, the rate when it is A. Rows that came from iCAFFE are not held to this - some of
+ * them have no date or no flag at all - so it is asked of new rows only.
+ */
+function newAntiDumpingRowProblem(values) {
+  if (!values.notifDate) return 'notifDate is required: the item screen lists the newest notification first';
+  if (!values.flag) return 'flag is required: S for an amount per unit, A for a rate %';
+  if (values.flag === 'A') return values.rate === null ? 'rate is required for flag A' : null;
+  if (values.amount === null) return 'amount is required for flag S (0 when the duty is nil)';
+  if (!values.uqc) return 'uqc is required for flag S';
+  if (!values.currency) return 'currency is required for flag S';
+  return null;
+}
+
 const KINDS = {
   add: {
     table: 'AddDutyRates',
-    readOnly: true,
+    noSourceColumn: true,
+    byNotification: true,
     order: 'notifDate DESC, notifNo DESC, TRY_CAST(serialNo AS INT), TRY_CAST(cthSlNo AS INT)',
     cols: [
-      column('notifNo', TEXT),
-      column('notifDate', TEXT),
-      column('endDate', TEXT),
-      column('serialNo', TEXT),
-      column('cthSlNo', TEXT),
-      column('cth', TEXT),
-      column('specSeries', TEXT),
-      column('originCountry', TEXT),
-      column('exportCountry', TEXT),
-      column('flag', TEXT),
+      column('notifNo', TEXT, { req: true, max: 20 }),
+      column('notifDate', TEXT, { date: true }),
+      column('endDate', TEXT, { date: true }),
+      column('serialNo', TEXT, { max: 10 }),
+      column('cthSlNo', TEXT, { max: 10 }),
+      column('cth', TEXT, { req: true, max: 8 }),
+      column('specSeries', TEXT, { max: 10 }),
+      column('originCountry', TEXT, { max: 2 }),
+      column('exportCountry', TEXT, { max: 2 }),
+      column('flag', TEXT, { oneOf: ADD_FLAGS }),
       column('rate', NUMBER),
       column('amount', NUMBER),
-      column('uqc', TEXT),
-      column('currency', TEXT),
-      column('memorandum', TEXT),
+      column('uqc', TEXT, { max: 6 }),
+      column('currency', TEXT, { max: 3 }),
+      column('memorandum', TEXT, { max: 500 }),
     ],
     search: ['notifNo', 'cth', 'originCountry', 'exportCountry', 'memorandum'],
+    checkNew: newAntiDumpingRowProblem,
   },
   cvd: {
     table: 'CvdDutyRates',
@@ -90,7 +113,7 @@ const KINDS = {
       column('tariffValue', NUMBER, { req: true }),
       column('currency', TEXT, { max: 3 }),
       column('uqc', TEXT, { max: 6 }),
-      column('effectiveDate', TEXT, { max: 10 }),
+      column('effectiveDate', TEXT, { max: 10, date: true }),
     ],
     search: ['notifNo', 'cth', 'description'],
     ddl: tariffvalue.ddl,
@@ -98,13 +121,23 @@ const KINDS = {
   },
 };
 
-const UPPER_CASE_COLUMNS = ['cth', 'ritc', 'originCountry', 'exportCountry', 'currency', 'uqc', 'tariffUnit', 'unit'];
+const UPPER_CASE_COLUMNS = [
+  'cth',
+  'ritc',
+  'originCountry',
+  'exportCountry',
+  'currency',
+  'uqc',
+  'tariffUnit',
+  'unit',
+  'flag',
+];
 const CODE_COLUMNS = ['cth', 'ritc'];
 const CODE_PATTERN = /^\d{2,8}$/;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
-const READ_ONLY_MESSAGE = 'This list is loaded from iCAFFE and is not changed here';
+const NOT_LOADED_MESSAGE = 'This list has not been loaded into the database yet';
 
 const failed = (ErrorClass, message) => new ErrorClass(message, { body: { error: message } });
 
@@ -147,10 +180,13 @@ function kindOf(kindName) {
   return kind;
 }
 
-function editableKindOf(kindName) {
-  const kind = kindOf(kindName);
-  if (kind.readOnly) throw failed(BadRequestError, READ_ONLY_MESSAGE);
-  return kind;
+/**
+ * Before a row is written its table has to be there: three are made here, the anti-dumping one only by its load
+ * from iCAFFE.
+ */
+async function readyTableOf(kind) {
+  await ensureTables();
+  if (!kind.ddl && !(await hasTable(kind.table))) throw failed(BadRequestError, NOT_LOADED_MESSAGE);
 }
 
 function cleanNumber(columnSpec, raw, values) {
@@ -173,7 +209,9 @@ function cleanText(columnSpec, raw, values) {
     return `${columnSpec.name} is too long (${columnSpec.max} characters at most)`;
   if (CODE_COLUMNS.includes(columnSpec.name) && text && !CODE_PATTERN.test(text))
     return `${columnSpec.name.toUpperCase()} must be 2 to 8 digits`;
-  if (columnSpec.name === 'effectiveDate' && text && !ISO_DAY.test(text)) return 'Date must be YYYY-MM-DD';
+  if (columnSpec.date && text && !ISO_DAY.test(text)) return `${columnSpec.name} must be a date, YYYY-MM-DD`;
+  if (columnSpec.oneOf && text && !columnSpec.oneOf.includes(text))
+    return `${columnSpec.name} must be ${columnSpec.oneOf.join(' or ')}`;
   values[columnSpec.name] = text || null;
   return null;
 }
@@ -249,30 +287,41 @@ export async function listRows(kindName, query) {
   return { rows, total, page, limit };
 }
 
-/** POST /:kind - a manual row (source MANUAL, active). */
+/** POST /:kind - a row typed by hand: active, and marked MANUAL where the table has a source column. */
 export async function addRow(kindName, body) {
-  const kind = editableKindOf(kindName);
-  await ensureTables();
+  const kind = kindOf(kindName);
+  await readyTableOf(kind);
   const values = cleanRow(kind, body);
-  const names = columnNamesOf(kind);
+  const problem = kind.checkNew ? kind.checkNew(values) : null;
+  if (problem) throw failed(BadRequestError, problem);
   const stamp = nowSql();
+  // what a new row gets besides the boxes of the form; the anti-dumping table has no column to mark it MANUAL
+  const row = {
+    ...values,
+    ...(kind.noSourceColumn ? {} : { source: 'MANUAL' }),
+    isActive: 1,
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+  const names = Object.keys(row);
   // the new id comes back from OUTPUT (SQLite gave it as the insert's result)
   const [{ id }] = await sequelize.query(
-    `INSERT INTO ${kind.table} (${names.join(', ')}, source, isActive, createdAt, updatedAt) OUTPUT INSERTED.id
-      VALUES (${names.map(() => '?').join(', ')}, 'MANUAL', 1, ?, ?)`,
-    { replacements: [...names.map((name) => values[name]), stamp, stamp], type: QueryTypes.SELECT },
+    `INSERT INTO ${kind.table} (${names.join(', ')}) OUTPUT INSERTED.id VALUES (${names.map(() => '?').join(', ')})`,
+    { replacements: Object.values(row), type: QueryTypes.SELECT },
   );
   return { id, ...values, isActive: 1 };
 }
 
 const rowNotFound = () => failed(NotFoundError, 'Row not found');
 
+const activeFlagOf = (flag) => (flag === true || flag === 1 || flag === '1' ? 1 : 0);
+
 /** PUT /:kind/:id/active { isActive } */
 export async function setRowActive(kindName, idText, isActiveFlag) {
-  const kind = editableKindOf(kindName);
-  await ensureTables();
+  const kind = kindOf(kindName);
+  await readyTableOf(kind);
   const id = rowId(idText);
-  const isActive = isActiveFlag === true || isActiveFlag === 1 || isActiveFlag === '1' ? 1 : 0;
+  const isActive = activeFlagOf(isActiveFlag);
   // MS SQL gives the number of rows changed as the second value (SQLite gave { changes })
   const [, changedRows] = await sequelize.query(`UPDATE ${kind.table} SET isActive = ?, updatedAt = ? WHERE id = ?`, {
     replacements: [isActive, nowSql(), id],
@@ -281,10 +330,28 @@ export async function setRowActive(kindName, idText, isActiveFlag) {
   return { id, isActive };
 }
 
+/**
+ * PUT /:kind/notification/active { notifNo, isActive } - every row of one notification off (or on again) in one
+ * step, on a list that is kept by notification. Answers how many rows it changed: 0 when none was left to change.
+ */
+export async function setNotificationActive(kindName, notifNoText, isActiveFlag) {
+  const kind = kindOf(kindName);
+  if (!kind.byNotification) throw failed(BadRequestError, 'This list is switched row by row');
+  await readyTableOf(kind);
+  const notifNo = String(notifNoText === null || notifNoText === undefined ? '' : notifNoText).trim();
+  if (!notifNo) throw failed(BadRequestError, 'notifNo is required');
+  const isActive = activeFlagOf(isActiveFlag);
+  const [, changedRows] = await sequelize.query(
+    `UPDATE ${kind.table} SET isActive = ?, updatedAt = ? WHERE notifNo = ? AND isActive <> ?`,
+    { replacements: [isActive, nowSql(), notifNo, isActive] },
+  );
+  return { notifNo, isActive, rows: changedRows };
+}
+
 /** PUT /:kind/:id - changes a row. */
 export async function updateRow(kindName, idText, body) {
-  const kind = editableKindOf(kindName);
-  await ensureTables();
+  const kind = kindOf(kindName);
+  await readyTableOf(kind);
   const id = rowId(idText);
   const values = cleanRow(kind, body);
   const names = columnNamesOf(kind);

@@ -4,3 +4,4 @@ export { GroupsScreen } from './MastersDeskParts/sections/GroupsScreen';
 export { LedgerScreen } from './MastersDeskParts/sections/LedgerScreen';
 export { TdsScreen } from './MastersDeskParts/sections/TdsScreen';
 export { MapCsrScreen } from './MastersDeskParts/sections/MapCsrScreen';
+export { DivisionMappingScreen } from './MastersDeskParts/sections/DivisionMappingScreen';

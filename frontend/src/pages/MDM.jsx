@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { Building2 } from 'lucide-react';
+import { PageHeader } from '@/components/ui';
 import CountryMasterForm from '../components/MDMForms/CountryMasterForm';
 import PortMasterForm from '../components/MDMForms/PortMasterForm';
 import CurrencyMasterForm from '../components/MDMForms/CurrencyMasterForm';
@@ -32,12 +34,25 @@ import StatusMasterForm from '../components/MDMForms/StatusMasterForm';
 import UserManagementForm from '../components/MDMForms/UserManagementForm';
 import TactMasterForm from '../components/MDMForms/TactMasterForm';
 import PenaltyRulesMasterForm from '../components/MDMForms/PenaltyRulesMasterForm';
+import DepartmentMasterForm from '../components/MDMForms/DepartmentMasterForm';
 import IcegateCredentialsNotice from './MastersParts/IcegateCredentialsNotice';
+
+// The Department master came from the staging branch, where the page gives every master its heading and its scroll
+// bar. Here each master brings its own, so this one gets them from this small wrapper.
+function DepartmentMaster() {
+  return (
+    <div className="tw:flex tw:h-full tw:min-h-0 tw:flex-col tw:gap-3 tw:overflow-y-auto tw:p-1">
+      <PageHeader icon={Building2} title="Department Master" />
+      <DepartmentMasterForm />
+    </div>
+  );
+}
 
 const MASTER_FORMS = {
   'tact-compliance': TactMasterForm,
   'penalty-rules': PenaltyRulesMasterForm,
   party: PartyMasterForm,
+  department: DepartmentMaster,
   users: UserManagementForm,
   country: CountryMasterForm,
   port: PortMasterForm,

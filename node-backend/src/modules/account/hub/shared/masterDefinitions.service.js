@@ -1,98 +1,238 @@
 import { addColumnIfMissing, createTableIfMissing } from '../../../../utils/db/sqlServer.js';
+import { isNumericFieldType, isShownOnly, typeNameOf } from '../masters/masterRow.js';
+import { awbChargeRules, chargeRuleRules, gstChargeRules, tdsPartyRules } from '../masters/masterRules.js';
 
-// Small accounting masters, one table each. A field is [key, label, type, required]; a type "select:A,B" lists its options.
+// the currencies a charge rule can be in, named as the rule list shows them
+const RULE_CURRENCIES = [
+  'U.A.E. DIRHAMS',
+  'Austrian Schilling',
+  'Australian Dollar',
+  'Canadian Dollar',
+  'Swiss Franc',
+  'Deutsche Mark',
+  'Dirhams',
+  'Danish Kroner',
+  'Euro',
+  'French Francs',
+  'Pound Sterling',
+  'Hong Kong Dollar',
+  'Indian National Rupee',
+  'Japanese Yen',
+  'Dutch Guilder',
+  'Norwegian Kroner',
+  'New Zealand Dollar',
+  'Swedish Kroner',
+  'Singapore Dollar',
+  'U. S. Dollar',
+];
+
+// Small accounting masters, one table each. A field is [key, label, type, required, options]; a type "select:A,B" lists
+// its choices. The boxes, their order, sizes and lists follow the iCAFFE Accounts > Master screens. A field marked hide
+// is a column other screens still read; it has no box here and is left as it is on Save.
 export const MASTER_DEFINITIONS = {
   sac: {
     title: 'SAC Master',
     table: 'AccSacCodes',
     fields: [
-      ['code', 'SAC Code', 'text', true],
+      ['code', 'SAC Code', 'text', true, { max: 8 }],
       ['description', 'Description', 'text', true],
-      ['gstRate', 'GST %', 'number'],
-      ['remarks', 'Remarks', 'text'],
+      ['gstRate', 'Rate', 'number', false, { dec: [4, 2] }],
+      ['effectedFrom', 'Effected From', 'date'],
+      ['remarks', 'Remarks', 'text', false, { hide: true }],
     ],
+    buttons: ['save', 'modify', 'clear'],
+    search: [{ label: 'Search by SAC Code or Description', keys: ['code', 'description'] }],
+    grid: ['code', 'description'],
+    unique: [['code'], 'This SAC Code is already there'],
+    audit: true,
   },
   gstcharges: {
     title: 'GST Charges',
     table: 'AccGstCharges',
     fields: [
-      ['chargeName', 'Charge Name', 'text', true],
+      ['chargeType', 'Charge Type', 'select:Taxable,Reimbursable', true],
+      ['chargeName', 'Charge Name', 'text', true, { max: 100 }],
+      ['awbChargeName', 'AWB Charge Name', 'text', false, { max: 50 }],
+      ['iataCharge', 'IATA Charge', 'text', false, { max: 50 }],
+      ['defaultAmount', 'Default Amount', 'number', false, { dec: [9, 2], def: 0 }],
+      ['ruleNo', 'Rule No', 'number', false, { dec: [3, 0], def: 0 }],
+      ['ledgerId', 'Income Head', 'ledger', true],
+      ['expenseLedgerId', 'Expense Head', 'ledger'],
       ['sacCode', 'SAC Code', 'sac'],
-      ['gstRate', 'GST %', 'number'],
-      ['ledgerId', 'Income Ledger', 'ledger'],
-      ['expenseLedgerId', 'Expense Ledger', 'ledger'],
-      ['rcm', 'Reverse Charge (RCM)', 'bool'],
-      ['exempt', 'Exempt / Nil', 'bool'],
+      ['sacDescription', 'Description', 'derived', false, { of: 'sacCode' }],
+      ['gstRate', 'GST Rate %', 'number', true, { dec: [5, 2], def: 0, lockWhen: ['chargeType', 'Reimbursable'] }],
+      ['sgstInLedgerId', 'SGST In. Cr. Head', 'ledger', false, { lockWhen: ['chargeType', 'Reimbursable'] }],
+      ['cgstInLedgerId', 'CGST In. Cr. Head', 'ledger', false, { lockWhen: ['chargeType', 'Reimbursable'] }],
+      ['igstInLedgerId', 'IGST In. Cr. Head', 'ledger', false, { lockWhen: ['chargeType', 'Reimbursable'] }],
+      ['sgstLedgerId', 'SGST Account Head', 'ledger', false, { lockWhen: ['chargeType', 'Reimbursable'] }],
+      ['cgstLedgerId', 'CGST Account Head', 'ledger', false, { lockWhen: ['chargeType', 'Reimbursable'] }],
+      ['igstLedgerId', 'IGST Account Head', 'ledger', false, { lockWhen: ['chargeType', 'Reimbursable'] }],
+      ['printChargeName', 'Print Charge Name', 'text', false, { max: 100 }],
+      ['chargeSequence', 'Charge Sequence', 'number', false, { dec: [2, 0], def: 0 }],
+      ['disabled', 'Disabled', 'bool'],
+      ['defaultDueAgent', 'Default DueAgent CHG.', 'bool'],
+      ['partOfFreight', 'Part Of Freight', 'bool'],
+      ['sat', 'SAT', 'bool'],
+      ['percent', '%', 'number', false, { dec: [10, 3] }],
+      ['rcm', 'Reverse Charge (RCM)', 'bool', false, { hide: true }],
+      ['exempt', 'Exempt / Nil', 'bool', false, { hide: true }],
     ],
+    buttons: ['save', 'modify', 'clear', 'print'],
+    printLabel: 'Print Charges',
+    search: [{ label: 'Search By Charge Name', keys: ['chargeName'], max: 20 }],
+    grid: ['chargeType', 'chargeName', 'sacCode', 'gstRate', 'ledgerId', 'expenseLedgerId', 'disabled'],
+    unique: [['chargeName'], 'This Charge Name is already there'],
+    rules: gstChargeRules,
+  },
+  awbcharges: {
+    title: 'eAirway Bill Charges (Airline wise)',
+    table: 'AccAwbCharges',
+    fields: [
+      ['dueTo', 'Charge For', 'select:Due Carrier,Due Agent', true, { def: 'Due Carrier' }],
+      ['chargeName', 'Charge Name', 'text', true, { max: 100 }],
+      ['printChargeName', 'Print Charge Name', 'text', false, { max: 50 }],
+      ['airline', 'Airline', 'suggest', true, { max: 100 }],
+      ['iataCharge', 'IATA Charge', 'text', false, { max: 50 }],
+      ['disabled', 'Disabled', 'bool'],
+    ],
+    buttons: ['save', 'modify', 'clear'],
+    grid: ['dueTo', 'chargeName', 'printChargeName', 'airline', 'iataCharge', 'disabled'],
+    unique: [['chargeName', 'airline'], 'This charge is already there for the airline'],
+    rules: awbChargeRules,
+  },
+  chargetemplates: {
+    title: 'Invoice Charge Template',
+    table: 'AccChargeTemplates',
+    fields: [
+      [
+        'invoiceKind',
+        'Invoice',
+        'select:Service,Reimbursable,TransportInvoice,Others,Debit Note,Credit Note,Consultancy,Bill Of Supply,CAN,OverSeas Agent',
+        true,
+      ],
+      ['chargeName', 'Charge Name', 'text', true, { max: 100 }],
+      ['templateName', 'Template Name', 'suggest', true, { max: 100 }],
+      ['defaultAmount', 'Default Amount', 'number', false, { dec: [9, 2] }],
+    ],
+    buttons: ['save', 'modify', 'delete', 'clear'],
+    grid: ['invoiceKind', 'templateName', 'chargeName', 'defaultAmount'],
   },
   chargerules: {
     title: 'Charge Rules',
     table: 'AccChargeRules',
     fields: [
-      ['ruleName', 'Rule Name', 'text', true],
-      ['chargeName', 'Charge', 'text', true],
-      ['basis', 'Basis', 'select:PER SHIPMENT,PER KG,PER CBM,PER CONTAINER,PER DOCUMENT,PERCENT OF VALUE'],
-      ['rate', 'Rate', 'number'],
-      ['minAmount', 'Minimum', 'number'],
-      ['currency', 'Currency', 'text'],
-      ['mode', 'Mode', 'select:ALL,AIR EXPORT,AIR IMPORT,SEA EXPORT,SEA IMPORT,CUSTOMS'],
-      ['ledgerId', 'Ledger', 'ledger'],
+      ['ruleNo', 'Rule No', 'number', false, { dec: [5, 0], locked: true }],
+      ['ruleType', 'Type', 'select:Percentage,Specific Amount', true, { def: 'Percentage' }],
+      [
+        'applicableOn',
+        'Applicable On',
+        'suggest',
+        true,
+        { max: 50, seed: ['PER SHIPMENT', 'PER KG', 'PER CBM', 'PER CONTAINER', 'PER DOCUMENT', 'PERCENT OF VALUE'] },
+      ],
+      ['currency', 'Currency', 'select:' + RULE_CURRENCIES.join(','), false, { def: 'Indian National Rupee' }],
+      ['rate', 'Rate', 'number', true, { dec: [5, 2] }],
+      ['minAmount', 'Minimum', 'number', false, { dec: [9, 2] }],
+      ['maxAmount', 'Maximum', 'number', false, { dec: [9, 2] }],
+      ['ruleName', 'Rule Name', 'text', false, { hide: true }],
+      ['chargeName', 'Charge', 'text', false, { hide: true }],
+      ['basis', 'Basis', 'text', false, { hide: true }],
+      ['mode', 'Mode', 'text', false, { hide: true }],
+      ['ledgerId', 'Ledger', 'ledger', false, { hide: true }],
     ],
+    buttons: ['save', 'modify', 'clear'],
+    grid: ['ruleNo', 'ruleType', 'rate', 'applicableOn', 'currency', 'minAmount', 'maxAmount'],
+    gridLabels: { ruleType: 'Rule Type', rate: 'Rule Rate', minAmount: 'Minimum Charge', maxAmount: 'Maximum Charge' },
+    autoNumber: 'ruleNo',
+    rules: chargeRuleRules,
   },
   items: {
     title: 'Item Master',
     table: 'AccItems',
     fields: [
-      ['itemCode', 'Item Code', 'text', true],
-      ['itemName', 'Item Name', 'text', true],
-      ['unit', 'Unit', 'text'],
-      ['sacCode', 'SAC / HSN', 'sac'],
-      ['gstRate', 'GST %', 'number'],
-      ['rate', 'Rate', 'number'],
-      ['ledgerId', 'Ledger', 'ledger'],
+      ['itemName', 'Item Name', 'text', true, { max: 50 }],
+      ['itemCode', 'Item Code', 'text', false, { max: 20 }],
+      ['ledgerId', 'Expense Account', 'ledger', true],
+      ['sgstInLedgerId', 'SGST', 'ledger'],
+      ['cgstInLedgerId', 'CGST', 'ledger'],
+      ['igstInLedgerId', 'IGST', 'ledger'],
+      ['gstRate', 'Rate', 'number', false, { dec: [5, 2] }],
+      ['sacCode', 'SAC', 'sac', false, { max: 6, digits: true }],
+      ['sgstOutLedgerId', 'SGST(output)', 'ledger', false, { group: 'FOR RCM' }],
+      ['cgstOutLedgerId', 'CGST(output)', 'ledger'],
+      ['igstOutLedgerId', 'IGST(output)', 'ledger'],
+      ['unit', 'Unit', 'text', false, { hide: true }],
+      ['rate', 'Rate', 'number', false, { hide: true }],
     ],
+    buttons: ['save', 'modify', 'delete', 'clear'],
+    search: [
+      { label: 'Item Name', keys: ['itemName'] },
+      { label: 'Expense Account', keys: ['ledgerId'] },
+    ],
+    grid: ['itemName', 'ledgerId'],
   },
   tdsparty: {
     title: 'TDS Party',
     table: 'AccTdsParties',
     fields: [
-      ['ledgerId', 'Party Ledger', 'ledger', true],
-      ['tdsNatureId', 'TDS Nature', 'tdsnature', true],
-      ['rate', 'Rate %', 'number'],
-      ['pan', 'PAN', 'text'],
-      ['lowerCertNo', 'Lower Deduction Cert. No', 'text'],
-      ['validFrom', 'Valid From', 'date'],
-      ['validTo', 'Valid To', 'date'],
-      ['thresholdLimit', 'Threshold', 'number'],
+      [
+        'partyType',
+        'Party',
+        'select:Airline,OtherIata,SubAgent,Shipper,Consignee/Supplier,Shipline,TieUp,OtherParty,Vendor,CFS',
+        true,
+      ],
+      ['name', 'Name', 'text', true, { max: 200 }],
+      ['pan', 'PAN No', 'text', false, { max: 15, upper: true }],
+      ['rate', 'TDS Rate', 'number', true, { dec: [5, 2] }],
+      ['surcharge', 'Surcharge', 'number', false, { dec: [5, 2] }],
+      ['applyTds', 'Apply TDS', 'bool'],
+      ['tdsNatureId', 'TDS Section', 'tdsnature'],
+      [
+        'certificates',
+        'Lower rate certificates',
+        'rows',
+        false,
+        {
+          cols: [
+            ['tdsNatureId', 'TDS Section', 'tdsnature', true],
+            ['upperLimit', 'Upper Limit', 'number', false, { dec: [11, 2] }],
+            ['invoiceLimit', 'Invoice Limit', 'number', false, { dec: [11, 2] }],
+            ['rate', 'TDS Rate', 'number', false, { dec: [5, 2] }],
+            ['certNo', 'Cert No', 'text', false, { max: 25 }],
+            ['effectFrom', 'Effect From', 'date', true],
+            ['effectTo', 'Effect To', 'date', true],
+            ['remarks', 'Remarks', 'text', false, { max: 250 }],
+          ],
+        },
+      ],
+      ['ledgerId', 'Party Ledger', 'ledger', false, { hide: true }],
+      ['lowerCertNo', 'Lower Deduction Cert. No', 'text', false, { hide: true }],
+      ['validFrom', 'Valid From', 'date', false, { hide: true }],
+      ['validTo', 'Valid To', 'date', false, { hide: true }],
+      ['thresholdLimit', 'Threshold', 'number', false, { hide: true }],
     ],
+    buttons: ['save', 'modify', 'clear', 'print'],
+    search: [{ label: 'TDS PARTY', keys: ['name'], max: 20 }],
+    grid: ['name', 'partyType', 'pan', 'rate', 'surcharge', 'enteredBy', 'createdAt', 'modifiedBy', 'updatedAt'],
+    gridLabels: { name: 'Party Name', partyType: 'PartyType', createdAt: 'Entered Date', updatedAt: 'Modified Date' },
+    rules: tdsPartyRules,
+    audit: true,
   },
   depreciation: {
     title: 'Depreciation Rates',
     table: 'AccDepreciationRates',
     fields: [
-      ['assetCategory', 'Asset Category', 'text', true],
-      ['slmRate', 'SLM % (Co. Act)', 'number'],
-      ['wdvRate', 'WDV % (Co. Act)', 'number'],
-      ['itActRate', 'IT Act %', 'number'],
-      ['usefulLife', 'Useful Life (years)', 'number'],
-      ['ledgerId', 'Asset Ledger', 'ledger'],
+      ['assetCategory', 'Asset Category', 'suggest', true, { max: 150 }],
+      ['assetType', 'Asset Type', 'text', true, { max: 150 }],
+      ['usefulLife', 'Useful Life', 'number', true, { dec: [4, 0] }],
+      ['slmRate', 'Rate SLM', 'number', true, { dec: [5, 2] }],
+      ['wdvRate', 'Rate WDV', 'number', true, { dec: [5, 2] }],
+      ['itActRate', 'IT Act %', 'number', false, { hide: true }],
+      ['ledgerId', 'Asset Ledger', 'ledger', false, { hide: true }],
     ],
-  },
-  divisionmap: {
-    title: 'Division Mapping',
-    table: 'AccDivisionMaps',
-    fields: [
-      [
-        'division',
-        'Division',
-        'select:AIR EXPORT,AIR IMPORT,SEA EXPORT,SEA IMPORT,CUSTOMS,TRANSPORT,WAREHOUSE,COURIER',
-        true,
-      ],
-      ['branchCode', 'Branch', 'text'],
-      ['costCentreId', 'Cost Centre', 'costcentre'],
-      ['incomeLedgerId', 'Income Ledger', 'ledger'],
-      ['expenseLedgerId', 'Expense Ledger', 'ledger'],
-    ],
+    buttons: ['save', 'modify', 'delete', 'clear'],
+    search: [{ label: 'Search by Asset Type', keys: ['assetType'] }],
+    grid: ['assetCategory', 'assetType'],
   },
   chequebooks: {
     title: 'Cheque Book Management',
@@ -105,6 +245,8 @@ export const MASTER_DEFINITIONS = {
       ['issuedOn', 'Received On', 'date'],
       ['nextNo', 'Next Cheque No', 'text'],
       ['status', 'Status', 'select:IN USE,FINISHED,CANCELLED'],
+      // the branch the cheque book was received at (Cheque Book Management, Add New Cheque(s))
+      ['branchCode', 'Branch', 'text'],
     ],
   },
   jobclosing: {
@@ -116,6 +258,10 @@ export const MASTER_DEFINITIONS = {
       ['closedOn', 'Closed On', 'date', true],
       ['closedBy', 'Closed By', 'text'],
       ['remarks', 'Remarks', 'text'],
+      // who opened a closed job again, when, and the remark typed (Job Closing, Open)
+      ['openedBy', 'Opened By', 'text'],
+      ['openedOn', 'Opened On', 'date'],
+      ['openRemarks', 'Open Remarks', 'text'],
     ],
   },
   approvals: {
@@ -136,13 +282,11 @@ export const MASTER_DEFINITIONS = {
   },
 };
 
-const NUMERIC_FIELD_TYPES = ['number', 'ledger', 'tdsnature', 'costcentre'];
-
-export const isNumericFieldType = (type) => NUMERIC_FIELD_TYPES.includes(type);
+export { isNumericFieldType };
 
 const columnTypeOf = (type) => {
   if (isNumericFieldType(type)) return 'FLOAT';
-  return type === 'bool' ? 'TINYINT' : 'NVARCHAR(MAX)';
+  return typeNameOf(type) === 'bool' ? 'TINYINT' : 'NVARCHAR(MAX)';
 };
 
 const readyMasters = new Set();
@@ -151,13 +295,17 @@ const readyMasters = new Set();
 export async function ensureMasterTable(kind) {
   const master = MASTER_DEFINITIONS[kind];
   if (readyMasters.has(kind)) return master;
+  const columns = master.fields
+    .filter(([, , type]) => !isShownOnly(type))
+    .map(([key, , type]) => [key, columnTypeOf(type)]);
+  if (master.audit) columns.push(['enteredBy', 'NVARCHAR(100)'], ['modifiedBy', 'NVARCHAR(100)']);
   await createTableIfMissing(
     master.table,
-    `id INT IDENTITY(1,1) PRIMARY KEY, ${master.fields.map(([key, , type]) => key + ' ' + columnTypeOf(type)).join(', ')},
+    `id INT IDENTITY(1,1) PRIMARY KEY, ${columns.map(([key, columnType]) => key + ' ' + columnType).join(', ')},
     isActive TINYINT DEFAULT 1, createdAt NVARCHAR(40), updatedAt NVARCHAR(40)`,
   );
   // a column added to the definition since the table was made
-  for (const [key, , type] of master.fields) await addColumnIfMissing(master.table, key, columnTypeOf(type));
+  for (const [key, columnType] of columns) await addColumnIfMissing(master.table, key, columnType);
   readyMasters.add(kind);
   return master;
 }

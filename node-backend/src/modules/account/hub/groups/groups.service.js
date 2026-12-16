@@ -3,8 +3,32 @@ import { nowIso, round2, todayIso } from '../shared/hubFormat.service.js';
 import { loadGroupTree } from '../shared/groupTree.service.js';
 import { NO_MOVEMENT, ledgerMovements, signedOpening } from '../shared/ledgerMovements.service.js';
 import { badRequest, notFound } from '../shared/hubHttp.js';
+import { addColumnIfMissing } from '../../../../utils/db/sqlServer.js';
+import { GROUP_TICKS, groupDetailsOf, inTreeOrder, orderOfNewGroup } from './groupRules.js';
 
-const NATURES = ['Assets', 'Liabilities', 'Income', 'Expenses'];
+// what the Node Details window keeps besides the name and the group type; added the first time the screen is used
+const DETAIL_COLUMNS = {
+  subType: 'NVARCHAR(40)',
+  sortOrder: 'INT',
+  ...Object.fromEntries(GROUP_TICKS.map((key) => [key, 'TINYINT'])),
+};
+const DETAIL_KEYS = Object.keys(DETAIL_COLUMNS);
+let detailColumnsReady = false;
+
+async function ensureDetailColumns() {
+  if (detailColumnsReady) return;
+  for (const [column, type] of Object.entries(DETAIL_COLUMNS)) await addColumnIfMissing('AccountGroups', column, type);
+  detailColumnsReady = true;
+}
+
+// the screen's own words reach it as they are (answered as 400)
+const detailsOrBadRequest = (body, parent, current) => {
+  try {
+    return groupDetailsOf(body, parent, current);
+  } catch (error) {
+    throw badRequest(error.message);
+  }
+};
 
 /** Closing balance and number of ledgers posted directly under each group. */
 async function balancesByGroup() {
@@ -25,10 +49,11 @@ async function balancesByGroup() {
 
 /** Groups with parent, nature, number of sub-groups / ledgers and the closing balance of the whole branch. */
 export async function listGroupTree() {
+  await ensureDetailColumns();
   const { groups, descendants } = await loadGroupTree();
   const { ownBalance, ledgerCount } = await balancesByGroup();
-  const builtInFlags = await selectRowsOrEmpty('SELECT id, isBuiltIn FROM AccountGroups');
-  const isBuiltIn = new Map(builtInFlags.map((group) => [group.id, group.isBuiltIn]));
+  const detailRows = await selectRowsOrEmpty(`SELECT id, isBuiltIn, ${DETAIL_KEYS.join(', ')} FROM AccountGroups`);
+  const details = new Map(detailRows.map((group) => [group.id, group]));
   return groups
     .map((group) => {
       let balance = 0;
@@ -39,67 +64,123 @@ export async function listGroupTree() {
       });
       return {
         ...group,
-        isBuiltIn: !!isBuiltIn.get(group.id),
+        ...Object.fromEntries(DETAIL_KEYS.map((key) => [key, (details.get(group.id) || {})[key] ?? null])),
+        isBuiltIn: !!(details.get(group.id) || {}).isBuiltIn,
         subGroups: groups.filter((child) => child.parentId === group.id).length,
         ownLedgers: ledgerCount.get(group.id) || 0,
         ledgers,
         balance: round2(balance),
       };
     })
-    .sort((first, second) => first.name.localeCompare(second.name));
+    .sort(inTreeOrder);
+}
+
+/**
+ * The places of the groups under one parent (a top group when there is none). Groups saved before places were kept
+ * get theirs written down first, in the order the tree shows them, so that "at the end" really is after all of them.
+ */
+async function siblingPlaces(parentId, exceptId = 0) {
+  const siblings = await selectRows(
+    parentId
+      ? 'SELECT id, name, sortOrder FROM AccountGroups WHERE parentId = ? AND id <> ?'
+      : 'SELECT id, name, sortOrder FROM AccountGroups WHERE parentId IS NULL AND id <> ?',
+    parentId ? [parentId, exceptId] : [exceptId],
+  );
+  siblings.sort(inTreeOrder);
+  for (const [place, sibling] of siblings.entries()) {
+    if (sibling.sortOrder !== place)
+      await runSql('UPDATE AccountGroups SET sortOrder = ? WHERE id = ?', [place, sibling.id]);
+  }
+  return siblings.map((sibling, place) => place);
 }
 
 const groupById = async (id) => (await selectRows('SELECT * FROM AccountGroups WHERE id = ?', [id]))[0];
 
 export async function createGroup(body) {
-  const name = String(body.name || '').trim();
+  await ensureDetailColumns();
   const parentId = body.parentId ? Number(body.parentId) : null;
-  if ((await selectRows('SELECT id FROM AccountGroups WHERE lower(trim(name)) = lower(?)', [name])).length)
+  const parent = parentId ? await groupById(parentId) : null;
+  if (parentId && !parent) throw badRequest('Under group not found');
+  const details = detailsOrBadRequest(body, parent);
+  if ((await selectRows('SELECT id FROM AccountGroups WHERE lower(trim(name)) = lower(?)', [details.name])).length)
     throw badRequest('A group with this name already exists');
-  let { nature } = body;
-  if (parentId) {
-    const parent = (await selectRows('SELECT nature FROM AccountGroups WHERE id = ?', [parentId]))[0];
-    if (!parent) throw badRequest('Under group not found');
-    nature = parent.nature;
-  }
-  if (!NATURES.includes(nature)) throw badRequest('Choose the nature (Assets, Liabilities, Income or Expenses)');
+  const sortOrder = orderOfNewGroup(body.addOrder, await siblingPlaces(parentId));
   const stamp = nowIso();
   await runSql(
-    'INSERT INTO AccountGroups (name, parentId, nature, isBuiltIn, createdAt, updatedAt) VALUES (?,?,?,0,?,?)',
-    [name, parentId, nature, stamp, stamp],
+    `INSERT INTO AccountGroups (name, parentId, nature, isBuiltIn, subType, sortOrder, ${GROUP_TICKS.join(', ')}, createdAt, updatedAt) VALUES (?,?,?,0,?,?,${GROUP_TICKS.map(() => '?').join(',')},?,?)`,
+    [
+      details.name,
+      parentId,
+      details.nature,
+      details.subType,
+      sortOrder,
+      ...GROUP_TICKS.map((key) => details[key]),
+      stamp,
+      stamp,
+    ],
   );
-  return (await selectRows('SELECT * FROM AccountGroups WHERE name = ?', [name]))[0];
+  return (await selectRows('SELECT * FROM AccountGroups WHERE name = ?', [details.name]))[0];
 }
 
-// a group under another one takes its parent's nature, and its own sub-groups follow
+// a group under another one takes its parent's group type and sub type, and its own sub-groups follow
 export async function updateGroup(id, body) {
+  await ensureDetailColumns();
   const group = await groupById(id);
   if (!group) throw notFound('Group not found');
-  const name = String(body.name || group.name).trim();
-  const parentId = body.parentId ? Number(body.parentId) : null;
+  // a request that does not say where the group stands (a rename, a tick) leaves it where it is
+  const parentId = body.parentId === undefined ? group.parentId || null : body.parentId ? Number(body.parentId) : null;
+  const { descendants } = await loadGroupTree();
+  if (parentId && descendants([id]).has(parentId)) throw badRequest('Cannot move a node to a sub node.');
+  const parent = parentId ? await groupById(parentId) : null;
+  if (parentId && !parent) throw badRequest('Under group not found');
+  const details = detailsOrBadRequest(body, parent, group);
   if (
-    (await selectRows('SELECT id FROM AccountGroups WHERE lower(trim(name)) = lower(?) AND id <> ?', [name, id])).length
+    (
+      await selectRows('SELECT id FROM AccountGroups WHERE lower(trim(name)) = lower(?) AND id <> ?', [
+        details.name,
+        id,
+      ])
+    ).length
   )
     throw badRequest('A group with this name already exists');
-  const { descendants } = await loadGroupTree();
-  if (parentId && descendants([id]).has(parentId))
-    throw badRequest('A group cannot be placed under itself or its own sub-group');
-  let nature = body.nature || group.nature;
-  if (parentId)
-    nature =
-      ((await selectRows('SELECT nature FROM AccountGroups WHERE id = ?', [parentId]))[0] || {}).nature || nature;
-  if (group.isBuiltIn && (parentId || null) !== (group.parentId || null))
-    throw badRequest('A built-in group cannot be moved');
-  await runSql('UPDATE AccountGroups SET name = ?, parentId = ?, nature = ?, updatedAt = ? WHERE id = ?', [
-    name,
-    parentId,
-    nature,
-    nowIso(),
-    id,
-  ]);
+  const moved = (parentId || null) !== (group.parentId || null);
+  if (group.isBuiltIn && moved) throw badRequest('A built-in group cannot be moved');
+  let { sortOrder } = group;
+  if (moved) {
+    // a moved group goes to the end of its new parent's groups
+    sortOrder = orderOfNewGroup('end', await siblingPlaces(parentId, id));
+  }
+  await runSql(
+    `UPDATE AccountGroups SET name = ?, parentId = ?, nature = ?, subType = ?, sortOrder = ?, ${GROUP_TICKS.map((key) => key + ' = ?').join(', ')}, updatedAt = ? WHERE id = ?`,
+    [
+      details.name,
+      parentId,
+      details.nature,
+      details.subType,
+      sortOrder ?? null,
+      ...GROUP_TICKS.map((key) => details[key]),
+      nowIso(),
+      id,
+    ],
+  );
   const subGroupIds = [...descendants([id])].filter((groupId) => groupId !== id);
   if (subGroupIds.length)
-    await runSql(`UPDATE AccountGroups SET nature = ? WHERE id IN (${subGroupIds.join(',')})`, [nature]);
+    await runSql(`UPDATE AccountGroups SET nature = ?, subType = ? WHERE id IN (${subGroupIds.join(',')})`, [
+      details.nature,
+      details.subType,
+    ]);
+}
+
+/** "Save" under the tree: every group gets its place as the tree shows it now (the ids come top to bottom). */
+export async function saveGroupOrder(body) {
+  await ensureDetailColumns();
+  const ids = (Array.isArray(body && body.ids) ? body.ids : [])
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0);
+  if (!ids.length) throw badRequest('Nothing to save');
+  for (const [place, id] of ids.entries())
+    await runSql('UPDATE AccountGroups SET sortOrder = ? WHERE id = ?', [place, id]);
+  return ids.length;
 }
 
 export async function deleteGroup(id) {

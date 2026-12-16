@@ -1,89 +1,91 @@
+// TDS Schedule the way iCAFFE has it: the sections and their nature of payment come ready-made and are locked; a
+// section is picked from the list and only its cut-off, the two rates, the limits and the dates are changed.
 import { useEffect, useState } from 'react';
-import { Pencil, RotateCcw, Save, Trash2, Wand2 } from 'lucide-react';
+import { Pencil, RotateCcw } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { askConfirm } from '@/components/common/askConfirm';
-import { Button, Input } from '@/components/ui';
-import { ActionBar, Box, Grid, inr, lookup } from '../../ui';
+import { DateInput, Input, NumberInput } from '@/components/ui';
+import { ActionBar, Box, Btn, Field, Grid, fmtDate, inr, lookup, todayIso } from '../../ui';
 import { accountsApi } from '../../accountsApi';
-import { FormField } from './masterParts';
 
-const blankSection = () => ({ section: '', name: '', rate: '', rateWithoutPan: '20', exemptionLimit: '' });
-const RATE_FIELDS = [['rate', 'Rate %', true], ['rateWithoutPan', 'Rate Without PAN %'], ['exemptionLimit', 'Threshold (yearly)']];
+// [key, name on the screen, digits before the point]
+const AMOUNT_BOXES = [['cutOffAmount', 'Cut Off Amt', 8], ['rateHuf', 'Rate (HUF)', 5], ['rate', 'Rate (Other)', 5], ['invoiceLimit', 'Invoice Limit', 10], ['exemptionLimit', 'Max Limit', 10]];
+const DATE_BOXES = [['effectiveFrom', 'Effective From'], ['effectiveTo', 'Effective To']];
+const RATE_KEYS = ['rateHuf', 'rate'];
+const blankSection = () => ({ section: '', name: '', cutOffAmount: '', rateHuf: '', rate: '', invoiceLimit: '', exemptionLimit: '', effectiveFrom: todayIso(), effectiveTo: todayIso() });
+const isBlank = (value) => value === '' || value === null || value === undefined;
+const fits = (text, digits) => String(text).split('.')[0].length <= digits;
+const shown = (row, key) => (isBlank(row[key]) ? '' : RATE_KEYS.includes(key) ? Number(row[key]) : inr(row[key]));
 
 const columns = [
   { label: 'Section', render: (row) => <b>{row.section}</b> },
-  { label: 'Nature of payment', render: (row) => row.name },
-  { label: 'Rate %', right: true, render: (row) => Number(row.rate) },
-  { label: 'Without PAN %', right: true, render: (row) => Number(row.rateWithoutPan) },
-  { label: 'Threshold', right: true, render: (row) => (Number(row.exemptionLimit) ? inr(row.exemptionLimit, 0) : '-') },
-  { label: 'Ledgers using it', right: true, render: (row) => row.ledgers || '-' },
+  { label: 'Nature Of Payment', render: (row) => row.name },
+  ...AMOUNT_BOXES.map(([key, label]) => ({ label, right: true, render: (row) => shown(row, key) })),
+  ...DATE_BOXES.map(([key, label]) => ({ label, render: (row) => (row[key] ? fmtDate(row[key]) : '') })),
 ];
 
-// TDS sections and rates, and how many ledgers use each
+// the first thing that stops Modify, in the order of the boxes
+function problemOf(form) {
+  if (!form.id) return 'Pick a section from the list';
+  const missing = [...AMOUNT_BOXES, ...DATE_BOXES].find(([key]) => isBlank(form[key]));
+  if (missing) return 'Enter ' + missing[1];
+  if (Number(form.exemptionLimit) < Number(form.invoiceLimit)) return 'Max Limit cannot be less than Invoice Limit';
+  return '';
+}
+
 export function TdsScreen() {
   const [rows, setRows] = useState([]);
-  const [query, setQuery] = useState('');
   const [form, setForm] = useState(blankSection);
-  const [msg, setMsg] = useState('');
-  const setField = (key, value) => setForm((old) => ({ ...old, [key]: value }));
+  const [message, setMessage] = useState('');
+  const setBox = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
   const load = async () => {
-    try { setRows(await accountsApi.mastersTdsSchedule()); } catch (error) { setMsg('Not loaded: ' + errorMessage(error)); }
+    try { setRows(await accountsApi.mastersTdsSchedule()); } catch (error) { setMessage('Not loaded: ' + errorMessage(error)); }
   };
   useEffect(() => { load(); }, []);
-  const changed = () => { lookup('tdsnatures', true); load(); };
 
-  const clear = () => { setForm(blankSection()); setMsg(''); };
-  const save = async () => {
-    setMsg('');
+  const clear = () => { setForm(blankSection()); setMessage(''); };
+  // a section that has no dates yet starts on today, like a new one
+  const pick = (row) => { setForm({ ...blankSection(), ...Object.fromEntries(Object.entries(row).filter(([, value]) => !isBlank(value))) }); setMessage(''); };
+  const modify = async () => {
+    const problem = problemOf(form);
+    setMessage(problem);
+    if (problem) return;
     try {
-      if (form.id) await accountsApi.mastersUpdateTdsSection(form.id, form); else await accountsApi.mastersCreateTdsSection(form);
-      setMsg(form.id ? 'Updated' : 'Saved');
-      changed();
-      if (!form.id) clear();
-    } catch (error) { setMsg('Not saved: ' + errorMessage(error)); }
+      await accountsApi.mastersUpdateTdsSection(form.id, form);
+      setMessage('Updated');
+      lookup('tdsnatures', true);
+      load();
+    } catch (error) {
+      setMessage('Not saved: ' + errorMessage(error));
+    }
   };
-  const remove = async () => {
-    if (!form.id) return;
-    if (!(await askConfirm({ title: 'Delete TDS section', message: 'Delete ' + form.section + ' - ' + form.name + '?', okLabel: 'Delete', tone: 'danger' }))) return;
-    try { await accountsApi.mastersDeleteTdsSection(form.id); setMsg('Deleted'); changed(); clear(); } catch (error) { setMsg('Not deleted: ' + errorMessage(error)); }
-  };
-  const addStandard = async () => {
-    try {
-      const result = await accountsApi.mastersAddStandardTdsSections();
-      setMsg(result.added ? 'Saved ' + result.added + ' standard sections' : 'Standard sections are already there');
-      changed();
-    } catch (error) { setMsg('Not added: ' + errorMessage(error)); }
-  };
-  const edit = (row) => {
-    setForm({ ...row, rate: String(Number(row.rate)), rateWithoutPan: String(Number(row.rateWithoutPan)), exemptionLimit: String(Number(row.exemptionLimit) || '') });
-    setMsg('');
-  };
-  const shown = rows.filter((row) => !query || (row.section + ' ' + row.name).toLowerCase().includes(query.toLowerCase()));
 
   return (
-    <div className="tw:flex tw:flex-col tw:gap-2.5">
-      <Box title={form.id ? 'TDS section - ' + form.section : 'New TDS section'} className="tw:bg-card">
-        <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-[120px_minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-          <FormField label="Section" required><Input data-allow-text required={!form.section} value={form.section} onChange={(event) => setField('section', event.target.value.toUpperCase())} placeholder="194C" /></FormField>
-          <FormField label="Nature Of Payment" required><Input data-allow-text required={!form.name} value={form.name} onChange={(event) => setField('name', event.target.value)} placeholder="Payment to contractors - others" /></FormField>
-          {RATE_FIELDS.map(([key, label, required]) => (
-            <FormField key={key} label={label} required={required}>
-              <Input className="tw:text-right" inputMode="decimal" value={form[key]} onChange={(event) => setField(key, event.target.value)} placeholder={key === 'exemptionLimit' ? '0' : undefined} />
-            </FormField>
+    <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-2.5">
+      <Box title="TDS Schedule" className="tw:bg-card">
+        <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-3 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
+          <Field label="Section"><Input id="tds-section" readOnly tabIndex={-1} maxLength={25} value={form.section} className="tw:bg-muted" /></Field>
+          <Field label="Nature Of Payment" span={3}><Input id="tds-name" readOnly tabIndex={-1} maxLength={250} value={form.name} className="tw:bg-muted" /></Field>
+          {AMOUNT_BOXES.map(([key, label, digits]) => (
+            <Field key={key} label={label} required>
+              <NumberInput id={'tds-' + key} align="right" decimals={2} value={form[key] ?? ''} onValueChange={(text) => { if (fits(text, digits)) setBox(key, text); }} />
+            </Field>
+          ))}
+          {DATE_BOXES.map(([key, label]) => (
+            <Field key={key} label={label} required>
+              <DateInput id={'tds-' + key} value={form[key] ? String(form[key]).slice(0, 10) : ''} onValueChange={(day) => setBox(key, day)} />
+            </Field>
           ))}
         </div>
       </Box>
-      <ActionBar note={msg}>
-        <Button variant="success" size="lg" onClick={save} disabled={!!form.id}><Save /> Save</Button>
-        <Button variant="success" size="lg" onClick={save} disabled={!form.id}><Pencil /> Modify</Button>
-        <Button variant="destructive" size="lg" onClick={remove} disabled={!form.id}><Trash2 /> Delete</Button>
-        <Button size="lg" onClick={clear}><RotateCcw /> Clear</Button>
-        <Button variant="secondary" size="lg" onClick={addStandard}><Wand2 /> Add standard sections</Button>
+      <ActionBar note={message}>
+        <Btn kind="save" onClick={modify} disabled={!form.id}><Pencil /> Modify</Btn>
+        <Btn kind="clear" onClick={clear}><RotateCcw /> Clear</Btn>
       </ActionBar>
-      <Grid title={'TDS schedule (' + shown.length + ')'} maxHeight="calc(100vh - 400px)" rows={shown} rowKey={(row) => row.id} activeKey={form.id} onRow={edit}
-        right={<Input data-allow-text value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className="tw:w-[180px]" />}
-        empty="No TDS sections yet - click Add standard sections" cols={columns} />
+      <Grid
+        title={'TDS Schedule (' + rows.length + ')'} maxHeight="calc(100vh - 380px)" minHeight={120}
+        rows={rows} rowKey={(row) => row.id} activeKey={form.id} onRow={pick} cols={columns} empty="No TDS sections"
+      />
     </div>
   );
 }

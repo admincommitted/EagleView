@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { Button, ComboInput, DateInput, Field, Input, Section, SelectBox } from '@/components/ui';
 import { CustomsPortSelect, PartySelect, TextField, WarningText } from '../helpers';
 import { FIELD_ROW, HALF_ROW, includesText, LEFT_LABEL, RIGHT_LABEL } from '../headerLists';
-import { SB_HEADER_LIMITS } from '../../../sbTextLimits';
+import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
 
 const YES_NO = ['Y', 'N'];
 const NO_YES = ['No', 'Yes'];
@@ -109,7 +109,7 @@ function NfeiFields({ exportData, setField, setIsCategoryModalOpen }) {
       </Field>
       <div className={HALF_ROW}>
         <Field label="RBI No" labelWidth={RIGHT_LABEL} className="tw:flex-1">
-          <Input maxLength={SB_HEADER_LIMITS.rbiNo} value={exportData.rbiNo || ''} onChange={(event) => setField('rbiNo')(event.target.value)} />
+          <Input {...sbLimit(SB_HEADER_LIMITS.rbiNo, exportData.rbiNo || '')} value={exportData.rbiNo || ''} onChange={(event) => setField('rbiNo')(event.target.value)} />
         </Field>
         <Field label="RBI Date" className="tw:md:w-[190px]">
           <DateInput value={exportData.rbiWaiverDate || ''} onValueChange={setField('rbiWaiverDate')} />
@@ -166,7 +166,7 @@ export default function ExporterDetailsSection({ ctx }) {
       <div className={FIELD_ROW}>
         <div className={HALF_ROW}>
           <Field label="City" labelWidth={LEFT_LABEL} className="tw:flex-1">
-            <ComboInput placeholder="CITY" maxLength={SB_HEADER_LIMITS.shipperCity} options={cities} getValue={(city) => city.cityName} getLabel={() => ''} filter={(city, query) => includesText(city.cityName, query)}
+            <ComboInput placeholder="CITY" {...sbLimit(SB_HEADER_LIMITS.shipperCity, exportData.shipperCity || '')} options={cities} getValue={(city) => city.cityName} getLabel={() => ''} filter={(city, query) => includesText(city.cityName, query)}
               value={exportData.shipperCity || ''} onValueChange={(text) => { setField('shipperCity')(text); searchCities(text); }} onSelect={(city) => setField('shipperCity')(city.cityName)} />
           </Field>
           <Field label="State" className="tw:flex-1">

@@ -6,10 +6,12 @@ import { Button, FileButton, Tabs, TabsList, TabsTrigger } from '@/components/ui
 import { useExportContext } from '../ExportContext';
 import { SCHEME_CONFIG } from './Schemes/SchemeConfig';
 import { num, licenceRowErrors, ar4Missing } from './Schemes/schemeUtils';
-import { EXCEL_TABS, templateOf, dbkRowsFromSheet, licenceRowsFromSheet, ar4PatchesFromSheet } from './Schemes/schemeExcel';
+import { EXCEL_TABS, templateOf, dbkRowsFromSheet, licenceRowsFromSheet, ar4PatchesFromSheet, jobWorkFromSheet } from './Schemes/schemeExcel';
+import { eouRowProblem, eouRowsFor, isEouRowTyped, isJobWorkRowTyped, jobWorkRowProblem, jobWorkRowsFor } from '../../../utils/exportSchemeParts';
+import useUnitCodes from './Schemes/useUnitCodes';
 
 // Scheme tab (Dbk / RoSCTL / RoDTEP / License / AR4 / MOOWR): Save saves the job (same as Save on the SB Header),
-// Reset clears the details of the open sub-tab after a second click, Excel fills the Dbk / License / AR4 rows.
+// Reset clears the details of the open sub-tab after a second click, Excel fills the Dbk / License / AR4 / Job Work rows.
 const RESET_NOTES = {
   rodtep: 'RoDTEP follows the items: set Claim per item.',
   rosctl: 'RoSCTL follows the items (scheme 60) and their DBK No; nothing to clear.',
@@ -29,16 +31,25 @@ function NoSchemes() {
   );
 }
 
-const uploadMessage = ({ used, notFound }) => {
+const firstFew = (list) => list.slice(0, 5).join(', ') + (list.length > 5 ? '…' : '');
+const uploadMessage = ({ used, notFound, added = 0, tooLong = [] }) => {
   if (!used) return null;
-  const more = notFound.length > 5 ? '…' : '';
-  return `${used} row(s) filled from Excel` + (notFound.length ? `; ${notFound.length} not found (Inv/Item ${notFound.slice(0, 5).join(', ')}${more})` : '');
+  return `${used} row(s) filled from Excel`
+    + (added ? `; ${added} row(s) added` : '')
+    + (notFound.length ? `; ${notFound.length} not found (Inv/Item ${firstFew(notFound)})` : '')
+    + (tooLong.length ? `; ${tooLong.length} value(s) longer than the box (${firstFew(tooLong)})` : '');
 };
+// items by "inv/item" -> the job-work notification number a sheet gave them
+const withNotifications = (items, notifications) => items.map((item, index) => {
+  const key = String(item.invSr || item.invNo || 1) + '/' + String(item.itemSr || item.itemNo || index + 1);
+  return notifications[key] === undefined ? item : { ...item, jobWorkNotificationNo: notifications[key] };
+});
 
 export default function ExportSchemeTab() {
-  const { items, setItems, exportData, dbkItems, setDbkItems, licenseItems, setLicenseItems } = useExportContext();
+  const { items, setItems, exportData, setExportData, dbkItems, setDbkItems, licenseItems, setLicenseItems } = useExportContext();
   const [activeSubTab, setActiveSubTab] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const unitCodes = useUnitCodes();
 
   const validTabs = SCHEME_CONFIG.filter((config) => config.condition(items || [], exportData));
   const validKeys = validTabs.map((tab) => tab.key).join(',');
@@ -55,7 +66,8 @@ export default function ExportSchemeTab() {
   const canExcel = EXCEL_TABS.includes(activeSubTab);
 
   const downloadTemplate = () => {
-    const template = templateOf(activeSubTab, { dbkItems, licenseItems, ar4Rows });
+    const jobWorkRows = jobWorkRowsFor(exportData && exportData.jobWorkRows, items);
+    const template = templateOf(activeSubTab, { dbkItems, licenseItems, ar4Rows, jobWorkRows });
     if (!template) { toast('No Excel template for this tab - fill it on the screen.', { icon: 'ℹ️' }); return; }
     if (!template.rows.length) { toast.error('No rows in this tab to put in the template.'); return; }
     const workbook = XLSX.utils.book_new();
@@ -65,7 +77,7 @@ export default function ExportSchemeTab() {
 
   const fillFromExcel = async ([file]) => {
     if (!file) return;
-    if (!canExcel) { toast.error('Excel upload is for the Dbk, License and AR4 tabs.'); return; }
+    if (!canExcel) { toast.error('Excel upload is for the Dbk, License, AR4 and Job Work tabs.'); return; }
     let buffer;
     try {
       buffer = await file.arrayBuffer();
@@ -84,6 +96,12 @@ export default function ExportSchemeTab() {
       } else if (activeSubTab === 'license') {
         result = licenceRowsFromSheet(sheetRows, licenseItems);
         setLicenseItems(result.rows);
+      } else if (activeSubTab === 'jobwork') {
+        // the notification number of a sheet row belongs to the item, so it is written there too
+        result = jobWorkFromSheet(sheetRows, exportData && exportData.jobWorkRows, items);
+        const { rows, notifications } = result;
+        setExportData((previous) => ({ ...previous, jobWorkRows: rows }));
+        if (Object.keys(notifications).length) setItems((previous) => withNotifications(previous, notifications));
       } else {
         result = ar4PatchesFromSheet(sheetRows, ar4Rows);
         setItems((previous) => previous.map((item) => (result.patches.has(item.id) ? { ...item, ...result.patches.get(item.id) } : item)));
@@ -112,6 +130,11 @@ export default function ExportSchemeTab() {
       const count = ar4Rows.filter(({ item }) => ar4Missing(item).length).length;
       if (count) notes.push(`AR4: ${count} item(s) incomplete`);
     }
+    // EOU and Job Work: only the rows somebody started are looked at
+    const eouCount = eouRowsFor(exportData && exportData.eouRows, items).filter((row) => isEouRowTyped(row) && eouRowProblem(row)).length;
+    if (eouCount) notes.push(`EOU: ${eouCount} row(s) incomplete`);
+    const jobWorkCount = jobWorkRowsFor(exportData && exportData.jobWorkRows, items).filter((row) => isJobWorkRowTyped(row) && jobWorkRowProblem(row, unitCodes)).length;
+    if (jobWorkCount) notes.push(`Job Work: ${jobWorkCount} row(s) incomplete`);
     return notes;
   };
 
@@ -132,6 +155,10 @@ export default function ExportSchemeTab() {
     } else if (activeSubTab === 'ar4') {
       const ar4Ids = new Set(ar4Rows.map(({ item }) => item.id));
       setItems((previous) => previous.map((item) => (ar4Ids.has(item.id) ? { ...item, ar4No: '', ar4Date: '', commissionerate: '', division: '', ar4Range: '', ar4Remarks: '' } : item)));
+    } else if (activeSubTab === 'eou') {
+      setExportData((previous) => ({ ...previous, eouRows: [] }));
+    } else if (activeSubTab === 'jobwork') {
+      setExportData((previous) => ({ ...previous, jobWorkRows: [] }));
     }
     toast.success('Details of this tab cleared (not saved yet).');
   };

@@ -69,8 +69,10 @@ const ExportJob = sequelize.define(
     enterFilter: { type: DataTypes.STRING, allowNull: true },
     subAgentName: { type: DataTypes.STRING, allowNull: true },
     adCode: { type: DataTypes.STRING, allowNull: true },
-    PackingDetails: { type: DataTypes.STRING, allowNull: true },
-    Containers: { type: DataTypes.STRING, allowNull: true },
+    // the packing rows and container rows of the SB Header, each kept as one JSON text. A list has no fixed length
+    // (one container row is about 340 characters), so these two take text of any length - see prepareDatabase.js
+    PackingDetails: { type: DataTypes.TEXT, allowNull: true },
+    Containers: { type: DataTypes.TEXT, allowNull: true },
     nfeiCategory: { type: DataTypes.STRING, allowNull: true },
     nfeiCategoryCode: { type: DataTypes.STRING, allowNull: true },
     factoryAddress: { type: DataTypes.STRING, allowNull: true },

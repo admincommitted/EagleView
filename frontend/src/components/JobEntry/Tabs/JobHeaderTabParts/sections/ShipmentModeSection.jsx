@@ -4,6 +4,7 @@ import { ActionMenu, Button, ComboInput, DateInput, Field, FlagInput, Input, Num
 import { jobEntryApi } from '../../../jobEntryApi';
 import { loadForeignPorts } from '../../../../../utils/foreignPorts';
 import { RichPartySelect } from '../RichPartySelect';
+import { BE_HEADER_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
 import { RichPortSelect } from '../helpers';
 import { CTX_OPTIONS, ctxCode } from '../ctxCodes';
 
@@ -256,7 +257,7 @@ export default function ShipmentModeSection({ ctx }) {
           </Field>
           <div className={HALF_ROW}>
             <Field label="IEC Code" required labelWidth="80px" className="tw:flex-1">
-              <Input name="iecCode" required value={jobData.iecCode || jobData.autoField_5 || ''} onChange={handleChange} />
+              <Input name="iecCode" required {...beLimit(BE_HEADER_LIMITS.iecCode, jobData.iecCode || jobData.autoField_5 || '')} value={jobData.iecCode || jobData.autoField_5 || ''} onChange={handleChange} />
             </Field>
             <Field label="Branch Sr. No." required labelWidth="120px" className="tw:flex-1">
               <SelectBox name="branchSrNo" required clearable clearLabel="Select Branch" placeholder="Select Branch" className="tw:w-full"
@@ -268,30 +269,30 @@ export default function ShipmentModeSection({ ctx }) {
 
         <Row>
           <Field label="Address 1" required labelWidth="120px" className="tw:flex-1">
-            <Input name="address1" required value={jobData.address1 || jobData.autoField_6 || ''} onChange={handleChange} />
+            <Input name="address1" required {...beLimit(BE_HEADER_LIMITS.address1, jobData.address1 || jobData.autoField_6 || '')} value={jobData.address1 || jobData.autoField_6 || ''} onChange={handleChange} />
           </Field>
           <Field label="Address 2" labelWidth="80px" className="tw:flex-1">
-            <Input name="address2" value={jobData.address2 || jobData.autoField_7 || ''} onChange={handleChange} />
+            <Input name="address2" {...beLimit(BE_HEADER_LIMITS.address2, jobData.address2 || jobData.autoField_7 || '')} value={jobData.address2 || jobData.autoField_7 || ''} onChange={handleChange} />
           </Field>
         </Row>
 
         <Row>
           <div className={HALF_ROW}>
             <Field label="City" required labelWidth="120px" className="tw:flex-1">
-              <Input name="city" required value={jobData.city || jobData.autoField_8 || ''} onChange={handleChange} />
+              <Input name="city" required {...beLimit(BE_HEADER_LIMITS.city, jobData.city || jobData.autoField_8 || '')} value={jobData.city || jobData.autoField_8 || ''} onChange={handleChange} />
             </Field>
             <Field label="State" required labelWidth="40px" className="tw:flex-1">
-              <ComboInput name="state" required options={states} getValue={(state) => state.stateName} getLabel={(state) => `${state.stateCode} - GST ${state.taxCode}`}
+              <ComboInput name="state" required {...beLimit(BE_HEADER_LIMITS.state, jobData.state || jobData.autoField_9 || '')} options={states} getValue={(state) => state.stateName} getLabel={(state) => `${state.stateCode} - GST ${state.taxCode}`}
                 value={jobData.state || jobData.autoField_9 || ''} onValueChange={setField('state')} />
             </Field>
           </div>
           <div className={HALF_ROW}>
             <Field label="Pin" required labelWidth="80px" className="tw:flex-1">
-              <Input name="pin" required value={jobData.pin || jobData.autoField_10 || ''} onChange={handleChange} />
+              <Input name="pin" required {...beLimit(BE_HEADER_LIMITS.pin, jobData.pin || jobData.autoField_10 || '')} value={jobData.pin || jobData.autoField_10 || ''} onChange={handleChange} />
               <PinSuggest jobData={jobData} handleChange={handleChange} />
             </Field>
             <Field label="AD Code" labelWidth="80px" hint={FILLED_FROM_MASTER} className="tw:flex-1">
-              <Input name="aeoCode" value={jobData.aeoCode || jobData.autoField_49 || ''} onChange={handleChange} />
+              <Input name="aeoCode" {...beLimit(BE_HEADER_LIMITS.aeoCode, jobData.aeoCode || jobData.autoField_49 || '')} value={jobData.aeoCode || jobData.autoField_49 || ''} onChange={handleChange} />
             </Field>
           </div>
         </Row>
@@ -313,7 +314,7 @@ export default function ShipmentModeSection({ ctx }) {
                 value={jobData.autoField_12 || ''} onValueChange={setField('autoField_12')} />
             </Field>
             <Field label="Registration No" required labelWidth="80px" className="tw:flex-1">
-              <Input name="autoField_13" required value={jobData.autoField_13 || ''} onChange={handleChange} />
+              <Input name="autoField_13" required {...beLimit(BE_HEADER_LIMITS.autoField_13, jobData.autoField_13 || '')} value={jobData.autoField_13 || ''} onChange={handleChange} />
             </Field>
           </div>
         </Row>

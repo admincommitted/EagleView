@@ -6,6 +6,10 @@ import { sequelize } from '../../config/database.js';
 /** [Name] - a table / column / index name quoted for MS SQL. */
 export const quoteName = (name) => '[' + String(name).replace(/]/g, ']]') + ']';
 
+// sys.columns.max_length is -1 for NVARCHAR(MAX); these are the text types that can carry a length limit
+const NO_LENGTH_LIMIT = -1;
+const LIMITED_TEXT_TYPES = ['nvarchar', 'varchar'];
+
 const select = (sql, replacements = [], transaction) =>
   sequelize.query(sql, { replacements, type: QueryTypes.SELECT, transaction, __noScope: true });
 
@@ -49,6 +53,32 @@ export async function addColumnIfMissing(table, column, typeSql, transaction) {
        ALTER TABLE ${quoteName(table)} ADD ${quoteName(column)} ${typeSql}`,
     { transaction },
   );
+}
+
+/**
+ * Takes the length limit off text columns of a table (NVARCHAR(255), NVARCHAR(4000) ... become NVARCHAR(MAX)).
+ * For a column that keeps a whole list as JSON text: with a limit, the save is refused as soon as the list grows
+ * past it. Only the column type changes - every row keeps what it holds, and empty / NOT NULL stays as it was.
+ * Safe to run on every start: a column that has no limit already, is not text, or is not there is left alone.
+ * Returns the names of the columns it changed.
+ */
+export async function makeTextColumnsUnlimited(table, columnNames) {
+  const wanted = new Set(columnNames.map((name) => String(name).toLowerCase()));
+  const changed = [];
+  for (const column of await tableColumns(table)) {
+    const hasLimit = LIMITED_TEXT_TYPES.includes(column.type) && Number(column.maxLength) !== NO_LENGTH_LIMIT;
+    if (!wanted.has(column.name.toLowerCase()) || !hasLimit) continue;
+    try {
+      await sequelize.query(
+        `ALTER TABLE ${quoteName(table)} ALTER COLUMN ${quoteName(column.name)} NVARCHAR(MAX) ${column.notnull ? 'NOT NULL' : 'NULL'}`,
+        { __noScope: true },
+      );
+      changed.push(column.name);
+    } catch (error) {
+      console.warn(`[DB] ${table}.${column.name} keeps its length limit:`, error.original?.message || error.message);
+    }
+  }
+  return changed;
 }
 
 /**

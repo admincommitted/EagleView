@@ -165,4 +165,4 @@ export default function CommandSearch({ open, onClose, initial = '' }) {
   );
 }
 
-export const deskOf = (base) => ({ Receipt: 'receipt', Payment: 'payment', Journal: 'journal', Contra: 'contra', Purchase: 'trade', 'Debit Note': 'trade', Sales: 'gstservice', 'Credit Note': 'gstservice' }[base] || 'journal');
+export const deskOf = (base) => ({ Receipt: 'receipt', Payment: 'payment', Journal: 'journal', Contra: 'journal', Purchase: 'trade', 'Debit Note': 'trade', Sales: 'gstservice', 'Credit Note': 'gstservice' }[base] || 'journal');

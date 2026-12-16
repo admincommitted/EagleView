@@ -32,7 +32,9 @@ export const blankLedger = (groupId = '') => ({
   name: '', groupId, openingBalance: '', balanceType: 'Dr', creditDays: '', creditLimit: '', maintainBillByBill: 0, costCentresApplicable: 0,
   isGstApplicable: 0, gstin: '', pan: '', hsnSac: '', taxability: '', gstRate: '', isTdsApplicable: 0, tdsNatureId: '', deducteeType: '', isTdsDeductible: 0,
   address: '', state: '', pinCode: '', country: 'India', contactPerson: '', phone: '', email: '', bankName: '', bankAccount: '', bankIfsc: '',
-  accountType: 'Personal', accountCode: '', dealingBranch: '', monthlyBudget: '', creditMode: 'Credit', businessType: '', isUnregistered: 0, isBlacklisted: 0, blacklistReason: '',
+  accountType: 'Personal', accountCode: '', dealingBranch: '', monthlyBudget: '', creditMode: 'Bill Date', businessType: '', isUnregistered: 0, isBlacklisted: 0, blacklistReason: '',
+  partyId: '', partyType: '', tan: '', depRateIt: '', depRateCo: '', assetLifeCo: '', assetLifeAs6: '', isMsme: 0, msmeAgreement: '', isTdsAccount: 0,
+  tdsExemptions: [], creditLimits: [], creditDaysByDivision: [], businessTypes: [], branchVisibility: { all: 1 }, assetDetails: [], bankDetails: {},
   isComposite: 0, isFixedDeposit: 0, isTdsExempt: 0, partyTdsLedgerId: '', msmeNo: '', msmeType: '', msmeActivity: '', msmeAgreementDays: '', isActive: 1,
 });
 // read-only fields of an opened ledger that are not sent back on Save

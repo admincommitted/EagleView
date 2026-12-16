@@ -4,8 +4,9 @@ import { downloadBlob } from '@/lib/download';
 import { errorMessage } from '@/services/axiosInstance';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
 import { exportEntryApi } from '../exportEntryApi';
+import { loadUnitCodes } from '../../../utils/unitCodes';
 import { sbRequestOf } from './sbRequest';
-import { screenRuleErrors } from './useSbFiling';
+import { screenRuleErrors, withoutRepeats } from './useSbFiling';
 
 const ICEGATE_ID_PICK = {
   flat: { title: 'SB flat file (.sb) - ICEGATE ID', actionLabel: 'Download' },
@@ -35,7 +36,8 @@ export function useSbFiles({ screen, showValidation }) {
         if (reply.filedNote) toast(reply.filedNote, { icon: 'ℹ️', duration: 8000 });
       };
       const validation = reply.validation || { errors: [], warnings: [] };
-      const findings = { errors: [...screenRuleErrors(screen), ...validation.errors], warnings: validation.warnings };
+      const screenErrors = screenRuleErrors(screen, { unitCodes: await loadUnitCodes() });
+      const findings = { errors: [...withoutRepeats(screenErrors, validation.errors), ...validation.errors], warnings: validation.warnings };
       if (findings.errors.length) {
         showValidation({ ...findings, title: 'Flat file (.sb) - fix these first' });
         return;

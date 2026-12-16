@@ -301,15 +301,90 @@ function fmtDate(d) {
 
 // Helper: safe string trim. A text longer than the field takes is cut, and the cut is noted for the checks
 // (textCuts.js; only while a Shipping Bill is being built).
+// What a box holds, as text. A text written the way data is written - {"A":"B"} - is read back from the database as
+// that data; it goes into the file as the words that were typed, not as "[object Object]".
+function textOf(v) {
+  const isData = v && typeof v === 'object' && !(v instanceof Date);
+  if (!isData) return String(v || '');
+  if (Array.isArray(v)) return v.some((part) => part && typeof part === 'object') ? JSON.stringify(v) : String(v);
+  return Object.keys(v).length ? JSON.stringify(v) : '';
+}
+
 function s(v, max) {
-  const str = String(v || '').trim();
+  const str = textOf(v).trim();
   if (max && str.length > max) noteCut(str, max);
   return max ? str.substring(0, max) : str;
+}
+
+// A short copy the file makes on purpose - the first 40 characters of the description on an RSP row, a country name
+// from the master: cut like s(), but nothing the operator typed is lost, so it is not noted as a cut.
+const shortCopy = (v, max) =>
+  String(v || '')
+    .trim()
+    .substring(0, max);
+
+// The rows of a list, whatever reached the builder in its place: a list kept as JSON text is read, and anything that
+// is not a list of rows (text of an old job, an empty object, a row that is null) counts as no rows - so that a broken
+// list gives a file with that part empty and a message from the checks, not a server error.
+function rowsOf(value) {
+  let list = value;
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      list = [];
+    }
+  }
+  return Array.isArray(list) ? list.filter((row) => row && typeof row === 'object') : [];
 }
 
 // Helper: safe number
 function n(v) {
   return Number(v) || 0;
+}
+
+const yesNo = (value) => (/^y/i.test(String(value ?? '').trim()) ? 'Y' : 'N');
+const typed = (value) => String(value ?? '').trim();
+
+// EOU Detail of the Scheme tab is typed against the items, but the file has no item on these rows: the same
+// examination typed for several items goes once. A row nobody filled in is left out.
+const EOU_BOXES = [
+  'iecCode',
+  'branchSrNo',
+  'examDate',
+  'examinerName',
+  'examinerDesig',
+  'supervisorName',
+  'supervisorDesig',
+  'commissionerate',
+  'division',
+  'range',
+  'sealNo',
+  'itemValueVerified',
+  'sample',
+];
+function eouRowsOf(value) {
+  const seen = new Set();
+  return rowsOf(value).filter((row) => {
+    if (!row || !['iecCode', 'examDate', 'examinerName', 'sealNo'].some((box) => typed(row[box]))) return false;
+    const key = EOU_BOXES.map((box) => typed(row[box]).toUpperCase()).join('|');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// Bill of Entry Particulars - JOBWORK: a row counts once it names its Bill of Entry; the rows of one item are
+// numbered 1, 2, 3 in the order they were typed.
+function jobWorkRowsOf(value) {
+  const countOfItem = new Map();
+  return rowsOf(value)
+    .filter((row) => row && typed(row.beNo))
+    .map((row) => {
+      const item = (n(row.invSr) || 1) + '/' + (n(row.itemSr) || 1);
+      countOfItem.set(item, (countOfItem.get(item) || 0) + 1);
+      return { ...row, srno: countOfItem.get(item) };
+    });
 }
 
 // Fixed decimals as text, the way production BE files carry them (quantity 6, value 2, rate 4, weight 3).
@@ -434,7 +509,15 @@ function flattenItemPopups(item) {
   return it;
 }
 
-async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
+/**
+ * The Bill of Entry JSON (CACHI01). Text too long for its field is cut as before; what was cut is kept with the file
+ * (cutsOf in textCuts.js), so that the checks can refuse it instead of letting it go to customs shortened.
+ */
+function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
+  return withCutLog(() => buildBillOfEntryJson(jobData, rowsOf(items), rowsOf(invoices), opts));
+}
+
+async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {}) {
   items = (items || []).map(flattenItemPopups);
   // Get sender ID from selected profile or default
   let icegateId = '';
@@ -564,13 +647,13 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
     supplierAddress1: s(inv.supplierAddress1 || '', 70),
     supplierAddress2: s(inv.supplierAddress2 || '', 35),
     supplierAddress3: s(inv.supplierAddress3 || '', 35),
-    supplierCountryName: s(countryName(inv.supplierCountryName || inv.supplierCountry || ''), 35),
+    supplierCountryName: shortCopy(countryName(inv.supplierCountryName || inv.supplierCountry || ''), 35),
     supplierPin: s(inv.supplierPin || ''),
     sellerName: s(inv.sellerName || ''),
     sellerAddress1: s(inv.sellerAddress1 || ''),
     sellerAddress2: s(inv.sellerAddress2 || ''),
     sellerAddress3: s(inv.sellerAddress3 || ''),
-    sellerCountryName: s(countryName(inv.sellerCountryName || inv.sellerCountry || ''), 35),
+    sellerCountryName: shortCopy(countryName(inv.sellerCountryName || inv.sellerCountry || ''), 35),
     sellerPin: s(inv.sellerPin || ''),
     brokerName: s(inv.brokerName || ''),
     brokerAddress1: s(inv.brokerAddress1 || ''),
@@ -666,6 +749,11 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
           iv[k] = '';
     });
 
+  // the description goes out as two fields of 60 characters: what is typed after the 120th would be left out
+  (items || []).forEach((item, i) =>
+    noteCut(String(item.desc || item.description || '').trimEnd(), 120, `Item ${i + 1}: Description`),
+  );
+
   // Build full itemsModel with all ICEGATE fields
   const itemsModel = (items && items.length > 0 ? items : []).map((item, i) => ({
     messageType: opts.isAmendment ? 'A' : 'F',
@@ -679,8 +767,8 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
     ritcCode: s(item.ritc || item.hsnCode || item.ritcCode || '', 8),
     // split at 60 raw characters, then trimmed - exactly as the other ERP's JSON of two filed W BEs (its .be keeps the
     // spaces; ICES does not mind either way).
-    itemDescription1: s((item.desc || item.description || '').substring(0, 60)),
-    itemDescription2: s((item.desc || item.description || '').substring(60, 120)),
+    itemDescription1: s(String(item.desc || item.description || '').substring(0, 60)),
+    itemDescription2: s(String(item.desc || item.description || '').substring(60, 120)),
     itemCategory: s(item.itemCategory || ''),
     // blank generic description -> the first 60 characters of the description, as iCAFFE files it (8870:
     // 282 of 283 items, the other one typed; 7342 too). An X BE still sends it blank (below).
@@ -1543,7 +1631,8 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
           address1: s(d.autoField_6, 35),
           address2: s(d.autoField_7, 35),
           city: s(d.autoField_8, 35),
-          state: s(d.autoField_9, 25),
+          // the State master has names longer than 25 (ANDAMAN AND NICOBAR ISLANDS): the file carries the first 25
+          state: shortCopy(d.autoField_9, 25),
           pin: s(d.autoField_10, 6),
           // The BE Message Format (CACHI01 v2.27) gives the BE class as always N, but iCAFFE files every BE (and its BE
           // JSON) with class P and ICEGATE accepts it, so P is the default. A class on the job (read from an imported file
@@ -1778,7 +1867,7 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
           itemSrNoRsp: s(k + 1),
           rsp: fx(x.rspValue, 2),
           quantity: fx(x.rspQty || (live.length === 1 ? item.qty || item.quantity : ''), 3),
-          descItem: s(item.desc || item.description || '', 40),
+          descItem: shortCopy(item.desc || item.description || '', 40),
           rspNotification: s(x.rspNotificationNo || '', 10),
           rspNotificationSrNo: s(x.rspSrNo || '', 10),
         }));
@@ -1949,7 +2038,7 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
       }),
       sbedutyModel: sbedutyModel,
       igmsModel: beType === 'X' ? [] : igmsModel,
-      containerModel: (d.containers || []).map((c) => ({
+      containerModel: rowsOf(d.containers).map((c) => ({
         messageType: opts.isAmendment ? 'A' : 'F',
         customHouseCode: portCode,
         beNumber: '',
@@ -1957,7 +2046,8 @@ async function buildBE_CACHI01(jobData, items = [], invoices = [], opts = {}) {
         // schema names: igmNumber, igmDate, lclfcl, contNumber, sealNumber, truckNumber.
         igmNumber: s(c.igmNumber || c.igmNo || ''),
         igmDate: fmtDate(c.igmDate || ''),
-        lclfcl: s(c.lclFcl || c.lclfcl || '', 1),
+        // the screen keeps LCL / FCL, the file its first letter
+        lclfcl: shortCopy(c.lclFcl || c.lclfcl || '', 1),
         contNumber: s(c.contNo || c.containerNo || '', 11),
         sealNumber: s(c.sealNo || '', 10),
         truckNumber: s(c.truckNo || '', 20),
@@ -2057,7 +2147,7 @@ const sbContainerRows = (d) => listOrNull(d.Containers) || listOrNull(d.containe
  * (cutsOf in textCuts.js), so that the checks can refuse it instead of letting it go to customs shortened.
  */
 function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {}) {
-  return withCutLog(() => buildShippingBillJson(exportData, items, invoices, opts));
+  return withCutLog(() => buildShippingBillJson(exportData, rowsOf(items), rowsOf(invoices), opts));
 }
 
 async function buildShippingBillJson(exportData, items = [], invoices = [], opts = {}) {
@@ -2459,7 +2549,21 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
       depbModel: [],
       depbParentModel: [],
       dfiaModel: [],
-      eouModel: [],
+      eouModel: eouRowsOf(d.eouRows).map((row) => ({
+        ieCodeOfTheEOU: s(row.iecCode, 10),
+        branchSrNumberOfIE: n(row.branchSrNo),
+        examinationDate: fmtDate(row.examDate || ''),
+        examiningOfficerName: s(row.examinerName, 30),
+        examiningOfficerDesignation: s(row.examinerDesig, 30),
+        supervisingOfficerName: s(row.supervisorName, 30),
+        supervisingOfficerDesignation: s(row.supervisorDesig, 30),
+        commissionerate: s(row.commissionerate, 20),
+        division: s(row.division, 20),
+        range: s(row.range, 20),
+        sealNo: s(row.sealNo, 100),
+        itemValuesVerifiedByExaminingOfficer: yesNo(row.itemValueVerified),
+        sampleForwarded: yesNo(row.sample),
+      })),
       // one row for every invoice currency (standard ones too, INR at 1), as the production SB files.
       // built from the invoices on the screen, so a changed or added invoice currency gets its row. A file row is
       // still used for its currency when the invoice has the same rate (it carries the notification date of the file).
@@ -2684,8 +2788,22 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           itemAccessoriesValue: s(/^Y/i.test(String(it.accessoryValue || '')) ? 'Y' : 'N', 1),
         })),
       itemRawMaterialModel: [],
-      jobWorkModel: [],
-      packingListModel: (d.PackingDetails || []).map((p) => ({
+      // the item's job-work notification number goes with the item (jobWorkNotificationNo); freight and insurance
+      // of the row have no place in the file
+      jobWorkModel: jobWorkRowsOf(d.jobWorkRows).map((row) => ({
+        invoiceSerialNumber: n(row.invSr) || 1,
+        itemSerialNumberInvoice: n(row.itemSr) || 1,
+        srno: row.srno,
+        beNumber: n(row.beNo),
+        beDate: fmtDate(row.beDate || ''),
+        beInvoiceSerialNo: n(row.beInvSr),
+        beInvoiceNumber: s(row.actualInvoice, 16),
+        beItemNumber: n(row.itemSrInInv),
+        bePortCode: s(row.port, 6),
+        beQtyUsed: n(row.qty),
+        qtyUnits: s(row.unit, 3),
+      })),
+      packingListModel: rowsOf(d.PackingDetails).map((p) => ({
         packingNumberFrom: n(p.PackingNumberFrom || 0),
         packingNumberTo: n(p.PackingNumberTo || 0),
         packingCode: s(p.PackingCode || '', 3),
@@ -2741,7 +2859,11 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
             modvatRepaid: yn(r.reExpField22),
           }));
       }),
-      rotationModel: [],
+      // Rotation No and Rotation / LEO Date of Other Details go together or not at all
+      rotationModel:
+        typed(d.rotationNo) && typed(d.rotationDate)
+          ? [{ rotationDate: fmtDate(d.rotationDate), rotationNumber: n(d.rotationNo) }]
+          : [],
       servTaxRefund: [],
       statement: [
         ...(opts.statements || d._statements || []),

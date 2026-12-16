@@ -100,6 +100,16 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
         reply = await serverReply(exportEntryApi.saveJob({ ...payload, _dupOk: true }));
       }
 
+      // The job reached the database, but the server could not send it back (it was busy). The screen keeps what it
+      // shows and takes the job's id, number and save stamp from the answer: the next Save then updates this job
+      // instead of making a second one.
+      if (!reply.success && reply.saved && reply.data?.id) {
+        setExportData((current) => ({ ...current, ...reply.data }));
+        onSaved();
+        toast.success(`Job ${reply.data.jobNo} saved. The server was slow to answer, so the screen was not refreshed.`, { id: toastId, duration: 8000 });
+        return true;
+      }
+
       if (reply.success) {
         toast.success(`Job ${reply.data.jobNo}${isUpdate ? ' updated' : ' saved'} successfully!`, { id: toastId });
         const wrongInvoice = itemsWithWrongInvoice(exportData.invoices, items);

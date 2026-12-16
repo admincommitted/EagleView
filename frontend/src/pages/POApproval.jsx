@@ -1,8 +1,9 @@
 ﻿import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { ClipboardCheck } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Card, CardContent, Textarea } from '@/components/ui';
+import { Card, CardContent, Field, Page, PageHeader, Textarea } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
 import ApprovalButtons from './PurchaseParts/ApprovalButtons';
 import DetailList from './PurchaseParts/DetailList';
@@ -11,9 +12,16 @@ import POItemsTable from './PurchaseParts/POItemsTable';
 import { canBeDecided, decisionActions } from './PurchaseParts/poDecisions';
 import { actionTime, localDateTime, vendorName } from './PurchaseParts/purchaseFormat';
 
+const uniqueItemText = (po, pick) =>
+  [...new Set((po.items || []).map(pick).map((value) => String(value || '').trim()).filter(Boolean))].join(', ');
+
 function poDetails(po) {
+  const departments = uniqueItemText(po, (item) => item.department || item.Department?.name);
+  const employees = uniqueItemText(po, (item) => item.employeeName);
   const details = [
     { label: 'Vendor', value: vendorName(po) },
+    ...(departments ? [{ label: 'Department', value: departments }] : []),
+    ...(employees ? [{ label: 'Employee', value: employees }] : []),
     { label: 'Branch', value: po.branch },
     { label: 'Priority', value: po.priority },
     { label: 'Status', value: po.status },
@@ -65,8 +73,8 @@ export default function POApproval() {
   if (!po) return <div>Loading...</div>;
 
   return (
-    <div className="tw:mx-auto tw:flex tw:max-w-[800px] tw:flex-col tw:gap-5 tw:p-3 tw:md:p-5">
-      <h2 className="tw:m-0 tw:text-lg tw:font-bold">PO Approval: {po.poNumber}</h2>
+    <Page className="tw:mx-auto tw:w-full tw:max-w-[800px]">
+      <PageHeader icon={ClipboardCheck} title={`PO Approval: ${po.poNumber}`} />
 
       <Card className="tw:bg-page">
         <CardContent className="tw:p-4"><DetailList items={poDetails(po)} /></CardContent>
@@ -77,13 +85,15 @@ export default function POApproval() {
       {canBeDecided(po) && (
         <Card>
           <CardContent className="tw:gap-2.5 tw:p-4">
-            <Textarea rows={3} data-allow-text="" placeholder="Director Remarks..." value={remarks} onChange={(event) => setRemarks(event.target.value)} />
+            <Field label="Director Remarks">
+              <Textarea rows={3} data-allow-text="" placeholder="Director Remarks..." value={remarks} onChange={(event) => setRemarks(event.target.value)} />
+            </Field>
             <ApprovalButtons actions={decisionActions(po)} onAction={decide} size="lg" />
           </CardContent>
         </Card>
       )}
 
       {po.status === 'Approved' && <MaterialReceivedNote />}
-    </div>
+    </Page>
   );
 }

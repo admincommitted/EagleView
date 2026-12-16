@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ComboInput } from '@/components/ui';
+import { BE_HEADER_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
 import { ctxCode, stateInfoFor } from './ctxCodes';
 
 // one letter matches every party branch (tens of thousands): only the first rows are drawn
@@ -85,6 +86,9 @@ function PartyOption({ option }) {
   );
 }
 
+// the importer and the High Sea Sale seller go into the BE: their name box stops at the length the file takes
+const NAME_LIMIT = { IMPORTER: BE_HEADER_LIMITS.nameOfImporter, HIGH_SEA: BE_HEADER_LIMITS.hssName };
+
 export function RichPartySelect({ parties, jobData, setJobData, type = 'IMPORTER', masters, id }) {
   const [query, setQuery] = useState('');
   const options = useMemo(() => partyOptions(parties, type), [parties, type]);
@@ -130,6 +134,7 @@ export function RichPartySelect({ parties, jobData, setJobData, type = 'IMPORTER
     <ComboInput
       id={id}
       required
+      {...beLimit(NAME_LIMIT[type], nameOnJob(jobData, type))}
       listClassName="tw:min-w-80"
       options={listed}
       filter={() => true}

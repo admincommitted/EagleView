@@ -96,16 +96,21 @@ export function applyItemColumnAliases(item) {
 
 const STALE_TOLERANCE_MS = 1500;
 
-/** Two operators on one job: true when the row was saved after the screen loaded it (_loadedAt). */
-export function savedSinceLoaded(loadedAt, updatedAt) {
+/**
+ * Two operators on one job: true when the row was saved after the screen loaded it (_loadedAt).
+ *
+ * A save that follows within STALE_TOLERANCE_MS is let through only when it is the operator's own - the screen's
+ * auto-save and its Save button can cross each other. `who` = { lastSavedBy, savingNow }: when somebody else saved
+ * in between, the screen is old however short the gap is. Without `who` only the gap decides, as before.
+ */
+export function savedSinceLoaded(loadedAt, updatedAt, who) {
   const loadedMs = new Date(loadedAt).getTime();
   const savedMs = new Date(updatedAt).getTime();
-  return (
-    Number.isFinite(loadedMs) &&
-    Number.isFinite(savedMs) &&
-    Math.abs(savedMs - loadedMs) > STALE_TOLERANCE_MS &&
-    savedMs > loadedMs
-  );
+  if (!Number.isFinite(loadedMs) || !Number.isFinite(savedMs) || savedMs <= loadedMs) return false;
+  if (savedMs - loadedMs > STALE_TOLERANCE_MS) return true;
+  const lastSavedBy = String((who && who.lastSavedBy) || '').trim();
+  const savingNow = String((who && who.savingNow) || '').trim();
+  return Boolean(lastSavedBy && savingNow && lastSavedBy.toLowerCase() !== savingNow.toLowerCase());
 }
 
 // "changed", not "saved by": the job also changes when ICEGATE answers (status, BE No, BE date are written by the

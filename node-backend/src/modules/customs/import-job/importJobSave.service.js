@@ -1,4 +1,4 @@
-import { QueryTypes } from 'sequelize';
+import { QueryTypes, TableHints } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { ApiError, BadRequestError, ConflictError } from '../../../core/http/index.js';
 import { ImportContainer, ImportInvoice, ImportItem, ImportJob, JobTimeline } from '../../../models/index.js';
@@ -9,6 +9,7 @@ import { validateImportSave } from '../../../utils/customs/importJobValidate.js'
 import * as jobDuplicates from '../../../utils/customs/jobDuplicates.js';
 import * as esanchitArchive from '../../../utils/customs/esanchitArchive.js';
 import * as jobSequence from '../../../utils/common/jobSequence.js';
+import { readBackSavedJob, rollbackQuietly } from '../../../utils/customs/afterJobSave.js';
 import { lightBalances } from '../warehouse-be/warehouseBe.service.js';
 import {
   ESANCHIT_JOB_LIST,
@@ -124,18 +125,21 @@ async function checkExBondWithinWarehouseBalance(payload) {
   if (overages.length) throw new BadRequestError(exBondOverageMessage(overages, balances));
 }
 
-async function giveJobNumber(payload, transaction) {
-  if (payload.jobNo && payload.jobNo !== 'DRAFT') return;
-  payload.jobNo = await jobSequence.take(
-    {
-      branchCode: payload.branchCode,
-      branchId: payload.branchId,
-      shipmentMode: payload.shipmentMode,
-      side: 'IMPORT',
-      financialYearId: payload.financialYearId,
-    },
-    transaction,
-  );
+// The counter a job without a number will take one from (null for a job that has its number). Looked up before the
+// save's transaction opens - see jobSequence.seriesOf.
+function newJobSeries(payload) {
+  if (payload.jobNo && payload.jobNo !== 'DRAFT') return null;
+  return jobSequence.seriesOf({
+    branchCode: payload.branchCode,
+    branchId: payload.branchId,
+    shipmentMode: payload.shipmentMode,
+    side: 'IMPORT',
+    financialYearId: payload.financialYearId,
+  });
+}
+
+async function giveJobNumber(payload, series, transaction) {
+  if (series) payload.jobNo = await jobSequence.take(series, transaction);
 }
 
 // e-Sanchit PDFs attached before the job had a number go to the job's folder, and a screen opened before a PDF was
@@ -225,9 +229,10 @@ async function recordAmendmentUnlock(existingJob, payload, user, transaction) {
   }
 }
 
-function checkNotSavedByOthers(existingJob, payload) {
+function checkNotSavedByOthers(existingJob, payload, user) {
   if (!existingJob || !payload._loadedAt) return;
-  if (savedSinceLoaded(payload._loadedAt, existingJob.updatedAt)) {
+  const who = { lastSavedBy: existingJob.updatedBy, savingNow: whoSaved(user) };
+  if (savedSinceLoaded(payload._loadedAt, existingJob.updatedAt, who)) {
     throw Object.assign(new ConflictError(staleSaveMessage(existingJob)), { stale: true });
   }
 }
@@ -250,7 +255,7 @@ async function checkJobMayBeChanged(existingJob, payload, user, transaction) {
   delete payload._amendMode;
   delete payload._amendReason;
   for (const key of FILING_STAMP_KEYS) delete payload[key];
-  checkNotSavedByOthers(existingJob, payload);
+  checkNotSavedByOthers(existingJob, payload, user);
   delete payload._loadedAt;
 }
 
@@ -262,6 +267,10 @@ async function writeJobRow(existingJob, payload, user, transaction) {
   // every form field is kept: non-column fields go into extendedData (JSON)
   const jobRow = packExtra(ImportJob, payload, 'extendedData', existingJob && existingJob.extendedData);
   if (existingJob) {
+    // Every save stamps the job row, also one that changes nothing on the row itself (only an invoice, an item or a
+    // container). The row's updatedAt is what tells the next save "this job was saved after you opened it"; left
+    // alone when the same person saved again, it let an older screen save over the newer invoices unnoticed.
+    existingJob.changed('updatedBy', true);
     await existingJob.update(jobRow, { transaction });
     return existingJob;
   }
@@ -308,14 +317,26 @@ async function writeContainers(job, containers, transaction) {
   }
 }
 
-async function writeJob(payload, { user, allowNoInBond }, transaction) {
+// What a save needs to know before it writes and that takes no part in its transaction: the ex-bond checks and the
+// counter of a new job. These read on connections of their own, so they are done before the transaction opens - done
+// inside it, each held one connection while waiting for a second (see jobSequence.seriesOf).
+async function beforeTransaction(payload, allowNoInBond) {
   checkExBondHasWarehouseBe(payload, allowNoInBond);
   await checkExBondWithinWarehouseBalance(payload);
-  await giveJobNumber(payload, transaction);
+  return newJobSeries(payload);
+}
+
+async function writeJob(payload, { user, series }, transaction) {
+  await giveJobNumber(payload, series, transaction);
   relinkEsanchitDocs(payload);
   stringifyRowLists(payload);
 
-  const existingJob = payload.id ? await ImportJob.findByPk(payload.id, { transaction }) : null;
+  // The saved job is read with an update lock (MS SQL: WITH (UPDLOCK)), held until this save commits. A second save
+  // of the same job that arrives in the same moment waits here and then sees what the first one saved, so the
+  // "saved by someone else" check can refuse it; without the lock both read the old row and the later one won.
+  const existingJob = payload.id
+    ? await ImportJob.findByPk(payload.id, { transaction, tableHint: TableHints.UPDLOCK })
+    : null;
   await checkJobMayBeChanged(existingJob, payload, user, transaction);
   const job = await writeJobRow(existingJob, payload, user, transaction);
 
@@ -338,6 +359,17 @@ function saveFailure(error) {
   });
 }
 
+// what the screen keeps from the answer of a save (useJobSave.js: rememberSaved)
+const savedJobStamps = (job) => ({
+  id: job.id,
+  jobNo: job.jobNo,
+  updatedAt: job.updatedAt,
+  updatedBy: job.updatedBy,
+  createdBy: job.createdBy,
+  amendUnlockedAt: job.amendUnlockedAt,
+  amendUnlockedBy: job.amendUnlockedBy,
+});
+
 const loadSavedImportJob = async (jobId) =>
   unpackImportJob(
     await ImportJob.findByPk(jobId, {
@@ -355,14 +387,26 @@ export async function saveImportJob(payload, { user, allowNoInBond = false, impo
   await refuseUnconfirmedDuplicate(payload);
   await ensureKnownFieldColumns(payload);
 
+  let series;
+  try {
+    series = await beforeTransaction(payload, allowNoInBond);
+  } catch (error) {
+    throw saveFailure(error);
+  }
   const transaction = await sequelize.transaction();
   let job;
   try {
-    job = await writeJob(payload, { user, allowNoInBond }, transaction);
+    job = await writeJob(payload, { user, series }, transaction);
     await transaction.commit();
   } catch (error) {
-    await transaction.rollback();
+    await rollbackQuietly(transaction);
     throw saveFailure(error);
   }
-  return { success: true, data: await loadSavedImportJob(job.id), message: importMessage || undefined };
+  // the job is saved from here on: whatever happens next, the answer must not say otherwise
+  const data = await readBackSavedJob(() => loadSavedImportJob(job.id), {
+    label: 'import-jobs',
+    jobNo: job.jobNo,
+    data: savedJobStamps(job),
+  });
+  return { success: true, data, message: importMessage || undefined };
 }

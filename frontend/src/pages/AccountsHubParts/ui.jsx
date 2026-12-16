@@ -28,7 +28,11 @@ export const fmtDate = (date) => {
   const [year, month, day] = text.split('-');
   return day && month && year ? `${day}/${month}/${year}` : text;
 };
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+// today on the user's own clock (toISOString gives the UTC day: yesterday's date until 05:30 in the morning in India)
+export const todayIso = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
 
 // The financial year picked in the top bar (store/workspaceStore keeps it on window.__acctx).
 const topBarYear = () => {

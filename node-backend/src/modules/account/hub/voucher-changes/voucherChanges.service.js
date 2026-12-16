@@ -184,6 +184,7 @@ async function saveVoucherChanges({
   allocations,
   debit,
   userName,
+  afterChange,
 }) {
   await sequelize.transaction(async (transaction) => {
     const stamp = nowIso();
@@ -226,11 +227,15 @@ async function saveVoucherChanges({
       before,
       after,
     });
+    if (afterChange) await afterChange(transaction);
   });
 }
 
-/** Modify: header, lines and (when sent) set-offs; the voucher goes back to Pending approval. */
-export async function modifyVoucher(voucherId, body, userName) {
+/**
+ * Modify: header, lines and (when sent) set-offs; the voucher goes back to Pending approval. `afterChange(transaction)`
+ * lets the screen that keeps its own boxes with the voucher write them in the same transaction.
+ */
+export async function modifyVoucher(voucherId, body, userName, afterChange) {
   await assertChangedHere(voucherId);
   await ensureVoucherAuditTable();
   const before = await loadVoucher(voucherId);
@@ -255,6 +260,7 @@ export async function modifyVoucher(voucherId, body, userName) {
     allocations,
     debit,
     userName,
+    afterChange,
   });
 }
 
@@ -276,11 +282,30 @@ export async function deleteVoucher(voucherId, userName) {
     throw badRequest(
       'This bill is set off by ' + settledBy.map((row) => row.voucherNumber).join(', ') + ' - change those first',
     );
+  // a bounced cheque is undone by a second voucher (Cheque reversal): that one goes first
+  const reversedBy = await selectRowsOrEmpty(
+    "SELECT v.voucherNumber FROM AccVoucherEntry e JOIN Vouchers v ON v.id = e.voucherId WHERE e.screen = 'reversal' AND e.referenceNo = ?",
+    [String(voucherId)],
+  );
+  if (reversedBy.length)
+    throw badRequest(
+      'This voucher has a cheque reversal (' + reversedBy[0].voucherNumber + ') - delete the reversal first',
+    );
+  // a voucher posted from Remittance (Clubbing & Posting) or from CSR Posting is known to that screen's own table
+  // (read here, outside the transaction: the table is there only once the screen was used)
+  const clubbings = await selectRowsOrEmpty('SELECT id FROM AccRemittanceClubs WHERE voucherId = ?', [voucherId]);
+  const csrPostings = await selectRowsOrEmpty('SELECT id FROM AccCsrPostings WHERE voucherId = ?', [voucherId]);
   await sequelize.transaction(async (transaction) => {
     await runSqlQuietly('DELETE FROM VoucherAllocations WHERE voucherId = ?', [voucherId], transaction);
     await runSql('DELETE FROM VoucherDetails WHERE voucherId = ?', [voucherId], transaction);
     await runSql('DELETE FROM Vouchers WHERE id = ?', [voucherId], transaction);
     await runSqlQuietly('DELETE FROM AccPurchaseInfo WHERE voucherId = ?', [voucherId], transaction);
+    await runSqlQuietly('DELETE FROM AccVoucherEntry WHERE voucherId = ?', [voucherId], transaction);
+    // the clubbing is open again; the CSR is gone, so its AWBs can be posted again
+    if (clubbings.length) {
+      await runSql('UPDATE AccRemittanceClubs SET voucherId = NULL WHERE voucherId = ?', [voucherId], transaction);
+    }
+    if (csrPostings.length) await runSql('DELETE FROM AccCsrPostings WHERE voucherId = ?', [voucherId], transaction);
     await writeVoucherAudit(transaction, {
       voucherId,
       voucherNumber: before.voucherNumber,

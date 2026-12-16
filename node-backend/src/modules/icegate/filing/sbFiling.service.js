@@ -1,4 +1,4 @@
-import { ExportJob } from '../../../models/index.js';
+import { ExportJob, Uqc } from '../../../models/index.js';
 import { Op } from '../../../config/database.js';
 import {
   ApiError,
@@ -9,6 +9,7 @@ import {
 } from '../../../core/http/index.js';
 import { buildSB_CACHE01 } from '../../../utils/customs/IcegateJsonBuilder.js';
 import { validateIcegateJson } from '../../../utils/customs/icegateValidate.js';
+import { unitCodesOf } from '../../../utils/customs/sbSchemeParts.js';
 import { checkJobNo } from '../../../utils/customs/icegateJobNo.js';
 import { writeFlat } from '../../../utils/customs/sbFileReader.js';
 import { checkSbAck } from '../../../utils/customs/icegateAck.js';
@@ -111,6 +112,22 @@ const screenChecks = (exportData, invoices) => ({
   invoices: invoices || [],
 });
 
+/**
+ * Rotation, EOU Detail and Job Work as the job holds them, for the Shipping Bill checks, with the unit codes of the
+ * UQC master (the Unit of a Job Work row must be one of them). A master that cannot be read gives no codes: the
+ * check then takes any two or three letters, so a Shipping Bill is never held up by that alone.
+ */
+async function schemePartChecks(exportData, items) {
+  let uqcRows = [];
+  try {
+    // read as model rows, not raw: a raw row carries "in use" the way the database stores it (0 / 1 on some)
+    uqcRows = (await Uqc.findAll({ attributes: ['uqcCode', 'isActive'] })).map((row) => row.get({ plain: true }));
+  } catch (error) {
+    console.error('[ICEGATE] UQC master not read for the Job Work unit check:', error.message);
+  }
+  return { schemeParts: { job: exportData, items: items || [], unitCodes: unitCodesOf(uqcRows) } };
+}
+
 const amendmentChecks = ({ exportData, amendReason, amendmentType }) => ({
   amendment: true,
   amendReason,
@@ -196,6 +213,7 @@ async function buildCheckedShippingBill(request) {
   });
   const validation = validateIcegateJson('SB', cache01Json, {
     ...screenChecks(exportData, invoices),
+    ...(await schemePartChecks(exportData, items)),
     ...(amendment ? amendmentChecks(request) : {}),
   });
   if (!amendment) await checkJobNo('SB', validation, exportData, cache01Json);
@@ -407,7 +425,10 @@ export async function signShippingBillFile(screenRequest, author) {
   const cache01Json = await buildSB_CACHE01(exportData, items || [], invoices || [], signOptions);
   const differentParts =
     request === screenRequest ? [] : await sbPartsDifferentOnScreen(screenRequest, cache01Json, signOptions);
-  const validation = validateIcegateJson('SB', cache01Json, screenChecks(exportData, invoices));
+  const validation = validateIcegateJson('SB', cache01Json, {
+    ...screenChecks(exportData, invoices),
+    ...(await schemePartChecks(exportData, items)),
+  });
   if (!amendment) await checkJobNo('SB', validation, exportData, cache01Json);
   const jsonText = JSON.stringify(cache01Json, null, 2);
   const signature = await signForChecking(jsonText, pin);
@@ -445,7 +466,10 @@ async function buildFreshShippingBill({ exportData, items, invoices, profileId }
     indicator: FRESH_SB_INDICATOR,
     profileId,
   });
-  const validation = validateIcegateJson('SB', cache01, screenChecks(exportData, invoices));
+  const validation = validateIcegateJson('SB', cache01, {
+    ...screenChecks(exportData, invoices),
+    ...(await schemePartChecks(exportData, items)),
+  });
   await checkJobNo('SB', validation, exportData, cache01);
   return { cache01, validation };
 }
@@ -517,7 +541,8 @@ export async function makeSbAmendment({ jobId, amendmentType, amendReason, indic
   const exportData = await loadExportJob(jobId);
   if (!exportData) throw new NotFoundError('Job not found');
   const invoices = exportData.invoices || [];
-  const cache01 = await buildSB_CACHE01(exportData, itemsOfInvoices(invoices), invoices, {
+  const items = itemsOfInvoices(invoices);
+  const cache01 = await buildSB_CACHE01(exportData, items, invoices, {
     indicator: indicator === TEST_SB_INDICATOR ? TEST_SB_INDICATOR : FRESH_SB_INDICATOR,
     profileId: profileId || undefined,
     isAmendment: true,
@@ -526,6 +551,7 @@ export async function makeSbAmendment({ jobId, amendmentType, amendReason, indic
   });
   const validation = validateIcegateJson('SB', cache01, {
     ...screenChecks(exportData, invoices),
+    ...(await schemePartChecks(exportData, items)),
     ...amendmentChecks({ exportData, amendReason, amendmentType }),
   });
   return {

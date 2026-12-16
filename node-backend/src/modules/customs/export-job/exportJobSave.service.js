@@ -1,3 +1,4 @@
+import { TableHints } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { ApiError, BadRequestError, ConflictError } from '../../../core/http/index.js';
 import {
@@ -15,6 +16,7 @@ import { validateExportSave } from '../../../utils/customs/exportJobValidate.js'
 import * as jobDuplicates from '../../../utils/customs/jobDuplicates.js';
 import * as esanchitArchive from '../../../utils/customs/esanchitArchive.js';
 import * as jobSequence from '../../../utils/common/jobSequence.js';
+import { readBackSavedJob, rollbackQuietly } from '../../../utils/customs/afterJobSave.js';
 import { rank as stageRank } from '../../../utils/customs/exportStage.js';
 import { exportJobWithChildren, reviveItemLists, toScreenExportJob } from './exportJobRecord.js';
 
@@ -113,18 +115,21 @@ async function ensureAllFieldColumns(payload) {
   }
 }
 
-async function giveJobNumber(payload, transaction) {
-  if (payload.jobNo && payload.jobNo !== 'DRAFT') return;
-  payload.jobNo = await jobSequence.take(
-    {
-      branchCode: payload.branchCode,
-      branchId: payload.branchId,
-      shipmentMode: payload.shipmentMode,
-      side: 'EXPORT',
-      financialYearId: payload.financialYearId,
-    },
-    transaction,
-  );
+// The counter a job without a number will take one from (null for a job that has its number). Looked up before the
+// save's transaction opens - see jobSequence.seriesOf.
+function newJobSeries(payload) {
+  if (payload.jobNo && payload.jobNo !== 'DRAFT') return null;
+  return jobSequence.seriesOf({
+    branchCode: payload.branchCode,
+    branchId: payload.branchId,
+    shipmentMode: payload.shipmentMode,
+    side: 'EXPORT',
+    financialYearId: payload.financialYearId,
+  });
+}
+
+async function giveJobNumber(payload, series, transaction) {
+  if (series) payload.jobNo = await jobSequence.take(series, transaction);
 }
 
 // e-Sanchit PDFs attached / signed before the job had a number go to the job's folder (plus Signer documents)
@@ -317,13 +322,18 @@ function checkScreenIsCurrent(existingJob, payload, loadedStamp, user) {
   payload[SAVE_STAMP_BY] = (user && (user.username || user.name)) || '';
 }
 
-async function writeJob(payload, user, transaction, loadedStamp) {
+async function writeJob(payload, user, transaction, { loadedStamp, series }) {
   // who made the job (job list "Entered By"), kept in additionalData
   if (!payload.id && !payload.enteredBy && user) payload.enteredBy = user.username || user.name || '';
-  await giveJobNumber(payload, transaction);
+  await giveJobNumber(payload, series, transaction);
   relinkEsanchitDocs(payload);
 
-  const existingJob = payload.id ? await ExportJob.findByPk(payload.id, { transaction }) : null;
+  // The saved job is read with an update lock (MS SQL: WITH (UPDLOCK)), held until this save commits. A second save
+  // of the same job that arrives in the same moment waits here and then sees the first one's stamp, so it is refused
+  // as stale; without the lock both read the old stamp and the later one silently replaced the earlier.
+  const existingJob = payload.id
+    ? await ExportJob.findByPk(payload.id, { transaction, tableHint: TableHints.UPDLOCK })
+    : null;
   checkScreenIsCurrent(existingJob, payload, loadedStamp, user);
   keepLaterStage(existingJob, payload);
   fillJobDate(existingJob, payload);
@@ -356,16 +366,31 @@ export async function saveExportJob(payload, user) {
   }
   checkNewColumnsWithinLimits(payload);
   await ensureAllFieldColumns(payload);
+  const series = await newJobSeries(payload);
   const transaction = await sequelize.transaction();
+  let job;
   try {
-    const job = await writeJob(payload, user, transaction, loadedStamp);
+    job = await writeJob(payload, user, transaction, { loadedStamp, series });
     await transaction.commit();
-    const savedJob = await ExportJob.findByPk(job.id, { include: exportJobWithChildren() });
-    return { success: true, data: await toScreenExportJob(savedJob) };
   } catch (error) {
-    await transaction.rollback();
+    await rollbackQuietly(transaction);
     // a refusal with its own answer (a stale screen) goes out as it is; any other failed save answers 500 { error }
     if (error instanceof ConflictError) throw error;
     throw new ApiError(500, error.message, { body: { error: error.message } });
   }
+  // the job is saved from here on: whatever happens next, the answer must not say otherwise
+  const data = await readBackSavedJob(
+    async () => toScreenExportJob(await ExportJob.findByPk(job.id, { include: exportJobWithChildren() })),
+    {
+      label: 'export-jobs',
+      jobNo: job.jobNo,
+      data: {
+        id: job.id,
+        jobNo: job.jobNo,
+        [SAVE_STAMP]: payload[SAVE_STAMP],
+        [SAVE_STAMP_BY]: payload[SAVE_STAMP_BY],
+      },
+    },
+  );
+  return { success: true, data };
 }

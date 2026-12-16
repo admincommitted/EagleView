@@ -141,8 +141,9 @@ async function quotationLines(jobNo, lines) {
 // the general charge rules, only when the customer has no contract
 async function chargeRuleLines(job, lines) {
   const mode = job ? (/sea/i.test(job.mode || '') ? 'SEA ' : 'AIR ') + String(job.dir).toUpperCase() : '';
+  // a rule made on the Charge Rules screen has a number and no charge name; it reaches a charge through its Rule No
   const rules = await selectRows(
-    'SELECT chargeName, basis, rate, minAmount, currency, mode FROM AccChargeRules WHERE coalesce(isActive, 1) = 1',
+    "SELECT chargeName, basis, rate, minAmount, currency, mode FROM AccChargeRules WHERE coalesce(isActive, 1) = 1 AND coalesce(chargeName, '') <> ''",
   ).catch(() => []);
   for (const rule of rules) {
     const ruleMode = String(rule.mode || 'ALL').toUpperCase();

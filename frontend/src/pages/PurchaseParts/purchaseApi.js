@@ -20,14 +20,19 @@ export const purchaseApi = {
   deleteVendor: (id) => deleteData(`/po/vendors/${id}`),
 
   purchaseOrders: () => getData('/po'),
+  /** One page of POs: { page, pageSize, search, status, branch } -> { rows, total, page, pageSize } (sent as query params). */
+  purchaseOrderPage: (params, config) => getData('/po', { ...config, params }),
   purchaseOrder: (id) => getData(`/po/${id}`),
   createPurchaseOrder: (formData) => postData('/po', formData),
+  updatePurchaseOrder: (id, formData) => putData(`/po/${id}`, formData),
   decidePurchaseOrder: (id, decision) => putData(`/po/${id}/action`, decision),
   resendPurchaseOrder: (id) => postData(`/po/${id}/resend`),
+  approvalContact: (poId) => getData('/po/approval-contact', { params: poId ? { poId } : undefined }),
   deletePurchaseOrder: (id) => deleteData(`/po/${id}`),
   receivePoItem: (itemId) => putData(`/po/items/${itemId}/receive`),
   itemHistory: (query) => getData('/po/item-history/search', { params: { q: query } }),
 
+  departments: () => getData('/masters/departments'),
   companyBranches: () => getData('/masters/company-branches'),
   companyProfile: () => getData('/settings/company'),
 

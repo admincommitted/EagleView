@@ -5,6 +5,7 @@ import {
   addLedger,
   changeChild,
   changeLedger,
+  getLedgerAudit,
   getLedgers,
   getOneLedger,
   removeChild,
@@ -18,6 +19,7 @@ const KEEP_CHECK_STATUS = { useErrorStatus: true };
 
 router.get('/ledgers', handleHubRoute(getLedgers));
 router.get('/ledgers/:id', handleHubRoute(getOneLedger));
+router.get('/ledgers/:id/audit', handleHubRoute(getLedgerAudit));
 router.post('/ledgers', handleHubRoute(addLedger, KEEP_CHECK_STATUS));
 router.put('/ledgers/:id', handleHubRoute(changeLedger, KEEP_CHECK_STATUS));
 router.delete('/ledgers/:id', handleHubRoute(removeLedger));

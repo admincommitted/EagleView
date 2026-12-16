@@ -7,7 +7,7 @@
 // already a job no is skipped, so a start number set back to an old value never gives a duplicate.
 //
 // Prefix tokens: {BR} branch code, {FY} financial year code (e.g. 26-27), {YY} the year the FY starts (26).
-import { TableHints } from 'sequelize';
+import { ConnectionError, TableHints, TimeoutError } from 'sequelize';
 import { Op } from '../../config/database.js';
 import { CompanyBranch, ExportJob, FinancialYear, ImportJob, JobSequence } from '../../models/index.js';
 
@@ -40,6 +40,10 @@ function modeOf(shipmentMode, side) {
 
 const cleanBranchCode = (branchCode) => branchCode && String(branchCode).trim().toUpperCase();
 
+// A database that cannot be reached (no free connection, a timeout) is not "no branch table": the caller must hear of
+// it. Swallowed, a job saved on a busy day was numbered under the fallback branch instead of its own.
+const isUnreachable = (error) => error instanceof ConnectionError || error instanceof TimeoutError;
+
 // the branch picked at the top of the screen (branchId) wins: the export form keeps a fixed branchCode 'DEL'
 async function branchCodeOf(payload = {}) {
   try {
@@ -50,7 +54,8 @@ async function branchCodeOf(payload = {}) {
       (await CompanyBranch.findOne({ where: { isDefault: true } })) ||
       (await CompanyBranch.findOne({ order: [['id', 'ASC']] }));
     if (defaultBranch) return defaultBranch.branchCode;
-  } catch {
+  } catch (error) {
+    if (isUnreachable(error)) throw error;
     /* no branch table */
   }
   return cleanBranchCode(payload.branchCode) || FALLBACK_BRANCH_CODE;
@@ -60,7 +65,8 @@ async function fyOf(financialYearId) {
   if (!financialYearId) return null;
   try {
     return await FinancialYear.findByPk(financialYearId);
-  } catch {
+  } catch (error) {
+    if (isUnreachable(error)) throw error;
     return null;
   }
 }
@@ -131,11 +137,26 @@ async function peek({ branchCode, branchId, shipmentMode, side, jobMode, financi
   };
 }
 
-/** Gives the next job no and moves the counter on (inside the job's save transaction). */
-async function take({ branchCode, branchId, shipmentMode, side, financialYearId } = {}, transaction) {
-  const resolvedBranchCode = await branchCodeOf({ branchCode, branchId });
-  const mode = modeOf(shipmentMode, side);
-  const fy = await fyOf(financialYearId);
+/**
+ * The counter a new job takes its number from: its branch, job mode and financial year. A save asks for this BEFORE
+ * it opens its transaction. These are plain lookups on a connection of their own; asked for while the transaction is
+ * open they need a second connection while the first is held, and when many new jobs are saved in the same moment
+ * every connection of the pool ends up waiting for another one.
+ */
+async function seriesOf({ branchCode, branchId, shipmentMode, side, financialYearId } = {}) {
+  return {
+    branchCode: await branchCodeOf({ branchCode, branchId }),
+    jobMode: modeOf(shipmentMode, side),
+    fy: await fyOf(financialYearId),
+    financialYearId,
+  };
+}
+
+/** Gives the next job no of a series (from seriesOf) and moves the counter on, inside the job's save transaction. */
+async function take(series, transaction) {
+  if (!series || !series.jobMode || !series.branchCode)
+    throw new Error('jobSequence.take needs the series from seriesOf()');
+  const { branchCode: resolvedBranchCode, jobMode: mode, fy, financialYearId } = series;
   let row = await findRow(resolvedBranchCode, mode, financialYearId, { transaction });
   if (!row) {
     row = await JobSequence.create(
@@ -159,4 +180,4 @@ async function take({ branchCode, branchId, shipmentMode, side, financialYearId 
   return render(row.prefix, number, ctx);
 }
 
-export { MODES, SHORT, modeOf, branchCodeOf, fyOf, render, findRow, jobNoTaken, firstFree, peek, take };
+export { MODES, SHORT, modeOf, branchCodeOf, fyOf, render, findRow, jobNoTaken, firstFree, peek, seriesOf, take };

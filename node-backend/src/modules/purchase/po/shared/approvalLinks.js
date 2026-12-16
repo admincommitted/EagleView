@@ -24,15 +24,17 @@ const PUBLIC_URL_RE = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i;
 const FIELD_TUNNEL_URL_RE = /^https:\/\/[a-z0-9.-]+$/i;
 const FIELD_PUBLIC_URL_FILE = path.join(BACKEND_ROOT, 'FIELD_PUBLIC_URL.txt');
 
-export function actionSignature(poId, action, expiresAt, signedBy) {
-  const signedText = expiresAt ? `po:${poId}:${action}:${expiresAt}:${signedBy || ''}` : `po:${poId}:${action}`;
+// round: the PO's approvalRound - a link of an earlier round (before the PO was modified) no longer matches
+export function actionSignature(poId, action, expiresAt, signedBy, round) {
+  const base = expiresAt ? `po:${poId}:${action}:${expiresAt}:${signedBy || ''}` : `po:${poId}:${action}`;
+  const signedText = round ? `${base}:r${round}` : base;
   return crypto.createHmac('sha256', JWT_SECRET).update(signedText).digest('hex').slice(0, SIGNATURE_LENGTH);
 }
 
-export function actionLink(base, poId, action, signedBy) {
+export function actionLink(base, poId, action, signedBy, round = 1) {
   const expiresAt = Math.floor(Date.now() / 1000) + LINK_VALID_DAYS * ONE_DAY_SECONDS;
-  const signature = actionSignature(poId, action, expiresAt, signedBy);
-  return `${base}/api/po/${poId}/action?action=${action}&by=${encodeURIComponent(signedBy)}&exp=${expiresAt}&sig=${signature}`;
+  const signature = actionSignature(poId, action, expiresAt, signedBy, round);
+  return `${base}/api/po/${poId}/action?action=${action}&by=${encodeURIComponent(signedBy)}&exp=${expiresAt}&r=${round}&sig=${signature}`;
 }
 
 export function signatureMatches(given, expected) {
@@ -82,17 +84,28 @@ export async function directorEmail() {
     .join(', ');
 }
 
+// adapters that only exist inside this PC (Hyper-V / WSL / Docker / VirtualBox / VMware): other devices cannot reach them
+const VIRTUAL_ADAPTER = /vEthernet|Hyper-V|WSL|Docker|VirtualBox|VMware|Loopback|vbox|virbr|tailscale|zerotier/i;
+
+// the office LAN first: 192.168.x.x, then 10.x.x.x, then 172.16-31.x.x (also used by virtual switches), then the rest
+function lanRank(address) {
+  if (/^192\.168\./.test(address)) return 0;
+  if (/^10\./.test(address)) return 1;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(address)) return 2;
+  if (/^169\.254\./.test(address)) return 9;
+  return 3;
+}
+
 /** This PC's network address when the request came to localhost, so the links work on other devices. */
 export function networkAddressOf(hostname) {
-  let address = hostname;
-  if (address !== 'localhost' && address !== '127.0.0.1') return address;
-  const interfaces = os.networkInterfaces();
-  for (const name of Object.keys(interfaces)) {
-    for (const networkInterface of interfaces[name]) {
-      if (networkInterface.family === 'IPv4' && !networkInterface.internal) address = networkInterface.address;
-    }
-  }
-  return address;
+  if (hostname !== 'localhost' && hostname !== '127.0.0.1') return hostname;
+  const candidates = Object.entries(os.networkInterfaces()).flatMap(([name, addresses]) =>
+    (addresses || [])
+      .filter((entry) => entry.family === 'IPv4' && !entry.internal)
+      .map((entry) => ({ address: entry.address, rank: lanRank(entry.address) + (VIRTUAL_ADAPTER.test(name) ? 10 : 0) })),
+  );
+  candidates.sort((first, second) => first.rank - second.rank);
+  return candidates[0] ? candidates[0].address : hostname;
 }
 
 export const frontendOriginOf = (requestOrigin, networkAddress) =>
