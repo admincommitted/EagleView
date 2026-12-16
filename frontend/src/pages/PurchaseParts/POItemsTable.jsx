@@ -4,7 +4,7 @@ import { lineAmounts, rupees } from './purchaseFormat';
 
 // The PO sheet is turned into a PDF by html2canvas, which cannot read color-mix() colours: the grid keeps to the
 // plain theme colours (no tinted even rows, no tinted header border).
-const PLAIN_CELL = 'tw:border-border';
+const PLAIN_CELL = 'tw:border-border tw:px-1.5';
 const plainRow = () => 'tw:even:bg-background tw:hover:bg-background';
 
 /** totals: [{ label, value }] on one right-aligned line under a grid. */
@@ -34,6 +34,8 @@ function itemColumns(itemHeader, showReceived) {
         </span>
       ),
     },
+    { key: 'department', header: 'Department', className: cn(PLAIN_CELL, 'tw:whitespace-normal'), cell: (item) => item.department || item.Department?.name || '-' },
+    { key: 'employeeName', header: 'Employee', className: cn(PLAIN_CELL, 'tw:whitespace-normal'), cell: (item) => item.employeeName || '-' },
     { key: 'quantity', header: 'Qty', align: 'center', className: PLAIN_CELL },
     { key: 'unitPrice', header: 'Unit Price', align: 'right', className: PLAIN_CELL, cell: (item) => rupees(item.unitPrice) },
     { key: 'gstRate', header: 'GST %', align: 'center', className: PLAIN_CELL, cell: (item) => `${item.gstRate}%` },

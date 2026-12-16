@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Download } from 'lucide-react';
+import { Download, FileText } from 'lucide-react';
 import html2pdf from 'html2pdf.js';
 import { errorMessage } from '@/services/axiosInstance';
 import { rgbColorsForHtml2canvas } from '@/lib/cssColors';
-import { Button } from '@/components/ui';
+import { Button, Page, PageHeader } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
 import MaterialReceivedNote from './PurchaseParts/MaterialReceivedNote';
 import PurchaseOrderDocument from './PurchaseParts/PurchaseOrderDocument';
@@ -100,15 +100,13 @@ export default function POView() {
   const downloadPdf = () => html2pdf().set({ ...PDF_OPTIONS, filename: `${po.poNumber}.pdf` }).from(sheetRef.current).save();
 
   return (
-    <div className="tw:mx-auto tw:flex tw:max-w-[800px] tw:flex-col tw:gap-5 tw:p-3 tw:md:p-5">
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
-        <h2 className="tw:m-0 tw:text-lg tw:font-bold">PO Details: {po.poNumber}</h2>
-        <Button variant="default" size="lg" onClick={downloadPdf}><Download /> Download PDF</Button>
-      </div>
+    <Page className="tw:mx-auto tw:w-full tw:max-w-[800px]">
+      <PageHeader icon={FileText} title={`PO Details: ${po.poNumber}`}
+        actions={<Button variant="default" onClick={downloadPdf}><Download /> Download PDF</Button>} />
 
       <PurchaseOrderDocument po={po} head={head} shipAddress={shipAddress} issuedOn={dayMonthYear(po.createdAt)} sheetRef={sheetRef} />
 
       {po.status === 'Approved' && <MaterialReceivedNote />}
-    </div>
+    </Page>
   );
 }

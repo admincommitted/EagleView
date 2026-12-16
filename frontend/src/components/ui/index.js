@@ -39,3 +39,8 @@ export {
 export { PasswordInput } from './password-input'
 export { Slider } from './slider'
 export { HtmlPreview } from './html-preview'
+
+// from the staging branch, for the Purchase Order screens and the Department master
+export { FieldGrid, fieldGridClass, gridSpan, partSpan } from './field-grid'
+export { Page, PageHeader } from './page-header'
+export { Pagination, PAGE_SIZE_OPTIONS, pageButtons } from './pagination'

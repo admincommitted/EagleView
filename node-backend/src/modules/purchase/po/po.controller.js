@@ -8,14 +8,25 @@ const requestInfoOf = (req) => ({
   hostname: req.hostname,
   origin: req.headers.origin,
   localPort: req.socket && req.socket.localPort,
+  user: req.user, // the logged-in user (id, email, username, role) - saved as the PO's creator
 });
 
 export async function listPurchaseOrders(req, res) {
-  ApiResponse.send(res, await poService.listPurchaseOrders());
+  ApiResponse.send(res, await poService.listPurchaseOrders(req.query));
 }
 
 export async function createPurchaseOrder(req, res) {
   ApiResponse.send(res, await poService.createPurchaseOrder(req.body, req.file, requestInfoOf(req)));
+}
+
+/** GET /api/po/approval-contact - the e-mail / WhatsApp an approval request goes to (department-wise when poId is given). */
+export async function approvalContact(req, res) {
+  ApiResponse.send(res, await poService.approvalContact(req.query.poId));
+}
+
+/** PUT /api/po/:id - the PO changed before the director decided; a new approval request goes out. */
+export async function updatePurchaseOrder(req, res) {
+  ApiResponse.send(res, await poService.updatePurchaseOrder(req.params.id, req.body, req.file, requestInfoOf(req)));
 }
 
 export async function monthWiseExpenses(req, res) {
@@ -42,26 +53,36 @@ export async function deletePurchaseOrder(req, res) {
   ApiResponse.send(res, await poService.deletePurchaseOrder(req.params.id));
 }
 
-/**
- * /api/po/:id/action - the signed Approve / Reject / Hold link from the e-mail / WhatsApp. app.js mounts it
- * before the login check (the director opens it without logging in); it answers plain text / HTML.
- * GET (the link is opened) only shows the question; POST (its button is pressed) records the decision.
- */
-export async function publicActionHandler(req, res) {
+// the page of a public link call; a refused link shows its reason on the same kind of page
+async function sendLinkPage(res, buildPage) {
   try {
-    res.setHeader('Cache-Control', 'no-store');
-    res.send(await poService.applyLinkAction(req.params.id, req.query, { confirmed: req.method === 'POST' }));
+    res.send(await buildPage());
   } catch (error) {
-    if (error instanceof ApiError) return res.status(error.statusCode).send(error.message);
+    if (error instanceof ApiError) {
+      return res.status(error.statusCode).send(poService.linkProblemPageOf('Link cannot be used', error.message));
+    }
     console.error(error);
-    return res.status(HTTP_SERVER_ERROR).send('Server Error');
+    return res.status(HTTP_SERVER_ERROR).send(poService.linkProblemPageOf('Something went wrong', 'Please try again, or open the PO in EagleView.'));
   }
+}
+
+/**
+ * GET /api/po/:id/action - the signed Approve / Reject / Hold link from the e-mail / WhatsApp. app.js mounts it
+ * before the login check (the director opens it without logging in). It only shows a confirm page.
+ */
+export function publicActionHandler(req, res) {
+  return sendLinkPage(res, () => poService.linkActionPage(req.params.id, req.query));
+}
+
+/** POST /api/po/:id/action?... - the confirm button of that page: saves the decision (form field "remarks"). */
+export function publicConfirmHandler(req, res) {
+  return sendLinkPage(res, () => poService.applyLinkAction(req.params.id, req.query, req.body));
 }
 
 export async function decideFromPortal(req, res) {
   const approver = {
     role: String((req.user && req.user.role) || '').toLowerCase(),
-    actorName: (req.user && (req.user.username || req.user.email)) || 'USER',
+    actorName: (req.user && (req.user.email || req.user.username)) || 'USER',
   };
   ApiResponse.send(res, await poService.decideFromPortal(req.params.id, req.body, approver));
 }

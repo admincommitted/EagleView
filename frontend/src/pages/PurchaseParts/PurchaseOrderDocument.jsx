@@ -15,7 +15,12 @@ const TERMS = [
   'Subject to New Delhi jurisdiction only.',
 ];
 
+const uniquePoField = (po, pick) =>
+  [...new Set((po.items || []).map(pick).map((value) => String(value || '').trim()).filter(Boolean))].join(', ');
+
 function CompanyHead({ head, po, issuedOn }) {
+  const departments = uniquePoField(po, (item) => item.department || item.Department?.name);
+  const employees = uniquePoField(po, (item) => item.employeeName);
   return (
     <div className="tw:mb-5 tw:flex tw:flex-col tw:gap-3 tw:border-b-2 tw:border-black tw:pb-5 tw:sm:flex-row tw:sm:justify-between">
       <div className="tw:min-w-0 tw:text-xs tw:text-muted-foreground tw:sm:w-[65%]">
@@ -30,6 +35,8 @@ function CompanyHead({ head, po, issuedOn }) {
         <h2 className="tw:m-0 tw:mb-2.5 tw:text-[28px] tw:font-bold tw:text-primary tw:uppercase">Purchase Order</h2>
         <p className={cn(PARAGRAPH, 'tw:mb-1')}><b>PO Number:</b> {po.poNumber}</p>
         <p className={PARAGRAPH}><b>Date:</b> {issuedOn}</p>
+        {departments && <p className={cn(PARAGRAPH, 'tw:mt-1 tw:text-xs')}><b>Department:</b> {departments}</p>}
+        {employees && <p className={cn(PARAGRAPH, 'tw:text-xs')}><b>Employee:</b> {employees}</p>}
       </div>
     </div>
   );
