@@ -17,16 +17,26 @@ const REPORTS = [
   { id: 'dutysheet', group: 'Duty & Classification', name: 'Item-wise Duty Sheet', sub: 'Assessable value and duty per item (estimate)', icon: Calculator, landscape: true },
   { id: 'classification', group: 'Duty & Classification', name: 'Classification Details', sub: 'CTH, notifications and rates per item', icon: Tags, landscape: true },
   { id: 'exemption', group: 'Duty & Classification', name: 'Duty Exemption Details', sub: 'Notifications claimed (BCD / IGST / ADD)', icon: BadgePercent, landscape: true },
+  { id: 'antidumping', group: 'Duty & Classification', name: 'Classification Details (Anti-Dumping)', sub: '19. Anti-dumping notifications of the items', icon: Landmark, landscape: true },
+  { id: 'reimport', group: 'Duty & Classification', name: 'ReImport Details', sub: '20. Shipping Bill details of re-imported items', icon: RefreshCw, landscape: true },
   { id: 'invparticulars', group: 'Invoice & Annexure', name: 'Invoice Particulars', sub: 'Invoice values, terms, freight, insurance', icon: Receipt, landscape: true },
   { id: 'annexure', group: 'Invoice & Annexure', name: 'Invoice & Item Annexure', sub: 'Invoice-wise item list with totals', icon: Files, landscape: true },
   { id: 'igm', group: 'Shipment', name: 'IGM Details', sub: 'IGM, inward date, MAWB / HAWB, packages', icon: Ship, landscape: false },
   { id: 'containers', group: 'Shipment', name: 'Container Details', sub: 'Containers and seals', icon: Container, landscape: false },
   { id: 'bond', group: 'Shipment', name: 'Bond Details', sub: 'Bonds of a warehouse B/E', icon: Landmark, landscape: false },
+  { id: 'masterdetails', group: 'Declarations', name: 'Master Details', sub: 'Declaration form for service centre: CHA, importer, B/E type, HSS', icon: FileText, landscape: false },
+  { id: 'annex1with', group: 'Declarations', name: 'Annexure-1 Declaration With Values', sub: 'Valuation declaration form (Rule 10), one per invoice', icon: FileText, landscape: false },
+  { id: 'annex1without', group: 'Declarations', name: 'Annexure-1 Declaration Without Values', sub: 'The same form with the values left to fill by hand', icon: FileText, landscape: false },
+  { id: 'impdeclwith', group: 'Declarations', name: 'Import Declaration With Values', sub: "Importer's declaration with invoices and AWB / BL filled", icon: FileText, landscape: false },
+  { id: 'impdeclwithout', group: 'Declarations', name: 'Import Declaration Without Values', sub: "Importer's declaration with blanks", icon: FileText, landscape: false },
+  { id: 'docsdeclaration', group: 'Declarations', name: 'Declaration', sub: 'Documents enclosed, total assessable value and duty', icon: FileText, landscape: false },
+  { id: 'itemdesc', group: 'Invoice & Annexure', name: 'Item Description', sub: '18. Detailed description of each item', icon: Files, landscape: false },
+  { id: 'audittrail', group: 'Documents', name: 'Job Audit Trail', sub: 'Who made and changed the job, IGM, invoices and items', icon: ListChecks, landscape: true },
   { id: 'docs', group: 'Documents', name: 'Supporting Documents', sub: 'e-Sanchit documents of the job', icon: Paperclip, landscape: false },
   { id: 'adc', group: 'Other Sheets', name: 'ADC Sheet', sub: 'Drugs Controller (CDSCO port office) NOC particulars - batch, mfg, expiry', icon: Pill, landscape: true },
   { id: 'stampduty', group: 'Other Sheets', name: 'Stamp Duty Sheet', sub: 'B/E value and stamp duty at the rate set on the sheet', icon: Stamp, landscape: false },
 ];
-const GROUPS = ['Checklists', 'Duty & Classification', 'Invoice & Annexure', 'Shipment', 'Documents', 'Other Sheets'];
+const GROUPS = ['Checklists', 'Duty & Classification', 'Invoice & Annexure', 'Declarations', 'Shipment', 'Documents', 'Other Sheets'];
 
 // favourites are saved per user on the server; the browser copy is only a fallback while the server is not reached,
 // and is moved to the server the first time
@@ -183,6 +193,7 @@ export default function GetReportPanel({ ctx }) {
   const counts = {
     invoicewise: invoiceCount, chachecklist: itemCount, dutysheet: itemCount, classification: itemCount, annexure: itemCount, invparticulars: invoiceCount,
     containers: jsonList(jobData?.containers).length, bond: jsonList(jobData?._bondRows).filter((bond) => bond?.bondNo).length, docs: (esanchitDocs || []).length,
+    annex1with: invoiceCount, annex1without: invoiceCount, itemdesc: itemCount,
   };
 
   const pick = (report) => { setReportType(report.id); setLandscape(report.landscape); };
