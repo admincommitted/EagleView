@@ -25,6 +25,7 @@ import {
 import { poDecisionMail } from './shared/decisionMail.js';
 import { ourGst } from '../../account/gst-invoice/shared/ourCompany.js';
 import { quoteFileUrl } from './shared/quoteUpload.js';
+import { allowEmptyDepartmentCodes } from '../../master/department/departmentCodeIndex.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DECIDED_STATUSES = ['Approved', 'Rejected'];
@@ -59,8 +60,15 @@ async function syncAddOnly(model) {
 }
 
 /** Startup: creates the vendor / department / PO tables and adds missing columns (add-only, never rebuilds a table). */
-export function initPurchaseOrderTables() {
-  return Promise.all([Vendor, Department, PurchaseOrder, POItem].map(syncAddOnly));
+export async function initPurchaseOrderTables() {
+  await Promise.all([Vendor, Department, PurchaseOrder, POItem].map(syncAddOnly));
+  // a department may be saved without a code, as many as needed (see departmentCodeIndex.js)
+  try {
+    const result = await allowEmptyDepartmentCodes(sequelize);
+    if (result.changed) console.log('[PO] Departments.code: empty codes allowed', JSON.stringify(result));
+  } catch (error) {
+    console.warn('[PO] Departments.code index:', error.message);
+  }
 }
 
 const PAGE_SIZES = [25, 50, 100, 200, 500];
