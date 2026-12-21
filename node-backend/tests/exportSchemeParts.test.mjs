@@ -8,6 +8,7 @@ import {
   JOB_WORK_BOXES,
   eouRowProblem,
   eouRowsFor,
+  exporterBranchRows,
   iecPickOf,
   iecSearchRows,
   isEouRowTyped,
@@ -29,7 +30,7 @@ const check = (name, actual, expected) => {
   passed += 1;
 };
 const items = [{ invSr: 1, itemSr: 1, jobWorkNotificationNo: '32/97' }, { invSr: 1, itemSr: 2 }, { invSr: 2, itemSr: 1 }];
-const eou = { iecCode: 'AAACM1234F', branchSrNo: '2', examDate: '2026-12-09', examinerName: 'R K SHARMA', examinerDesig: 'INSPECTOR', supervisorName: 'S P VERMA', supervisorDesig: 'SUPDT', commissionerate: '', division: 'DIV II', range: 'RANGE 5', sealNo: 'OTS 44', itemValueVerified: 'Y', sample: 'N' };
+const eou = { iecCode: 'AAACM1234F', branchSrNo: '2', examDate: '2026-12-09', examinerName: 'R K SHARMA', examinerDesig: 'INSPECTOR', supervisorName: 'S P VERMA', supervisorDesig: 'SUPDT', commissionerate: 'NOIDA', division: 'DIV II', range: 'RANGE 5', sealNo: 'OTS 44', itemValueVerified: 'Y', sample: 'N' };
 
 check('the boxes in iCAFFE order', [EOU_BOXES.map((box) => box.label).join(' | '), JOB_WORK_BOXES.map((box) => box.label).join(' | ')], [
   'IEC Code | Branch Sr No | Examin. Date | Examiner Name | Examiner Designation | Supervisor Name | Supervisor Designation | Commissionerate | Division | Range | Seal No | Item Value Verified | Sample',
@@ -46,7 +47,8 @@ check('EOU Detail has one row for every item, with what was typed for it', eouRo
 ]);
 check('only a row with something typed counts', eouRows.map(isEouRowTyped), [false, true, false]);
 check('a typed row of an item that is gone stays, marked', eouRowsFor('[{"invSr":9,"itemSr":9,"sealNo":"X"}]', items).slice(-1).map((row) => [row.isGone, row.sealNo, eouRowProblem(row)]), [[true, 'X', 'Error while saving data. Please Update Item.']]);
-check('a complete EOU row passes; Commissionerate is not asked for', eouRowProblem(eouRows[1]), '');
+check('a complete EOU row passes', eouRowProblem(eouRows[1]), '');
+check('Commissionerate is asked for last, after the Y / N boxes, as on iCAFFE', [eouRowProblem({ ...eou, commissionerate: ' ' }), eouRowProblem({ ...eou, commissionerate: '', sample: 'X' }), EOU_BOXES.find((box) => box.key === 'commissionerate').optional], ['Enter Commissionerate.', 'Sample must be Y or N', undefined]);
 const eouMessages = ['examDate', 'division', 'range', 'examinerName', 'examinerDesig', 'supervisorName', 'supervisorDesig', 'sealNo', 'iecCode', 'branchSrNo'].map((key) => eouRowProblem({ ...eou, [key]: ' ' }));
 check('EOU asks in the order and words of iCAFFE', eouMessages, [
   'Enter Examination Date.', 'Enter Division.', 'Enter Range.', 'Enter Examiner Name.', 'Enter Examining Officer designation.', 'Enter Supervising Officer Name.',
@@ -54,6 +56,18 @@ check('EOU asks in the order and words of iCAFFE', eouMessages, [
 ]);
 check('with several boxes empty the first one of that order is asked', eouRowProblem({ ...eou, sealNo: '', division: '' }), 'Enter Division.');
 check('Item Value Verified and Sample must be Y or N', [eouRowProblem({ ...eou, itemValueVerified: 'X' }), eouRowProblem({ ...eou, sample: '' }), eouRowProblem({ ...eou, sample: 'y' })], ['Item Value Verified must be Y or N', 'Sample must be Y or N', '']);
+
+// ---- F7 on Branch Sr No: the addresses of the job's exporter
+const PARTY_LIST = [
+  { id: 5, taxId: 'AAACB1111B', name: 'B EXPORTS LTD', isShipper: true, branches: [{ branchSrNo: '2', address1: 'PLOT 9', address2: 'SECTOR 63', city: 'NOIDA', state: 'UP', pinCode: '201301', gstin: '09aaacb1111b1z5' }, { branchSrNo: '1', address1: 'A-1', city: 'DELHI' }, { address1: 'NO SR NO' }] },
+  { id: 6, taxId: 'AAACB1111B', name: 'A BUYER ABROAD', isShipper: false, branches: [{ branchSrNo: '9' }] },
+];
+check('the exporter picked on the job gives its branches, by Sr No', exporterBranchRows(PARTY_LIST, { shipperId: 5 }).map((line) => [line.branchSrNo, line.street1, line.street2, line.city, line.state, line.pin, line.gstin]), [
+  ['1', 'A-1', '', 'DELHI', '', '', ''],
+  ['2', 'PLOT 9', 'SECTOR 63', 'NOIDA', 'UP', '201301', '09AAACB1111B1Z5'],
+]);
+check('without a picked exporter the exporter IEC finds it (only an exporter)', exporterBranchRows(PARTY_LIST, { shipperIec: 'aaacb1111b' }).map((line) => line.branchSrNo), ['1', '2']);
+check('no exporter on the job, or an unknown one, gives no line', [exporterBranchRows(PARTY_LIST, {}), exporterBranchRows(PARTY_LIST, { shipperId: 99 }), exporterBranchRows(null, { shipperId: 5 })], [[], [], []]);
 
 // ---- Job Work
 const jw = { invSr: 1, itemSr: 1, beNo: '7654321', beDate: '2026-06-15', beInvSr: '1', actualInvoice: 'IMP/1', itemSrInInv: '3', port: '', unit: 'KGS', qty: '', freight: '', insurance: '' };

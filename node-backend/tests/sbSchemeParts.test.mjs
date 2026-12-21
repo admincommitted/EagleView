@@ -30,6 +30,7 @@ const eou = {
   examinerDesig: 'INSPECTOR',
   supervisorName: 'S P VERMA',
   supervisorDesig: 'SUPDT',
+  commissionerate: 'NOIDA',
   division: 'DIV II',
   range: 'RANGE 5',
   sealNo: 'OTS 44',

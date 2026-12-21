@@ -110,7 +110,9 @@ function eouRowProblem(row) {
   const missing = EOU_NEEDS.find(([box]) => !typed(row[box]));
   if (missing) return missing[1];
   if (!isYesNo(row.itemValueVerified)) return 'Item Value Verified must be Y or N';
-  return isYesNo(row.sample) ? '' : 'Sample must be Y or N';
+  if (!isYesNo(row.sample)) return 'Sample must be Y or N';
+  // iCAFFE asks for the Commissionerate last, after the two Y / N boxes
+  return typed(row.commissionerate) ? '' : 'Enter Commissionerate.';
 }
 
 /** The unit codes of the UQC master that are in use, as a set of upper-case codes. */

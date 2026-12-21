@@ -29,7 +29,7 @@ export const EOU_BOXES = [
   { key: 'examinerDesig', label: 'Examiner Designation', max: 30, width: 'tw:w-[150px]' },
   { key: 'supervisorName', label: 'Supervisor Name', max: 30, width: 'tw:w-[150px]' },
   { key: 'supervisorDesig', label: 'Supervisor Designation', max: 30, width: 'tw:w-[150px]' },
-  { key: 'commissionerate', label: 'Commissionerate', max: 20, optional: true, width: 'tw:w-[120px]' },
+  { key: 'commissionerate', label: 'Commissionerate', max: 20, width: 'tw:w-[120px]' },
   { key: 'division', label: 'Division', max: 20, width: 'tw:w-[110px]' },
   { key: 'range', label: 'Range', max: 20, width: 'tw:w-[110px]' },
   { key: 'sealNo', label: 'Seal No', max: 100, width: 'tw:w-[130px]' },
@@ -117,7 +117,9 @@ export function eouRowProblem(row) {
   const missing = EOU_NEEDS.find(([key]) => !typed(row[key]));
   if (missing) return missing[1];
   if (!isYesNo(row.itemValueVerified)) return 'Item Value Verified must be Y or N';
-  return isYesNo(row.sample) ? '' : 'Sample must be Y or N';
+  if (!isYesNo(row.sample)) return 'Sample must be Y or N';
+  // iCAFFE asks for the Commissionerate last, after the two Y / N boxes
+  return typed(row.commissionerate) ? '' : 'Enter Commissionerate.';
 }
 
 const isZero = (value) => !typed(value) || Number(typed(value)) === 0;
@@ -207,6 +209,32 @@ export function iecSearchRows(parties, text, limit = 200) {
   }
   found.sort((one, other) => one.iecCode.localeCompare(other.iecCode) || one.name.localeCompare(other.name) || Number(one.branchSrNo) - Number(other.branchSrNo));
   return { rows: found.slice(0, limit), isMore: found.length > limit };
+}
+
+/**
+ * iCAFFE's F7 on Branch Sr No of an EOU row: the addresses of the job's own exporter (not of the EOU's IEC) - Sr No,
+ * the two street lines, city, state, pin and GSTIN. The exporter is the one picked on the job, else the party whose
+ * IEC is the job's exporter IEC. Picking a line puts only its Sr No in the box.
+ */
+export function exporterBranchRows(parties, { shipperId, shipperIec } = {}) {
+  const list = Array.isArray(parties) ? parties : [];
+  const iec = typed(shipperIec).toUpperCase();
+  const exporter = (shipperId != null && typed(shipperId) && list.find((party) => String(party && party.id) === String(shipperId)))
+    || (iec && list.find((party) => party && party.isShipper !== false && typed(party.taxId).toUpperCase() === iec));
+  if (!exporter) return [];
+  return (Array.isArray(exporter.branches) ? exporter.branches : [])
+    .map((branch, index) => ({
+      id: 'branch-' + index,
+      branchSrNo: typed(branch && branch.branchSrNo).replace(/\D/g, ''),
+      street1: typed(branch && (branch.address1 ?? branch.street)),
+      street2: typed(branch && branch.address2),
+      city: typed(branch && branch.city),
+      state: typed(branch && (branch.state ?? branch.stateProvince)),
+      pin: typed(branch && (branch.pinCode ?? branch.pin)),
+      gstin: typed(branch && (branch.gstin ?? branch.gstinNo)).toUpperCase(),
+    }))
+    .filter((line) => line.branchSrNo)
+    .sort((one, other) => Number(one.branchSrNo) - Number(other.branchSrNo));
 }
 
 /** What picking a line of that window puts in the EOU row: the IEC, and the branch when the line has one. */
