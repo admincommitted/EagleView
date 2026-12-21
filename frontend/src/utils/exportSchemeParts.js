@@ -243,7 +243,7 @@ export function iecPickOf(line) {
   return branchSrNo ? { iecCode: typed(line.iecCode), branchSrNo } : { iecCode: typed(line && line.iecCode) };
 }
 
-// ---- Job Work from an Excel sheet (iCAFFE's "Read Excel"; here the sheet is this screen's own Download Sample)
+// ---- EOU and Job Work from an Excel sheet (iCAFFE's "Read Excel"; here the sheet is this screen's own Download Sample)
 
 // INV NO and ITEM NO say which item, then every box of the grid under its own name
 const sheetNameOf = (box) => box.label.replace(/\.$/, '');
@@ -263,8 +263,53 @@ export function jobWorkSheetRows(rows) {
 const sheetText = (box, value, toDate) => {
   if (box.type === 'date') return typed(toDate(value));
   if (box.digits) return typed(value).replace(/\D/g, '');
+  if (box.type === 'yn') return /^Y/i.test(typed(value)) ? 'Y' : /^N/i.test(typed(value)) ? 'N' : typed(value).toUpperCase();
   return box.type === 'number' ? typed(value) : typed(value).toUpperCase();
 };
+
+// the cells of one sheet row, found by their heading whatever its spacing or case
+const cellsOf = (sheetRow) => {
+  const cells = new Map(Object.entries(sheetRow || {}).map(([name, value]) => [sameName(name), value]));
+  return (...names) => names.map((name) => cells.get(sameName(name))).find((value) => typed(value) !== '');
+};
+
+/** The rows of the EOU tab as sheet rows, for the sample to fill in: INV NO, ITEM NO, then iCAFFE's 13 boxes. */
+export function eouSheetRows(rows) {
+  return (rows || []).filter((row) => !row.isGone).map((row) => ({
+    'INV NO': row.invSr,
+    'ITEM NO': row.itemSr,
+    ...Object.fromEntries(EOU_BOXES.map((box) => [sheetNameOf(box), row[box.key] ?? ''])),
+  }));
+}
+
+/**
+ * Fills the EOU rows from a sheet (iCAFFE's "EOU Excel"). EOU Detail has one row per item, so a sheet row goes to the
+ * row of its item (INV NO + ITEM NO) and a second sheet row of the same item overwrites the first. An empty cell
+ * leaves the box as it is; Y / YES and N / NO become Y and N. `toDate` turns a sheet date into yyyy-mm-dd. Comes back
+ * with the rows, how many sheet rows were used, the items not found and the values longer than their box.
+ */
+export function eouRowsFromSheet(sheetRows, saved, items, toDate = typed) {
+  const rows = eouRowsFor(saved, items).map((row) => ({ ...row }));
+  const result = { rows, used: 0, notFound: [], tooLong: [] };
+  for (const sheetRow of sheetRows || []) {
+    const cell = cellsOf(sheetRow);
+    const key = typed(cell(...INV_NAMES)) + '/' + typed(cell(...ITEM_NAMES));
+    const target = rows.find((row) => !row.isGone && itemOf(row) === key);
+    if (!target) {
+      result.notFound.push(key.replace(/^\//, '?/').replace(/\/$/, '/?'));
+      continue;
+    }
+    for (const box of EOU_BOXES) {
+      const value = cell(sheetNameOf(box), box.key);
+      if (value === undefined) continue;
+      const text = sheetText(box, value, toDate);
+      if (box.max && text.length > box.max) result.tooLong.push(key + ' ' + box.label);
+      target[box.key] = text;
+    }
+    result.used += 1;
+  }
+  return result;
+}
 
 /**
  * Fills the Job Work rows from a sheet. A sheet row goes to its item (INV NO + ITEM NO): to the item's next row this
@@ -278,8 +323,7 @@ export function jobWorkRowsFromSheet(sheetRows, saved, items, toDate = typed) {
   const filled = new Set();
   const result = { rows, used: 0, added: 0, notFound: [], tooLong: [], notifications: {} };
   for (const sheetRow of sheetRows || []) {
-    const cells = new Map(Object.entries(sheetRow || {}).map(([name, value]) => [sameName(name), value]));
-    const cell = (...names) => names.map((name) => cells.get(sameName(name))).find((value) => typed(value) !== '');
+    const cell = cellsOf(sheetRow);
     const key = typed(cell(...INV_NAMES)) + '/' + typed(cell(...ITEM_NAMES));
     const own = rows.filter((row) => !row.isGone && itemOf(row) === key);
     if (!own.length) {

@@ -99,6 +99,7 @@ export default function EouTab() {
       <SchemeFootnote>
         Only for a shipment of an EOU. Fill the row of an item and every box with * is needed; a row left empty is not sent. The same details on several items go to ICEGATE once.
         F7 on IEC Code searches the exporters of the Party Master; F7 on Branch Sr No lists the addresses of this job's exporter.
+        Download Sample and Upload Excel below fill these rows from a sheet (INV NO + ITEM NO; one row per item, as on iCAFFE).
       </SchemeFootnote>
 
       <IecSearchWindow open={Boolean(iecSearch)} startText={iecSearch ? iecSearch.startText : ''} onPick={pickIec} onClose={() => setIecSearch(null)} />

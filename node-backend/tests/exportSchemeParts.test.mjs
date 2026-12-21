@@ -8,6 +8,8 @@ import {
   JOB_WORK_BOXES,
   eouRowProblem,
   eouRowsFor,
+  eouRowsFromSheet,
+  eouSheetRows,
   exporterBranchRows,
   iecPickOf,
   iecSearchRows,
@@ -68,6 +70,30 @@ check('the exporter picked on the job gives its branches, by Sr No', exporterBra
 ]);
 check('without a picked exporter the exporter IEC finds it (only an exporter)', exporterBranchRows(PARTY_LIST, { shipperIec: 'aaacb1111b' }).map((line) => line.branchSrNo), ['1', '2']);
 check('no exporter on the job, or an unknown one, gives no line', [exporterBranchRows(PARTY_LIST, {}), exporterBranchRows(PARTY_LIST, { shipperId: 99 }), exporterBranchRows(null, { shipperId: 5 })], [[], [], []]);
+
+// ---- EOU from an Excel sheet (iCAFFE's "EOU Excel")
+const eouSample = eouSheetRows(eouRowsFor([{ invSr: 1, itemSr: 2, ...eou }], items));
+check('the EOU sample has INV NO, ITEM NO and the 13 boxes, a row for every item', [eouSample.length, Object.keys(eouSample[0]).join(' | '), eouSample[1]['IEC Code'], eouSample[1]['Commissionerate']], [
+  3,
+  'INV NO | ITEM NO | IEC Code | Branch Sr No | Examin. Date | Examiner Name | Examiner Designation | Supervisor Name | Supervisor Designation | Commissionerate | Division | Range | Seal No | Item Value Verified | Sample',
+  'AAACM1234F',
+  'NOIDA',
+]);
+const fromSheet = eouRowsFromSheet(
+  [
+    { 'INV NO': 2, 'ITEM NO': 1, 'IEC Code': 'aaacm1234f', 'Branch Sr No': 'B-3', 'Examin. Date': '09/12/2026', 'Seal No': 'ots 9', 'Item Value Verified': 'yes', Sample: 'no', Commissionerate: 'Noida' },
+    { inv: 1, itm: 2, 'Seal No': 'NEW SEAL' },
+    { 'INV NO': 7, 'ITEM NO': 7, 'Seal No': 'X' },
+    { 'INV NO': 1, 'ITEM NO': 1, Range: 'R'.repeat(25) },
+  ],
+  [{ invSr: 1, itemSr: 2, ...eou }],
+  items,
+  (value) => (String(value).includes('/') ? String(value).split('/').reverse().join('-') : String(value)),
+);
+const row21 = fromSheet.rows.find((row) => row.id === 'eou-2/1');
+check('a sheet row fills its item: capitals, digits only in Branch Sr No, the date read, Y / N from yes / no', [row21.iecCode, row21.branchSrNo, row21.examDate, row21.sealNo, row21.itemValueVerified, row21.sample, row21.commissionerate], ['AAACM1234F', '3', '2026-12-09', 'OTS 9', 'Y', 'N', 'NOIDA']);
+check('an empty or missing cell leaves the box as it was', [fromSheet.rows.find((row) => row.id === 'eou-1/2').sealNo, fromSheet.rows.find((row) => row.id === 'eou-1/2').examinerName], ['NEW SEAL', 'R K SHARMA']);
+check('used / not found / too long are counted; no row is added', [fromSheet.used, fromSheet.notFound, fromSheet.tooLong, fromSheet.rows.length], [3, ['7/7'], ['1/1 Range'], 3]);
 
 // ---- Job Work
 const jw = { invSr: 1, itemSr: 1, beNo: '7654321', beDate: '2026-06-15', beInvSr: '1', actualInvoice: 'IMP/1', itemSrInInv: '3', port: '', unit: 'KGS', qty: '', freight: '', insurance: '' };
