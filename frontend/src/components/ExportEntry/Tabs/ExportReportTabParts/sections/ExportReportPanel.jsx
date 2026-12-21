@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
 import { Badge, Button, Checkbox, Input, Label } from '@/components/ui';
 import { asList } from '../../../../../utils/asList';
-import { eouRowsFor, isEouRowTyped } from '../../../../../utils/exportSchemeParts';
+import { eouRowsFor, isEouRowTyped, jobWorkRowsFor } from '../../../../../utils/exportSchemeParts';
 import { getParties } from '../../../../../utils/partiesCache';
 import { exportEntryApi } from '../../../exportEntryApi';
 
@@ -21,16 +21,42 @@ const REPORTS = [
   { id: 'dbk', group: 'Schemes', name: 'Drawback Particulars', sub: 'DBK Sr No, qty, rate and value per item', icon: Calculator, landscape: true },
   { id: 'licence', group: 'Schemes', name: 'Licence Particulars', sub: 'Registration no / date, Part E / C, quantities', icon: Tags, landscape: true },
   { id: 'ar4', group: 'Schemes', name: 'AR4 Particulars', sub: 'AR4 no, date, commissionerate, division, range', icon: Landmark, landscape: true },
-  { id: 'eouannex', group: 'Schemes', name: 'EOU / EPZ Annexure (C1)', sub: 'Annexure C1 Details: examination at the unit, officers, jurisdiction, seal', icon: Landmark, landscape: true },
+  { id: 'eouannex', group: 'Schemes', name: 'Annexure C1 Particulars (EOU / EPZ)', sub: 'Annexure C1 Details: examination at the unit, officers, jurisdiction, seal', icon: Landmark, landscape: true },
+  { id: 'jobworkpart', group: 'Schemes', name: 'Job Work Particulars', sub: 'Bill of Entry particulars of the job-work items', icon: Files, landscape: true },
+  { id: 'dbkdetails', group: 'Schemes', name: 'Duty Drawback Details', sub: 'DBK Sr No, quantity and raw material columns (iCAFFE annexure)', icon: Calculator, landscape: true },
+  { id: 'deecepcg', group: 'Schemes', name: 'DEEC / EPCG Licences Particulars', sub: 'Registration no, Part E / C, quantity, unit, indigenous / imported', icon: Tags, landscape: true },
+  { id: 'dfia', group: 'Schemes', name: 'DFIA Licences Particulars', sub: 'Standard IO norms, quantity, file and licence number', icon: Tags, landscape: true },
+  { id: 'cesspart', group: 'Schemes', name: 'Cess Particulars', sub: 'Cess act code and quantity of each item', icon: BadgePercent, landscape: true },
+  { id: 'thirdparty', group: 'Schemes', name: 'Third Party Exports', sub: 'Items exported for another exporter, with branch and address', icon: Receipt, landscape: true },
   { id: 'reexport', group: 'Schemes', name: 'Re-Export Particulars', sub: 'Import B/E of each re-exported item', icon: RefreshCw, landscape: true },
   { id: 'invparticulars', group: 'Invoice & Shipment', name: 'Invoice Particulars', sub: 'Values, terms, charges, payment, buyer', icon: Receipt, landscape: true },
   { id: 'annexure', group: 'Invoice & Shipment', name: 'S/B Annexure (Items)', sub: 'Invoice-wise items with FOB, PMV, DBK, RoDTEP and totals', icon: Files, landscape: true },
+  { id: 'masterdetails', group: 'Annexures', name: 'Master Details', sub: 'Declaration Form for Export of Goods (exporter, consignee, AD code)', icon: Files, landscape: false },
+  { id: 'annexcair', group: 'Annexures', name: 'Annexure C Particulars', sub: 'Annexure C for export by air: MAWB / HAWB, packages, weights, AR4', icon: Files, landscape: false },
+  { id: 'annexcsea', group: 'Annexures', name: 'Annexure C Particulars 1', sub: 'ICD / CFS and sea sites: containers, packing, rotation', icon: Files, landscape: false },
+  { id: 'annexa', group: 'Annexures', name: 'Annexure - A', sub: 'Export Value Declaration (Rule 7, valuation rules 2007)', icon: Files, landscape: false },
+  { id: 'annexd', group: 'Annexures', name: 'Annexure - D (DEPB Declaration)', sub: 'DEPB declaration with the market value table', icon: Files, landscape: false },
+  { id: 'annexi', group: 'Annexures', name: 'Annexure - I', sub: 'All industry rate drawback declaration (supporting manufacturer)', icon: Files, landscape: false },
+  { id: 'appendix2', group: 'Annexures', name: 'Appendix - II (DEEC Declaration)', sub: 'DEEC declaration', icon: Files, landscape: false },
+  { id: 'annex3', group: 'Annexures', name: 'Annexure - III (Drawback / DEEC)', sub: 'Drawback / DEEC declaration with market values', icon: Files, landscape: false },
+  { id: 'appendix4', group: 'Annexures', name: 'Annexure - IV', sub: 'Appendix IV: no Modvat on inputs', icon: Files, landscape: false },
+  { id: 'appendix5', group: 'Annexures', name: 'Annexure - V', sub: 'Appendix V: OTS cans', icon: Files, landscape: false },
+  { id: 'appendix6', group: 'Annexures', name: 'Annexure - VI', sub: 'Appendix VI: S.S. No. 30.01', icon: Files, landscape: false },
+  { id: 'appendix7', group: 'Annexures', name: 'Annexure - VII', sub: 'Appendix VII: imported HR steel', icon: Files, landscape: false },
+  { id: 'appendix8', group: 'Annexures', name: 'Annexure - VIII', sub: 'Appendix VIII: duty paid imported steel', icon: Files, landscape: false },
+  { id: 'declaration', group: 'Annexures', name: 'Declaration', sub: 'Exporter declaration with documents enclosed', icon: Files, landscape: false },
   { id: 'contannex', group: 'Invoice & Shipment', name: 'Container Annexure', sub: 'Container-wise seals, stuffing and S/B summary', icon: Container, landscape: true },
+  { id: 'packinglist', group: 'Invoice & Shipment', name: 'Packing List', sub: 'Exporter, consignee, goods, weights', icon: Container, landscape: false },
+  { id: 'cartingslip', group: 'Invoice & Shipment', name: 'Carting Slip', sub: 'Details for obtaining the carting slip', icon: Ship, landscape: false },
   { id: 'shipment', group: 'Invoice & Shipment', name: 'Shipment & Containers', sub: 'Weights, packages, marks, containers and seals', icon: Ship, landscape: false },
   { id: 'swinfo', group: 'Documents', name: 'SW Info & Statements', sub: 'Single window info rows and statements per item', icon: Files, landscape: true },
+  { id: 'coo', group: 'Documents', name: 'Certificate Of Origin', sub: 'Goods of Indian origin (plain form)', icon: Files, landscape: false },
+  { id: 'sdffront', group: 'Documents', name: 'Form SDF - Front', sub: 'FEMA declaration of the exporter', icon: Files, landscape: false },
+  { id: 'sdfback', group: 'Documents', name: 'Form SDF - Back', sub: "Authorised dealer's and RBI's space", icon: Files, landscape: false },
+  { id: 'audittrail', group: 'Documents', name: 'Job Audit Trail', sub: 'Who made and changed the job, invoices and items', icon: ListChecks, landscape: true },
   { id: 'docs', group: 'Documents', name: 'Supporting Documents', sub: 'e-Sanchit documents of the SB and items', icon: Paperclip, landscape: true },
 ];
-const GROUPS = ['Checklists', 'Schemes', 'Invoice & Shipment', 'Documents'];
+const GROUPS = ['Checklists', 'Schemes', 'Annexures', 'Invoice & Shipment', 'Documents'];
 
 // favourites are saved per user on the server; the browser copy is only a fallback while the server is not reached,
 // and is moved to the server the first time
@@ -122,6 +148,12 @@ function reportCounts(jobData, items, dbkItems, licenseItems, containers) {
     ar4: items.filter((item) => /^Y/i.test(String(item.ar4 || ''))).length,
     eouannex: eouRowsFor(jobData?.eouRows, items).filter((row) => !row.isGone && isEouRowTyped(row)).length,
     reexport: sumOver((item) => asList(item.reExports).length),
+    jobworkpart: jobWorkRowsFor(jobData?.jobWorkRows, items).filter((row) => !row.isGone && String(row.beNo || '').trim()).length,
+    dbkdetails: (dbkItems || []).length,
+    deecepcg: (licenseItems || []).filter((row) => !/^DFIA/i.test(String(row.licType || ''))).length,
+    dfia: (licenseItems || []).filter((row) => /^DFIA/i.test(String(row.licType || ''))).length,
+    cesspart: sumOver((item) => (/^Y/i.test(String(item.cess || '')) ? asList(item.cessRows).length : 0)),
+    thirdparty: items.filter((item) => /^Y/i.test(String(item.thirdParty || ''))).length,
     swinfo: sumOver((item) => asList(item.swInfos).length + asList(item.swStatements).length),
     annexure: items.length,
     contannex: shipmentContainers.length,

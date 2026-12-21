@@ -14,7 +14,7 @@ import { checklistSheetRows } from './sbChecklistExcel';
 
 const REPORT_FILE = {
   checklist: 'SB_Checklist', invoicewise: 'Invoice_Wise_Checklist', rodtep: 'RoDTEP_Checklist', dbk: 'Drawback_Particulars', licence: 'Licence_Particulars',
-  ar4: 'AR4_Particulars', eouannex: 'EOU_EPZ_Annexure', reexport: 'ReExport_Particulars', invparticulars: 'Invoice_Particulars', annexure: 'SB_Annexure_Items', contannex: 'Container_Annexure',
+  ar4: 'AR4_Particulars', eouannex: 'Annexure_C1_EOU_EPZ', jobworkpart: 'Job_Work_Particulars', dbkdetails: 'Duty_Drawback_Details', deecepcg: 'DEEC_EPCG_Particulars', dfia: 'DFIA_Particulars', cesspart: 'Cess_Particulars', thirdparty: 'Third_Party_Exports', masterdetails: 'Master_Details', annexcair: 'Annexure_C', annexcsea: 'Annexure_C_Particulars_1', annexa: 'Annexure_A', annexd: 'Annexure_D', annexi: 'Annexure_I', appendix2: 'Appendix_II', annex3: 'Annexure_III', appendix4: 'Annexure_IV', appendix5: 'Annexure_V', appendix6: 'Annexure_VI', appendix7: 'Annexure_VII', appendix8: 'Annexure_VIII', declaration: 'Declaration', packinglist: 'Packing_List', cartingslip: 'Carting_Slip', coo: 'Certificate_Of_Origin', sdffront: 'Form_SDF_Front', sdfback: 'Form_SDF_Back', audittrail: 'Job_Audit_Trail', reexport: 'ReExport_Particulars', invparticulars: 'Invoice_Particulars', annexure: 'SB_Annexure_Items', contannex: 'Container_Annexure',
   shipment: 'Shipment_Containers', swinfo: 'SW_Info_Statements', docs: 'Supporting_Documents',
 };
 const PREVIEW_DELAY_MS = 600;
