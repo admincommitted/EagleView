@@ -21,7 +21,7 @@ const REPORTS = [
   { id: 'dbk', group: 'Schemes', name: 'Drawback Particulars', sub: 'DBK Sr No, qty, rate and value per item', icon: Calculator, landscape: true },
   { id: 'licence', group: 'Schemes', name: 'Licence Particulars', sub: 'Registration no / date, Part E / C, quantities', icon: Tags, landscape: true },
   { id: 'ar4', group: 'Schemes', name: 'AR4 Particulars', sub: 'AR4 no, date, commissionerate, division, range', icon: Landmark, landscape: true },
-  { id: 'eouannex', group: 'Schemes', name: 'EOU / EPZ Annexure', sub: 'Examination at the unit: officers, jurisdiction, seal per item', icon: Landmark, landscape: true },
+  { id: 'eouannex', group: 'Schemes', name: 'EOU / EPZ Annexure (C1)', sub: 'Annexure C1 Details: examination at the unit, officers, jurisdiction, seal', icon: Landmark, landscape: true },
   { id: 'reexport', group: 'Schemes', name: 'Re-Export Particulars', sub: 'Import B/E of each re-exported item', icon: RefreshCw, landscape: true },
   { id: 'invparticulars', group: 'Invoice & Shipment', name: 'Invoice Particulars', sub: 'Values, terms, charges, payment, buyer', icon: Receipt, landscape: true },
   { id: 'annexure', group: 'Invoice & Shipment', name: 'S/B Annexure (Items)', sub: 'Invoice-wise items with FOB, PMV, DBK, RoDTEP and totals', icon: Files, landscape: true },

@@ -242,50 +242,47 @@ export function Ar4Report({ d, items }) {
   );
 }
 
-// EOU / EPZ Annexure (iCAFFE's report "PRINT_SB_EOUEPZ_ANNEX"): the examination of the goods at the unit, from the
-// Scheme > EOU rows of the job - one line for every item that has its EOU row filled, with the officers who examined
-// and supervised it, the jurisdiction and the seal. iCAFFE prints this on its server; the layout here is built from
-// the same boxes until it has been compared with a printed iCAFFE copy.
+// EOU / EPZ Annexure: iCAFFE's report "PRINT_SB_EOUEPZ_ANNEX", which it heads "Annexure C1 Details" - the eleven
+// numbered columns of the Shipping Bill's Annexure C1 (examination of EOU goods at the unit), one line for every
+// filled Scheme > EOU row. The same examination typed against several items of one invoice is printed once, as it
+// goes into the ICEGATE file once.
+const ANNEXURE_C1_HEADINGS = [
+  'Invoice Serial Number', 'IEC Code', 'Examination Date', 'Division', 'Commn.', 'Range', "Examining Officer's Name",
+  "Examining Officer's Designation", "Supervising Officer's Name", "Supervising Officer's Designation", 'Seal Numbers Affixed on Packages',
+];
+const annexureC1Cells = (row) => [
+  row.invSr, row.iecCode, toSlashDate(row.examDate), row.division, row.commissionerate, row.range,
+  row.examinerName, row.examinerDesig, row.supervisorName, row.supervisorDesig, row.sealNo,
+];
+
 export function EouAnnexureReport({ d, items }) {
   const job = d || {};
-  const itemList = items || [];
-  const rows = eouRowsFor(job.eouRows, itemList).filter((row) => !row.isGone && isEouRowTyped(row));
-  const itemOfRow = (row) => itemList.find((item, index) => itemTag(item, index) === `${row.invSr}/${row.itemSr}`);
-  const facts = [
-    ['Exporter', job.shipperName || '', 'Exporter IEC / Branch', [job.shipperIec, job.shipperBranchSrNo].filter(Boolean).join(' / ')],
-    ['Invoice No(s)', (job.invoices || []).map(invoiceNoOf).filter(Boolean).join(', '), 'Total Packages', [job.totalPackages || job.autoField_14, job.packageUnit || job.autoField_16].filter(Boolean).join(' ')],
-    ['Gross Wt', weightText(job.grossWeight || job.autoField_18, job.grWtUnit), 'Net Wt', weightText(job.netWeight || job.autoField_19, job.grWtUnit)],
-  ];
-  const yes = (value) => (/^Y/i.test(String(value || '')) ? 'Yes' : 'No');
-  const incomplete = rows.filter((row) => eouRowProblem(row)).length;
-  const signatureCell = 'tw:w-1/3 tw:border-t tw:border-solid tw:border-black tw:pt-[30px] tw:text-center';
+  const typedRows = eouRowsFor(job.eouRows, items || []).filter((row) => !row.isGone && isEouRowTyped(row));
+  const seen = new Set();
+  const lines = typedRows.map(annexureC1Cells).filter((cells) => {
+    const key = cells.map((cell) => String(cell ?? '').trim().toUpperCase()).join('|');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const incomplete = typedRows.filter((row) => eouRowProblem(row)).length;
   return (
-    <ReportSheet title="EOU / EPZ Annexure - Examination at the Unit" d={d}>
-      <FactTable rows={facts} labelWidth="tw:w-[16%]" valueWidth="tw:w-[34%]" className="tw:mb-[8px]" />
-      <ExportGrid
-        headings={['Inv/Item', 'Description', 'Qty', 'IEC of EOU / Br', 'Exam. Date', 'Examining Officer', 'Supervising Officer', 'Commissionerate / Division / Range', 'Seal No', 'Value Verified', 'Sample Fwd']}
-        rowClassName="tw:break-inside-avoid"
-        rows={rows.map((row) => {
-          const item = itemOfRow(row) || {};
-          return [
-            `${row.invSr}/${row.itemSr}`, item.desc || item.description || '', right(item.qty ? `${formatAmount(item.qty, 3)} ${item.unit || item.uqc || ''}` : ''),
-            { value: [row.iecCode, row.branchSrNo].filter(Boolean).join(' / '), className: BOLD }, toSlashDate(row.examDate),
-            [row.examinerName, row.examinerDesig].filter(Boolean).join(', '), [row.supervisorName, row.supervisorDesig].filter(Boolean).join(', '),
-            [row.commissionerate, row.division, row.range].filter(Boolean).join(' / '), row.sealNo, yes(row.itemValueVerified), yes(row.sample),
-          ];
-        })}
-        emptyText="No EOU row filled in this job (Scheme > EOU)"
-      />
-      {incomplete > 0 && <ReportFootnote><b>Check:</b> {incomplete} EOU row(s) are not complete - Validate Job says what is missing.</ReportFootnote>}
-      <ReportTable className="tw:mt-[28px]">
+    <ReportSheet title="Annexure C1 Details" d={d}>
+      <ReportTable>
+        <ReportTableHeader>
+          <ReportRow>{ANNEXURE_C1_HEADINGS.map((heading) => <ReportHeadCell key={heading} align="center">{heading}</ReportHeadCell>)}</ReportRow>
+          <ReportRow>{ANNEXURE_C1_HEADINGS.map((heading, index) => <ReportHeadCell key={heading} align="center">{index + 1}</ReportHeadCell>)}</ReportRow>
+        </ReportTableHeader>
         <ReportBody>
-          <ReportRow>
-            <ReportCell look="bare" className={signatureCell}>Examining Officer (signature, stamp)</ReportCell>
-            <ReportCell look="bare" className={signatureCell}>Supervising Officer (signature, stamp)</ReportCell>
-            <ReportCell look="bare" className={signatureCell}>Exporter / Authorised Signatory</ReportCell>
-          </ReportRow>
+          {lines.map((cells, index) => (
+            <ReportRow key={index} className="tw:break-inside-avoid">
+              {cells.map((cell, column) => <ReportCell key={column} align={column === 0 || column === 2 ? 'center' : 'left'}>{cell}</ReportCell>)}
+            </ReportRow>
+          ))}
+          {lines.length === 0 && <EmptyRow colSpan={ANNEXURE_C1_HEADINGS.length} text="No EOU row filled in this job (Scheme > EOU)" />}
         </ReportBody>
       </ReportTable>
+      {incomplete > 0 && <ReportFootnote><b>Check:</b> {incomplete} EOU row(s) are not complete - Validate Job says what is missing.</ReportFootnote>}
     </ReportSheet>
   );
 }
