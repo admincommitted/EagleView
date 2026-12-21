@@ -8,7 +8,7 @@ import RodtepDetailsSection from './ExportReportTabParts/sections/RodtepDetailsS
 import ExportReportPanel from './ExportReportTabParts/sections/ExportReportPanel';
 import {
   InvoiceWiseReport, RodtepReport, DrawbackReport, LicenceReport, Ar4Report, ReExportReport, InvoiceParticularsReport, ShipmentReport, AnnexureReport,
-  ContainerAnnexureReport, SwInfoReport, SupportingDocsReport,
+  ContainerAnnexureReport, EouAnnexureReport, SwInfoReport, SupportingDocsReport,
 } from './ExportReportTabParts/sections/ExportSimpleReports';
 
 function SbChecklist({ ctx }) {
@@ -30,6 +30,7 @@ const REPORT_VIEWS = {
   dbk: ({ exportData, items, dbkItems }) => <DrawbackReport d={exportData} items={items} dbkItems={dbkItems} />,
   licence: ({ exportData, licenseItems }) => <LicenceReport d={exportData} licenseItems={licenseItems} />,
   ar4: ({ exportData, items }) => <Ar4Report d={exportData} items={items} />,
+  eouannex: ({ exportData, items }) => <EouAnnexureReport d={exportData} items={items} />,
   reexport: ({ exportData, items }) => <ReExportReport d={exportData} items={items} />,
   invparticulars: ({ exportData }) => <InvoiceParticularsReport d={exportData} />,
   shipment: ({ exportData, containers }) => <ShipmentReport d={exportData} containers={containers} />,

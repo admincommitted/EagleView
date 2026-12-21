@@ -4,6 +4,7 @@ import { asList } from '../../../../../utils/asList';
 import { rateText } from '../../../../../utils/cbicExchange';
 import { claimsRodtep, num, itemFobInr, rodtepAmount, dbkAmount, CAP_NEEDS_QTY, rodtepRowOf, rodtepRateOf, rodtepQtyOf, filedTotalPmv } from '../../Schemes/schemeUtils';
 import { cellSpecOf } from '../../../../JobEntry/Tabs/ReportTabParts/sections/reportFormat';
+import { eouRowProblem, eouRowsFor, isEouRowTyped } from '../../../../../utils/exportSchemeParts';
 import {
   ReportBody, ReportCell, ReportFootnote, ReportHeadCell, ReportLabelCell, ReportPage, ReportRow, ReportTable, ReportTableHeader, ReportTitle,
 } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
@@ -237,6 +238,54 @@ export function Ar4Report({ d, items }) {
         rows={rows.map(({ item, index }) => [itemTag(item, index), item.desc, item.ar4No, toSlashDate(item.ar4Date), item.commissionerate, item.division, item.ar4Range, item.ar4Remarks])}
         emptyText="No item with AR4 = Y"
       />
+    </ReportSheet>
+  );
+}
+
+// EOU / EPZ Annexure (iCAFFE's report "PRINT_SB_EOUEPZ_ANNEX"): the examination of the goods at the unit, from the
+// Scheme > EOU rows of the job - one line for every item that has its EOU row filled, with the officers who examined
+// and supervised it, the jurisdiction and the seal. iCAFFE prints this on its server; the layout here is built from
+// the same boxes until it has been compared with a printed iCAFFE copy.
+export function EouAnnexureReport({ d, items }) {
+  const job = d || {};
+  const itemList = items || [];
+  const rows = eouRowsFor(job.eouRows, itemList).filter((row) => !row.isGone && isEouRowTyped(row));
+  const itemOfRow = (row) => itemList.find((item, index) => itemTag(item, index) === `${row.invSr}/${row.itemSr}`);
+  const facts = [
+    ['Exporter', job.shipperName || '', 'Exporter IEC / Branch', [job.shipperIec, job.shipperBranchSrNo].filter(Boolean).join(' / ')],
+    ['Invoice No(s)', (job.invoices || []).map(invoiceNoOf).filter(Boolean).join(', '), 'Total Packages', [job.totalPackages || job.autoField_14, job.packageUnit || job.autoField_16].filter(Boolean).join(' ')],
+    ['Gross Wt', weightText(job.grossWeight || job.autoField_18, job.grWtUnit), 'Net Wt', weightText(job.netWeight || job.autoField_19, job.grWtUnit)],
+  ];
+  const yes = (value) => (/^Y/i.test(String(value || '')) ? 'Yes' : 'No');
+  const incomplete = rows.filter((row) => eouRowProblem(row)).length;
+  const signatureCell = 'tw:w-1/3 tw:border-t tw:border-solid tw:border-black tw:pt-[30px] tw:text-center';
+  return (
+    <ReportSheet title="EOU / EPZ Annexure - Examination at the Unit" d={d}>
+      <FactTable rows={facts} labelWidth="tw:w-[16%]" valueWidth="tw:w-[34%]" className="tw:mb-[8px]" />
+      <ExportGrid
+        headings={['Inv/Item', 'Description', 'Qty', 'IEC of EOU / Br', 'Exam. Date', 'Examining Officer', 'Supervising Officer', 'Commissionerate / Division / Range', 'Seal No', 'Value Verified', 'Sample Fwd']}
+        rowClassName="tw:break-inside-avoid"
+        rows={rows.map((row) => {
+          const item = itemOfRow(row) || {};
+          return [
+            `${row.invSr}/${row.itemSr}`, item.desc || item.description || '', right(item.qty ? `${formatAmount(item.qty, 3)} ${item.unit || item.uqc || ''}` : ''),
+            { value: [row.iecCode, row.branchSrNo].filter(Boolean).join(' / '), className: BOLD }, toSlashDate(row.examDate),
+            [row.examinerName, row.examinerDesig].filter(Boolean).join(', '), [row.supervisorName, row.supervisorDesig].filter(Boolean).join(', '),
+            [row.commissionerate, row.division, row.range].filter(Boolean).join(' / '), row.sealNo, yes(row.itemValueVerified), yes(row.sample),
+          ];
+        })}
+        emptyText="No EOU row filled in this job (Scheme > EOU)"
+      />
+      {incomplete > 0 && <ReportFootnote><b>Check:</b> {incomplete} EOU row(s) are not complete - Validate Job says what is missing.</ReportFootnote>}
+      <ReportTable className="tw:mt-[28px]">
+        <ReportBody>
+          <ReportRow>
+            <ReportCell look="bare" className={signatureCell}>Examining Officer (signature, stamp)</ReportCell>
+            <ReportCell look="bare" className={signatureCell}>Supervising Officer (signature, stamp)</ReportCell>
+            <ReportCell look="bare" className={signatureCell}>Exporter / Authorised Signatory</ReportCell>
+          </ReportRow>
+        </ReportBody>
+      </ReportTable>
     </ReportSheet>
   );
 }

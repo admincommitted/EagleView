@@ -14,7 +14,7 @@ import { checklistSheetRows } from './sbChecklistExcel';
 
 const REPORT_FILE = {
   checklist: 'SB_Checklist', invoicewise: 'Invoice_Wise_Checklist', rodtep: 'RoDTEP_Checklist', dbk: 'Drawback_Particulars', licence: 'Licence_Particulars',
-  ar4: 'AR4_Particulars', reexport: 'ReExport_Particulars', invparticulars: 'Invoice_Particulars', annexure: 'SB_Annexure_Items', contannex: 'Container_Annexure',
+  ar4: 'AR4_Particulars', eouannex: 'EOU_EPZ_Annexure', reexport: 'ReExport_Particulars', invparticulars: 'Invoice_Particulars', annexure: 'SB_Annexure_Items', contannex: 'Container_Annexure',
   shipment: 'Shipment_Containers', swinfo: 'SW_Info_Statements', docs: 'Supporting_Documents',
 };
 const PREVIEW_DELAY_MS = 600;
