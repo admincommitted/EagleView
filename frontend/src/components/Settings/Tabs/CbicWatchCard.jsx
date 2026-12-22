@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Landmark, Loader2, RefreshCw, Save, Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button, DataTable, Field, Input, Table, TableBody, TableCell, TableRow, Textarea } from '@/components/ui';
+import { Button, DataTable, Field, Input, MultiSelect, Table, TableBody, TableCell, TableRow, Textarea } from '@/components/ui';
 import { settingsApi } from '../settingsApi';
+import { ALERT_GROUPS } from './SettingsParts/alertGroups';
 import { CheckboxField } from './SettingsParts/CheckboxField';
 import { CornerToast } from './SettingsParts/Notices';
 import { SettingsCard } from './SettingsParts/SettingsCard';
 import { useTimedNotice } from './SettingsParts/useTimedNotice';
 
-// New customs / trade updates are mailed with their PDF by the backend (utils/cbicCustomsWatch.js).
+// New customs / trade updates come in the bell and are mailed with their PDF by the backend (utils/cbicCustomsWatch.js).
 const EMAIL_PATTERN = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 const PAGE_LINE_PATTERN = /^(.*\|\s*)?https?:\/\/[^\s|]+$/i;
 const TOAST_MS = 6000;
@@ -75,13 +76,15 @@ function LastResult({ state }) {
 function LastCheck({ last }) {
   if (!last) return <div>Not checked yet - the first check runs 2 minutes after EagleView starts.</div>;
   let outcome = 'nothing new';
+  const rung = hasItems(last.rung) ? ` (bell: ${last.rung.length})` : '';
   if (last.error) outcome = <span className="tw:text-destructive">{last.error}</span>;
   else if (hasItems(last.sent)) outcome = <b>mailed {last.sent.join(', ')}</b>;
+  else if (rung) outcome = 'new entries told';
   else if (hasItems(last.seeded)) outcome = 'present entries noted';
   else if (last.first) outcome = 'present notifications noted';
   return (
     <div>
-      Last check {formatWhen(last.at)}{last.by && last.by !== 'Auto' ? ` (by ${last.by})` : ''}: {outcome}
+      Last check {formatWhen(last.at)}{last.by && last.by !== 'Auto' ? ` (by ${last.by})` : ''}: {outcome}{rung}
       {hasItems(last.failed) && (
         <span className="tw:text-destructive"> - not mailed: {last.failed.map((failure) => `${failure.number} (${failure.error})`).join('; ')}</span>
       )}
@@ -91,6 +94,7 @@ function LastCheck({ last }) {
 
 const checkSummary = (result) => {
   const parts = [];
+  if (hasItems(result.rung)) parts.push(`In the bell: ${result.rung.length} new`);
   if (hasItems(result.sent)) parts.push(`Mailed: ${result.sent.join(', ')}`);
   if (hasItems(result.seeded)) parts.push(`First look at ${result.seeded.length} page(s): what is there now is noted, new ones are mailed from now on`);
   if (hasItems(result.failed)) parts.push(`Not mailed: ${result.failed.map((failure) => failure.number).join(', ')}`);
@@ -105,6 +109,9 @@ export default function CbicWatchCard() {
   const [status, setStatus] = useState(null);
   const [offSources, setOffSources] = useState([]);
   const [pages, setPages] = useState('');
+  const [bell, setBell] = useState(true);
+  const [bellTo, setBellTo] = useState([]);
+  const [words, setWords] = useState('');
   const [busy, setBusy] = useState('');
   const [notice, showNotice] = useTimedNotice(TOAST_MS);
 
@@ -114,6 +121,9 @@ export default function CbicWatchCard() {
     setMailNew(watch.on !== false);
     setOffSources((watch.sources || []).filter((source) => !source.on).map((source) => source.id));
     setPages(watch.pages || '');
+    setBell(watch.bell !== false);
+    setBellTo(watch.bellTo || []);
+    setWords(watch.words || '');
   };
 
   const load = async () => {
@@ -135,9 +145,10 @@ export default function CbicWatchCard() {
     if (badEmails.length) { showNotice(`Not an e-mail id: ${badEmails.join(', ')}`, 'error'); return false; }
     const badPages = pages.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).filter((line) => !PAGE_LINE_PATTERN.test(line));
     if (badPages.length) { showNotice(`Not a page address (http:// or https://): ${badPages[0]}`, 'error'); return false; }
+    if (bell && !bellTo.length) { showNotice('Choose who sees the new notifications in the bell', 'error'); return false; }
     setBusy('save');
     try {
-      takeStatus(await settingsApi.saveCbicWatch({ to: emails.join(', '), on: mailNew, off: offSources, pages, ...extra }));
+      takeStatus(await settingsApi.saveCbicWatch({ to: emails.join(', '), on: mailNew, off: offSources, pages, bell, bellTo, words, ...extra }));
       showNotice('Customs and trade updates saved ✅');
       return true;
     } catch (error) {
@@ -214,7 +225,7 @@ export default function CbicWatchCard() {
 
   return (
     <SettingsCard icon={Landmark} title="Customs and trade updates" className="tw:normal-case"
-      description="New notifications, circulars, advisories and public notices are mailed with their PDF. The first look at a source only notes what is there now; after that every new entry is mailed once.">
+      description="New notifications, circulars, advisories and public notices come in the bell and are mailed with their PDF. The first look at a source only notes what is there now; after that every new entry is told once.">
       <CornerToast notice={notice} />
       <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-end">
         <Field layout="col" label="Send to" className="tw:flex-1" note="More than one: separate with a comma. Sent with the SMTP set up above.">
@@ -222,6 +233,16 @@ export default function CbicWatchCard() {
             placeholder="admin@committedcargo.com, impops@committedcargo.com" />
         </Field>
         <CheckboxField label="Mail new ones" checked={mailNew} onCheckedChange={setMailNew} className="tw:md:pb-5" />
+      </div>
+
+      <div className="tw:flex tw:flex-col tw:gap-3 tw:md:flex-row tw:md:items-end">
+        <Field layout="col" label="Show in the bell of" className="tw:md:w-[280px]" note="A click on the alert opens the notification.">
+          <MultiSelect options={ALERT_GROUPS} value={bellTo} onValueChange={setBellTo} disabled={!bell} placeholder="Choose the users" />
+        </Field>
+        <Field layout="col" label="Important words" className="tw:flex-1" note="A notification with one of these words also runs in the Live Alerts strip at the top. Separate with a comma.">
+          <Input className="tw:normal-case" data-allow-text="" value={words} disabled={!bell} onChange={(event) => setWords(event.target.value)} placeholder="RoDTEP, RoSCTL, Drawback" />
+        </Field>
+        <CheckboxField label="Show new ones in the bell" checked={bell} onCheckedChange={setBell} className="tw:md:pb-5" />
       </div>
 
       <DataTable columns={sourceColumns} rows={(status && status.sources) || []} stickyHeader={false} emptyText="No sources"

@@ -10,6 +10,7 @@ import { startOfflineAgentAlertJob } from './offlineAgents.job.js';
 import { startWhatsappSchedulerJob } from './whatsappScheduler.job.js';
 import { startAssetWarrantyMailJob } from './assetWarrantyMail.job.js';
 import { startLowStockMailJob } from './lowStockMail.job.js';
+import { startValidityAlertsJob } from './validityAlerts.job.js';
 
 export { prepareDatabase } from './prepareDatabase.js';
 export { restartEmailListeners, runEmailListener } from './emailListener.job.js';
@@ -31,8 +32,9 @@ export function startBackgroundJobs({ app }) {
   runEmailListener();
   startWhatsappSchedulerJob();
   startExchangeRateSyncJob();
-  startCustomsWatchJob();
+  startCustomsWatchJob(app);
   startIcegateAckJob();
   startAssetWarrantyMailJob();
   startLowStockMailJob();
+  startValidityAlertsJob(app);
 }

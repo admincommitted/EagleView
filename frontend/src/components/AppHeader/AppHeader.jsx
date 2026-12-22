@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import CommandSearch from '@/pages/AccountsHubParts/CommandSearch';
+import { AlertPdfViewer } from './AlertPdfViewer';
 import NewsTicker from './NewsTicker';
 import { BrandLogo } from './BrandLogo';
 import { BranchYearSwitcher } from './BranchYearSwitcher';
@@ -41,6 +42,7 @@ export default function AppHeader({ ref }) {
         <PageSearch menu={menu} className="tw:w-40 tw:flex-none tw:xl:w-48 tw:2xl:w-56" />
       </div>
       <NewsTicker />
+      <AlertPdfViewer />
       <CommandSearch open={isAccountsSearchOpen} onClose={() => setIsAccountsSearchOpen(false)} />
     </header>
   );

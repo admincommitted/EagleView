@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { Building, Calendar, Cpu, Globe, Hash, Mail, MessageCircle, Network, Settings, Shield } from 'lucide-react';
+import { Building, Calendar, CalendarClock, Cpu, Globe, Hash, Mail, MessageCircle, Network, Settings, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui';
 import { usePermissions } from '../../utils/permissions';
@@ -16,6 +16,7 @@ import AiSettingsTab from './Tabs/AiSettingsTab';
 import UlipSettingsTab from './Tabs/UlipSettingsTab';
 import SecuritySettingsTab from './Tabs/SecuritySettingsTab';
 import NumberSeriesTab from './Tabs/NumberSeriesTab';
+import ValidityAlertsTab from './Tabs/ValidityAlertsTab';
 import IcegateProfileSettings from './IcegateProfileSettings';
 
 const ACTIVE_TONES = {
@@ -39,6 +40,7 @@ const TAB_GROUPS = [
       { id: 'fy', label: 'Financial Year', icon: Calendar, tone: 'sky', Screen: FinancialYearTab },
       { id: 'sequence', label: 'Sequence Config', icon: Hash, tone: 'sky', Screen: SequenceConfigTab },
       { id: 'numseries', label: 'Number Series (iCAFFE)', icon: Hash, tone: 'sky', Screen: NumberSeriesTab },
+      { id: 'validity', label: 'Validity Alerts', icon: CalendarClock, tone: 'sky', Screen: ValidityAlertsTab },
     ],
   },
   {

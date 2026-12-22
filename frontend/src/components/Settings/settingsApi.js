@@ -55,6 +55,15 @@ export const settingsApi = {
   testCbicWatch: (body) => postData('/settings/cbic-watch/test', body),
   checkCbicWatch: () => postData('/settings/cbic-watch/check'),
 
+  validityAlerts: () => getData('/settings/validity-alerts'),
+  validityRecipients: () => getData('/settings/validity-alerts/recipients'),
+  addValidityAlert: (line) => postData('/settings/validity-alerts', line),
+  updateValidityAlert: (id, line) => putData(`/settings/validity-alerts/${id}`, line),
+  deleteValidityAlert: (id) => deleteData(`/settings/validity-alerts/${id}`),
+  saveValidityMail: (mail) => putData('/settings/validity-alerts/mail', mail),
+  runValidityAlerts: () => postData('/settings/validity-alerts/run'),
+  testValidityAlerts: () => postData('/settings/validity-alerts/test'),
+
   companyBranches: () => getData('/masters/company-branches'),
   createCompanyBranch: (branch) => postData('/masters/company-branches', branch),
   updateCompanyBranch: (id, branch) => putData(`/masters/company-branches/${id}`, branch),

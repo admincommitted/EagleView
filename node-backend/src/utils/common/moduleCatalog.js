@@ -379,6 +379,7 @@ const GROUPS = [
             '/settings?tab=docseries',
             '/settings/document-series',
           ]),
+          F('Validity Alerts', 'Validity Alerts (RoDTEP, RoSCTL, DSC, LUT ... dates)', ['/settings?tab=validity']),
           F('Network / SFTP', 'Network / SFTP', ['/settings?tab=network', '/settings/sftp']),
           F('ICEGATE Profiles', 'ICEGATE Profiles', ['/settings?tab=icegate']),
           F('ULIP Integration', 'ULIP Integration', ['/settings?tab=ulip']),

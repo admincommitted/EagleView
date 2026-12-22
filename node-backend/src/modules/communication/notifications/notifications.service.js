@@ -1,6 +1,7 @@
 import { Op } from 'sequelize';
 import * as models from '../../../models/index.js';
 import { sendSystemAlert } from '../../../utils/common/notificationHelper.js';
+import { pdfOfLink } from '../../../utils/customs/cbicCustomsWatch.js';
 import { handleStatusUpdate } from '../../../utils/integrations/WhatsappScheduler.js';
 import { ApiError, BadRequestError, ForbiddenError, NotFoundError } from '../../../core/http/index.js';
 
@@ -13,6 +14,9 @@ const MAX_LIST_LIMIT = 200;
 const UNREAD_COUNT_SCAN = 500;
 const CLEAR_READ_SCAN = 1000;
 const SERVER_ERROR = 500;
+
+// the alerts EagleView makes by itself; only their links are read for a PDF, never one a user typed in a broadcast
+const SYSTEM_SENDERS = ['SYSTEM', 'Customs Updates', 'Validity Alerts'];
 
 const failure = (message) => ({ body: { success: false, error: message } });
 const isAdmin = (tokenUser) => String((tokenUser && tokenUser.role) || '').toLowerCase() === 'admin';
@@ -101,6 +105,20 @@ async function findVisibleNotification(id, userId) {
     throw new NotFoundError('Not found', failure('Not found'));
   }
   return notification;
+}
+
+/** The PDF behind an alert (a customs notification), for the window that shows it inside EagleView. */
+export async function pdfOfNotification(id, userId) {
+  const { link, sentBy } = await findVisibleNotification(id, userId);
+  if (!SYSTEM_SENDERS.includes(sentBy) || !/^https?:\/\//i.test(link || '')) {
+    throw new NotFoundError('This alert has no PDF', failure('This alert has no PDF'));
+  }
+  try {
+    return await pdfOfLink(link);
+  } catch (error) {
+    const message = `The PDF could not be opened here: ${error.message}`;
+    throw new NotFoundError(message, failure(message));
+  }
 }
 
 export async function markRead(id, userId) {
