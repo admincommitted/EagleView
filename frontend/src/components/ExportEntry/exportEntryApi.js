@@ -44,6 +44,8 @@ export const exportEntryApi = {
   extractInvoicePdf: (formData) => postData('/ai-extractor/extract-invoice', formData),
   dashboardLiveTracking: (params) => getData('/export-dashboard/live-tracking', { params }),
   sendWhatsapp: (message) => postData('/notifications/whatsapp', message),
+  // the licence lines of an exporter on its earlier jobs (Scheme > License, F7 on Reg No)
+  licenceHistory: (params) => getData('/export-jobs/licence-history', { params }),
 };
 
 export { getData, postData, putData, deleteData };

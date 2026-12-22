@@ -228,11 +228,23 @@ export const licenceRowErrors = (row) => {
   const missing = [];
   if (isBlankText(row.regNo)) missing.push('Reg No');
   if (!row.regDate) missing.push('Reg Dt');
-  if (isBlankText(row.snE)) missing.push('Sn E');
-  if (isBlankText(row.snC)) missing.push('Sn C');
+  // iCAFFE: 'Enter Serial No E.' / 'Enter Serial No C.' for an empty box or a 0
+  if (isBlankText(row.snE) || /^\s*0+(\.0*)?\s*$/.test(String(row.snE))) missing.push('Sn E');
+  if (isBlankText(row.snC) || /^\s*0+(\.0*)?\s*$/.test(String(row.snC))) missing.push('Sn C');
   if (num(row.qty) <= 0) missing.push('Qty');
   if (num(row.expQty) <= 0) missing.push('Exp Qty');
   return missing;
+};
+
+// The Drawback Type of iCAFFE's DBK No search: Branded lists only the brand-rate lines of the schedule (DBK No 98..,
+// e.g. 9801, 98070101B), Standard the schedule lines without them, All every line.
+export const DBK_TYPES = ['All', 'Standard', 'Branded'];
+export const isBrandRateDbk = (dbkNo) => /^98/.test(String(dbkNo || '').trim());
+export const dbkRowsOfType = (rows, type, dbkNoOf) => {
+  const list = Array.isArray(rows) ? rows : [];
+  if (type === 'Branded') return list.filter((row) => isBrandRateDbk(dbkNoOf(row)));
+  if (type === 'Standard') return list.filter((row) => !isBrandRateDbk(dbkNoOf(row)));
+  return list;
 };
 
 export const AR4_REQUIRED_FIELDS = ['ar4No', 'ar4Date', 'commissionerate', 'division', 'ar4Range'];

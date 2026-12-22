@@ -20,8 +20,12 @@ import {
   jobWorkRowsFor,
   jobWorkRowsFromSheet,
   jobWorkSheetRows,
+  isExBondJob,
+  rodtepFlagFor,
+  rodtepItemProblem,
   rotationProblem,
   rowsOf,
+  schemeCodeOf,
   schemePartProblems,
   unitCodesOf,
 } from '../../frontend/src/utils/exportSchemeParts.js';
@@ -193,5 +197,46 @@ check('without the items each saved row is checked as it is', schemePartProblems
   'Job Work, Inv 1 Item 2: Enter valid Unit Code',
 ]);
 check('a job with no such rows has nothing to say, with or without the masters', [schemePartProblems({}, { items, unitCodes: codes }), schemePartProblems({ eouRows: '[]', jobWorkRows: null }, { items: [] }), schemePartProblems(null)], [[], [], []]);
+
+// ---- RoDTEP and the scheme codes of an Ex-Bond job (iCAFFE ExpItem.js)
+const exBond = { exBondJob: 'Y' };
+check('the scheme code is read from the box as the screen fills it', ['19 - DRAWBACK', '00', ' 60-X', ''].map(schemeCodeOf), ['19', '00', '60', '']);
+check('Ex-Bond Job is read from the screen and from the database', [{ exBondJob: 'Y' }, { exBondJob: true }, { exBondJob: 'N' }, { exBondJob: false }, {}, null].map(isExBondJob), [true, true, false, false, false, false]);
+check('an item of a normal job may claim RoDTEP under scheme 19, 00 and 03', [
+  rodtepItemProblem({ scheme: '19 - DRAWBACK', rodtep: 'Y' }, {}),
+  rodtepItemProblem({ scheme: '00', rodtep: 'Y' }, {}),
+  rodtepItemProblem({ scheme: '03', rodtep: 'Y' }, { exBondJob: 'N' }),
+], ['', '', '']);
+check('scheme 60, 61, 64, 65, 98 and 99 never claim RoDTEP', ['60', '61', '64', '65', '98', '99'].map((code) => rodtepItemProblem({ scheme: code + ' - X', rodtep: 'Y' }, {})),
+  ['60', '61', '64', '65', '98', '99'].map((code) => 'RoDTEP is not applicable for scheme ' + code + ' (60, 61, 64, 65, 98, 99). Set RoDTEP to N.'));
+check('with RoDTEP N those schemes are fine', rodtepItemProblem({ scheme: '98', rodtep: 'N' }, {}), '');
+check('an Ex-Bond job takes only scheme 00, 98 and 99, and no RoDTEP', [
+  rodtepItemProblem({ scheme: '19 - DRAWBACK', rodtep: 'N' }, exBond),
+  rodtepItemProblem({ scheme: '00', rodtep: 'Y' }, exBond),
+  rodtepItemProblem({ scheme: '99', rodtep: 'N' }, { exBondJob: true }),
+  rodtepItemProblem({ scheme: '', rodtep: 'N' }, exBond),
+], ['Only scheme code 00, 98 and 99 apply to an Ex-Bond job.', 'RoDTEP does not apply to an Ex-Bond job. Set RoDTEP to N.', '', '']);
+const schedule = [{ tariffItem: '61091000' }, { tariffItem: '8307.10.00' }];
+check('a changed RITC or scheme sets the flag as iCAFFE does', [
+  rodtepFlagFor({ scheme: '19 - DRAWBACK', ritc: '61091000' }, {}, schedule),
+  rodtepFlagFor({ scheme: '00', ritc: '83071000' }, {}, schedule),
+  rodtepFlagFor({ scheme: '19', ritc: '99999999' }, {}, schedule),
+  rodtepFlagFor({ scheme: '98', ritc: '61091000' }, {}, schedule),
+  rodtepFlagFor({ scheme: '00', ritc: '61091000' }, exBond, schedule),
+], ['Y', 'Y', 'N', 'N', 'N']);
+check('and leaves it alone while the boxes are not filled or the schedule is not read', [
+  rodtepFlagFor({ scheme: '1', ritc: '61091000' }, {}, schedule),
+  rodtepFlagFor({ scheme: '19', ritc: '6109' }, {}, schedule),
+  rodtepFlagFor({ scheme: '19', ritc: '61091000' }, {}, []),
+  rodtepFlagFor({ scheme: '19', ritc: '61091000' }, {}, undefined),
+], ['', '', '', '']);
+check('Validate Job names each item that breaks the rule', schemePartProblems(exBond, { items: [
+  { invSr: 1, itemSr: 1, scheme: '00', rodtep: 'N' },
+  { invSr: 1, itemSr: 2, scheme: '19 - DRAWBACK', rodtep: 'Y' },
+  { invSr: 2, itemSr: 1, scheme: '98', rodtep: 'Y' },
+] }), [
+  'Items, Inv 1 Item 2: Only scheme code 00, 98 and 99 apply to an Ex-Bond job.',
+  'Items, Inv 2 Item 1: RoDTEP does not apply to an Ex-Bond job. Set RoDTEP to N.',
+]);
 
 console.log('Export scheme parts: ' + passed + ' checks pass');

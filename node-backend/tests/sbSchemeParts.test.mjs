@@ -168,10 +168,13 @@ const madeItems = () =>
   Array.from({ length: Math.floor(chance() * 4) }, () => ({
     ...place(),
     ...maybe('jobWorkNotificationNo', ['32/97', '']),
+    ...maybe('scheme', ['19 - DRAWBACK', '00', '98', '60 - DRAWBACK + ROSCTL', '03', ' ', '']),
+    ...maybe('rodtep', ['Y', 'N', 'y', '']),
   }));
 const madeJob = () => ({
   ...maybe('rotationNo', ['44', '', ' ']),
   ...maybe('rotationDate', ['2026-12-11', '']),
+  ...maybe('exBondJob', ['Y', 'N', true, false, '']),
   eouRows: listOf(madeEouRow),
   jobWorkRows: listOf(madeJobWorkRow),
 });

@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../../core/http/index.js';
 import { errorOnly, handleRoute } from '../shared/handleRoute.js';
-import { deleteJob, getJob, jobLogs, listJobs, nextSequence, saveJob, updateSbNo } from './exportJob.controller.js';
+import { deleteJob, getJob, jobLogs, licenceHistory, listJobs, nextSequence, saveJob, updateSbNo } from './exportJob.controller.js';
 
 const router = Router();
 
 router.get('/next-sequence', handleRoute(nextSequence, { status: 200 }));
+router.get('/licence-history', handleRoute(licenceHistory, { errorBody: errorOnly }));
 router.post('/', asyncHandler(saveJob));
 router.get('/:id', handleRoute(getJob, { errorBody: errorOnly }));
 router.get('/', handleRoute(listJobs, { errorBody: errorOnly }));
