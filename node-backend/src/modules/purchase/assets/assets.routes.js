@@ -11,6 +11,7 @@ import {
   warrantyMailSettings,
 } from './assets.controller.js';
 import { createAssetSchema } from './assets.validation.js';
+import registerRoutes from './assetRegister.routes.js';
 
 /** /api/assets - Asset Management (AssetManagement page, Dashboard warranty alerts). */
 const ASSET_UPLOADS_DIR = path.join(UPLOADS_DIR, 'assets');
@@ -43,7 +44,9 @@ router.post('/assign', asyncHandler(assignAssets));
 router.post('/return', asyncHandler(returnAssets));
 router.get('/history', asyncHandler(assetHistory));
 router.get('/:id/history', asyncHandler(assetHistory));
-// branch moves, repairs, old assets from Excel and the warranty alert mail
+// the register (categories, details, photos, documents, contracts, services, expiries)
+router.use(registerRoutes);
+// branch moves, repairs, old assets from Excel and the expiry alert mail
 router.post('/move-branch', asyncHandler(moveToBranch));
 router.get('/repairs', asyncHandler(listRepairs));
 router.post('/repairs', asyncHandler(sendForRepair));

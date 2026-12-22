@@ -1,16 +1,15 @@
-// Warranty alert mail: once a day, the assets whose warranty ends within N days go out in one mail. Each asset is
-// mailed once for its warranty date (warrantyAlertFor), so the same asset does not come every day; a new warranty
-// date brings it again. Off until it is switched on, with the addresses, on the Asset Management screen.
-import { Op } from 'sequelize';
-import { Asset } from '../../../models/index.js';
+// Expiry alert mail: once a day, everything coming due on the assets within N days - warranty, AMC, insurance, PUC,
+// fitness, stamping, licences, rent agreements, services - in one mail. Each date is mailed once (AssetAlertLog);
+// a new date brings it again. Off until it is switched on, with the addresses, on the Asset Management screen.
+import { AssetAlertLog } from '../../../models/index.js';
 import * as settingsStore from '../../../utils/common/settingsStore.js';
 import { sendMail } from '../../../utils/integrations/mailer.js';
 import { badRequest, todayIst } from './assetCommon.js';
+import { upcomingExpiries } from './assetExpiries.service.js';
 
 const KEYS = { on: 'asset_warranty_mail_on', to: 'asset_warranty_mail_to', days: 'asset_warranty_mail_days' };
 const DEFAULT_DAYS = 30;
 const MAX_DAYS = 180;
-const ONE_DAY_MS = 86400000;
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char]));
@@ -38,39 +37,35 @@ export async function saveWarrantyMailSettings(body = {}) {
   return warrantyMailSettings();
 }
 
-function mailHtml(assets, days) {
-  const rows = assets.map((asset) => `<tr><td>${escapeHtml(asset.assetTag)}</td><td>${escapeHtml(asset.assetName)}</td>
-<td>${escapeHtml(asset.assignedTo || '-')}</td><td>${escapeHtml(asset.assignedDepartment || '-')}</td><td>${escapeHtml(asset.branch || '')}</td>
-<td><b>${ukDay(asset.warrantyExpiryDate)}</b></td></tr>`).join('');
+function mailHtml(lines, days) {
   const cell = 'style="border:1px solid #999;padding:4px 8px;text-align:left"';
-  return `<p>Dear Team,</p><p>The warranty of the following ${assets.length} asset(s) ends within ${days} days (or has ended). Please arrange
-an extension or a check-up before it runs out.</p>
-<table style="border-collapse:collapse;font-family:Arial;font-size:13px">
-<tr style="background:#e9eef3"><th ${cell}>Asset Code</th><th ${cell}>Asset</th><th ${cell}>With</th><th ${cell}>Department</th><th ${cell}>Branch</th><th ${cell}>Warranty Till</th></tr>
-${rows.replace(/<td>/g, `<td ${cell}>`)}</table><p>This mail is sent by EagleView 360 (Asset Management).</p>`;
+  const rows = lines.map((line) => `<tr><td ${cell}><b>${ukDay(line.date)}</b></td><td ${cell}>${line.daysLeft < 0 ? 'Over' : `${line.daysLeft} days`}</td>
+<td ${cell}>${escapeHtml(line.label)}</td><td ${cell}>${escapeHtml(line.assetTag)}</td><td ${cell}>${escapeHtml(line.assetName)}</td>
+<td ${cell}>${escapeHtml(line.assignedTo || '-')}</td><td ${cell}>${escapeHtml(line.branch)}</td></tr>`).join('');
+  return `<p>Dear Team,</p><p>These ${lines.length} date(s) on the company's assets fall within the next ${days} days (or have passed).
+Please renew or arrange them in time.</p>
+<table style="border-collapse:collapse;font-family:Arial;font-size:13px"><tr style="background:#e9eef3"><th ${cell}>Due On</th><th ${cell}>Left</th>
+<th ${cell}>What</th><th ${cell}>Asset Code</th><th ${cell}>Asset</th><th ${cell}>With</th><th ${cell}>Branch</th></tr>${rows}</table>
+<p>This mail is sent by EagleView 360 (Asset Management).</p>`;
 }
 
 /**
- * Mails the assets coming due. The daily run (manual false) does nothing while the mail is off and skips assets
- * already mailed for the same warranty date; "Send Now" (manual true) mails everything in the window.
+ * Mails what is coming due. The daily run (manual false) does nothing while the mail is off and leaves out dates
+ * already mailed; "Send Now" (manual true) mails everything in the window.
  */
 export async function sendWarrantyMail({ manual = false } = {}) {
   const settings = await warrantyMailSettings();
   if (!manual && !settings.enabled) return { sent: 0, skipped: 'off' };
   const to = addressesOf(settings.to);
-  if (!to.length) throw badRequest('Enter the email address(es) for the warranty mail first');
-  const until = new Date(Date.now() + settings.days * ONE_DAY_MS + 5.5 * 3600000).toISOString().slice(0, 10);
-  const due = await Asset.findAll({
-    where: { warrantyExpiryDate: { [Op.ne]: null, [Op.lte]: until }, status: { [Op.ne]: 'DISCARDED' } },
-    order: [['warrantyExpiryDate', 'ASC']],
-  });
-  const assets = manual ? due : due.filter((asset) => asset.warrantyAlertFor !== asset.warrantyExpiryDate);
-  if (!assets.length) return { sent: 0, to: to.join(', ') };
-  await sendMail({
-    to: to.join(', '),
-    subject: `Asset warranty alert - ${assets.length} asset(s) due by ${ukDay(until)}`,
-    html: mailHtml(assets, settings.days),
-  });
-  for (const asset of assets) await asset.update({ warrantyAlertFor: asset.warrantyExpiryDate });
-  return { sent: assets.length, to: to.join(', '), on: todayIst() };
+  if (!to.length) throw badRequest('Enter the email address(es) for the expiry mail first');
+  const due = await upcomingExpiries({ days: settings.days });
+  const mailed = manual ? new Set() : new Set((await AssetAlertLog.findAll({ where: { alertKey: due.map((line) => line.key) }, raw: true })).map((row) => row.alertKey));
+  const lines = due.filter((line) => !mailed.has(line.key));
+  if (!lines.length) return { sent: 0, to: to.join(', ') };
+  await sendMail({ to: to.join(', '), subject: `Asset expiry alert - ${lines.length} date(s) coming due`, html: mailHtml(lines, settings.days) });
+  const today = todayIst();
+  for (const line of lines) {
+    if (!mailed.has(line.key)) await AssetAlertLog.findOrCreate({ where: { alertKey: line.key }, defaults: { alertKey: line.key, sentOn: today } });
+  }
+  return { sent: lines.length, to: to.join(', '), on: today };
 }

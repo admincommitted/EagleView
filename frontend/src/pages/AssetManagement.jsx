@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Download, FileText, Mail, MapPin, Package, QrCode, RotateCcw, Search, Undo2, Upload, UserPlus, Wrench } from 'lucide-react';
+import { Download, FileText, Mail, MapPin, Package, Plus, QrCode, RotateCcw, Search, Undo2, Upload, UserPlus, Wrench } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DateInput, Field, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
@@ -8,6 +8,10 @@ import AssetDialog from './PurchaseParts/AssetDialogs';
 import AssetEmployeeTab from './PurchaseParts/AssetEmployeeTab';
 import AssetHistoryTab from './PurchaseParts/AssetHistoryTab';
 import AssetRepairsTab from './PurchaseParts/AssetRepairsTab';
+import AssetCardDialog from './PurchaseParts/AssetCardDialog';
+import AssetCategoriesTab from './PurchaseParts/AssetCategoriesTab';
+import AssetRegisterDialog, { useAssetCategories } from './PurchaseParts/AssetRegisterDialog';
+import { AssetContractsTab, RenewalsTab } from './PurchaseParts/AssetContractsTab';
 import { printAssetLabels } from './PurchaseParts/assetPrint';
 import PageHeader from './PurchaseParts/PageHeader';
 import { AssetDirectoryTable, AssetInwardTable } from './PurchaseParts/assetTables';
@@ -18,14 +22,17 @@ const TABS = [
   { value: 'DIRECTORY', label: 'Asset Directory', heading: 'ASSET DIRECTORY' },
   { value: 'EMPLOYEE', label: 'By Employee' },
   { value: 'REPAIRS', label: 'Repairs' },
+  { value: 'CONTRACTS', label: 'AMC / Insurance' },
+  { value: 'RENEWALS', label: 'Renewals' },
   { value: 'HISTORY', label: 'Assignment History' },
+  { value: 'CATEGORIES', label: 'Categories' },
   { value: 'DISCARDED', label: 'Discarded Assets', heading: 'DISCARDED ASSETS' },
 ];
 
 const isOnTab = (asset, tab) => (tab === 'DIRECTORY' ? asset.status !== 'DISCARDED' : asset.status === 'DISCARDED');
 
 /** From / To (inward date), Status, Department, Branch, search; the Excel of what is shown, the import and the warranty mail. */
-function AssetFilters({ filters, setFilters, departments, branches, showStatus, onExcel, onImport, onWarrantyMail }) {
+function AssetFilters({ filters, setFilters, departments, branches, categoryNames, showStatus, onExcel, onImport, onWarrantyMail }) {
   const set = (key) => (value) => setFilters((current) => ({ ...current, [key]: value }));
   const filtered = Object.keys(NO_ASSET_FILTERS).some((key) => filters[key] !== NO_ASSET_FILTERS[key]);
   return (
@@ -36,6 +43,9 @@ function AssetFilters({ filters, setFilters, departments, branches, showStatus, 
       <Field label="Department" layout="col">
         <SelectBox className="tw:w-40" clearable clearLabel="All" placeholder="All" options={departments} value={filters.department} onValueChange={(value) => set('department')(value || '')} />
       </Field>
+      <Field label="Category" layout="col">
+        <SelectBox className="tw:w-40" clearable clearLabel="All" placeholder="All" options={categoryNames} value={filters.category} onValueChange={(value) => set('category')(value || '')} />
+      </Field>
       <Field label="Branch" layout="col">
         <SelectBox className="tw:w-36" clearable clearLabel="All" placeholder="All" options={branches} value={filters.branch} onValueChange={(value) => set('branch')(value || '')} />
       </Field>
@@ -45,7 +55,7 @@ function AssetFilters({ filters, setFilters, departments, branches, showStatus, 
       </Field>
       {filtered && <Button onClick={() => setFilters(NO_ASSET_FILTERS)}><RotateCcw /> Clear</Button>}
       <div className="tw:ml-auto tw:flex tw:flex-wrap tw:gap-2">
-        {onWarrantyMail && <Button onClick={onWarrantyMail}><Mail className="tw:text-primary" /> Warranty Mail</Button>}
+        {onWarrantyMail && <Button onClick={onWarrantyMail}><Mail className="tw:text-primary" /> Expiry Mail</Button>}
         {onImport && <Button onClick={onImport}><Upload className="tw:text-primary" /> Import Excel</Button>}
         <Button onClick={onExcel}><Download className="tw:text-success" /> Export Excel</Button>
       </div>
@@ -58,6 +68,10 @@ export default function AssetManagement() {
   const [approvedPOs, setApprovedPOs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('GRN');
+  const [cardId, setCardId] = useState(null); // the asset card open
+  const [registerEdit, setRegisterEdit] = useState(null); // {} for a new asset, the asset to change
+  const [categoryKey, setCategoryKey] = useState(0);
+  const categories = useAssetCategories(categoryKey);
   const [filters, setFilters] = useState(NO_ASSET_FILTERS);
   const [ticked, setTicked] = useState([]);
   const [dialog, setDialog] = useState(null);
@@ -87,7 +101,7 @@ export default function AssetManagement() {
     loadApprovedPOs();
   }, []);
 
-  // a scanned QR label opens /asset-management?asset=AST-00001: show that asset and its history, once
+  // a scanned QR label opens /asset-management?asset=AST-00001: show that asset's card, once
   const linkOpened = useRef(false);
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('asset');
@@ -97,7 +111,7 @@ export default function AssetManagement() {
     if (!asset) { toast.error(`Asset ${wanted} not found`); return; }
     setActiveTab(asset.status === 'DISCARDED' ? 'DISCARDED' : 'DIRECTORY');
     setFilters({ ...NO_ASSET_FILTERS, search: asset.assetTag || '' });
-    setDialog({ kind: 'history', asset });
+    setCardId(asset.id);
   }, [assets]);
 
   // every unit still to come on the PO line becomes its own asset
@@ -127,6 +141,8 @@ export default function AssetManagement() {
     () => [...new Set(assets.map((asset) => String(asset.branch || '').trim()).filter(Boolean))].sort(),
     [assets],
   );
+  const categoryNames = useMemo(() => [...new Set(assets.map((asset) => String(asset.category || '').trim()).filter(Boolean))].sort(), [assets]);
+  const openDialog = (kind, asset) => (kind === 'open' ? setCardId(asset.id) : setDialog({ kind, asset }));
   const tab = TABS.find((entry) => entry.value === activeTab);
   const tickedAssets = shownAssets.filter((asset) => ticked.includes(asset.id));
   const selection = activeTab === 'DIRECTORY' ? {
@@ -170,6 +186,12 @@ export default function AssetManagement() {
 
       {activeTab === 'REPAIRS' && <AssetRepairsTab refreshKey={refreshKey} onBack={(repair) => setDialog({ kind: 'repairBack', repair })} />}
 
+      {activeTab === 'CONTRACTS' && <AssetContractsTab assets={assets} refreshKey={refreshKey} />}
+
+      {activeTab === 'RENEWALS' && <RenewalsTab branch="ALL" refreshKey={refreshKey} onOpen={setCardId} />}
+
+      {activeTab === 'CATEGORIES' && <AssetCategoriesTab categories={categories} assets={assets} onChanged={() => setCategoryKey((key) => key + 1)} />}
+
       {activeTab === 'EMPLOYEE' && <AssetEmployeeTab assets={assets} onReturn={(held) => setDialog({ kind: 'return', assets: held })} />}
 
       {(activeTab === 'DIRECTORY' || activeTab === 'DISCARDED') && (loading ? <div>Loading assets...</div> : (
@@ -179,6 +201,7 @@ export default function AssetManagement() {
             <Badge variant="info" className="tw:text-[11px]">Showing: {shownAssets.length} of {tabAssets.length}</Badge>
             {activeTab === 'DIRECTORY' && (
               <div className="tw:ml-auto tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+                <Button variant="default" onClick={() => setRegisterEdit({})}><Plus /> Add Asset</Button>
                 <span className="tw:text-[11px] tw:text-muted-foreground">{tickedAssets.length ? `${tickedAssets.length} ticked` : 'Tick assets to work on several at once'}</span>
                 <Button variant="default" disabled={!tickedAssets.length} onClick={() => setDialog({ kind: 'assign', assets: tickedAssets })}>
                   <UserPlus /> Assign Ticked
@@ -201,19 +224,26 @@ export default function AssetManagement() {
               </div>
             )}
           </div>
-          <AssetFilters filters={filters} setFilters={setFilters} departments={departments} branches={branches} showStatus={activeTab === 'DIRECTORY'}
+          <AssetFilters filters={filters} setFilters={setFilters} departments={departments} branches={branches} categoryNames={categoryNames} showStatus={activeTab === 'DIRECTORY'}
             onExcel={exportExcel}
             onImport={activeTab === 'DIRECTORY' ? () => setDialog({ kind: 'import' }) : undefined}
             onWarrantyMail={activeTab === 'DIRECTORY' ? () => setDialog({ kind: 'warrantyMail' }) : undefined} />
           <Card>
             <CardContent className="tw:p-3 tw:md:p-5">
-              <AssetDirectoryTable assets={shownAssets} selection={selection} onOpenDialog={(kind, asset) => setDialog({ kind, asset })} />
+              <AssetDirectoryTable assets={shownAssets} selection={selection} onOpenDialog={openDialog} />
             </CardContent>
           </Card>
         </>
       ))}
 
       {dialog && <AssetDialog dialog={dialog} allAssets={assets} onClose={() => setDialog(null)} onSaved={dialogSaved} />}
+      {cardId && !registerEdit && (
+        <AssetCardDialog assetId={cardId} onClose={() => setCardId(null)} onEdit={(asset) => setRegisterEdit(asset)} onChanged={loadAssets} />
+      )}
+      {registerEdit && (
+        <AssetRegisterDialog asset={registerEdit.id ? registerEdit : null} categories={categories} onClose={() => setRegisterEdit(null)}
+          onSaved={(saved) => { setRegisterEdit(null); loadAssets(); setRefreshKey((key) => key + 1); if (saved && saved.id) setCardId(saved.id); }} />
+      )}
     </div>
   );
 }

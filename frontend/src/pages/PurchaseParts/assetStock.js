@@ -26,12 +26,12 @@ export const ASSET_STATUS_OPTIONS = [
   { value: 'ALL', label: 'All' }, { value: 'IN_STOCK', label: 'In Stock' }, { value: 'ASSIGNED', label: 'Assigned' },
   { value: 'UNDER_REPAIR', label: 'Under Repair' },
 ];
-export const NO_ASSET_FILTERS = { from: '', to: '', status: 'ALL', department: '', branch: '', search: '' };
+export const NO_ASSET_FILTERS = { from: '', to: '', status: 'ALL', department: '', branch: '', category: '', search: '' };
 
 // the day an asset came in (older assets without one: the day they were made)
 export const inwardDayOf = (asset) => dayOf(asset.inwardDate || asset.createdAt);
 
-const SEARCHED_KEYS = ['assetName', 'assetTag', 'assignedTo', 'assignedDepartment', 'description'];
+const SEARCHED_KEYS = ['assetName', 'assetTag', 'assignedTo', 'assignedDepartment', 'description', 'brand', 'model', 'serialNo', 'location', 'details', 'category'];
 
 /** The assets of a tab after the From / To (inward date), Status, Department and search boxes. */
 export function filterAssets(assets, filters) {
@@ -46,6 +46,7 @@ export function filterAssets(assets, filters) {
     if (filters.status && !['ALL', 'UNDER_REPAIR'].includes(filters.status) && asset.status !== filters.status) return false;
     if (department && text(asset.assignedDepartment).toLowerCase() !== department) return false;
     if (branch && text(asset.branch).toLowerCase() !== branch) return false;
+    if (filters.category && text(asset.category) !== filters.category) return false;
     return !search || SEARCHED_KEYS.some((key) => text(asset[key]).toLowerCase().includes(search));
   });
 }

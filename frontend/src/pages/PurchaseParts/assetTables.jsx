@@ -1,7 +1,8 @@
-import { FileText, History, Image as ImageIcon, PackageOpen, Plus, Trash2, Undo2, UserPlus, Wrench } from 'lucide-react';
+import { FileText, FolderOpen, Image as ImageIcon, PackageOpen, Plus, Trash2, Undo2, UserPlus, Wrench } from 'lucide-react';
 import { Button, DataTable } from '@/components/ui';
 import StatusBadge from './StatusBadge';
 import { inwardDayOf } from './assetStock';
+import { keyDetailText } from './DetailFields';
 import { rupees, ukDate, vendorName } from './purchaseFormat';
 
 const LINK = 'tw:font-bold tw:text-primary tw:underline';
@@ -93,13 +94,13 @@ function AssetPhoto({ asset }) {
 }
 
 const assetActions = (asset) => [
-  { dialog: 'photo', label: 'Add Photo', icon: ImageIcon, variant: 'default' },
+  // Open: the asset card with details, photos, documents, AMC / insurance, service log and history
+  { dialog: 'open', label: 'Open', icon: FolderOpen, variant: 'default' },
   { dialog: 'bill', label: 'Upload Bill', icon: FileText, variant: 'secondary' },
   asset.status !== 'DISCARDED' && !asset.underRepair && { dialog: 'assign', label: asset.status === 'ASSIGNED' ? 'Transfer' : 'Assign', icon: UserPlus, variant: 'success' },
   asset.status !== 'DISCARDED' && !asset.underRepair && { dialog: 'repair', label: 'Repair', icon: Wrench, variant: 'secondary' },
   asset.status === 'ASSIGNED' && { dialog: 'return', label: 'Return', icon: Undo2, variant: 'warning' },
   asset.status !== 'DISCARDED' && { dialog: 'discard', label: 'Discard', icon: Trash2, variant: 'destructive' },
-  { dialog: 'history', label: 'History', icon: History, variant: 'warning' },
 ].filter(Boolean);
 
 export function AssetDirectoryTable({ assets, onOpenDialog, selection }) {
@@ -112,7 +113,12 @@ export function AssetDirectoryTable({ assets, onOpenDialog, selection }) {
           <div className="tw:text-[11px] tw:font-bold tw:text-primary">{asset.assetTag || 'NO TAG'}</div>
           <b className="tw:text-sm">{asset.assetName}</b>
           {inwardDayOf(asset) && <div className="tw:text-[11px] tw:text-muted-foreground">Inward {ukDate(inwardDayOf(asset))}</div>}
-          {asset.branch && <div className="tw:text-[11px] tw:text-muted-foreground">Branch: {asset.branch}</div>}
+          {asset.branch && <div className="tw:text-[11px] tw:text-muted-foreground">Branch: {asset.branch}{asset.location ? ` · ${asset.location}` : ''}</div>}
+          {(asset.brand || asset.model || asset.serialNo) && (
+            <div className="tw:text-[11px] tw:text-muted-foreground">{[asset.brand, asset.model, asset.serialNo && `S/N ${asset.serialNo}`].filter(Boolean).join(' · ')}</div>
+          )}
+          {keyDetailText(asset) && <div className="tw:text-[11px] tw:font-semibold">{keyDetailText(asset)}</div>}
+          {asset.quantity > 1 && <div className="tw:text-[11px] tw:font-semibold">Qty {asset.quantity}</div>}
         </>
       ),
     },

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Download, Send } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Checkbox, ComboInput, DateInput, Field, Input, Modal, Textarea } from '@/components/ui';
+import { Button, Checkbox, ComboInput, DateInput, Field, Input, Modal, SelectBox, Textarea } from '@/components/ui';
 import { purchaseApi } from './purchaseApi';
 import FilePicker from './FilePicker';
 import { downloadImportTemplate, readImportFile } from './assetImport';
@@ -149,17 +149,21 @@ export function MoveBranchDialog({ assets, onClose, onSaved }) {
 
 /** Old assets from the Excel template: read, checked by the server, saved all together or not at all. */
 export function ImportDialog({ onClose, onSaved }) {
+  const [categories, setCategories] = useState([]);
+  const [categoryId, setCategoryId] = useState('');
   const [file, setFile] = useState(null);
+  useEffect(() => { purchaseApi.assetCategories().then((list) => setCategories(list.filter((entry) => entry.isActive))).catch(() => {}); }, []);
+  const category = categories.find((entry) => String(entry.id) === String(categoryId));
   const [sheet, setSheet] = useState(null);
   const [problems, setProblems] = useState([]);
   const [saving, setSaving] = useState(false);
-  const pick = async (picked) => {
+  const pick = async (picked, forCategory = category) => {
     setFile(picked);
     setSheet(null);
     setProblems([]);
     if (!picked) return;
     try {
-      setSheet(await readImportFile(picked));
+      setSheet(await readImportFile(picked, forCategory));
     } catch (error) {
       toast.error(error.message || 'Could not read the file');
     }
@@ -167,7 +171,7 @@ export function ImportDialog({ onClose, onSaved }) {
   const save = async () => {
     setSaving(true);
     try {
-      const reply = await purchaseApi.importAssets(sheet.rows);
+      const reply = await purchaseApi.importAssets(sheet.rows, category ? category.id : undefined);
       toast.success(`${reply.created} asset(s) imported`);
       onSaved();
     } catch (error) {
@@ -176,17 +180,22 @@ export function ImportDialog({ onClose, onSaved }) {
       setSaving(false);
     }
   };
-  const count = sheet ? sheet.rows.length : 0;
+  const count = sheet && category ? sheet.rows.length : 0;
   return (
     <Modal open title="Import Old Assets from Excel" width={560} onClose={onClose}
       footer={<SaveButton label={count ? `Import ${count} asset(s)` : 'Import'} saving={saving} disabled={!count} onClick={save} />}>
       <div className="tw:flex tw:flex-col tw:gap-3 tw:text-[11px]">
         <p className="tw:m-0">
-          Fill the template (one row per asset) and pick it here. Asset Name is needed; leave Asset Code empty to get the next AST number.
-          A row with Assigned To or Department comes in as assigned. Nothing is saved while any row has a problem.
+          Pick the category first: its template has that category's own columns (RAM, registration no., stamping due ...). One sheet per
+          category. Asset Name is needed; leave Asset Code empty to get the next code (LAP-0001 ...). A row with Assigned To or Department
+          comes in as assigned. Nothing is saved while any row has a problem.
         </p>
+        <Field label="Category" layout="col">
+          <SelectBox options={categories.map((entry) => ({ value: String(entry.id), label: `${entry.name} (${entry.code})` }))} value={categoryId}
+            onValueChange={(value) => { setCategoryId(value || ''); const next = categories.find((entry) => String(entry.id) === String(value)); if (file) pick(file, next); }} placeholder="Pick the category" />
+        </Field>
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <Button onClick={() => downloadImportTemplate()}><Download className="tw:text-success" /> Template</Button>
+          <Button disabled={!category} onClick={() => downloadImportTemplate(category)}><Download className="tw:text-success" /> Template</Button>
           <FilePicker accept=".xlsx,.xls,.csv" file={file} onFile={pick} buttonLabel="Choose Excel" />
         </div>
         {sheet && <p className="tw:m-0"><b>{count}</b> row(s) read.{sheet.unknown.length ? ` Columns not used: ${sheet.unknown.join(', ')}.` : ''}</p>}
@@ -231,7 +240,7 @@ export function WarrantyMailDialog({ onClose }) {
     setBusy(false);
   };
   return (
-    <Modal open title="Warranty Alert Mail" width={DIALOG_WIDTH} onClose={onClose}
+    <Modal open title="Expiry Alert Mail" width={DIALOG_WIDTH} onClose={onClose}
       footer={(
         <div className="tw:flex tw:w-full tw:gap-2">
           <Button className="tw:flex-1" disabled={!form || busy} onClick={sendNow}><Send className="tw:text-primary" /> Send Now</Button>
@@ -242,17 +251,17 @@ export function WarrantyMailDialog({ onClose }) {
         <div className="tw:flex tw:flex-col tw:gap-3">
           <label className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:text-entry">
             <Checkbox checked={form.enabled} onCheckedChange={(checked) => set('enabled')(checked === true)} />
-            Send the warranty alert mail every morning (9:20)
+            Send the expiry alert mail every morning (9:20)
           </label>
           <Field label="Send To (emails, comma separated)" layout="col">
             <Input data-allow-text="" placeholder="it@committedcargo.com, admin@committedcargo.com" value={form.to} onChange={(event) => set('to')(event.target.value)} />
           </Field>
-          <Field label="Days Before the Warranty Ends" layout="col">
+          <Field label="Days Before the Date" layout="col">
             <Input inputMode="numeric" className="tw:w-24" value={String(form.days)} onChange={(event) => set('days')(event.target.value.replace(/\D/g, ''))} />
           </Field>
           <p className="tw:m-0 tw:text-[11px] tw:text-muted-foreground">
-            Each asset is mailed once for its warranty date. Mail goes out through Settings &gt; Email. Set the warranty date of an asset
-            in Upload Bill / Warranty, or in the Excel import.
+            One mail with everything coming due: warranty, AMC, insurance, PUC, fitness, stamping, licences, rent agreements and services.
+            Each date is mailed once. Mail goes out through Settings &gt; Email.
           </p>
         </div>
       )}

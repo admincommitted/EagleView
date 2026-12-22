@@ -101,6 +101,11 @@ import Asset from './Asset.js';
 import AssetAssignment from './AssetAssignment.js';
 import AssetRepair from './AssetRepair.js';
 import ConsumableItem from './ConsumableItem.js';
+import AssetCategory from './AssetCategory.js';
+import AssetContract from './AssetContract.js';
+import AssetContractLink from './AssetContractLink.js';
+import AssetServiceLog from './AssetServiceLog.js';
+import AssetAlertLog from './AssetAlertLog.js';
 import ConsumableEntry from './ConsumableEntry.js';
 import AWBDocument from './AWBDocument.js';
 import AwbExtraDoc from './AwbExtraDoc.js';
@@ -470,6 +475,11 @@ export {
   AssetRepair,
   ConsumableItem,
   ConsumableEntry,
+  AssetCategory,
+  AssetContract,
+  AssetContractLink,
+  AssetServiceLog,
+  AssetAlertLog,
   AWBDocument,
   AwbExtraDoc,
   AwbTemplate,

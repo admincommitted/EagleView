@@ -4,6 +4,8 @@ import { Op } from 'sequelize';
 import { Asset, AssetAssignment, sequelize } from '../../../models/index.js';
 import { ISO_DAY, badRequest, tagOf, text, todayIst } from './assetCommon.js';
 import { BadRequestError } from '../../../core/http/index.js';
+import { findCategory, nextTag } from './assetCategories.service.js';
+import { cleanDetails, registerFields } from './assetRegister.service.js';
 
 const MAX_IMPORT_ROWS = 2000;
 const MAX_SHOWN_PROBLEMS = 25;
@@ -29,8 +31,20 @@ export async function importAssets(body, doneBy) {
   if (!rows.length) throw badRequest('The sheet has no rows');
   if (rows.length > MAX_IMPORT_ROWS) throw badRequest(`At most ${MAX_IMPORT_ROWS} rows at a time`);
 
+  // one category per sheet (from the category's own template): its boxes are checked row by row
+  const category = body.categoryId ? await findCategory(body.categoryId) : null;
+  if (body.categoryId && !category) throw badRequest('Category not found');
   const problems = [];
-  rows.forEach((row, index) => rowProblems(row).forEach((problem) => problems.push(`Row ${row.line || index + 2}: ${problem}`)));
+  rows.forEach((row, index) => {
+    rowProblems(row).forEach((problem) => problems.push(`Row ${row.line || index + 2}: ${problem}`));
+    if (category) {
+      try {
+        cleanDetails(category, row.details || {});
+      } catch (error) {
+        problems.push(`Row ${row.line || index + 2}: ${error.message}`);
+      }
+    }
+  });
   const tags = rows.map((row) => text(row.assetTag).toUpperCase()).filter(Boolean);
   tags.filter((tag, index) => tags.indexOf(tag) !== index).forEach((tag) => problems.push(`Asset Code ${tag} is twice in the sheet`));
   if (tags.length) {
@@ -52,9 +66,13 @@ export async function importAssets(body, doneBy) {
       const assigned = Boolean(assignedTo || department);
       const inwardDate = dayOrBlank(row.inwardDate) || today;
       const assignedDate = assigned ? dayOrBlank(row.assignedDate) || inwardDate : null;
+      const register = category ? (await registerFields({ ...row, categoryId: category.id })).values : {};
       const asset = await Asset.create({
+        ...register,
+        vendorName: text(row.vendorName) || null,
+        billNo: text(row.billNo) || null,
         assetName: text(row.assetName).toUpperCase(),
-        category: text(row.category) || 'General',
+        category: category ? category.name : text(row.category) || 'General',
         description: text(row.description) || null,
         branch: text(row.branch) || 'Head Office',
         purchaseValue: text(row.purchaseValue) === '' ? null : Number(row.purchaseValue),
@@ -64,7 +82,7 @@ export async function importAssets(body, doneBy) {
         assignedTo,
         assignedDepartment: department,
         assignedDate,
-        assetTag: text(row.assetTag).toUpperCase() || null,
+        assetTag: text(row.assetTag).toUpperCase() || (category ? await nextTag(category.code, transaction) : null),
       }, { transaction });
       if (!asset.assetTag) await asset.update({ assetTag: tagOf(asset.id) }, { transaction });
       await AssetAssignment.create({ assetId: asset.id, action: 'INWARD', actionDate: inwardDate, remarks: 'Imported from Excel', branch: asset.branch, doneBy }, { transaction });
