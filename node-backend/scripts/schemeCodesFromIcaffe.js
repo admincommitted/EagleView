@@ -6,8 +6,8 @@
 //                                                   drawback / licence / RoDTEP flags, and marks the codes iCAFFE does not
 //                                                   have as not active (never deleted: old jobs keep their code)
 // It works on the database of node-backend/.env - take a backup first (npm run backup-db).
-import { QueryTypes } from 'sequelize';
 import { sequelize } from '../src/config/database.js';
+import { SchemeCode } from '../src/models/index.js';
 
 // iCAFFE's Scheme Code list (Shipping Bill > Item > Scheme Code search), as it was on 22-Dec-2026
 const ICAFFE_SCHEMES = [
@@ -47,12 +47,9 @@ const apply = fix || process.argv.includes('--apply');
 const flagsOf = (code) => ({ requiresDbk: DBK.has(code), requiresLicense: !NO_LICENCE.has(code), requiresRodtep: !NO_RODTEP.has(code) });
 
 async function main() {
-  const queries = sequelize.getQueryInterface();
-  const quote = (name) => queries.quoteIdentifier(name);
-  const rows = await sequelize.query(
-    `SELECT code, ${quote('desc')} AS description, ${quote('isActive')} AS active FROM ${quote('SchemeCodes')}`,
-    { type: QueryTypes.SELECT },
-  );
+  // through the model, so MS SQL gets every value in its column's own type (a raw update sent the dates as text)
+  const rows = (await SchemeCode.findAll({ attributes: ['code', 'desc', 'isActive'], raw: true }))
+    .map((row) => ({ code: row.code, description: row.desc, active: row.isActive }));
   const have = new Map(rows.map((row) => [String(row.code).trim(), row]));
   const icaffeCodes = new Set(ICAFFE_SCHEMES.map(([code]) => code));
   const missing = ICAFFE_SCHEMES.filter(([code]) => !have.has(code));
@@ -77,18 +74,17 @@ async function main() {
     return;
   }
 
-  const now = new Date();
   await sequelize.transaction(async (transaction) => {
     if (missing.length) {
-      await queries.bulkInsert('SchemeCodes', missing.map(([code, description]) => ({ code, desc: description, ...flagsOf(code), isActive: true, createdAt: now, updatedAt: now })), { transaction });
+      await SchemeCode.bulkCreate(missing.map(([code, description]) => ({ code, desc: description, ...flagsOf(code), isActive: true })), { transaction });
     }
     if (!fix) return;
     for (const [code, description] of ICAFFE_SCHEMES) {
       if (!have.has(code)) continue;
-      await queries.bulkUpdate('SchemeCodes', { desc: description, ...flagsOf(code), isActive: true, updatedAt: now }, { code }, { transaction });
+      await SchemeCode.update({ desc: description, ...flagsOf(code), isActive: true }, { where: { code }, transaction });
     }
     for (const row of extra) {
-      await queries.bulkUpdate('SchemeCodes', { isActive: false, updatedAt: now }, { code: row.code }, { transaction });
+      await SchemeCode.update({ isActive: false }, { where: { code: row.code }, transaction });
     }
   });
   console.log(`\nAdded ${missing.length} code(s).`);
