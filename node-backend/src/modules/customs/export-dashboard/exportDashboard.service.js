@@ -145,7 +145,8 @@ function riskJobsOf(jobs, now) {
     if (job.macroStatus === 'CANCELLED') continue;
     const risk = riskOf(job, now);
     if (!risk) continue;
-    const label = `${job.jobNo || 'NO-JOB-NO'} (${job.shipmentMode === 'SEA' ? 'SEA' : 'AIR'})`;
+    const mode = String(job.shipmentMode || 'AIR').toUpperCase();
+    const label = `${job.jobNo || 'NO-JOB-NO'} (${['SEA', 'LAND'].includes(mode) ? mode : 'AIR'})`;
     riskJobs.push({
       id: job.id,
       jobNo: label,
