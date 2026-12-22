@@ -1,19 +1,22 @@
-// Puts iCAFFE's export scheme codes into the Scheme Code master. Only the codes the master does not have are added;
-// codes already there are never changed (a different description is only reported).
-//   node scripts/schemeCodesFromIcaffe.js           shows what would be added (changes nothing)
-//   node scripts/schemeCodesFromIcaffe.js --apply   adds the missing codes
+// Brings the Scheme Code master in line with iCAFFE's export scheme codes (the same codes and meanings as the
+// customs Exim scheme code list; ICEGATE takes only the number, so a wrong name makes the operator file a wrong scheme).
+//   node scripts/schemeCodesFromIcaffe.js           shows what is missing, named differently or not in iCAFFE (changes nothing)
+//   node scripts/schemeCodesFromIcaffe.js --apply   adds the missing codes only
+//   node scripts/schemeCodesFromIcaffe.js --fix     adds the missing codes, gives every iCAFFE code iCAFFE's name and
+//                                                   drawback / licence / RoDTEP flags, and marks the codes iCAFFE does not
+//                                                   have as not active (never deleted: old jobs keep their code)
 // It works on the database of node-backend/.env - take a backup first (npm run backup-db).
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '../src/config/database.js';
 
 // iCAFFE's Scheme Code list (Shipping Bill > Item > Scheme Code search), as it was on 22-Dec-2026
 const ICAFFE_SCHEMES = [
-  ['00', 'FREE SHIPPING BILL INVOLING REMITTANCE OF FOREIGN EXCHANGE'], ['01', 'ADVANCE LICENCE WITH ACTUAL USER CONDITION'],
+  ['00', 'FREE SHIPPING BILL INVOLVING REMITTANCE OF FOREIGN EXCHANGE'], ['01', 'ADVANCE LICENCE WITH ACTUAL USER CONDITION'],
   ['02', 'ADVANCE LICENCE FOR INTERMEDIATE SUPPLIES'], ['03', 'ADVANCE LICENCE'], ['04', 'ADVANCE RELEASE ORDER'],
   ['05', 'ADVANCE LICENCE FOR DEEMED EXPORTS'], ['06', 'DEPB POST EXPORT'], ['07', 'DEPB-PRE EXPORTS'], ['08', 'REPLENISHMENT LICENCE'],
   ['09', 'DIAMOND IMPREST LICENCE'], ['10', 'BULK LICENCE'], ['11', 'CONCESSIONAL DUTY EPCG SCHEME'], ['12', 'ZERO DUTY EPCG SCHEME'], ['13', 'CCP'],
   ['14', 'IMPORT LICENCE FOR RESTRICTED ITEMS OF IMPORTS'], ['15', 'SPECIAL IMPORT LICENCE'], ['16', 'EXPORT LICENCE'],
-  ['17', 'ADVANCE LICENCE FOR ANUAL REQUIREMENT'], ['18', 'DUTY FREE REPLENISHMENT CERTIFICATE'], ['19', 'DRAWBACK'], ['20', 'JOBBING(JBG)'],
+  ['17', 'ADVANCE LICENCE FOR ANNUAL REQUIREMENT'], ['18', 'DUTY FREE REPLENISHMENT CERTIFICATE'], ['19', 'DRAWBACK'], ['20', 'JOBBING(JBG)'],
   ['21', 'EOU/EPZ/SEZ/EHTP/STP'], ['22', 'SERVED FROM INDIA SCHEMES (DFCC)'], ['23', 'TARGET PLUS SCHEME'], ['24', 'VISHESH KRISHI UPAJ YOJANA'],
   ['25', 'DFCE FOR STATUS HOLDER'], ['26', 'DUTY FREE IMPORT AUTHORIZATION'], ['27', 'FOCUS MARKET SCHEME'], ['28', 'FOCUS PRODUCT SCHEME LICENSE'],
   ['29', 'HIGH TECH PRODUCTS EXPORT PROMOTION SCHEME'], ['30', 'EPCG DUTY BASED'], ['31', 'STATUS HOLDER INCENTIVE SCRIP(SHIS)'], ['32', 'TARIFF QUOTA'],
@@ -39,32 +42,57 @@ const NO_LICENCE = new Set(['00', '13', '19', '20', '21', '22', '23', '24', '25'
 // RoDTEP is not given with RoSCTL, nor on a free (Indian rupee) or NFEI shipping bill
 const NO_RODTEP = new Set(['60', '61', '64', '65', '98', '99']);
 
-const apply = process.argv.includes('--apply');
+const fix = process.argv.includes('--fix');
+const apply = fix || process.argv.includes('--apply');
+const flagsOf = (code) => ({ requiresDbk: DBK.has(code), requiresLicense: !NO_LICENCE.has(code), requiresRodtep: !NO_RODTEP.has(code) });
 
 async function main() {
-  const table = sequelize.getQueryInterface().quoteIdentifier('SchemeCodes');
-  const rows = await sequelize.query(`SELECT code, ${sequelize.getQueryInterface().quoteIdentifier('desc')} AS description FROM ${table}`, { type: QueryTypes.SELECT });
-  const have = new Map(rows.map((row) => [String(row.code).trim(), String(row.description || '').trim()]));
+  const queries = sequelize.getQueryInterface();
+  const quote = (name) => queries.quoteIdentifier(name);
+  const rows = await sequelize.query(
+    `SELECT code, ${quote('desc')} AS description, ${quote('isActive')} AS active FROM ${quote('SchemeCodes')}`,
+    { type: QueryTypes.SELECT },
+  );
+  const have = new Map(rows.map((row) => [String(row.code).trim(), row]));
+  const icaffeCodes = new Set(ICAFFE_SCHEMES.map(([code]) => code));
   const missing = ICAFFE_SCHEMES.filter(([code]) => !have.has(code));
-  const differ = ICAFFE_SCHEMES.filter(([code, description]) => have.has(code) && have.get(code).toUpperCase() !== description.toUpperCase());
+  const differ = ICAFFE_SCHEMES.filter(([code, description]) => have.has(code) && String(have.get(code).description || '').trim().toUpperCase() !== description);
+  const extra = rows.filter((row) => !icaffeCodes.has(String(row.code).trim()));
 
-  console.log(`Scheme Code master: ${rows.length} code(s); iCAFFE: ${ICAFFE_SCHEMES.length}; missing here: ${missing.length}`);
-  if (missing.length) console.table(missing.map(([code, description]) => ({ code, description })));
-  if (differ.length) {
-    console.log('\nThese codes are there with another description (left as they are):');
-    console.table(differ.map(([code, description]) => ({ code, here: have.get(code), iCAFFE: description })));
+  console.log(`Scheme Code master: ${rows.length} code(s); iCAFFE: ${ICAFFE_SCHEMES.length}; missing here: ${missing.length}; named differently: ${differ.length}; not in iCAFFE: ${extra.length}`);
+  if (missing.length) {
+    console.log('\nMissing here (added by --apply / --fix):');
+    console.table(missing.map(([code, description]) => ({ code, description })));
   }
-  if (!missing.length) return;
+  if (differ.length) {
+    console.log('\nNamed differently (--fix gives them iCAFFE\'s name):');
+    console.table(differ.map(([code, description]) => ({ code, here: have.get(code).description, iCAFFE: description })));
+  }
+  if (extra.length) {
+    console.log('\nNot in iCAFFE (--fix marks them not active; nothing is deleted):');
+    console.table(extra.map((row) => ({ code: row.code, here: row.description, active: row.active ? 'Y' : 'N' })));
+  }
   if (!apply) {
-    console.log('\nNothing was changed. Run again with --apply to add the missing codes.');
+    console.log('\nNothing was changed. --apply adds the missing codes; --fix also corrects the names and flags and marks the extra codes not active.');
     return;
   }
+
   const now = new Date();
-  await sequelize.getQueryInterface().bulkInsert('SchemeCodes', missing.map(([code, description]) => ({
-    code, desc: description, requiresDbk: DBK.has(code), requiresLicense: !NO_LICENCE.has(code), requiresRodtep: !NO_RODTEP.has(code), isActive: true,
-    createdAt: now, updatedAt: now,
-  })));
-  console.log(`\nAdded ${missing.length} scheme code(s).`);
+  await sequelize.transaction(async (transaction) => {
+    if (missing.length) {
+      await queries.bulkInsert('SchemeCodes', missing.map(([code, description]) => ({ code, desc: description, ...flagsOf(code), isActive: true, createdAt: now, updatedAt: now })), { transaction });
+    }
+    if (!fix) return;
+    for (const [code, description] of ICAFFE_SCHEMES) {
+      if (!have.has(code)) continue;
+      await queries.bulkUpdate('SchemeCodes', { desc: description, ...flagsOf(code), isActive: true, updatedAt: now }, { code }, { transaction });
+    }
+    for (const row of extra) {
+      await queries.bulkUpdate('SchemeCodes', { isActive: false, updatedAt: now }, { code: row.code }, { transaction });
+    }
+  });
+  console.log(`\nAdded ${missing.length} code(s).`);
+  if (fix) console.log(`Names and flags set from iCAFFE on ${ICAFFE_SCHEMES.length - missing.length} code(s) (${differ.length} had another name); ${extra.length} code(s) not in iCAFFE marked not active.`);
 }
 
 main()

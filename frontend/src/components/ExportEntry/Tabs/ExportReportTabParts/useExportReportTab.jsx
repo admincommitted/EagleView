@@ -78,7 +78,8 @@ export default function useExportReportTab() {
   const reportRef = useRef(null);
 
   const rodteps = useMasterList('/masters/rodteps');
-  const schemeMaster = useMasterList('/masters/schemecodes');
+  // every code, switched off ones too: an old job's scheme still gets its name on the checklist
+  const schemeMaster = useMasterList('/masters/schemecodes?all=1');
   const chaMaster = useMasterList('/masters/cha-master');
   const hasRosctl = (items || []).some(isRosctlItem);
   const rosctlMaster = useMasterList('/masters/rosctls', hasRosctl);

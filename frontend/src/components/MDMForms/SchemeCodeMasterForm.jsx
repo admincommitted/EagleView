@@ -10,6 +10,8 @@ import { masterRecordsApi } from './masterKit/masterRecordsApi';
 import { useMasterRecords } from './masterKit/useMasterRecords';
 
 const RESOURCE = 'schemecodes';
+// the master shows the switched-off codes too (the job screens get the active ones only)
+const LIST_PARAMS = { all: 1 };
 // id is only the screen's handle on the row: the scheme code itself is the key in the table
 const EMPTY_SCHEME = { id: '', code: '', desc: '', requiresLicense: false, requiresDbk: false, requiresRodtep: false, isActive: true };
 const SEARCH_FIELDS = ['code', 'desc'];
@@ -34,7 +36,7 @@ const LIST = {
 const yesNo = (flag) => <Badge variant={flag ? 'success' : 'neutral'}>{flag ? 'Yes' : 'No'}</Badge>;
 
 export default function SchemeCodeMasterForm() {
-  const records = useMasterRecords({ resource: RESOURCE, emptyRecord: EMPTY_SCHEME, searchFields: SEARCH_FIELDS });
+  const records = useMasterRecords({ resource: RESOURCE, emptyRecord: EMPTY_SCHEME, searchFields: SEARCH_FIELDS, listParams: LIST_PARAMS });
   const { form, setField, clearForm, reload } = records;
   const isEdit = Boolean(form.id);
 
