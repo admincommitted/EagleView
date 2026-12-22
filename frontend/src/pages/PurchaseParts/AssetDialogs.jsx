@@ -1,32 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Button, DataTable, Field, Modal, Textarea } from '@/components/ui';
+import { errorMessage } from '@/services/axiosInstance';
+import { Button, ComboInput, DataTable, DateInput, Field, Input, Modal, Textarea } from '@/components/ui';
 import { purchaseApi } from './purchaseApi';
 import FilePicker from './FilePicker';
-import FormFields from './FormFields';
+import { ACTION_TEXT } from './assetStock';
 import { ukDate } from './purchaseFormat';
 
 const DIALOG_WIDTH = 350;
+const ASSIGN_WIDTH = 440;
 
 const UPLOADS = {
   photo: { title: 'Upload Asset Photo', accept: 'image/*', fileField: 'photo', okLabel: 'Upload', failText: 'Photo upload failed' },
   bill: { title: 'Upload Bill / Warranty', accept: 'image/*,application/pdf', fileField: 'bill', okLabel: 'Upload Bill', failText: 'Bill upload failed' },
 };
 
-const ASSIGN_FIELDS = [
-  { name: 'assignedTo', label: 'Assign To (Name)', required: true, placeholder: 'Employee Name' },
-  { name: 'assignedDepartment', label: 'Department', placeholder: 'IT, Sales, etc.' },
+export const HISTORY_COLUMNS = [
+  { key: 'actionDate', header: 'Date', cell: (entry) => (entry.actionDate ? ukDate(entry.actionDate) : '') },
+  { key: 'action', header: 'Action', cell: (entry) => <b>{ACTION_TEXT[entry.action] || entry.action}</b> },
+  { key: 'assignedTo', header: 'Employee' },
+  { key: 'department', header: 'Department' },
+  { key: 'remarks', header: 'Remarks', className: 'tw:whitespace-normal' },
+  { key: 'doneBy', header: 'Done By' },
 ];
 
-const HISTORY_COLUMNS = [
-  { key: 'assignedTo', header: 'Assigned To', cell: (entry) => <b>{entry.assignedTo}</b> },
-  { key: 'assignedDepartment', header: 'Department' },
-  { key: 'assignedAt', header: 'Assigned Date', cell: (entry) => ukDate(entry.assignedAt) },
-  {
-    key: 'unassignedAt', header: 'Unassigned Date',
-    cell: (entry) => (entry.unassignedAt ? ukDate(entry.unassignedAt) : <span className="tw:text-success">Currently Active</span>),
-  },
-];
+const todayIso = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+const tagsOf = (assets) => assets.map((asset) => asset.assetTag || asset.id).join(', ');
 
 function DialogButton({ variant, label, onClick, disabled }) {
   return <Button variant={variant} className="tw:w-full" disabled={disabled} onClick={onClick}>{label}</Button>;
@@ -57,21 +59,89 @@ function UploadDialog({ kind, asset, onClose, onSaved }) {
   );
 }
 
-function AssignDialog({ asset, onClose, onSaved }) {
-  const [assignment, setAssignment] = useState({ assignedTo: asset.assignedTo || '', assignedDepartment: asset.assignedDepartment || '' });
+// the Department master's names for the Department box (a name can still be typed)
+function useDepartmentNames() {
+  const [names, setNames] = useState([]);
+  useEffect(() => {
+    let live = true;
+    purchaseApi.departments()
+      .then((reply) => {
+        const list = Array.isArray(reply) ? reply : (reply && reply.data) || [];
+        if (live) setNames(list.filter((row) => row.isactive !== false).map((row) => ({ name: row.name })));
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return names;
+}
+
+/** Gives one or several assets to an employee (name typed by hand) of a department, on a date. */
+function AssignDialog({ assets, onClose, onSaved }) {
+  const departments = useDepartmentNames();
+  const single = assets.length === 1 ? assets[0] : null;
+  const [form, setForm] = useState({
+    assignedTo: (single && single.assignedTo) || '', department: (single && single.assignedDepartment) || '', date: todayIso(), remarks: '',
+  });
+  const [saving, setSaving] = useState(false);
+  const set = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
   const assign = async () => {
-    if (!assignment.assignedTo) { toast.error('Name is required'); return; }
+    if (!form.assignedTo.trim() && !form.department.trim()) { toast.error('Enter the employee name or the department'); return; }
+    setSaving(true);
     try {
-      await purchaseApi.updateAsset(asset.id, { status: 'ASSIGNED', ...assignment });
+      const reply = await purchaseApi.assignAssets({ ids: assets.map((asset) => asset.id), ...form });
+      toast.success(`${reply.updated} asset(s) assigned to ${form.assignedTo || form.department}`);
       onSaved();
-    } catch {
-      toast.error('Failed to assign');
+    } catch (error) {
+      toast.error(errorMessage(error) || 'Failed to assign');
+      setSaving(false);
     }
   };
   return (
-    <Modal open title="Update Asset / Assign" width={DIALOG_WIDTH} onClose={onClose}
-      footer={<DialogButton variant="success" label="Confirm Assignment" onClick={assign} />}>
-      <FormFields fields={ASSIGN_FIELDS} values={assignment} onChange={(name, value) => setAssignment((current) => ({ ...current, [name]: value }))} />
+    <Modal open title={single ? `Assign ${single.assetTag || ''} - ${single.assetName}` : `Assign ${assets.length} assets`} width={ASSIGN_WIDTH} onClose={onClose}
+      footer={<DialogButton variant="default" label={saving ? 'Saving...' : 'Confirm Assignment'} disabled={saving} onClick={assign} />}>
+      <div className="tw:flex tw:flex-col tw:gap-3">
+        {!single && <p className="tw:m-0 tw:text-[11px] tw:text-muted-foreground">{tagsOf(assets)}</p>}
+        <Field label="Employee Name" layout="col">
+          <Input data-allow-text="" placeholder="Type the employee's name" value={form.assignedTo} onChange={(event) => set('assignedTo')(event.target.value)} />
+        </Field>
+        <Field label="Department" layout="col">
+          <ComboInput placeholder="Pick or type the department" options={departments} getValue={(row) => row.name} getLabel={(row) => row.name}
+            value={form.department} onValueChange={set('department')} />
+        </Field>
+        <Field label="Date" layout="col"><DateInput value={form.date} onValueChange={set('date')} /></Field>
+        <Field label="Remarks (optional)" layout="col">
+          <Textarea rows={2} data-allow-text="" value={form.remarks} onChange={(event) => set('remarks')(event.target.value)} />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+/** Takes one or several assigned assets back into stock. */
+function ReturnDialog({ assets, onClose, onSaved }) {
+  const given = assets.filter((asset) => asset.status === 'ASSIGNED');
+  const [form, setForm] = useState({ date: todayIso(), remarks: '' });
+  const send = async () => {
+    try {
+      const reply = await purchaseApi.returnAssets({ ids: given.map((asset) => asset.id), ...form });
+      toast.success(`${reply.updated} asset(s) back in stock`);
+      onSaved();
+    } catch (error) {
+      toast.error(errorMessage(error) || 'Failed to take back');
+    }
+  };
+  return (
+    <Modal open title="Return to Stock" width={ASSIGN_WIDTH} onClose={onClose}
+      footer={<DialogButton variant="default" label="Return to Stock" disabled={!given.length} onClick={send} />}>
+      <div className="tw:flex tw:flex-col tw:gap-3">
+        <p className="tw:m-0 tw:text-entry">
+          {given.length ? `${given.length} asset(s): ${tagsOf(given)}` : 'None of the chosen assets is assigned to anyone.'}
+        </p>
+        <Field label="Date" layout="col"><DateInput value={form.date} onValueChange={(date) => setForm((current) => ({ ...current, date }))} /></Field>
+        <Field label="Remarks (optional)" layout="col">
+          <Textarea rows={2} data-allow-text="" value={form.remarks} onChange={(event) => setForm((current) => ({ ...current, remarks: event.target.value }))} />
+        </Field>
+      </div>
     </Modal>
   );
 }
@@ -106,22 +176,32 @@ function DiscardDialog({ asset, onClose, onSaved }) {
   );
 }
 
+/** Everything that happened to one asset, newest first. */
 function HistoryDialog({ asset, onClose }) {
-  const history = asset.assignments || [];
+  const [rows, setRows] = useState(null);
+  useEffect(() => {
+    let live = true;
+    purchaseApi.assetHistory({ assetId: asset.id })
+      .then((list) => { if (live) setRows(Array.isArray(list) ? list : []); })
+      .catch(() => { if (live) setRows([]); });
+    return () => { live = false; };
+  }, [asset.id]);
   return (
-    <Modal open title={`Assignment History - ${asset.assetName}`} width={560} onClose={onClose}>
-      {history.length === 0
-        ? <p className="tw:p-5 tw:text-center tw:text-muted-foreground">No assignment history available for this asset.</p>
-        : <DataTable columns={HISTORY_COLUMNS} rows={history} rowKey={(entry, index) => index} className="tw:text-entry" />}
+    <Modal open title={`History - ${asset.assetTag || ''} ${asset.assetName}`} width={760} onClose={onClose}>
+      {rows === null && <p className="tw:p-5 tw:text-center tw:text-muted-foreground">Loading...</p>}
+      {rows && rows.length === 0 && <p className="tw:p-5 tw:text-center tw:text-muted-foreground">No history kept for this asset yet.</p>}
+      {rows && rows.length > 0 && <DataTable columns={HISTORY_COLUMNS} rows={rows} className="tw:text-entry" />}
     </Modal>
   );
 }
 
-/** dialog: { kind: 'photo' | 'bill' | 'assign' | 'discard' | 'history', asset } */
+/** dialog: { kind: 'photo' | 'bill' | 'assign' | 'return' | 'discard' | 'history', asset } or { kind, assets } for several */
 export default function AssetDialog({ dialog, onClose, onSaved }) {
   const { kind, asset } = dialog;
+  const assets = dialog.assets || (asset ? [asset] : []);
   if (UPLOADS[kind]) return <UploadDialog kind={kind} asset={asset} onClose={onClose} onSaved={onSaved} />;
-  if (kind === 'assign') return <AssignDialog asset={asset} onClose={onClose} onSaved={onSaved} />;
+  if (kind === 'assign') return <AssignDialog assets={assets} onClose={onClose} onSaved={onSaved} />;
+  if (kind === 'return') return <ReturnDialog assets={assets} onClose={onClose} onSaved={onSaved} />;
   if (kind === 'discard') return <DiscardDialog asset={asset} onClose={onClose} onSaved={onSaved} />;
   return <HistoryDialog asset={asset} onClose={onClose} />;
 }

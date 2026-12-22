@@ -16,6 +16,10 @@ const Asset = sequelize.define('Asset', {
   warrantyExpiryDate: { type: DataTypes.DATEONLY },
   billUrl: { type: DataTypes.STRING },
   discardPhotoUrl: { type: DataTypes.STRING },
+  // one asset per unit received: 10 mice on a PO line become 10 assets with the same poItemId
+  poItemId: { type: DataTypes.INTEGER },
+  inwardDate: { type: DataTypes.DATEONLY },
+  assignedDate: { type: DataTypes.DATEONLY },
 });
 
 export default Asset;

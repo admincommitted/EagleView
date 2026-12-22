@@ -1,7 +1,8 @@
-import { FileText, History, Image as ImageIcon, Plus, Trash2, UserPlus } from 'lucide-react';
+import { FileText, History, Image as ImageIcon, Plus, Trash2, Undo2, UserPlus } from 'lucide-react';
 import { Button, DataTable } from '@/components/ui';
 import StatusBadge from './StatusBadge';
-import { rupees, vendorName } from './purchaseFormat';
+import { inwardDayOf } from './assetStock';
+import { rupees, ukDate, vendorName } from './purchaseFormat';
 
 const LINK = 'tw:font-bold tw:text-primary tw:underline';
 const PO_MARK = 'PO:';
@@ -21,9 +22,18 @@ export function AssetInwardTable({ rows, onReceive }) {
       cell: ({ po }) => <>{vendorName(po)}<div className="tw:text-[11px] tw:text-muted-foreground">{po.branch}</div></>,
     },
     { key: 'itemName', header: 'Item Name', cell: ({ item }) => <b>{item.itemName}</b> },
-    { key: 'quantity', header: 'Qty', cell: ({ item }) => item.quantity },
+    { key: 'quantity', header: 'Qty', align: 'right', cell: ({ units }) => units },
+    { key: 'inStock', header: 'In Stock', align: 'right', cell: ({ inStock }) => inStock },
     { key: 'unitPrice', header: 'Unit Price', cell: ({ item }) => rupees(item.unitPrice) },
-    { key: 'action', header: 'Action', cell: ({ item, po }) => <Button variant="success" size="sm" onClick={() => onReceive(item, po)}><Plus /> Receive</Button> },
+    {
+      key: 'action', header: 'Action',
+      // every unit becomes its own asset (AST-...), so each one can be given to a different person
+      cell: (row) => (
+        <Button variant="success" size="sm" onClick={() => onReceive(row)}>
+          <Plus /> {row.inStock ? `Receive remaining ${row.toReceive}` : `Receive ${row.toReceive} unit${row.toReceive === 1 ? '' : 's'}`}
+        </Button>
+      ),
+    },
   ];
   return <DataTable columns={columns} rows={rows} rowKey={(row) => row.item.id} emptyText="No approved POs pending inward." className="tw:text-entry" />;
 }
@@ -45,7 +55,10 @@ function AssetStatus({ asset }) {
     <div className="tw:flex tw:flex-col tw:gap-1">
       <StatusBadge status={asset.status} tones={ASSET_STATUS_TONES} fallback={statusFallback(asset.status)} className="tw:rounded-sm" />
       {asset.status === 'ASSIGNED' && (
-        <div className="tw:text-[11px] tw:text-success"><b>Assigned To:</b><br />{asset.assignedTo}<br />({asset.assignedDepartment})</div>
+        <div className="tw:text-[11px] tw:text-success">
+          <b>Assigned To:</b><br />{asset.assignedTo || '-'}{asset.assignedDepartment ? <><br />({asset.assignedDepartment})</> : null}
+          {asset.assignedDate && <><br /><span className="tw:text-muted-foreground">on {ukDate(asset.assignedDate)}</span></>}
+        </div>
       )}
       {asset.status === 'DISCARDED' && (
         <div className="tw:text-[11px] tw:text-destructive">
@@ -70,12 +83,13 @@ function AssetPhoto({ asset }) {
 const assetActions = (asset) => [
   { dialog: 'photo', label: 'Add Photo', icon: ImageIcon, variant: 'default' },
   { dialog: 'bill', label: 'Upload Bill', icon: FileText, variant: 'secondary' },
-  asset.status !== 'DISCARDED' && { dialog: 'assign', label: 'Edit/Assign', icon: UserPlus, variant: 'success' },
+  asset.status !== 'DISCARDED' && { dialog: 'assign', label: asset.status === 'ASSIGNED' ? 'Transfer' : 'Assign', icon: UserPlus, variant: 'success' },
+  asset.status === 'ASSIGNED' && { dialog: 'return', label: 'Return', icon: Undo2, variant: 'warning' },
   asset.status !== 'DISCARDED' && { dialog: 'discard', label: 'Discard', icon: Trash2, variant: 'destructive' },
   { dialog: 'history', label: 'History', icon: History, variant: 'warning' },
 ].filter(Boolean);
 
-export function AssetDirectoryTable({ assets, onOpenDialog }) {
+export function AssetDirectoryTable({ assets, onOpenDialog, selection }) {
   const columns = [
     { key: 'srNo', header: 'Sr. No.', width: 60, cell: (asset, index) => index + 1 },
     {
@@ -84,6 +98,7 @@ export function AssetDirectoryTable({ assets, onOpenDialog }) {
         <>
           <div className="tw:text-[11px] tw:font-bold tw:text-primary">{asset.assetTag || 'NO TAG'}</div>
           <b className="tw:text-sm">{asset.assetName}</b>
+          {inwardDayOf(asset) && <div className="tw:text-[11px] tw:text-muted-foreground">Inward {ukDate(inwardDayOf(asset))}</div>}
         </>
       ),
     },
@@ -110,5 +125,5 @@ export function AssetDirectoryTable({ assets, onOpenDialog }) {
       ),
     },
   ];
-  return <DataTable columns={columns} rows={assets} emptyText="No assets found matching the search criteria." className="tw:text-entry" />;
+  return <DataTable columns={columns} rows={assets} selection={selection} emptyText="No assets found matching the search criteria." className="tw:text-entry" />;
 }

@@ -46,6 +46,12 @@ export const purchaseApi = {
   updateAsset: (id, changes) => putData(`/assets/${id}`, changes),
   /** kind: 'photo' | 'bill' | 'discard' */
   sendAssetForm: (id, kind, formData) => postData(`/assets/${id}/${kind}`, formData),
+  /** every unit of a PO line still to come in becomes an asset */
+  receiveAssetUnits: (itemId) => postData(`/assets/receive/${itemId}`),
+  assignAssets: (body) => postData('/assets/assign', body),
+  returnAssets: (body) => postData('/assets/return', body),
+  /** filters: { assetId, from, to, department, person, action } */
+  assetHistory: (filters) => getData('/assets/history', { params: filters }),
 
   pendingVouchers: async () => refusedUnlessOk(await getData('/vouchers/pending-approvals')),
   setVoucherStatus: async (id, update) => refusedUnlessOk(await postData(`/vouchers/update-status/${id}`, update)),

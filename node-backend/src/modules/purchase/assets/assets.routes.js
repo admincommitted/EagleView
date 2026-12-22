@@ -6,7 +6,8 @@ import { UPLOADS_DIR } from '../../../config/env.js';
 import { asyncHandler } from '../../../core/http/index.js';
 import { validate } from '../../../middlewares/validate.middleware.js';
 import {
-  attachBill, attachPhoto, createAsset, discardAsset, listAssets, listExpiringWarranties, updateAsset,
+  assetHistory, assignAssets, attachBill, attachPhoto, createAsset, discardAsset, listAssets, listExpiringWarranties, receivePoLine,
+  returnAssets, updateAsset,
 } from './assets.controller.js';
 import { createAssetSchema } from './assets.validation.js';
 
@@ -35,6 +36,12 @@ const router = Router();
 
 router.get('/', asyncHandler(listAssets));
 router.get('/alerts/expiring', asyncHandler(listExpiringWarranties));
+// units of a PO line into stock, giving out / taking back several assets at once, and the history
+router.post('/receive/:itemId', asyncHandler(receivePoLine));
+router.post('/assign', asyncHandler(assignAssets));
+router.post('/return', asyncHandler(returnAssets));
+router.get('/history', asyncHandler(assetHistory));
+router.get('/:id/history', asyncHandler(assetHistory));
 router.post('/', validate({ body: createAssetSchema }, { errorBody: (message) => ({ error: message }) }), asyncHandler(createAsset));
 router.put('/:id', asyncHandler(updateAsset));
 router.post('/:id/discard', upload.single('photo'), asyncHandler(discardAsset));

@@ -1,6 +1,6 @@
 import { Op } from 'sequelize';
-import { BadRequestError, NotFoundError } from '../../../core/http/index.js';
-import { Asset } from '../../../models/index.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../../../core/http/index.js';
+import { Asset, AssetAssignment, POItem, PurchaseOrder, sequelize } from '../../../models/index.js';
 
 const EDITABLE_FIELDS = [
   'assetName', 'description', 'status', 'assignedTo', 'assignedDepartment', 'branch', 'category', 'assetTag', 'purchaseValue',
@@ -10,6 +10,15 @@ const DEFAULT_ALERT_DAYS = 30;
 const MAX_ALERT_DAYS = 365;
 const ALERT_LIMIT = 50;
 const ONE_DAY_MS = 86400000;
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const MAX_UNITS_PER_LINE = 500;
+const MAX_HISTORY_ROWS = 5000;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const todayIst = () => new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 10);
+const dayOr = (value, fallback) => (ISO_DAY.test(String(value || '').trim()) ? String(value).trim() : fallback);
+const text = (value) => String(value ?? '').trim();
+const tagOf = (id) => 'AST-' + String(id).padStart(5, '0');
 
 const errorBody = (message) => ({ body: { error: message } });
 
@@ -38,22 +47,37 @@ export function listExpiringWarranties(daysValue) {
 }
 
 /** A new asset; without a tag it gets AST-00001 from its id. */
-export async function createAsset(body) {
-  const asset = await Asset.create(editableFields(body || {}));
-  if (!asset.assetTag) await asset.update({ assetTag: 'AST-' + String(asset.id).padStart(5, '0') });
+export async function createAsset(body, doneBy) {
+  const asset = await Asset.create({ inwardDate: todayIst(), ...editableFields(body || {}) });
+  if (!asset.assetTag) await asset.update({ assetTag: tagOf(asset.id) });
+  await AssetAssignment.create({ assetId: asset.id, action: 'INWARD', actionDate: asset.inwardDate || todayIst(), remarks: asset.description, doneBy });
   return asset;
 }
 
-export async function updateAsset(assetId, body) {
+// an edit that changes who has the asset is written to its history as well
+export async function updateAsset(assetId, body, doneBy) {
   const asset = await findAsset(assetId);
+  const before = { assignedTo: text(asset.assignedTo), department: text(asset.assignedDepartment), status: asset.status };
   await asset.update(editableFields(body || {}));
+  const holderChanged = text(asset.assignedTo) !== before.assignedTo || text(asset.assignedDepartment) !== before.department;
+  if (asset.status === 'ASSIGNED' && (holderChanged || before.status !== 'ASSIGNED')) {
+    await asset.update({ assignedDate: todayIst() });
+    await AssetAssignment.create({
+      assetId: asset.id, action: before.status === 'ASSIGNED' ? 'TRANSFER' : 'ASSIGN', assignedTo: asset.assignedTo,
+      department: asset.assignedDepartment, actionDate: todayIst(), doneBy,
+    });
+  }
   return asset;
 }
 
 /** Discards the asset (with the reason and an optional photo) and frees it from whoever had it. */
-export async function discardAsset(assetId, body, photoUrl) {
+export async function discardAsset(assetId, body, photoUrl, doneBy) {
   const asset = await findAsset(assetId);
   if (!body || !body.reason) throw new BadRequestError('reason is required', errorBody('reason is required'));
+  await AssetAssignment.create({
+    assetId: asset.id, action: 'DISCARD', assignedTo: asset.assignedTo, department: asset.assignedDepartment, actionDate: todayIst(),
+    remarks: body.reason, doneBy,
+  });
   await asset.update({
     status: 'DISCARDED',
     discardReason: body.reason,
@@ -70,4 +94,138 @@ export async function attachAssetFile(assetId, column, fileUrl) {
   if (!fileUrl) throw new BadRequestError('Image or PDF file is required', errorBody('Image or PDF file is required'));
   await asset.update({ [column]: fileUrl });
   return asset;
+}
+
+// ---- units of a PO line, assignment and history ------------------------------------------------------------------
+
+/** The assets already made for a PO line: by its id, or (made before units were counted) the same name on that PO. */
+async function assetsOfPoLine(item, transaction) {
+  const linked = await Asset.findAll({ where: { poItemId: item.id }, transaction });
+  const older = await Asset.findAll({
+    where: { poItemId: null, sourcePurchaseId: item.PO_ID, assetName: item.itemName },
+    order: [['id', 'ASC']],
+    transaction,
+  });
+  return { linked, older };
+}
+
+/**
+ * Stock inward of a PO line: one asset for every unit (10 mice = AST-... x 10). A line received earlier as a single
+ * asset gets its missing units now; the asset made then is counted, not made again.
+ */
+export async function receivePoLine(itemId, doneBy) {
+  return sequelize.transaction(async (transaction) => {
+    const item = await POItem.findByPk(itemId, { include: [{ model: PurchaseOrder }], transaction });
+    if (!item) throw new NotFoundError('PO item not found', errorBody('PO item not found'));
+    const po = item.PurchaseOrder;
+    if (po && po.status !== 'Approved') throw new BadRequestError('PO is not approved', errorBody('PO is not approved'));
+    const quantity = Math.max(1, Math.round(Number(item.quantity) || 1));
+    if (quantity > MAX_UNITS_PER_LINE) throw new BadRequestError(`At most ${MAX_UNITS_PER_LINE} units per line`, errorBody('Too many units'));
+
+    const { linked, older } = await assetsOfPoLine(item, transaction);
+    const adopted = older.slice(0, Math.max(0, quantity - linked.length));
+    for (const asset of adopted) await asset.update({ poItemId: item.id }, { transaction });
+    const have = linked.length + adopted.length;
+    const missing = quantity - have;
+    if (missing <= 0 && item.isReceived) throw new ConflictError('All units of this item are already in stock', errorBody('All units are already in stock'));
+
+    const day = todayIst();
+    const made = [];
+    for (let unit = 0; unit < missing; unit += 1) {
+      const asset = await Asset.create({
+        assetName: item.itemName,
+        description: po ? `Received via PO: ${po.poNumber}` : 'Received via PO',
+        purchaseValue: item.unitPrice,
+        branch: (po && po.branch) || 'Head Office',
+        category: (po && po.category) || 'General Admin',
+        sourcePurchaseId: item.PO_ID,
+        poItemId: item.id,
+        inwardDate: day,
+        status: 'IN_STOCK',
+      }, { transaction });
+      await asset.update({ assetTag: tagOf(asset.id) }, { transaction });
+      await AssetAssignment.create({
+        assetId: asset.id, action: 'INWARD', actionDate: day, doneBy,
+        remarks: `${po ? po.poNumber : 'PO'} - unit ${have + unit + 1} of ${quantity}`,
+      }, { transaction });
+      made.push(asset);
+    }
+    if (!item.isReceived) await item.update({ isReceived: true, receivedAt: new Date() }, { transaction });
+    return { created: made.length, units: quantity, assets: made };
+  });
+}
+
+const idsOf = (body) => [...new Set((Array.isArray(body && body.ids) ? body.ids : []).map((id) => parseInt(id, 10)).filter((id) => id > 0))];
+
+async function assetsForAction(body, transaction) {
+  const ids = idsOf(body);
+  if (!ids.length) throw new BadRequestError('Select the assets first', errorBody('Select the assets first'));
+  const assets = await Asset.findAll({ where: { id: ids }, transaction });
+  const discarded = assets.filter((asset) => asset.status === 'DISCARDED');
+  if (discarded.length) {
+    const message = `Discarded asset(s) can not be given out: ${discarded.map((asset) => asset.assetTag || asset.id).join(', ')}`;
+    throw new BadRequestError(message, errorBody(message));
+  }
+  return assets;
+}
+
+/** Gives the chosen assets to one employee / department on a date (an asset someone else had is a transfer). */
+export async function assignAssets(body, doneBy) {
+  const assignedTo = text(body && body.assignedTo);
+  const department = text(body && body.department);
+  if (!assignedTo && !department) throw new BadRequestError('Enter the employee name or the department', errorBody('Enter the employee name or the department'));
+  const day = dayOr(body && body.date, todayIst());
+  const remarks = text(body && body.remarks) || null;
+  return sequelize.transaction(async (transaction) => {
+    const assets = await assetsForAction(body, transaction);
+    for (const asset of assets) {
+      const transfer = asset.status === 'ASSIGNED';
+      await AssetAssignment.create({
+        assetId: asset.id, action: transfer ? 'TRANSFER' : 'ASSIGN', assignedTo: assignedTo || null, department: department || null,
+        actionDate: day, remarks: transfer ? [`from ${text(asset.assignedTo) || '-'} (${text(asset.assignedDepartment) || '-'})`, remarks].filter(Boolean).join(' - ') : remarks,
+        doneBy,
+      }, { transaction });
+      await asset.update({ status: 'ASSIGNED', assignedTo: assignedTo || null, assignedDepartment: department || null, assignedDate: day }, { transaction });
+    }
+    return { updated: assets.length };
+  });
+}
+
+/** Takes the chosen assets back into stock. */
+export async function returnAssets(body, doneBy) {
+  const day = dayOr(body && body.date, todayIst());
+  const remarks = text(body && body.remarks) || null;
+  return sequelize.transaction(async (transaction) => {
+    const assets = (await assetsForAction(body, transaction)).filter((asset) => asset.status === 'ASSIGNED');
+    for (const asset of assets) {
+      await AssetAssignment.create({
+        assetId: asset.id, action: 'RETURN', assignedTo: asset.assignedTo, department: asset.assignedDepartment, actionDate: day, remarks, doneBy,
+      }, { transaction });
+      await asset.update({ status: 'IN_STOCK', assignedTo: null, assignedDepartment: null, assignedDate: null }, { transaction });
+    }
+    return { updated: assets.length };
+  });
+}
+
+/** History lines, newest first: of one asset, or of all assets between two dates / for a department / a person. */
+export async function assetHistory(query = {}) {
+  const where = {};
+  const assetId = parseInt(query.assetId, 10);
+  if (assetId > 0) where.assetId = assetId;
+  const from = dayOr(query.from, '');
+  const to = dayOr(query.to, '');
+  if (from || to) where.actionDate = { ...(from ? { [Op.gte]: from } : {}), ...(to ? { [Op.lte]: to } : {}) };
+  if (text(query.department)) where.department = { [Op.like]: `%${text(query.department)}%` };
+  if (text(query.person)) where.assignedTo = { [Op.like]: `%${text(query.person)}%` };
+  if (text(query.action)) where.action = text(query.action).toUpperCase();
+  const rows = await AssetAssignment.findAll({
+    where,
+    include: [{ model: Asset, as: 'asset', attributes: ['id', 'assetTag', 'assetName', 'status'] }],
+    order: [['actionDate', 'DESC'], ['id', 'DESC']],
+    limit: MAX_HISTORY_ROWS,
+  });
+  return rows.map((row) => {
+    const plain = row.get({ plain: true });
+    return { ...plain, assetTag: plain.asset ? plain.asset.assetTag : '', assetName: plain.asset ? plain.asset.assetName : '' };
+  });
 }

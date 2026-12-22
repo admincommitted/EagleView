@@ -98,6 +98,7 @@ import StockItem from './StockItem.js';
 import WhatsappNotificationQueue from './WhatsappNotificationQueue.js';
 
 import Asset from './Asset.js';
+import AssetAssignment from './AssetAssignment.js';
 import AWBDocument from './AWBDocument.js';
 import AwbExtraDoc from './AwbExtraDoc.js';
 import AwbTemplate from './AwbTemplate.js';
@@ -286,6 +287,8 @@ function definePurchaseAssociations() {
   POItem.belongsTo(PurchaseOrder, { foreignKey: 'PO_ID' });
   POItem.belongsTo(Department, { foreignKey: 'departmentId', as: 'Department' });
   Department.hasMany(POItem, { foreignKey: 'departmentId', as: 'poItems' });
+  Asset.hasMany(AssetAssignment, { foreignKey: 'assetId', as: 'history', constraints: false });
+  AssetAssignment.belongsTo(Asset, { foreignKey: 'assetId', as: 'asset', constraints: false });
 }
 
 function defineAccountAssociations() {
@@ -460,6 +463,7 @@ export {
   StockItem,
   WhatsappNotificationQueue,
   Asset,
+  AssetAssignment,
   AWBDocument,
   AwbExtraDoc,
   AwbTemplate,
