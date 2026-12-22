@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useExportContext } from './ExportContext';
 import { getMaster } from '../../utils/masterCache';
 import { loadForeignPorts } from '../../utils/foreignPorts';
-import { igstBasisFromItems, invoiceFobInr, itemFobFromInvoice } from '../../utils/exportFob';
+import { igstBasisFromItems, invoiceFobInr, itemFobFromInvoice, withItemPmv } from '../../utils/exportFob';
 import { num, schemeCodeOf, isDbkItem, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, flagOn } from './Tabs/Schemes/schemeUtils';
 
 const listOf = (reply) => (Array.isArray(reply) ? reply : (reply && Array.isArray(reply.data) ? reply.data : []));
@@ -149,7 +149,7 @@ export default function useExportCalc() {
     });
   }, [invoices, currencies, setExportData]);
 
-  // item FOB (INR) = its share of the invoice FOB
+  // item FOB (INR) = its share of the invoice FOB; the PMV % of the item follows it
   useEffect(() => {
     if (!(items || []).length || !(invoices || []).length) return;
     setItems((previous) => {
@@ -160,11 +160,11 @@ export default function useExportCalc() {
         const fob = itemFobFromInvoice(item, invoice);
         if (fob === null || num(item.itemFob).toFixed(2) === fob) return item;
         changed = true;
-        return { ...item, itemFob: fob };
+        return withItemPmv({ ...item, itemFob: fob }, invoice, currencies);
       });
       return changed ? next : previous;
     });
-  }, [items, invoices, setItems]);
+  }, [items, invoices, currencies, setItems]);
 
   // a job read from a file does not say NFEI: it is one when every item carries scheme 99
   useEffect(() => {

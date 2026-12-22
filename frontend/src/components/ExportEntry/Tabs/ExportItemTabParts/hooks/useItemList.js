@@ -6,7 +6,7 @@ import { formFromItem, invoiceSerialOf, renumberItems } from '../itemForm';
 
 // the item list of the job: grid edits, drag to reorder, open / delete an item
 export default function useItemList({
-  items, setItems, exportData, remapItemRows, states, setFormData, selectedRowId, setSelectedRowId, formEdited, clearFormEdits, leaveFormOk,
+  items, setItems, exportData, currencies, remapItemRows, states, setFormData, selectedRowId, setSelectedRowId, formEdited, clearFormEdits, leaveFormOk,
 }) {
   const gridContainerRef = useRef(null);
   const [draggedRowIndex, setDraggedRowIndex] = useState(null);
@@ -72,7 +72,7 @@ export default function useItemList({
         else if (rupeesPerUnit && total) next.itemFob = (total * rupeesPerUnit).toFixed(2);
         // the IGST of an item that pays it follows the new quantity / price (it used to stay on the old value)
         // and so does its PMV %
-        return invoice ? withItemIgst(withItemPmv(next, invoice), invoice) : next;
+        return invoice ? withItemIgst(withItemPmv(next, invoice, currencies), invoice) : next;
       }
       return next;
     }));

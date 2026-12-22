@@ -2,6 +2,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import askConfirm, { askText } from '@/components/common/askConfirm';
 import { unitsOf } from '@/utils/cbicExchange';
+import { invoiceFobInr } from '@/utils/exportFob';
 import { buildInvoice, checkInvoice, invoiceNoOf, nextInvoiceId } from '../invoiceRules';
 
 const COPY_NO_ROOT_LENGTH = 13;
@@ -9,7 +10,7 @@ const COPY_NO_ROOT_LENGTH = 13;
 // the button row of the Invoice tab: Save, Modify, Delete, Duplicate, Arrange, Update Exchange Rate, Other Details
 export default function useInvoiceActions(ctx) {
   const {
-    exportData, invoices, setInvoices, repriceItems, askDelete, formData, setFormData, selectedId, selectInvoice, resetForm, keepInInvBase,
+    exportData, invoices, currencies, setInvoices, repriceItems, askDelete, formData, setFormData, selectedId, selectInvoice, resetForm, keepInInvBase,
     natureOfContract, addFreightInsurance, igstBasedOn, consigneeSame, thirdPartyDetails, buyerDetails, setShowOtherDetailsModal,
   } = ctx;
   const [otherDetailsBefore, setOtherDetailsBefore] = useState(null);
@@ -138,10 +139,12 @@ export default function useInvoiceActions(ctx) {
       if (currency && String(invoice.currency || '').toUpperCase() !== currency) return invoice;
       const oldRate = parseFloat(invoice.exchRate || invoice.exchangeRate) || 0;
       const fob = parseFloat(invoice.invFobInr);
-      return {
-        ...invoice, exchRate: rateText, exchangeRate: rateText, unitInRs: unitsOf(invoice.currency || currency),
-        invFobInr: oldRate > 0 && !isNaN(fob) ? (fob / oldRate * rate).toFixed(2) : invoice.invFobInr,
-      };
+      const repriced = { ...invoice, exchRate: rateText, exchangeRate: rateText, unitInRs: unitsOf(invoice.currency || currency) };
+      // a charge in rupees (freight in INR) does not move with the rate, so the FOB is worked out from the charges; in
+      // proportion only when a charge currency has no rate
+      const worked = invoiceFobInr(repriced, currencies);
+      if (worked !== null) return { ...repriced, invFobInr: worked.toFixed(2) };
+      return { ...repriced, invFobInr: oldRate > 0 && !isNaN(fob) ? (fob / oldRate * rate).toFixed(2) : invoice.invFobInr };
     });
     setInvoices(next);
     repriceItems(next);

@@ -18,13 +18,13 @@ const invoiceSerialOf = (item) => parseInt(item.invSr, 10) || 1;
 
 export const invoiceNoOf = (invoice) => invoice.no || invoice.invoiceNo || '';
 
-export function repricedItems(items, invoices) {
+export function repricedItems(items, invoices, currencies) {
   return items.map((item) => {
     const invoice = invoices[invoiceSerialOf(item) - 1];
     if (!invoice) return item;
     const itemFob = itemFobFromInvoice(item, invoice) ?? item.itemFob;
     // a changed exchange rate, invoice value, charge or "IGST Based On" moves the PMV and the IGST of the items with it
-    return withItemIgst(withItemPmv(itemFob === item.itemFob ? item : { ...item, itemFob }, invoice), invoice);
+    return withItemIgst(withItemPmv(itemFob === item.itemFob ? item : { ...item, itemFob }, invoice, currencies), invoice);
   });
 }
 

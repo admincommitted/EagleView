@@ -106,24 +106,41 @@ export const itemFobFromInvoice = (it, inv) => {
 };
 
 // ----- PMV of an export item -----
-// PMV % works on the item's FOB without the packing: iCAFFE never puts the invoice's packing charge in the PMV. PMV per
-// unit is for the "Per" of the rate (rate per 100 -> PMV per 100), as iCAFFE files it.
-export const itemPmvFor = (it, inv) => {
+// Rule, checked against iCAFFE's own PMV calculation on 1,093 items of 504 air jobs (22-Dec-2026):
+//   total PMV = item FOB without the packing x PMV %,  PMV per unit = total PMV / quantity x "Per" of the rate
+// (rate per 100 -> PMV per 100). iCAFFE takes the packing off as a bare number (USD 116 as Rs 116); that is not copied.
+const toPaisa = (amount) => Math.round(amount * 100 + 1e-6) / 100;
+
+// The part of the invoice value the PMV % works on: the value less freight, insurance, discount and other deductions,
+// worked out from the charges themselves. The FOB rounded to the paisa would put the PMV a paisa off iCAFFE's, and the
+// packing is simply not in it, whatever its currency. null when a charge currency has no rate.
+const pmvShareOf = (inv, currencies) => {
+  const value = num(pick(inv, 'value', 'invoiceValue')) * invoiceRate(inv);
+  if (!(value > 0)) return 1; // no invoice value yet, so nothing to share out
+  let left = value;
+  for (const [amount, currency, sign] of chargesOf(inv)) {
+    if (sign > 0) continue; // the packing
+    const rate = chargeRate(inv, currency, currencies);
+    if (rate === null) return null;
+    left += sign * num(amount) * rate;
+  }
+  return left / value;
+};
+
+// currencies = the Currency master, for a charge in a currency that is neither the invoice's nor INR. null = not worked
+// out here (typed by hand, no %, a rate is missing, charges above the value): the item keeps the PMV it has.
+export const itemPmvFor = (it, inv, currencies) => {
   const percent = num(it && it.pmvPer);
   const manual = it && (it.pmvOption ? it.pmvOption !== 'Percentage' : it.pmvType === 'M');
-  const fob = num(itemFobFromInvoice(it, inv));
-  if (manual || !(percent > 0) || !(fob > 0)) return null;
-  const value = num(pick(inv, 'value', 'invoiceValue')) * invoiceRate(inv);
-  const [packing, packingCur] = packingOf(inv);
-  const packingShare = value > 0 && num(inv && inv.invFobInr) > 0 ? num(packing) * (chargeRate(inv, packingCur) || 0) / value : 0;
-  const base = fob - itemValueFc(it) * invoiceRate(inv) * packingShare;
-  const totalPmv = Math.round(base * percent) / 100;
-  return { totalPmv, pmv: Math.round(totalPmv * (num(it.per) || 1) / (num(it.qty) || 1) * 100) / 100 };
+  if (manual || !(percent > 0)) return null;
+  const total = itemValueFc(it) * invoiceRate(inv) * (pmvShareOf(inv, currencies) || 0) * percent / 100;
+  if (!(total > 0)) return null;
+  return { totalPmv: toPaisa(total), pmv: toPaisa(total * (num(it.per) || 1) / (num(it.qty) || 1)) };
 };
 
 // the item with its PMV in line with its quantity, rate and invoice (the same object when nothing changes)
-export const withItemPmv = (it, inv) => {
-  const worked = it && inv ? itemPmvFor(it, inv) : null;
+export const withItemPmv = (it, inv, currencies) => {
+  const worked = it && inv ? itemPmvFor(it, inv, currencies) : null;
   if (!worked || (num(it.totalPmv) === worked.totalPmv && num(it.pmv) === worked.pmv)) return it;
   return { ...it, ...worked, unitPmv: worked.pmv };
 };
