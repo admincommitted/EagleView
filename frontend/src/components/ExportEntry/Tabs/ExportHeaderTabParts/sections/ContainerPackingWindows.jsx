@@ -5,14 +5,8 @@ import * as XLSX from 'xlsx';
 import { Button, FileButton } from '@/components/ui';
 import { GridEntryModal } from '@/components/JobEntry/Tabs/JobHeaderTabParts/sections/GridEntryModal';
 import { editColumn, removeColumn } from '@/components/JobEntry/Tabs/JobHeaderTabParts/sections/rowActionColumns';
+import { PACKAGE_OPTIONS, packageName } from '@/utils/packageCodes';
 
-// ICEGATE package code directory (Customs Online Directory)
-const PACKAGE_CODES = [['BDL', 'BUNDLE'], ['BLO', 'STEEL BLOCKS'], ['BLS', 'BAILS'], ['BOU', 'BILLIONS OF UNIT'], ['BOX', 'BOXES'], ['BRL', 'BARREL'], ['BUL', 'STEEL BULKS'],
-  ['CAS', 'CASES'], ['CBY', 'CARBOYS'], ['CHT', 'CHEST'], ['CLS', 'COILS'], ['COL', 'COLLIES'], ['CON', 'CONTAINER'], ['CRT', 'CRATES'], ['CSK', 'WOODEN CASKS'], ['CTN', 'CARTONS'],
-  ['DRM', 'DRUMS'], ['ENV', 'STEEL ENVELOPES'], ['FLK', 'FLASK'], ['HBK', 'HABBUCK'], ['JBL', 'JUMBLE BALE'], ['JTA', 'JOTTA'], ['KEG', 'KEGGS'], ['NGT', 'INGOT'], ['PAL', 'PALLS'],
-  ['PCS', 'PIECES'], ['PKG', 'PACKAGES'], ['PLT', 'PALLETS'], ['QDS', 'QUADS'], ['REL', 'REELS'], ['RLS', 'ROOLS'], ['SHT', 'SHEETS'], ['SKD', 'SKID & SKIDDED PKGS'], ['SLB', 'SLABS'],
-  ['TBL', 'TABLE'], ['TRK', 'TRUNK'], ['UNT', 'UNITS'], ['VLS', 'VIALS']];
-const packageName = (code) => PACKAGE_CODES.find(([packageCode]) => packageCode === code)?.[1];
 
 const CONTAINER_NO_PATTERN = /^[A-Z]{4}\d{7}$/;
 const ISO_CODE_LENGTH = 10;
@@ -263,7 +257,7 @@ const packingFieldRows = (savedCode) => [[
     // a code saved earlier that is not in the list stays visible
     options: [
       ...(savedCode && !packageName(savedCode) ? [savedCode] : []),
-      ...PACKAGE_CODES.map(([code, name]) => ({ value: code, label: `${code} - ${name}` })),
+      ...PACKAGE_OPTIONS,
     ],
   },
 ]];

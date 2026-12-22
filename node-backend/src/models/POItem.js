@@ -11,6 +11,8 @@ const POItem = sequelize.define('POItem', {
   gstAmount: { type: DataTypes.DECIMAL(18, 2), defaultValue: 0 },
   isReceived: { type: DataTypes.BOOLEAN, defaultValue: false }, // set by Asset Management "Inward"
   receivedAt: { type: DataTypes.DATE },
+  // ASSETS (one asset per unit) or STOCK (into consumable stock); empty on lines received before this was kept
+  receivedAs: { type: DataTypes.STRING(10), allowNull: true },
 });
 
 export default POItem;

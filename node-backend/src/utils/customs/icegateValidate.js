@@ -974,6 +974,11 @@ function validateBE(json, opts = {}) {
   return c;
 }
 
+// iCAFFE's scheme codes that claim drawback (19, 40-49, 60-65, 71-76, 79-81) and RoSCTL (60, 61, 64, 65)
+const DBK_SCHEMES = ['19', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '60', '61', '62', '63', '64', '65',
+  '71', '72', '73', '74', '75', '76', '79', '80', '81'];
+const ROSCTL_SCHEMES = ['60', '61', '64', '65'];
+
 function validateSB(json, opts = {}) {
   const c = makeCollector();
   const h = (json && json.headerField) || {};
@@ -1326,10 +1331,11 @@ function validateSB(json, opts = {}) {
           str(s.statementCode).toUpperCase() === code,
       );
     const rodtepY = rdt && str(rdt.infoCode) === 'RODTEPY';
-    if (str(it.rewardItem) === 'Y' && str(it.schemeCode) !== '60' && !rodtepY)
+    const rosctlScheme = ROSCTL_SCHEMES.includes(str(it.schemeCode));
+    if (str(it.rewardItem) === 'Y' && !rosctlScheme && !rodtepY)
       c.err(w, 'RoDTEP claimed: SW Info DTY / RDT / RODTEPY is missing (Scheme > RoDTEP or SW Info)');
-    if (str(it.schemeCode) === '60' && str(it.rewardItem) === 'Y' && !rodtepY && !stmtOf('RS001'))
-      c.warn(w, 'Scheme 60 reward item: RoSCTL declaration statement RS001 is missing (Items > SW Statement)');
+    if (rosctlScheme && str(it.rewardItem) === 'Y' && !rodtepY && !stmtOf('RS001'))
+      c.warn(w, 'Scheme ' + str(it.schemeCode) + ' reward item: RoSCTL declaration statement RS001 is missing (Items > SW Statement)');
     if (rodtepY && !stmtOf('RD001'))
       c.warn(w, 'RODTEPY: RoDTEP declaration statement RD001 is missing (Items > SW Statement)');
     if (rdt && !['RODTEPY', 'RODTEPN'].includes(str(rdt.infoCode)))
@@ -1369,8 +1375,8 @@ function validateSB(json, opts = {}) {
   const itemKey = new Set(items.map((it) => `${num(it.invoiceSerialNumber) || 1}/${num(it.itemSerialNumberInvoice)}`));
   const keyOf = (r) => `${num(r.invoiceSerialNumber) || 1}/${num(r.itemSerialNumberInvoice)}`;
   for (const [i, it] of items.entries()) {
-    if (str(it.schemeCode) === '19' && !(m.dbkModel || []).some((d) => keyOf(d) === keyOf(it)))
-      c.err(`Item ${i + 1}`, 'Scheme 19 (Drawback): enter the DBK No and Qty in Scheme > Dbk');
+    if (DBK_SCHEMES.includes(str(it.schemeCode)) && !(m.dbkModel || []).some((d) => keyOf(d) === keyOf(it)))
+      c.err(`Item ${i + 1}`, 'Scheme ' + str(it.schemeCode) + ' (Drawback): enter the DBK No and Qty in Scheme > Dbk');
   }
   for (const [i, d] of (m.dbkModel || []).entries()) {
     const w = `Drawback ${i + 1} (inv ${num(d.invoiceSerialNumber) || 1} item ${num(d.itemSerialNumberInvoice)})`;

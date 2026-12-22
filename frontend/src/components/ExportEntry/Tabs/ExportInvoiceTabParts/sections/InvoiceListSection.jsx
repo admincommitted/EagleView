@@ -58,10 +58,6 @@ export default function InvoiceListSection({ ctx }) {
 
   return (
     <div ref={gridRef} className="glass-panel tw:mb-0 tw:flex-none tw:p-1.5" data-nodirty="1">
-      <div className="tw:mb-1.5 tw:flex">
-        <FetchByNumber what="Invoice" openPosition={openPosition} total={invoices.length} onFetch={fetchInvoice} gridRef={gridRef}
-          hint="Type the invoice's Sr No and press Fetch Invoice or Enter - that invoice opens below" />
-      </div>
       <DataTable
         columns={columns}
         rows={invoices}
@@ -71,6 +67,11 @@ export default function InvoiceListSection({ ctx }) {
         emptyText="No invoice yet - fill Invoice Details below and click Save"
         containerClassName="tw:h-[120px] tw:rounded-sm tw:border tw:border-border"
       />
+      {/* under the list, as on the Items tab */}
+      <div className="tw:mt-1.5 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-sm tw:border tw:border-border tw:bg-background tw:px-2 tw:py-1.5">
+        <FetchByNumber what="Invoice" openPosition={openPosition} total={invoices.length} onFetch={fetchInvoice} gridRef={gridRef}
+          hint="Type the invoice's Sr No and press Fetch Invoice or Enter - that invoice opens below" />
+      </div>
     </div>
   );
 }

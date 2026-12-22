@@ -112,6 +112,9 @@ export function exportJobListActionHandler(screen) {
     screen.resetExportContext();
     screen.setExportData((job) => ({ ...job, ...excelJob.exportData }));
     screen.setItems(excelJob.items || []);
+    // iCAFFE's job file also carries the DBK Sr No of the items and the licence rows (Scheme tab)
+    if (excelJob.dbkItems?.length) screen.setDbkItems(excelJob.dbkItems);
+    if (excelJob.licenseItems?.length) screen.setLicenseItems(excelJob.licenseItems);
     screen.setActiveTab('header');
     toast.success(`Job filled from Excel (${(excelJob.items || []).length} item(s)) - check and click Save Draft`);
   };

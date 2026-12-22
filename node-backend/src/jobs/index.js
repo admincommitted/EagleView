@@ -8,6 +8,8 @@ import { startFsuPollingJob } from './fsuPolling.job.js';
 import { startIcegateAckJob } from './icegateAck.job.js';
 import { startOfflineAgentAlertJob } from './offlineAgents.job.js';
 import { startWhatsappSchedulerJob } from './whatsappScheduler.job.js';
+import { startAssetWarrantyMailJob } from './assetWarrantyMail.job.js';
+import { startLowStockMailJob } from './lowStockMail.job.js';
 
 export { prepareDatabase } from './prepareDatabase.js';
 export { restartEmailListeners, runEmailListener } from './emailListener.job.js';
@@ -31,4 +33,6 @@ export function startBackgroundJobs({ app }) {
   startExchangeRateSyncJob();
   startCustomsWatchJob();
   startIcegateAckJob();
+  startAssetWarrantyMailJob();
+  startLowStockMailJob();
 }

@@ -46,6 +46,40 @@ export const purchaseApi = {
   updateAsset: (id, changes) => putData(`/assets/${id}`, changes),
   /** kind: 'photo' | 'bill' | 'discard' */
   sendAssetForm: (id, kind, formData) => postData(`/assets/${id}/${kind}`, formData),
+  /** every unit of a PO line still to come in becomes an asset */
+  receiveAssetUnits: (itemId) => postData(`/assets/receive/${itemId}`),
+  assignAssets: (body) => postData('/assets/assign', body),
+  returnAssets: (body) => postData('/assets/return', body),
+  /** filters: { assetId, from, to, department, person, action } */
+  assetHistory: (filters) => getData('/assets/history', { params: filters }),
+  moveAssetsToBranch: (body) => postData('/assets/move-branch', body),
+  /** filters: { status: OPEN | CLOSED | ALL, from, to } */
+  assetRepairs: (filters) => getData('/assets/repairs', { params: filters }),
+  sendAssetsForRepair: (body) => postData('/assets/repairs', body),
+  closeAssetRepair: (repairId, body) => postData(`/assets/repairs/${repairId}/close`, body),
+  importAssets: (rows, categoryId) => postData('/assets/import', { rows, categoryId }),
+  // the asset register
+  assetCategories: () => getData('/assets/categories'),
+  saveAssetCategory: (category) => (category.id ? putData(`/assets/categories/${category.id}`, category) : postData('/assets/categories', category)),
+  deleteAssetCategory: (id) => deleteData(`/assets/categories/${id}`),
+  registerAsset: (asset) => postData('/assets/register', asset),
+  updateRegisteredAsset: (id, asset) => putData(`/assets/register/${id}`, asset),
+  assetCard: (id) => getData(`/assets/${id}/card`),
+  addAssetPhotos: (id, formData) => postData(`/assets/${id}/photos`, formData),
+  removeAssetPhoto: (id, url) => postData(`/assets/${id}/photos/remove`, { url }),
+  addAssetDocument: (id, formData) => postData(`/assets/${id}/documents`, formData),
+  removeAssetDocument: (id, url) => postData(`/assets/${id}/documents/remove`, { url }),
+  /** filters: { status: ACTIVE | ALL, type } */
+  assetContracts: (filters) => getData('/assets/contracts', { params: filters }),
+  saveAssetContract: (id, formData) => (id ? putData(`/assets/contracts/${id}`, formData) : postData('/assets/contracts', formData)),
+  deleteAssetContract: (id) => deleteData(`/assets/contracts/${id}`),
+  addAssetService: (id, line) => postData(`/assets/${id}/services`, line),
+  deleteAssetService: (id) => deleteData(`/assets/services/${id}`),
+  /** { days, branch } -> every date coming due */
+  assetExpiries: (params) => getData('/assets/expiries', { params }),
+  warrantyMail: () => getData('/assets/warranty-mail'),
+  saveWarrantyMail: (body) => putData('/assets/warranty-mail', body),
+  sendWarrantyMailNow: () => postData('/assets/warranty-mail/send'),
 
   pendingVouchers: async () => refusedUnlessOk(await getData('/vouchers/pending-approvals')),
   setVoucherStatus: async (id, update) => refusedUnlessOk(await postData(`/vouchers/update-status/${id}`, update)),

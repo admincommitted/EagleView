@@ -3,31 +3,22 @@ import { toDisplayDate } from '@/lib/dates';
 import { getMaster } from '@/utils/masterCache';
 import { toNotation } from '@/utils/cbicExchange';
 import { sbNoOf, STAGE_TEXT } from './exportJobList';
+import {
+  ICAFFE_SAMPLES, SHEETS_NOT_READ, containersFromRows, dbkRowsFromItems, downloadIcaffeSample, headerFromSb1, invoiceFromIcaffeRow, itemsFromIcaffeRows,
+  licencesFromRows, packingFromRows, sb2FromRow,
+} from './icaffeExportExcel';
 
-// "Create Job from Excel": sheet "Job" = one row per invoice with the columns below; sheet "Items" = item rows
-const JOB_COLUMNS = ['Mode', 'Shipper Name', 'Shipper IEC', 'Consignee Name', 'Consignee Address', 'Consignee Country', 'Port of Loading', 'Port of Discharge', 'Country of Discharge', 'Port of Destination', 'Destination Country', 'Invoice No', 'Invoice Date', 'Currency', 'Invoice Value', 'Terms', 'Exchange Rate', 'Freight', 'Insurance'];
-const ITEM_COLUMNS = ['InvSr', 'Scheme', 'RITC', 'Description', 'Qty', 'Unit', 'Rate'];
-const SAMPLE_JOB_ROWS = [
-  ['AIR', 'EXPORTER NAME', 'ABCDE1234F', 'BUYER NAME', 'BUYER ADDRESS', 'US', 'INDEL4', 'USJFK', 'US', 'USJFK', 'US', 'EXP/001', '2026-10-01', 'USD', 1000, 'FOB', '', '', ''],
-  ['', '', '', '', '', '', '', '', '', '', '', 'EXP/002', '2026-10-01', 'USD', 500, 'FOB', '', '', ''],
-];
-const SAMPLE_ITEM_ROW = [1, '00', '85171300', 'MOBILE PHONES', 10, 'NOS', 100];
+// EagleView's earlier "Create Job from Excel" file, still read: sheet "Job" = one row per invoice, sheet "Items" = item rows
 const ADD_FREIGHT_BY_TERMS = { CIF: 'B', CI: 'I', CF: 'F', FOB: 'N' };
 const EXCEL_DAY_ZERO = Date.UTC(1899, 11, 30);
 const DAY_MS = 864e5;
 
-export const SAMPLE_FILES = [
-  { kind: 'job', title: 'Export Job Excel', note: 'For "Create Job from Excel": sheet Job (exporter, consignee, ports, invoice) + sheet Items' },
-  { kind: 'items', title: 'Item Excel', note: 'For "Import Excel" in 3. Items: one row per item' },
-];
+// the samples are iCAFFE's own files (same sheets, columns and order), so one file works in both
+export const SAMPLE_FILES = ICAFFE_SAMPLES;
 
 export async function downloadExportSample(sample) {
   try {
-    const XLSX = await import('xlsx');
-    const workbook = XLSX.utils.book_new();
-    if (sample.kind === 'job') XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([JOB_COLUMNS, ...SAMPLE_JOB_ROWS]), 'Job');
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([ITEM_COLUMNS, SAMPLE_ITEM_ROW]), 'Items');
-    XLSX.writeFile(workbook, sample.kind === 'job' ? 'Export_Job_Sample.xlsx' : 'Export_Item_Sample.xlsx');
+    await downloadIcaffeSample(sample);
   } catch (error) {
     toast.error(`Could not create the sample: ${error.message}`);
   }
@@ -125,6 +116,34 @@ function itemsFrom(itemRows, invoiceCount) {
   return { items, skipped };
 }
 
+// iCAFFE's job file (sheets SB_1, INVOICE, Item ... as in the sample)
+async function readIcaffeJobFile(sheet) {
+  const sb1 = (sheet('sb_1') || [])[0];
+  if (!sb1) throw new Error('Sheet "SB_1" has no exporter row (download the "Export Job Excel" sample)');
+  const header = headerFromSb1(sb1);
+  if (!header.shipperName && !header.consigneeName) throw new Error('Sheet "SB_1" needs at least Exporter_Name and Consignee_Name');
+  const rateFor = await exchangeRateLookup();
+  const invoiceRows = (sheet('invoice') || []).filter((row) => Object.values(row).some((cell) => String(cell).trim() !== ''));
+  const invoices = invoiceRows.map((row, index) => invoiceFromIcaffeRow(row, index, header, rateFor)).filter((invoice) => invoice.no);
+  if (!invoices.length) throw new Error('Sheet "INVOICE" has no invoice (Invoice_No) - an export job needs at least one');
+  const { items, skipped } = itemsFromIcaffeRows(sheet('item') || [], invoices.length);
+  const sb2Row = (sheet('sb_2') || [])[0];
+  const packing = packingFromRows(sheet('packing') || []);
+  const containers = containersFromRows(sheet('container') || []);
+  const exportData = {
+    ...header, invoices, ...(sb2Row ? sb2FromRow(sb2Row) : {}),
+    ...(packing.length ? { PackingDetails: packing, packingFlag: 'Y' } : {}),
+    ...(containers.length ? { Containers: containers, containerFlag: 'Y' } : {}),
+  };
+
+  if (skipped.length) toast.error(`${skipped.length} item row(s) left out - sheet "INVOICE" has ${invoices.length} invoice(s): ${skipped.slice(0, 4).join(', ')}`, { duration: 8000 });
+  const notRead = SHEETS_NOT_READ.filter((name) => (sheet(name.toLowerCase()) || []).some((row) => Object.values(row).some((cell) => String(cell).trim() !== '')));
+  if (notRead.length) toast(`Sheet(s) ${notRead.join(', ')} have rows that are not read from the Excel - fill them on the job`, { icon: '⚠️', duration: 9000 });
+  const withoutRate = invoices.filter((invoice) => !invoice.exchRate).map((invoice) => invoice.currency || '?');
+  if (withoutRate.length) toast(`No exchange rate for ${[...new Set(withoutRate)].join(', ')} - enter it on the Invoices tab`, { icon: '⚠️', duration: 7000 });
+  return { exportData, items, dbkItems: dbkRowsFromItems(items), licenseItems: licencesFromRows(sheet('license') || []) };
+}
+
 export async function readExportJobExcel(file) {
   const XLSX = await import('xlsx');
   const workbook = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
@@ -132,6 +151,8 @@ export async function readExportJobExcel(file) {
     const sheetName = workbook.SheetNames.find((candidate) => candidate.toLowerCase() === name);
     return sheetName ? XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' }) : null;
   };
+  if (sheet('sb_1')) return readIcaffeJobFile(sheet);
+  // EagleView's earlier sample: sheet "Job" (one row per invoice) + sheet "Items"
   const jobRows = sheet('job') || XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: '' });
   const firstRow = plainKeys(jobRows[0] || {});
   if (!firstRow.shippername && !firstRow.consigneename) throw new Error('Sheet "Job" needs at least Shipper Name and Consignee Name (download "Export Job Excel" sample)');

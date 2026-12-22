@@ -4,6 +4,7 @@ import { ComboInput, Field, Input } from '@/components/ui';
 import { partyClass, partyMerc, registrationTypeOf } from './hooks/partyCodes';
 import { SB_HEADER_LIMITS, sbLimit } from '../../sbTextLimits';
 import { withFollowers } from './followFields';
+import { modeOfPort } from '@/utils/portMode';
 import { includesText, PORT_LIST } from './headerLists';
 
 // one letter matches thousands of ports / party branches: only the best matches are drawn
@@ -70,7 +71,12 @@ const bestPortMatches = (ports, typed) => {
 export function CustomsPortSelect({ ports, exportData, setExportData, id, className }) {
   const [query, setQuery] = useState('');
   const matches = useMemo(() => (query ? bestPortMatches(ports, query) : []), [ports, query]);
-  const selectPort = (port) => setExportData((prev) => withFollowers(prev, { customsPortCode: port.portCode, customsPortName: port.portName }));
+  // the location decides the shipment mode (INDEL4 -> AIR, INNSA1 / ICD -> SEA, a land station -> LAND)
+  const selectPort = (port) => setExportData((prev) => {
+    const mode = modeOfPort(port.portCode, port.rawCategory) || prev.shipmentMode || 'AIR';
+    const cargo = mode === 'AIR' && !prev.natureOfCargo ? { natureOfCargo: 'P' } : {};
+    return withFollowers(prev, { customsPortCode: port.portCode, customsPortName: port.portName, shipmentMode: mode, ...cargo });
+  });
 
   return (
     <ComboInput id={id} required placeholder="PORT CODE" className={className} listClassName="tw:min-w-72"

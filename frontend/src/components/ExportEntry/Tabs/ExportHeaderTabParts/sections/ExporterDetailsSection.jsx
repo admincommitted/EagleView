@@ -15,6 +15,9 @@ const GSTN_TYPES = [
   { value: 'TAN', label: 'TAN' },
   { value: 'PASSPORT', label: 'Passport' },
   { value: 'AADHAAR', label: 'AADHAAR' },
+  { value: 'VAT', label: 'VAT' },
+  { value: 'CST', label: 'CST' },
+  { value: 'STR', label: 'Sales Tax Registration No' },
 ];
 const MERC_MANUF = [
   { value: 'F', label: 'Manufacturer [F]' },
@@ -22,7 +25,11 @@ const MERC_MANUF = [
   { value: 'C', label: 'Merchant Exporter Courier [C]' },
   { value: 'D', label: 'Manufacturer Exporter Courier [D]' },
 ];
-const EXPORTER_CLASSES = [{ value: 'P', label: 'Private [P]' }, { value: 'G', label: 'Government [G]' }, { value: 'W', label: 'Warehouse Shipping Bill [W]' }];
+// iCAFFE's list: Private, Government, Undertaking, Others and Warehouse Shipping Bill
+const EXPORTER_CLASSES = [
+  { value: 'P', label: 'Private [P]' }, { value: 'G', label: 'Government [G]' }, { value: 'U', label: 'Undertaking [U]' },
+  { value: 'O', label: 'Others [O]' }, { value: 'W', label: 'Warehouse Shipping Bill [W]' },
+];
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const AD_CODE_PATTERN = /^[0-9]{7}$/;
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
@@ -121,7 +128,7 @@ function NfeiFields({ exportData, setField, setIsCategoryModalOpen }) {
 
 export default function ExporterDetailsSection({ ctx }) {
   const {
-    exportData, setExportData, setField, handleChange, chas, cities, searchCities, states, indianPorts, parties,
+    exportData, setExportData, setField, handleChange, chas, cities, searchCities, states, customsPorts, parties,
     selectedShipper, shipperBranches, shipperAdCodes, selectShipperBranch, fromParty, setIsCategoryModalOpen,
   } = ctx;
   // iCAFFE: 'Enter Correct Exporter State!!' - the state must be one of the State master (by code or name)
@@ -136,7 +143,7 @@ export default function ExporterDetailsSection({ ctx }) {
     <Section variant="panel" title="Exporter Details">
       <div className={FIELD_ROW}>
         <Field label="Location (Port)" required labelWidth={LEFT_LABEL} className="tw:flex-1">
-          <CustomsPortSelect ports={indianPorts} exportData={exportData} setExportData={setExportData} className="tw:w-[110px] tw:flex-none" />
+          <CustomsPortSelect ports={customsPorts} exportData={exportData} setExportData={setExportData} className="tw:w-[110px] tw:flex-none" />
           <Input readOnly aria-label="Port Name" title="Port Name" placeholder="PORT NAME" value={exportData.customsPortName || ''} />
         </Field>
         <Field label="CHA No." required labelWidth={RIGHT_LABEL} className="tw:flex-1">

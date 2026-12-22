@@ -16,6 +16,29 @@ const Asset = sequelize.define('Asset', {
   warrantyExpiryDate: { type: DataTypes.DATEONLY },
   billUrl: { type: DataTypes.STRING },
   discardPhotoUrl: { type: DataTypes.STRING },
+  // one asset per unit received: 10 mice on a PO line become 10 assets with the same poItemId
+  poItemId: { type: DataTypes.INTEGER },
+  inwardDate: { type: DataTypes.DATEONLY },
+  assignedDate: { type: DataTypes.DATEONLY },
+  // the warranty date the alert mail last went out for (so one asset is mailed once per warranty date)
+  warrantyAlertFor: { type: DataTypes.DATEONLY },
+  // the asset register: its category (Laptop, Car ...) with that category's boxes in details (JSON), brand / model /
+  // serial, own or rented, where it is, several photos and documents (JSON lists), quantity for counted items
+  categoryId: { type: DataTypes.INTEGER },
+  brand: { type: DataTypes.STRING(80) },
+  model: { type: DataTypes.STRING(120) },
+  serialNo: { type: DataTypes.STRING(120) },
+  ownership: { type: DataTypes.STRING(5), defaultValue: 'OWN' }, // OWN | RENT | LEASE
+  rentVendor: { type: DataTypes.STRING(150) },
+  rentAmount: { type: DataTypes.DECIMAL(15, 2) },
+  rentTill: { type: DataTypes.DATEONLY },
+  location: { type: DataTypes.STRING(150) }, // floor / room / shed
+  quantity: { type: DataTypes.INTEGER, defaultValue: 1 },
+  vendorName: { type: DataTypes.STRING(150) },
+  billNo: { type: DataTypes.STRING(60) },
+  details: { type: DataTypes.TEXT },
+  photos: { type: DataTypes.TEXT },
+  documents: { type: DataTypes.TEXT },
 });
 
 export default Asset;

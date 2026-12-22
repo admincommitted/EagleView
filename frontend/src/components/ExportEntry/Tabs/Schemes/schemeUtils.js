@@ -12,12 +12,25 @@ const upper = (value) => String(value || '').trim().toUpperCase();
 // "19 - DRAWBACK" / "19" / "19-DBK" -> "19"; the Scheme box of the Items tab wins over the copy a file leaves (schemeCode)
 export const schemeCodeOf = (item) => String((item && (item.scheme || item.schemeCode)) || '').trim().split(/[\s-]/)[0].trim();
 
-// scheme 60 is "Drawback + RoSCTL": its items claim drawback too
-export const isDbkItem = (item) => ['19', '60'].includes(schemeCodeOf(item));
-export const isRosctlItem = (item) => schemeCodeOf(item) === '60';
+// What each scheme code of iCAFFE's Scheme Code master claims, read from its name ("41 DRAWBACK AND ADVANCE LICENCE",
+// "61 EPCG, DRAWBACK AND ROSCTL" ...): an item can claim drawback, RoSCTL and a licence at the same time.
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, step) => String(from + step).padStart(2, '0'));
+// 19 Drawback, 40-49 Drawback and ..., 60-65 Drawback and RoSCTL / Special DEEC, 71-76 and 79-81 EPCG, Drawback and ...
+export const DBK_SCHEMES = new Set(['19', ...range(40, 49), ...range(60, 65), ...range(71, 76), ...range(79, 81)]);
+export const ROSCTL_SCHEMES = new Set(['60', '61', '64', '65']);
+// the schemes that need no licence / authorisation on the SB: free SBs, drawback alone, jobbing, EOU / SEZ, the
+// post-export reward scrips (SFIS, FMS, FPS, MEIS, SEIS, RoSCTL 39 ...), tariff quota and the combinations of drawback
+// with jobbing, EOU or RoSCTL alone
+export const NO_LICENCE_SCHEMES = new Set([
+  '00', '13', '19', '20', '21', '22', '23', '24', '25', '27', '28', '29', '31', '32', '34', '35', '36', '37', '39',
+  '47', '49', '60', '91', '98', '99',
+]);
+
+export const isDbkItem = (item) => DBK_SCHEMES.has(schemeCodeOf(item));
+export const isRosctlItem = (item) => ROSCTL_SCHEMES.has(schemeCodeOf(item));
 export const isLicenceItem = (item) => {
   const code = schemeCodeOf(item);
-  return code === '03' || (code !== '' && !['00', '19', '60', '99'].includes(code));
+  return code !== '' && !NO_LICENCE_SCHEMES.has(code);
 };
 
 const capitals = (value) => String(value || '').toUpperCase();

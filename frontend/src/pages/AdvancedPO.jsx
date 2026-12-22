@@ -11,6 +11,8 @@ import { canEditPo } from './PurchaseParts/poRowActions';
 import QuickVendorModal from './PurchaseParts/QuickVendorModal';
 import { branchRows, CATEGORY_OPTIONS, itemsTotals, poBranches, poItemProblem, rupees } from './PurchaseParts/purchaseFormat';
 
+const PO_LABEL_WIDTH = '64px';
+
 const DEFAULT_BRANCH = 'Head Office';
 const PRIORITY_OPTIONS = ['Normal', 'Urgent'];
 
@@ -228,13 +230,14 @@ export default function AdvancedPO({ editPo = null, onEditSaved, onCancelEdit })
 
         {loadingPo && <Notice title={`Loading ${poNumber || 'the PO'}...`} />}
 
-        <Section title="PO Details" bodyClassName={fieldGridClass()}>
-          <Field label="Vendor" required>
+        {/* four short boxes: each label right beside its box (the 5-column field grid left a wide gap after the labels) */}
+        <Section title="PO Details" bodyClassName="tw:grid tw:grid-cols-1 tw:gap-x-6 tw:gap-y-2 tw:md:grid-cols-2 tw:xl:grid-cols-4">
+          <Field label="Vendor" required labelWidth={PO_LABEL_WIDTH}>
             <SelectBox required className="tw:w-full" placeholder="-- Select --" value={formData.vendorId} options={vendorOptions} onValueChange={setField('vendorId')} />
           </Field>
-          <Field label="Branch"><SelectBox className="tw:w-full" value={formData.branch} options={branchOptions} onValueChange={setField('branch')} /></Field>
-          <Field label="Category"><SelectBox className="tw:w-full" value={formData.category} options={categoryOptions} onValueChange={setField('category')} /></Field>
-          <Field label="Priority"><SelectBox className="tw:w-full" value={formData.priority} options={PRIORITY_OPTIONS} onValueChange={setField('priority')} /></Field>
+          <Field label="Branch" labelWidth={PO_LABEL_WIDTH}><SelectBox className="tw:w-full" value={formData.branch} options={branchOptions} onValueChange={setField('branch')} /></Field>
+          <Field label="Category" labelWidth={PO_LABEL_WIDTH}><SelectBox className="tw:w-full" value={formData.category} options={categoryOptions} onValueChange={setField('category')} /></Field>
+          <Field label="Priority" labelWidth={PO_LABEL_WIDTH}><SelectBox className="tw:w-full" value={formData.priority} options={PRIORITY_OPTIONS} onValueChange={setField('priority')} /></Field>
         </Section>
 
         <Section title="Items *">

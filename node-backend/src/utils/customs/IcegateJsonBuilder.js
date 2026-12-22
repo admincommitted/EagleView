@@ -595,12 +595,14 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
         .trim()
         .toUpperCase()
         .charAt(0);
-      if (ok.includes(c)) return c;
+      // a blank value is skipped ('SAL'.includes('') is true, so a missing screen mode used to give a blank mode)
+      if (c && ok.includes(c)) return c;
     }
     return dflt;
   };
   const beType = pick1([opts.beType, d.autoField_51], 'HWX', 'H');
-  const modeTransport = pick1([opts.transportMode, d.autoField_52], 'SAL', 'S');
+  // no mode from the screen: the job's own (AIR / SEA / LAND -> A / S / L)
+  const modeTransport = pick1([opts.transportMode, d.autoField_52, d.shipmentMode], 'SAL', 'S');
   // A sea job at an ICD is filed with mode L (Land), as iCAFFE files it (BE 5098978, iCAFFE 7675, ICD
   // Tughlakabad, gateway port Mundra, went as "L" and was accepted). The job stays Sea on the screen
   // (gateway IGM and containers); only the file's mode of transport says Land.
@@ -2222,7 +2224,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
     actualInvoiceNo: s(inv.no || inv.invoiceNo || inv.invoice_no || '', 17),
     invoiceDate: fmtDate(inv.date || inv.invoiceDate || inv.invoice_date),
     invoiceCurrency: s(inv.currency || '', 3),
-    natureOfContract: s(inv.contractType || inv.natureOfContract || d.shipmentType || 'FOB', 3),
+    // the invoice's terms (FOB / CIF / CF / CI); the SB Header's Shipment Type is the nature of transaction, not the terms
+    natureOfContract: s(inv.contractType || inv.natureOfContract || 'FOB', 3),
     buyerName: s(inv.buyer || inv.buyerName || '', 35),
     buyerAddress1: s(inv.buyerAddress1 || '', 35),
     buyerAddress2: s(inv.buyerAddress2 || '', 35),
@@ -3159,9 +3162,10 @@ function addClaimDeclarations(m) {
         String(r.infoCode || '').toUpperCase() === 'RODTEPY',
     );
     if (rodtepY && !has(it, 'RD001')) add(it, 'RD001');
-    // a scheme 60 item that already has a declaration (RS001, or RD001 as in one iCAFFE file) is left as it is
+    // a RoSCTL item (scheme 60, 61, 64 or 65) that already has a declaration (RS001, or RD001 as in one iCAFFE file)
+    // is left as it is
     if (
-      String(it.schemeCode || '').trim() === '60' &&
+      ['60', '61', '64', '65'].includes(String(it.schemeCode || '').trim()) &&
       /^Y/i.test(String(it.rewardItem || '')) &&
       !has(it, 'RS001') &&
       !has(it, 'RD001')

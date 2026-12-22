@@ -4,10 +4,11 @@ import { TextField } from '../helpers';
 import { FIVE_COLUMNS } from '../headerLists';
 
 const LABEL_WIDTH = '100px';
+// iCAFFE's Shipment Type is the nature of the transaction (the Export Value Declaration ticks Sale / Consignment from it)
 const SHIPMENT_TYPES = [
-  { value: 'FCL', label: 'FCL - Full Container Load' },
-  { value: 'LCL', label: 'LCL - Less than Container Load' },
-  { value: 'BULK', label: 'Bulk' },
+  { value: 'S', label: 'S - Outright Sale' },
+  { value: 'C', label: 'C - Consignment Export' },
+  { value: 'O', label: 'O - Others' },
 ];
 
 // in screen order, five to a row; `special` boxes are drawn by OtherDetailsSection itself

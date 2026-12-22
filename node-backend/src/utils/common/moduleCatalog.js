@@ -15,7 +15,7 @@ const GROUPS = [
     name: 'Dashboard',
     modules: [
       { key: 'Live Overview', label: 'Live Overview (Dashboard)', routes: ['/dashboard', '/'], api: [] },
-      { key: 'Admin Dashboard', label: 'Admin Dashboard', routes: ['/admin-dashboard'], api: [] },
+      { key: 'Admin Dashboard', label: 'Admin Dashboard', routes: ['/admin-dashboard'], api: ['/api/admin-dashboard'] },
       { key: 'Director MIS', label: 'Director MIS', routes: ['/director-mis'], api: [] },
     ],
   },
@@ -224,6 +224,12 @@ const GROUPS = [
         label: 'Asset & Stock (GRN)',
         routes: ['/asset-management'],
         api: ['/api/assets', '/api/inventory'],
+      },
+      {
+        key: 'Consumable Stock',
+        label: 'Consumable Stock (paper, toner, pantry ...)',
+        routes: ['/consumables'],
+        api: ['/api/consumables'],
       },
       {
         key: 'Fleet / TMS',

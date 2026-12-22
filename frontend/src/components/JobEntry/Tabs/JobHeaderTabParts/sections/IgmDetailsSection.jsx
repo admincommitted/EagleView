@@ -7,19 +7,11 @@ import { dateColumn } from './igmDisplay';
 import { editColumn, removeColumn } from './rowActionColumns';
 import { BE_HEADER_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
 import { jobEntryApi } from '@/components/JobEntry/jobEntryApi';
+import { PACKAGE_OPTIONS } from '@/utils/packageCodes';
 
 const LABEL_WIDTH = '75px';
 const FIELD_ROW = 'tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2 tw:lg:flex tw:lg:items-center tw:lg:gap-4';
 
-const PACKAGE_CODES = [
-  ['BDL', 'BUNDLE'], ['BLO', 'STEEL BLOCKS'], ['BLS', 'BAILS'], ['BOU', 'BILLIONS OF UNIT'], ['BOX', 'BOXES'], ['BRL', 'BARREL'],
-  ['BUL', 'STEEL BULKS'], ['CAS', 'CASES'], ['CBY', 'CARBOYS'], ['CHT', 'CHEST'], ['CLS', 'COILS'], ['COL', 'COLLIES'],
-  ['CON', 'CONTAINER'], ['CRT', 'CRATES'], ['CSK', 'WOODEN CASKS'], ['CTN', 'CARTONS'], ['DRM', 'DRUMS'], ['ENV', 'STEEL ENVELOPES'],
-  ['FLK', 'FLASK'], ['HBK', 'HABBUCK'], ['JBL', 'JUMBLE BALE'], ['JTA', 'JOTTA'], ['KEG', 'KEGGS'], ['NGT', 'INGOT'],
-  ['PAL', 'PALLS'], ['PCS', 'PIECES'], ['PKG', 'PACKAGES'], ['PLT', 'PALLETS'], ['QDS', 'QUADS'], ['REL', 'REELS'],
-  ['RLS', 'ROOLS'], ['SHT', 'SHEETS'], ['SKD', 'SKID & SKIDDED PKGS'], ['SLB', 'SLABS'], ['TBL', 'TABLE'], ['TRK', 'TRUNK'],
-  ['UNT', 'UNITS'], ['VLS', 'VIALS'],
-].map(([value, label]) => ({ value, label }));
 
 const REFERENCE_FIELDS = [
   { name: 'igmNumber', fallback: 'igmNo', label: 'IGM No', placeholder: 'IGM NO', maxLength: BE_HEADER_LIMITS.igmNumber },
@@ -137,7 +129,7 @@ export default function IgmDetailsSection({ ctx }) {
             <NumberInput name="totalPkg" required placeholder="TOTAL PKG" value={jobData.totalPkg || ''} onValueChange={setJobKey('totalPkg')} />
           </Field>
           <Field label="Pkg Code" required labelWidth={LABEL_WIDTH} className="tw:flex-1">
-            <ComboInput name="pkg" required placeholder="PKG" options={PACKAGE_CODES} value={jobData.pkg || ''} onValueChange={setJobKey('pkg')} />
+            <ComboInput name="pkg" required placeholder="PKG" options={PACKAGE_OPTIONS} value={jobData.pkg || ''} onValueChange={setJobKey('pkg')} />
           </Field>
           <Field label={<span title={isExBond ? 'Gross weight released from the warehouse by this Ex-Bond' : undefined}>{isExBond ? 'Wt Released' : 'Gross Wt.'}</span>} required labelWidth={LABEL_WIDTH} className="tw:flex-1">
             <NumberInput name="grossWt" required placeholder="GROSS WT" value={jobData.grossWt || ''} onValueChange={setJobKey('grossWt')} />

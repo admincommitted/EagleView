@@ -85,9 +85,10 @@ export default function POItemsEditor({ items, onItemsChange, draft, onDraftChan
   };
 
   const changeItem = (changes) => onDraftChange({ ...draft, item: { ...item, ...changes } });
-  const typeItemName = (itemName) => { changeItem({ itemName }); searchHistory(itemName); };
+  // item names are kept in capitals, as everywhere else in EagleView (the GRN makes the asset names from them)
+  const typeItemName = (typed) => { const itemName = String(typed || '').toUpperCase(); changeItem({ itemName }); searchHistory(itemName); };
   const applySuggestion = (suggestion) => {
-    changeItem({ itemName: suggestion.itemName, unitPrice: suggestion.unitPrice, gstRate: suggestion.gstRate });
+    changeItem({ itemName: String(suggestion.itemName || '').toUpperCase(), unitPrice: suggestion.unitPrice, gstRate: suggestion.gstRate });
     setSuggestions([]);
   };
 
@@ -163,7 +164,7 @@ export default function POItemsEditor({ items, onItemsChange, draft, onDraftChan
               data-allow-text=""
               placeholder="Employee..."
               value={item.employeeName || ''}
-              onChange={(event) => changeItem({ employeeName: event.target.value })}
+              onChange={(event) => changeItem({ employeeName: event.target.value.toUpperCase() })}
             />
           </Field>
           <Field layout="col" label="Qty" required>

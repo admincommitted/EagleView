@@ -10,6 +10,8 @@ export const dashboardApi = {
   monthWiseExpenses: () => getData('/po/dashboard/month-wise-expenses'),
   categoryWiseExpenses: () => getData('/po/dashboard/category-wise-expenses'),
   purchaseOrders: () => getData('/po'),
+  /** Admin Dashboard: { from, to, branch } -> { range, kpis, charts, todo } */
+  adminSummary: (params) => getData('/admin-dashboard', { params }),
 };
 
 export { getData };

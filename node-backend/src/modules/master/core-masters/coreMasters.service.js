@@ -142,8 +142,9 @@ const SWITCHABLE = {
   itemtemplates: ItemTemplate,
 };
 
-// job screens get active rows only; the master screens ask for ?all=1
-const ACTIVE_ONLY_CATEGORIES = ['rodteps', 'rosctls', 'drawbacks', 'licenses', 'shippinglines'];
+// job screens get active rows only; the master screens ask for ?all=1. A scheme code switched off (one iCAFFE does
+// not have) is not offered on the jobs any more; jobs that carry it keep it.
+const ACTIVE_ONLY_CATEGORIES = ['rodteps', 'rosctls', 'drawbacks', 'licenses', 'shippinglines', 'schemecodes'];
 
 const IEC_PATTERN = /^[a-zA-Z0-9]{10}$/;
 const IEC_LENGTH = 10;
