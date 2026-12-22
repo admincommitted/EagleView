@@ -74,13 +74,15 @@ export default function useExportMasters(shipmentMode) {
     loadSafely('SB header states', async () => setStates(listFrom(await getMaster('/masters/states'))));
     loadSafely('SB header ports', async () => {
       const portRows = listFrom(await getMaster('/masters/ports'));
-      setPorts(portRows.map((port) => ({ portCode: port.portCode, portName: port.portName, category: port.category || 'ICD' })));
+      setPorts(portRows.map((port) => ({ portCode: port.portCode, portName: port.portName, category: port.category || 'ICD', rawCategory: port.category || '' })));
     });
     loadSafely('SB header foreign ports', async () => setLocodes(await loadForeignPorts()));
   }, [setExportData]);
 
   const indianPorts = useMemo(() => indianPortsFor(ports, shipmentMode), [ports, shipmentMode]);
+  // the customs location sets the mode, so it is picked from every Indian port, whatever the mode is now
+  const customsPorts = useMemo(() => ports.filter(isIndianPort), [ports]);
   const foreignPorts = useMemo(() => foreignPortsFor(ports, foreignAirports, locodes, shipmentMode), [ports, foreignAirports, locodes, shipmentMode]);
 
-  return { parties, chas, states, countries, uqcs, vessels, airlines, warehouses, indianPorts, foreignPorts };
+  return { parties, chas, states, countries, uqcs, vessels, airlines, warehouses, indianPorts, customsPorts, foreignPorts };
 }

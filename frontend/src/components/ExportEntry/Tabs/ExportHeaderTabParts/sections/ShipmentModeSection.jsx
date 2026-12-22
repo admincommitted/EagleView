@@ -1,7 +1,8 @@
 import { ComboInput, Field, FlagInput, Input, SelectBox } from '@/components/ui';
 import { includesText } from '../headerLists';
+import { shipmentModeOptions } from '@/utils/portMode';
 
-const SHIPMENT_MODES = [{ value: 'AIR', label: '✈ AIR' }, { value: 'SEA', label: '⚓ SEA' }, { value: 'LAND', label: '🚚 LAND' }];
+const MODE_LABELS = { AIR: '✈ AIR', SEA: '⚓ SEA', LAND: '🚚 LAND' };
 const YES_NO = ['N', 'Y'];
 
 const matchWarehouse = (warehouse, query) => includesText(warehouse.warehouseName, query) || includesText(warehouse.warehouseCode, query);
@@ -28,14 +29,16 @@ function WarehouseFields({ warehouses, exportData, setExportData }) {
 }
 
 export default function ShipmentModeSection({ ctx }) {
-  const { exportData, setExportData, setField, handleChange, warehouses } = ctx;
+  const { exportData, setExportData, setField, handleChange, warehouses, locationMode } = ctx;
+  const shipmentMode = exportData.shipmentMode || 'AIR';
+  const modeOptions = shipmentModeOptions(shipmentMode, locationMode).map((value) => ({ value, label: MODE_LABELS[value] }));
   const exBondJob = /^Y/i.test(String(exportData.exBondJob || '')) || exportData.exBondJob === true ? 'Y' : 'N';
   const handCarry = exportData.handCarry || 'N';
 
   return (
     <div className="tw:flex tw:flex-col tw:gap-2 tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5 tw:md:flex-row tw:md:flex-wrap tw:md:items-center tw:md:gap-x-8">
-      <Field label="Shipment Mode">
-        <SelectBox className="tw:w-full tw:font-semibold tw:md:w-[110px]" options={SHIPMENT_MODES} value={exportData.shipmentMode || 'AIR'} onValueChange={setField('shipmentMode')} />
+      <Field label="Shipment Mode" hint={locationMode ? `Set by the location ${exportData.customsPortCode} - change the location to change the mode` : 'Picking the location (customs port) sets the mode'}>
+        <SelectBox className="tw:w-full tw:font-semibold tw:md:w-[110px]" options={modeOptions} value={locationMode || shipmentMode} onValueChange={setField('shipmentMode')} disabled={!!locationMode} />
       </Field>
       <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:items-center">
         <Field label="Ex-Bond Job">

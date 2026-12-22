@@ -7,8 +7,10 @@ import { RichPartySelect } from '../RichPartySelect';
 import { BE_HEADER_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
 import { RichPortSelect } from '../helpers';
 import { CTX_OPTIONS, ctxCode } from '../ctxCodes';
+import { modeOfLocationIn, shipmentModeOptions } from '@/utils/portMode';
 
-const SHIPMENT_MODES = [{ value: 'S', label: 'SEA' }, { value: 'A', label: 'AIR' }, { value: 'L', label: 'LAND' }];
+const MODE_CODES = { SEA: 'S', AIR: 'A', LAND: 'L' };
+const MODE_NAMES = { S: 'SEA', A: 'AIR', L: 'LAND' };
 const BE_TYPES = [{ value: 'H', label: 'HOME (H)' }, { value: 'W', label: 'WAREHOUSE (W)' }, { value: 'X', label: 'EX-BOND (X)' }];
 const EX_BOND_FIELDS = [
   { key: 'warehouseBENo', label: 'WH BE No', maxLength: 7, digitsOnly: true },
@@ -87,6 +89,15 @@ export default function ShipmentModeSection({ ctx }) {
   const countries = masters?.countries || NO_ROWS;
   const states = masters?.states || NO_ROWS;
   const setField = (name) => (value) => handleChange({ target: { name, value } });
+
+  // the mode follows the location (INDEL4 -> AIR, INNSA1 / ICD -> SEA, a land station -> LAND), as in iCAFFE where it
+  // is the division; an ICD BE is still filed with mode L. A job opened with another mode is put right on screen.
+  const locationCode = jobData.portCode || jobData.autoField_2;
+  const locationMode = modeOfLocationIn(ports, locationCode);
+  useEffect(() => {
+    if (locationMode && MODE_CODES[locationMode] !== transportMode) setTransportMode(MODE_CODES[locationMode]);
+  }, [locationMode, transportMode, setTransportMode]);
+  const modeOptions = shipmentModeOptions(MODE_NAMES[transportMode], locationMode).map((name) => ({ value: MODE_CODES[name], label: name }));
 
   const [foreignPorts, setForeignPorts] = useState([]);
   useEffect(() => {
@@ -205,8 +216,9 @@ export default function ShipmentModeSection({ ctx }) {
     <>
       <div className="tw:flex tw:flex-col tw:gap-1.5 tw:rounded-sm tw:border tw:border-border tw:bg-page tw:px-2 tw:py-1.5">
         <div className="tw:flex tw:flex-col tw:gap-2 tw:md:flex-row tw:md:flex-wrap tw:md:items-center tw:md:gap-8">
-          <Field label="Shipment Mode" required>
-            <SelectBox required className="tw:w-full tw:font-semibold tw:md:w-[120px]" options={SHIPMENT_MODES} value={transportMode} onValueChange={setTransportMode} />
+          <Field label="Shipment Mode" required hint={locationMode ? `Set by the location ${upper(locationCode)} - change the location to change the mode` : 'Picking the location sets the mode'}>
+            <SelectBox required className="tw:w-full tw:font-semibold tw:md:w-[120px]" options={modeOptions} value={locationMode ? MODE_CODES[locationMode] : transportMode}
+              onValueChange={setTransportMode} disabled={!!locationMode} />
           </Field>
           <Field label="BE Type [H/W/X]" required>
             <SelectBox required className="tw:w-full tw:font-semibold tw:md:w-[120px]" options={BE_TYPES} value={beType}

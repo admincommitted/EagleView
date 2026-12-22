@@ -7,6 +7,7 @@ import useExportMasters from './hooks/useExportMasters';
 import useCitySearch from './hooks/useCitySearch';
 import useExporterParty from './hooks/useExporterParty';
 import useSbWindows from './hooks/useSbWindows';
+import { modeOfLocationIn } from '@/utils/portMode';
 
 // Clear empties the SB Header only: the job itself (id, job no, branch, filing details) and the SB-level rows that
 // are not header fields (SW statements / info, exchange rows, e-Sanchit of a job read from a file) stay
@@ -55,6 +56,15 @@ export default function useExportHeaderTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a name the user empties is not filled again
   }, [exportData.stateOriginCode, states, setExportData]);
 
+  // the mode always follows the customs location; a job opened with another mode is put right on screen (and the
+  // server does the same when it is saved)
+  const { customsPorts } = masters;
+  const locationMode = modeOfLocationIn(customsPorts, exportData.customsPortCode);
+  useEffect(() => {
+    if (!locationMode) return;
+    setExportData((prev) => ((prev.shipmentMode || 'AIR') === locationMode ? prev : { ...prev, shipmentMode: locationMode }));
+  }, [locationMode, exportData.id, setExportData]);
+
   const hasDrawback = (items || []).some(isDbkItem) || (dbkItems || []).some((row) => row.dbkNo);
   const totalsFromItems = (items || []).length > 0;
 
@@ -83,7 +93,7 @@ export default function useExportHeaderTab() {
   };
 
   return {
-    exportData, setExportData, shipmentMode, handleChange, setField, hasDrawback, totalsFromItems,
+    exportData, setExportData, shipmentMode, locationMode, handleChange, setField, hasDrawback, totalsFromItems,
     saveNewJob, saveChanges, clearHeader,
     ...masters, ...cityEntry, ...exporterEntry, ...windows,
   };

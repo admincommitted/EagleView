@@ -13,6 +13,7 @@ import {
 import { packExtra } from '../../../utils/db/extraFields.js';
 import { ensureFieldColumns, newFieldNames } from '../../../utils/db/dynamicColumns.js';
 import { validateExportSave } from '../../../utils/customs/exportJobValidate.js';
+import { alignModeWithLocation } from '../../../utils/customs/portMode.js';
 import * as jobDuplicates from '../../../utils/customs/jobDuplicates.js';
 import * as esanchitArchive from '../../../utils/customs/esanchitArchive.js';
 import * as jobSequence from '../../../utils/common/jobSequence.js';
@@ -48,6 +49,9 @@ function problemsSummary(errors) {
 // becomes a column.
 async function checkBeforeSave(payload) {
   const body = payload || {};
+  // the mode follows the customs location (INDEL4 -> AIR, INNSA1 / ICD -> SEA), so the job series and the saved
+  // mode always match it
+  await alignModeWithLocation(body, 'EXPORT');
   const duplicateConfirmed = isTrue(body._dupOk);
   delete body._dupOk;
   const check = validateExportSave(body);

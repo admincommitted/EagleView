@@ -128,7 +128,7 @@ function NfeiFields({ exportData, setField, setIsCategoryModalOpen }) {
 
 export default function ExporterDetailsSection({ ctx }) {
   const {
-    exportData, setExportData, setField, handleChange, chas, cities, searchCities, states, indianPorts, parties,
+    exportData, setExportData, setField, handleChange, chas, cities, searchCities, states, customsPorts, parties,
     selectedShipper, shipperBranches, shipperAdCodes, selectShipperBranch, fromParty, setIsCategoryModalOpen,
   } = ctx;
   // iCAFFE: 'Enter Correct Exporter State!!' - the state must be one of the State master (by code or name)
@@ -143,7 +143,7 @@ export default function ExporterDetailsSection({ ctx }) {
     <Section variant="panel" title="Exporter Details">
       <div className={FIELD_ROW}>
         <Field label="Location (Port)" required labelWidth={LEFT_LABEL} className="tw:flex-1">
-          <CustomsPortSelect ports={indianPorts} exportData={exportData} setExportData={setExportData} className="tw:w-[110px] tw:flex-none" />
+          <CustomsPortSelect ports={customsPorts} exportData={exportData} setExportData={setExportData} className="tw:w-[110px] tw:flex-none" />
           <Input readOnly aria-label="Port Name" title="Port Name" placeholder="PORT NAME" value={exportData.customsPortName || ''} />
         </Field>
         <Field label="CHA No." required labelWidth={RIGHT_LABEL} className="tw:flex-1">

@@ -22,7 +22,7 @@ const SEA_CARGO = [
 const MODE_TEXT = {
   SEA: { units: 'No Of Containers', unitPkgs: 'Total Pkgs in MBL', masterNo: 'MBL No', masterDate: 'MBL Date', houseNo: 'HBL No', houseDate: 'HBL Date', carrier: 'Vessel Name' },
   AIR: { units: 'No Of ULDs', unitPkgs: 'Total Pkgs in MAWB', masterNo: 'MAWB No', masterDate: 'MAWB Date', houseNo: 'HAWB No', houseDate: 'HAWB Date', carrier: 'Airline Name' },
-  OTHER: { units: 'No Of ULDs', unitPkgs: 'Total Pkgs in MAWB', masterNo: 'LWB No', masterDate: 'LWB Date', houseNo: 'Truck No', houseDate: 'Truck Date', carrier: 'Transporter Name' },
+  OTHER: { units: 'No Of Trucks', unitPkgs: 'Total Pkgs in LWB', masterNo: 'LWB No', masterDate: 'LWB Date', houseNo: 'Truck No', houseDate: 'Truck Date', carrier: 'Transporter Name' },
 };
 
 const isoDay = (value) => {

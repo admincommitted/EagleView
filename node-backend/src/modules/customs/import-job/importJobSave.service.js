@@ -6,6 +6,7 @@ import { packExtra } from '../../../utils/db/extraFields.js';
 import { ensureFieldColumns } from '../../../utils/db/dynamicColumns.js';
 import * as formFieldColumns from '../../../utils/db/formFieldColumns.js';
 import { validateImportSave } from '../../../utils/customs/importJobValidate.js';
+import { alignModeWithLocation } from '../../../utils/customs/portMode.js';
 import * as jobDuplicates from '../../../utils/customs/jobDuplicates.js';
 import * as esanchitArchive from '../../../utils/customs/esanchitArchive.js';
 import * as jobSequence from '../../../utils/common/jobSequence.js';
@@ -383,6 +384,9 @@ const loadSavedImportJob = async (jobId) =>
  * screen reads it. `allowNoInBond` lets a job read from a file be an Ex-Bond without a linked warehouse job.
  */
 export async function saveImportJob(payload, { user, allowNoInBond = false, importMessage } = {}) {
+  // the mode follows the location (INDEL4 -> AIR, INNSA1 / ICD -> SEA): a BE file read with mode L at an ICD is a
+  // Sea job, as in iCAFFE; the BE file still goes with L there
+  await alignModeWithLocation(payload, 'IMPORT');
   refuseImpossibleValues(payload);
   await refuseUnconfirmedDuplicate(payload);
   await ensureKnownFieldColumns(payload);
