@@ -4,6 +4,7 @@ import { asList } from '../../../../../utils/asList';
 import { rateText } from '../../../../../utils/cbicExchange';
 import { claimsRodtep, num, itemFobInr, rodtepAmount, dbkAmount, CAP_NEEDS_QTY, rodtepRowOf, rodtepRateOf, rodtepQtyOf, filedTotalPmv } from '../../Schemes/schemeUtils';
 import { cellSpecOf } from '../../../../JobEntry/Tabs/ReportTabParts/sections/reportFormat';
+import { eouRowProblem, eouRowsFor, isEouRowTyped } from '../../../../../utils/exportSchemeParts';
 import {
   ReportBody, ReportCell, ReportFootnote, ReportHeadCell, ReportLabelCell, ReportPage, ReportRow, ReportTable, ReportTableHeader, ReportTitle,
 } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
@@ -237,6 +238,51 @@ export function Ar4Report({ d, items }) {
         rows={rows.map(({ item, index }) => [itemTag(item, index), item.desc, item.ar4No, toSlashDate(item.ar4Date), item.commissionerate, item.division, item.ar4Range, item.ar4Remarks])}
         emptyText="No item with AR4 = Y"
       />
+    </ReportSheet>
+  );
+}
+
+// EOU / EPZ Annexure: iCAFFE's report "PRINT_SB_EOUEPZ_ANNEX", which it heads "Annexure C1 Details" - the eleven
+// numbered columns of the Shipping Bill's Annexure C1 (examination of EOU goods at the unit), one line for every
+// filled Scheme > EOU row. The same examination typed against several items of one invoice is printed once, as it
+// goes into the ICEGATE file once.
+const ANNEXURE_C1_HEADINGS = [
+  'Invoice Serial Number', 'IEC Code', 'Examination Date', 'Division', 'Commn.', 'Range', "Examining Officer's Name",
+  "Examining Officer's Designation", "Supervising Officer's Name", "Supervising Officer's Designation", 'Seal Numbers Affixed on Packages',
+];
+const annexureC1Cells = (row) => [
+  row.invSr, row.iecCode, toSlashDate(row.examDate), row.division, row.commissionerate, row.range,
+  row.examinerName, row.examinerDesig, row.supervisorName, row.supervisorDesig, row.sealNo,
+];
+
+export function EouAnnexureReport({ d, items }) {
+  const job = d || {};
+  const typedRows = eouRowsFor(job.eouRows, items || []).filter((row) => !row.isGone && isEouRowTyped(row));
+  const seen = new Set();
+  const lines = typedRows.map(annexureC1Cells).filter((cells) => {
+    const key = cells.map((cell) => String(cell ?? '').trim().toUpperCase()).join('|');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const incomplete = typedRows.filter((row) => eouRowProblem(row)).length;
+  return (
+    <ReportSheet title="Annexure C1 Details" d={d}>
+      <ReportTable>
+        <ReportTableHeader>
+          <ReportRow>{ANNEXURE_C1_HEADINGS.map((heading) => <ReportHeadCell key={heading} align="center">{heading}</ReportHeadCell>)}</ReportRow>
+          <ReportRow>{ANNEXURE_C1_HEADINGS.map((heading, index) => <ReportHeadCell key={heading} align="center">{index + 1}</ReportHeadCell>)}</ReportRow>
+        </ReportTableHeader>
+        <ReportBody>
+          {lines.map((cells, index) => (
+            <ReportRow key={index} className="tw:break-inside-avoid">
+              {cells.map((cell, column) => <ReportCell key={column} align={column === 0 || column === 2 ? 'center' : 'left'}>{cell}</ReportCell>)}
+            </ReportRow>
+          ))}
+          {lines.length === 0 && <EmptyRow colSpan={ANNEXURE_C1_HEADINGS.length} text="No EOU row filled in this job (Scheme > EOU)" />}
+        </ReportBody>
+      </ReportTable>
+      {incomplete > 0 && <ReportFootnote><b>Check:</b> {incomplete} EOU row(s) are not complete - Validate Job says what is missing.</ReportFootnote>}
     </ReportSheet>
   );
 }

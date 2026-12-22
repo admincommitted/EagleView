@@ -53,6 +53,8 @@ export function missingItemFields(form, exportData) {
   if (!(parseFloat(form.qty) > 0)) missing.push('Quantity');
   if (!String(form.unit || '').trim()) missing.push('Qty unit (UQC)');
   if (!(parseFloat(form.rate) > 0)) missing.push('Rate');
+  // iCAFFE: 'Rate Unit Cant b blank'
+  if (!String(form.rateUnit || '').trim()) missing.push('Rate Unit');
   if (/\(P\)/.test(String(form.igstPayStatus || '')) && !(parseFloat(form.taxableValue) > 0 && parseFloat(form.igstAmt) > 0)) missing.push('Taxable value and IGST amount (IGST paid)');
   if (!form.igstPayStatus || form.igstPayStatus === 'Select') missing.push('IGST Pay Status');
   if (!String(form.endUse || '').trim()) missing.push('End Use (e.g. GNX100)');

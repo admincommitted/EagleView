@@ -13,7 +13,8 @@ import QuickQtyWindow from './QuickQtyWindow';
 // boxes the screen fills by itself (defaults / computed) - they are not the operator's typing
 const SCREEN_FILLED_FIELDS = new Set(['swsRate', 'swsFlag', 'foc', 'rateTypeFlag', 'ceth', 'accessoryStatus', 'itemNo', 'invSrNo', 'enterFilter', 'searchBy']);
 // MODIFY stores these boxes in capitals, so a box typed in small letters is not a change
-const UPPERCASE_FIELDS = new Set(['brandName', 'model', 'endUse', 'genericDesc', 'manufacturer', 'countryOfOrigin', 'accessories', 'sourceCountry', 'transitCountry']);
+const UPPERCASE_FIELDS = new Set(['brandName', 'model', 'endUse', 'genericDesc', 'manufacturer', 'countryOfOrigin', 'accessories', 'sourceCountry', 'transitCountry',
+  'itemManufacturerAddress1', 'itemManufacturerAddress2', 'itemManufacturerCity', 'itemManufacturerSubdivision', 'itemManufacturerPin', 'itemManufacturerCountry']);
 
 const toNumber = (value) => parseFloat(String(value ?? '').replace(/,/g, '')) || 0;
 const numberOrNull = (value) => { const number = parseFloat(String(value ?? '').replace(/,/g, '')); return Number.isFinite(number) ? number : null; };

@@ -1144,6 +1144,7 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
       if (c) usedCur.add(c);
     }),
   );
+  const isNonStandard = (e) => String(e.standardCurrency || 'Y').trim().toUpperCase() === 'N';
   const exchangeModel = exIn
     .filter((e) => e && e.currencyCode && (!usedCur.size || usedCur.has(String(e.currencyCode).trim().toUpperCase())))
     .map((e) => ({
@@ -1152,7 +1153,7 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
       beNumber: '',
       beDate: '',
       currencyCode: s(e.currencyCode || ''),
-      standardCurrency: 'Y',
+      standardCurrency: isNonStandard(e) ? 'N' : 'Y',
       unitInRs: fx(e.unitInRs || 1, 2),
       rate: fx(e.rate || 0, 4),
       // INR goes with 20050101 as on every iCAFFE BE
@@ -1162,9 +1163,10 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
           .toUpperCase() === 'INR'
           ? '20050101'
           : fmtDate(e.effectiveDate || ''),
-      banknamefornonstandardcurrency: '',
-      certificateNumber: '',
-      certificateDate: '',
+      // a currency CBIC does not notify (non-standard) is filed with the bank that gave the rate and its certificate
+      banknamefornonstandardcurrency: isNonStandard(e) ? s(e.bankName || '', 35) : '',
+      certificateNumber: isNonStandard(e) ? s(e.certificateNo || '', 20) : '',
+      certificateDate: isNonStandard(e) ? fmtDate(e.certificateDate || '') : '',
     }));
 
   // Build sbedutyModel from stored duties
@@ -1405,6 +1407,32 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
         infoUqc: s(item.sqcUqc || item.standardUqc || item.unit || item.unitQuantityCode || '', 3),
       });
     }
+    // Hand Carriage = Y on the invoice: its passenger rows (Hand Carry Id / Warehouse) go on every item of that
+    // invoice as SW info type HAC, as iCAFFE keeps them (Invoice > Hand Carriage details)
+    const invoiceOfItem = (invoices || [])[(parseInt(invSr, 10) || 1) - 1] || {};
+    if (String(invoiceOfItem.handCarriage || '').trim().toUpperCase() === 'Y')
+      asList(invoiceOfItem.handCarriageRows).forEach((r) => {
+        const qualifier = String(r.qualifier || '').trim().toUpperCase();
+        const text = String(r.text || '').trim();
+        const already = infoTypeModel.some(
+          (x) =>
+            String(x.invoiceSerialNumber) === String(invSr) &&
+            String(x.itemSerialNumber) === String(itmSr) &&
+            x.infoType === 'HAC' &&
+            x.infoQualifier === qualifier,
+        );
+        if (qualifier && text && !already)
+          infoTypeModel.push({
+            invoiceSerialNumber: invSr,
+            itemSerialNumber: itmSr,
+            infoType: 'HAC',
+            infoQualifier: qualifier,
+            infoCode: '',
+            infoText: s(text, 100),
+            infoMsr: '',
+            infoUqc: '',
+          });
+      });
     // statement type codes DEC / UTG / REM (screen values "DECLARATION" / "Undertaking" are mapped);
     // "Statement For" BE / Invoice puts the row at BE (0/0) or invoice (inv/0) level.
     asList(item.swStmtData).forEach((r) => {

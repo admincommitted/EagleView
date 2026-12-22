@@ -44,7 +44,7 @@ export default function PortDetailsSection({ ctx }) {
   });
 
   return (
-    <Section title="Port Details">
+    <Section variant="panel" title="Port Details">
       <div className={FIELD_ROW}>
         <NameCodeField label="Loading Port" required labelWidth="100px" {...PORT_LIST} placeholder="Port Name" options={indianPorts}
           value={exportData.loadingPortName || ''} onValueChange={setField('loadingPortName')}

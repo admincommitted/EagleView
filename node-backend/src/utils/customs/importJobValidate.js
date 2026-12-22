@@ -130,6 +130,8 @@ const SHADOW_INVOICE = {
   terms: 'termsOfInvoice',
 };
 
+const MAX_FREIGHT_RATE_PERCENT = 20;
+const MAX_INSURANCE_RATE_PERCENT = 1.125;
 const hasOwn = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
 const str = (v) => (v === null || v === undefined ? '' : String(v).trim());
 const isBlank = (v) => str(v) === '';
@@ -401,6 +403,11 @@ function checkInvoice(inv, i, p, invoices, seenItemKeys, report) {
     numOf(inv.insuranceRate)
   )
     err(W, 'Insurance: give the amount OR the rate, not both');
+  // iCAFFE allows at most 20 % freight and 1.125 % insurance as a rate (TermsOfInvoiceSetZero)
+  if (!fromIcaffe && numOf(inv.freightRate) > MAX_FREIGHT_RATE_PERCENT)
+    err(W, `Freight rate ${str(inv.freightRate)} % - at most ${MAX_FREIGHT_RATE_PERCENT} % is allowed`);
+  if (!fromIcaffe && numOf(inv.insuranceRate) > MAX_INSURANCE_RATE_PERCENT)
+    err(W, `Insurance rate ${str(inv.insuranceRate)} % - at most ${MAX_INSURANCE_RATE_PERCENT} % is allowed`);
   if (['CIF', 'CF', 'C&F', 'CFR'].includes(terms) && (numOf(inv.freightValue) || numOf(inv.freightRate)))
     err(W, `Terms ${terms} already include freight - the freight amount / rate must be empty`);
   if (['CIF', 'CI'].includes(terms) && (numOf(inv.insuranceValue) || numOf(inv.insuranceRate)))

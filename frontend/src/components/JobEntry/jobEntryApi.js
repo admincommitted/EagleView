@@ -13,6 +13,7 @@ export const jobEntryApi = {
   job: (id) => getData(`/import-jobs/${id}`),
   jobByNumber: (jobNo) => getData(`/import-jobs/by-jobno/${encodeURIComponent(jobNo)}`),
   jobLogs: (id) => getData(`/import-jobs/${id}/logs`),
+  hawbNoCheck: (params) => getData('/import-jobs/hawb-no-check', { params }),
   saveDsrField: (id, field, value) => putData(`/import-jobs/${id}/dsr`, { field, value }),
   sampleFile: (kind) => getData(`/import-jobs/sample/${kind}`, { responseType: 'blob' }),
 

@@ -11,6 +11,12 @@ const SAVE_DELAY_MS = 50;
 const RATE_TOAST_MS = 6000;
 const SAME_RATE_TOLERANCE = 1e-6;
 
+// dd/mm/yyyy (or dd-mm-yyyy) typed in a box as yyyy-mm-dd; anything else as it is
+const dayFromText = (text) => {
+  const parts = String(text || '').trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  return parts ? `${parts[3]}-${parts[2].padStart(2, '0')}-${parts[1].padStart(2, '0')}` : String(text || '').trim();
+};
+
 const uniqueCurrencies = (invoices) => [...new Set(invoices.flatMap(invoiceCurrencies))];
 
 export default function useExchangeRates({ invoices, invoiceFormData, onSave }) {
@@ -94,6 +100,30 @@ export default function useExchangeRates({ invoices, invoiceFormData, onSave }) 
     check: (text) => (parseFloat(text) > 0 ? '' : 'Type a rate above 0'),
   });
 
+  // A currency CBIC does not notify (no rate in the Currency master) is a non-standard currency: ICEGATE wants the bank
+  // that gave the rate and its certificate (iCAFFE: "Please enter bank details for currency"). null = Cancel.
+  const askBankDetails = async (currencyCode, existing) => {
+    const bankName = await askText({
+      title: `Non-standard currency - ${currencyCode}`,
+      message: `${currencyCode} has no CBIC rate, so it is filed as a non-standard currency with the bank's certificate.`,
+      label: 'Bank name (that gave the rate)', value: existing?.bankName || '', upper: true, required: true,
+      check: (text) => (!text.trim() ? 'Enter the bank name' : text.trim().length > 35 ? 'At most 35 characters' : ''),
+    });
+    if (bankName === null) return null;
+    const certificateNo = await askText({
+      title: `Non-standard currency - ${currencyCode}`, label: 'Bank certificate no', value: existing?.certificateNo || '', upper: true, required: true,
+      check: (text) => (!text.trim() ? 'Enter the certificate no' : text.trim().length > 20 ? 'At most 20 characters' : ''),
+    });
+    if (certificateNo === null) return null;
+    const certificateDate = await askText({
+      title: `Non-standard currency - ${currencyCode}`, label: 'Certificate date (dd/mm/yyyy)', value: existing?.certificateDate ? displayDay(existing.certificateDate) : '',
+      placeholder: 'dd/mm/yyyy', required: true,
+      check: (text) => (localDay(dayFromText(text)) ? '' : 'Type the date as dd/mm/yyyy'),
+    });
+    if (certificateDate === null) return null;
+    return { standardCurrency: 'N', bankName: bankName.trim(), certificateNo: certificateNo.trim(), certificateDate: localDay(dayFromText(certificateDate)) };
+  };
+
   // one rate per currency used on the invoices (the invoice being typed counts too), saved as the job's rate rows
   const handleUpdateExchangeRate = async () => {
     const formHasCurrency = invoiceFormData && (invoiceFormData.currency || invoiceFormData.invoiceCurrency);
@@ -113,7 +143,13 @@ export default function useExchangeRates({ invoices, invoiceFormData, onSave }) 
       const sameAsMaster = master && Math.abs(rate - parseFloat(master.importRate) * units) < SAME_RATE_TOLERANCE;
       const sameAsBefore = existing && Math.abs(parseFloat(existing.rate) - rate) < SAME_RATE_TOLERANCE && existing.effectiveDate;
       const effectiveDate = sameAsMaster ? masterRateDate(master) : (sameAsBefore ? localDay(existing.effectiveDate) : rateDay);
-      rows = rows.filter((row) => upperTrim(row.currencyCode) !== currencyCode).concat([{ currencyCode, rate, unitInRs: units, standardCurrency: 'Y', effectiveDate }]);
+      let currencyKind = { standardCurrency: 'Y' };
+      if (!master || !parseFloat(master.importRate)) {
+        const bank = await askBankDetails(currencyCode, existing);
+        if (bank === null) return;
+        currencyKind = bank;
+      }
+      rows = rows.filter((row) => upperTrim(row.currencyCode) !== currencyCode).concat([{ currencyCode, rate, unitInRs: units, ...currencyKind, effectiveDate }]);
     }
     setJobData((previous) => ({ ...previous, _exchangeRates: rows }));
     if (onSave) setTimeout(() => onSave({ _exchangeRates: rows }), SAVE_DELAY_MS);

@@ -9,7 +9,7 @@ import { buildImportWorkbook } from './excelExport';
 import { printReport } from './printReport';
 import { reportMailHtml } from './reportCss';
 
-const REPORT_NAMES = { eannex: 'BE_Checklist', chachecklist: 'CHA_Checklist', fields: 'BE_Checklist_Detailed', invoicewise: 'Invoice_Wise_Checklist', dutysheet: 'Duty_Sheet', classification: 'Classification', exemption: 'Duty_Exemption', invparticulars: 'Invoice_Particulars', annexure: 'Invoice_Item_Annexure', igm: 'IGM_Details', containers: 'Containers', bond: 'Bond_Details', docs: 'Supporting_Documents', duty: 'Duty_Summary', adc: 'ADC_Sheet', stampduty: 'Stamp_Duty_Sheet' };
+const REPORT_NAMES = { eannex: 'BE_Checklist', chachecklist: 'CHA_Checklist', fields: 'BE_Checklist_Detailed', invoicewise: 'Invoice_Wise_Checklist', dutysheet: 'Duty_Sheet', classification: 'Classification', exemption: 'Duty_Exemption', invparticulars: 'Invoice_Particulars', annexure: 'Invoice_Item_Annexure', igm: 'IGM_Details', containers: 'Containers', bond: 'Bond_Details', docs: 'Supporting_Documents', duty: 'Duty_Summary', adc: 'ADC_Sheet', stampduty: 'Stamp_Duty_Sheet', antidumping: 'Anti_Dumping_Notifications', reimport: 'ReImport_Details', masterdetails: 'Master_Details', annex1with: 'Annexure_1_With_Values', annex1without: 'Annexure_1_Without_Values', impdeclwith: 'Import_Declaration_With_Values', impdeclwithout: 'Import_Declaration_Without_Values', docsdeclaration: 'Declaration', itemdesc: 'Item_Description', audittrail: 'Job_Audit_Trail' };
 const LOADING_TEXT = /Preparing checklist/;
 const PRINT_WAIT_MS = 15000;
 

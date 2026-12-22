@@ -8,6 +8,7 @@ import EstimatedDutyCalculationSection from './ReportTabParts/sections/Estimated
 import ImportChecklistEAnnex from './ReportTabParts/sections/ImportChecklistEAnnex';
 import GetReportPanel from './ReportTabParts/sections/GetReportPanel';
 import { AdcSheetReport, StampDutySheetReport } from './ReportTabParts/sections/SheetReports';
+import * as IcaffeImport from './ReportTabParts/sections/ImportIcaffeReports';
 import { ChaChecklistReport, DutySheetReport, AnnexureReport, SupportingDocsReport, InvoiceWiseChecklistReport, ClassificationReport, ExemptionReport, InvoiceParticularsReport, IgmDetailsReport, ContainerReport, BondReport } from './ReportTabParts/sections/SimpleReports';
 
 // reports that add up the duty of the items (the Checklist takes a missing rate from the Tariff master itself)
@@ -29,6 +30,16 @@ const REPORT_VIEWS = {
   docs: ({ jobData, esanchitDocs }) => <SupportingDocsReport jobData={jobData} docs={esanchitDocs} />,
   adc: ({ jobData, allItems }) => <AdcSheetReport jobData={jobData} items={allItems} />,
   stampduty: ({ jobData, allItems }) => <StampDutySheetReport jobData={jobData} items={allItems} />,
+  antidumping: ({ jobData, allItems }) => <IcaffeImport.AntiDumpingReport jobData={jobData} items={allItems} />,
+  reimport: ({ jobData, allItems }) => <IcaffeImport.ReImportDetailsReport jobData={jobData} items={allItems} />,
+  masterdetails: ({ jobData }) => <IcaffeImport.ImportMasterDetailsReport jobData={jobData} />,
+  annex1with: ({ jobData, allItems }) => <IcaffeImport.Annexure1DeclarationReport jobData={jobData} items={allItems} withValues />,
+  annex1without: ({ jobData, allItems }) => <IcaffeImport.Annexure1DeclarationReport jobData={jobData} items={allItems} withValues={false} />,
+  impdeclwith: ({ jobData }) => <IcaffeImport.ImportDeclarationReport jobData={jobData} withValues />,
+  impdeclwithout: ({ jobData }) => <IcaffeImport.ImportDeclarationReport jobData={jobData} withValues={false} />,
+  docsdeclaration: ({ jobData, allItems }) => <IcaffeImport.ImportDocumentsDeclarationReport jobData={jobData} items={allItems} />,
+  itemdesc: ({ jobData, allItems }) => <IcaffeImport.ItemDescriptionReport jobData={jobData} items={allItems} />,
+  audittrail: ({ jobData, allItems }) => <IcaffeImport.ImportJobAuditTrailReport jobData={jobData} items={allItems} />,
 };
 
 // The report shown is printed from #report-print-area in its own frame (printReport), so the screen panels around

@@ -27,6 +27,8 @@ const WANTED = [
   ['ExportDocument', ['exportJobId']],
   ['ExportDrawback', ['exportJobId']],
   ['ExportLicense', ['exportJobId']],
+  ['LicenseExportItem', ['licenseId']],
+  ['LicenseImportItem', ['licenseId']],
   ['ExportFinalDoc', ['sbNo']],
   ['ExportFinalDoc', ['jobNo']],
   ['TariffComponent', ['tariffHeaderId']],

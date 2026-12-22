@@ -348,6 +348,14 @@ function validateBE(json, opts = {}) {
     if (str(e.currencyCode).toUpperCase() !== 'INR' && !(num(e.rate) > 0))
       c.err('Exchange Rate', 'Exchange rate for ' + str(e.currencyCode) + ' is 0 - use "Update Exchange Rate"');
   });
+  // a non-standard currency (no CBIC rate) needs the bank's name and certificate, as iCAFFE asks for them
+  (m.exchangeModel || []).forEach((e) => {
+    if (str(e.standardCurrency).toUpperCase() !== 'N') return;
+    const where = 'Exchange Rate ' + str(e.currencyCode);
+    if (!str(e.banknamefornonstandardcurrency)) c.err(where, 'Non-standard currency: bank name is missing - use "Update Exchange Rate"');
+    if (!str(e.certificateNumber)) c.err(where, 'Non-standard currency: bank certificate no is missing');
+    if (!str(e.certificateDate)) c.err(where, 'Non-standard currency: bank certificate date is missing');
+  });
   // CBIC notifies Japanese Yen and Korean Won in Schedule II of the exchange-rate notification, per
   // 100 units. A rate copied from there into a row left at "per 1" (or the other way round) assesses the whole BE
   // 100 times out, so the rupees-per-unit that comes out of the row is checked against a plausible band.
@@ -497,6 +505,10 @@ function validateBE(json, opts = {}) {
     // transaction, payment terms, related buyer; invoice value = sum of the items (error 260)
     if (num(inv.freightValue) > 0 && num(inv.freightRate) > 0)
       c.err(w, 'Freight: give the amount or the rate, not both');
+    // iCAFFE's limits for a rate: freight 20 %, insurance 1.125 %
+    if (num(inv.freightRate) > 20) c.err(w, 'Freight rate ' + str(inv.freightRate) + ' % - at most 20 % is allowed');
+    if (num(inv.insuranceRate) > 1.125)
+      c.err(w, 'Insurance rate ' + str(inv.insuranceRate) + ' % - at most 1.125 % is allowed');
     if (num(inv.insuranceValue) > 0 && num(inv.insuranceRate) > 0)
       c.err(w, 'Insurance: give the amount or the rate, not both');
     if (num(inv.freightValue) > 0 && !CUR3.test(str(inv.freightCurrency))) c.err(w, 'Freight currency is missing');
@@ -590,6 +602,13 @@ function validateBE(json, opts = {}) {
       c.len(w, it.model, 'Model', 35);
       c.len(w, it.endUseOfItem, 'End use', 10);
       c.len(w, it.manufacturerName || it.manufacturer, 'Manufacturer', 70);
+      // the manufacturer's address (Items > Manufacturer Address): once begun, the street, city and country
+      const makerAddress = ['itemManufacturerAddress1', 'itemManufacturerAddress2', 'itemManufacturerCity', 'itemManufacturerSubdivision', 'itemManufacturerPin', 'itemManufacturerCntry'];
+      if (makerAddress.some((k) => str(it[k]))) {
+        if (!str(it.itemManufacturerAddress1)) c.err(w, 'Manufacturer address 1 is empty (Items > Manufacturer Address)');
+        if (!str(it.itemManufacturerCity)) c.err(w, 'Manufacturer city is empty (Items > Manufacturer Address)');
+        if (!CC2.test(str(it.itemManufacturerCntry))) c.err(w, 'Manufacturer country must be a 2-letter code (e.g. CN)');
+      }
       c.len(w, it.descOfGoods1 || it.itemDescription, 'Description', 60);
       if (str(it.preferentialStandard) && !['P', 'S'].includes(str(it.preferentialStandard)))
         c.err(w, 'Preferential / standard must be P or S');
@@ -605,9 +624,15 @@ function validateBE(json, opts = {}) {
       );
       if (!sd.some((r) => str(r.dutyType) === 'G' && str(r.notificationNo)))
         c.err(w, 'IGST notification no / Sr No is missing (Items > IGST duty) - ICEGATE error 399');
-      for (const r of sd)
+      for (const r of sd) {
         if (str(r.notificationNo) && !str(r.notificationSrNo))
           c.err(w, 'Notification ' + str(r.notificationNo) + ': Sr No is empty');
+        // iCAFFE: an exemption notification needs its IGST flag, C (customs) or G (GST)
+        const igstFlag = str(r.customsNotnExemptingIgstFlag).toUpperCase();
+        if (str(r.exmpNotificationNo) && !igstFlag)
+          c.err(w, 'Exemption notification ' + str(r.exmpNotificationNo) + ': select the IGST Flag (C/G)');
+        else if (igstFlag && !['C', 'G'].includes(igstFlag)) c.err(w, 'IGST Flag must be C or G (now "' + igstFlag + '")');
+      }
       if (
         !(m.infoTypeModel || []).some(
           (r) =>

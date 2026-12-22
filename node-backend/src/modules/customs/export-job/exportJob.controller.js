@@ -7,6 +7,8 @@ import {
   saveExportJob,
   saveSbNo,
 } from './exportJob.service.js';
+import { exporterLicenceHistory, exporterLicences } from './licenceHistory.service.js';
+import { jobsWithInvoiceNo } from './invoiceNoCheck.service.js';
 
 export async function nextSequence(req, res) {
   const { branchId, shipmentMode, financialYearId } = req.query;
@@ -31,6 +33,23 @@ export async function jobLogs(req, res) {
 
 export async function updateSbNo(req, res) {
   res.json({ success: true, data: await saveSbNo(req.params.id, req.body) });
+}
+
+// Scheme > License: the exporter's licences of the Licence master (with what other jobs used) and its licence lines on
+// its other jobs
+export async function licenceHistory(req, res) {
+  const { iec, shipperId, jobId, limit } = req.query;
+  const [data, licences] = await Promise.all([
+    exporterLicenceHistory({ iec, shipperId, jobId, limit }),
+    exporterLicences({ iec, shipperId, jobId }),
+  ]);
+  res.json({ success: true, data, licences });
+}
+
+// the exporter's other jobs of this financial year that already have this invoice no (Invoice tab, leaving Invoice No)
+export async function invoiceNoCheck(req, res) {
+  const { no, iec, shipperId, jobId, financialYearId, jobDate } = req.query;
+  res.json({ success: true, data: await jobsWithInvoiceNo({ no, iec, shipperId, jobId, financialYearId, jobDate }) });
 }
 
 export async function deleteJob(req, res) {

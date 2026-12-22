@@ -1,5 +1,5 @@
 // Three parts of the Shipping Bill that iCAFFE keeps on its Scheme tab and under Other Details: EOU Detail, Bill of
-// Entry Particulars - JOBWORK and Rotation. Here are the rows as the screen keeps them (exportData.eouRows and
+// Entry Particulars - JOBWORK and Rotation, and the RoDTEP / Ex-Bond scheme code rule of every item. Here are the rows as the screen keeps them (exportData.eouRows and
 // exportData.jobWorkRows, one row for every item of the job) and the checks iCAFFE makes before a job is saved, in
 // its order and its words. A row nobody typed in is not checked and does not go into the Shipping Bill.
 //
@@ -29,7 +29,7 @@ export const EOU_BOXES = [
   { key: 'examinerDesig', label: 'Examiner Designation', max: 30, width: 'tw:w-[150px]' },
   { key: 'supervisorName', label: 'Supervisor Name', max: 30, width: 'tw:w-[150px]' },
   { key: 'supervisorDesig', label: 'Supervisor Designation', max: 30, width: 'tw:w-[150px]' },
-  { key: 'commissionerate', label: 'Commissionerate', max: 20, optional: true, width: 'tw:w-[120px]' },
+  { key: 'commissionerate', label: 'Commissionerate', max: 20, width: 'tw:w-[120px]' },
   { key: 'division', label: 'Division', max: 20, width: 'tw:w-[110px]' },
   { key: 'range', label: 'Range', max: 20, width: 'tw:w-[110px]' },
   { key: 'sealNo', label: 'Seal No', max: 100, width: 'tw:w-[130px]' },
@@ -117,7 +117,9 @@ export function eouRowProblem(row) {
   const missing = EOU_NEEDS.find(([key]) => !typed(row[key]));
   if (missing) return missing[1];
   if (!isYesNo(row.itemValueVerified)) return 'Item Value Verified must be Y or N';
-  return isYesNo(row.sample) ? '' : 'Sample must be Y or N';
+  if (!isYesNo(row.sample)) return 'Sample must be Y or N';
+  // iCAFFE asks for the Commissionerate last, after the two Y / N boxes
+  return typed(row.commissionerate) ? '' : 'Enter Commissionerate.';
 }
 
 const isZero = (value) => !typed(value) || Number(typed(value)) === 0;
@@ -151,6 +153,49 @@ export function jobWorkRowProblem(row, unitCodes) {
   return isKnownUnit(row.unit, unitCodes) ? '' : 'Enter valid Unit Code';
 }
 
+// ---- RoDTEP of an item and the scheme codes of an Ex-Bond job (iCAFFE ExpItem.js: CheckRodtepSchemeWise and
+// ValidateRodTep). iCAFFE's message also names schemes 03, 21, 26 and 50, but it only stops these six; scheme 03
+// (Advance Authorisation) does claim RoDTEP, at the Appendix 4RE rates.
+
+/** Scheme codes that never claim RoDTEP. */
+export const RODTEP_BARRED_SCHEMES = ['60', '61', '64', '65', '98', '99'];
+/** The only scheme codes an item of an Ex-Bond job may carry. */
+export const EX_BOND_SCHEMES = ['00', '98', '99'];
+
+/** "19 - DRAWBACK" -> "19" */
+export const schemeCodeOf = (scheme) => typed(scheme).split(/[\s-]/)[0];
+/** The job's Ex-Bond Job box: 'Y' on the screen, true in the database. */
+export const isExBondJob = (job) => Boolean(job) && (job.exBondJob === true || /^(y|yes|true|1)$/i.test(typed(job.exBondJob)));
+const claimsRodtep = (item) => /^y/i.test(typed(item && item.rodtep));
+
+/** What stops an item for its RoDTEP flag or its scheme code; '' when nothing does. */
+export function rodtepItemProblem(item, job) {
+  const code = schemeCodeOf(item && item.scheme);
+  if (isExBondJob(job)) {
+    if (code && !EX_BOND_SCHEMES.includes(code)) return 'Only scheme code 00, 98 and 99 apply to an Ex-Bond job.';
+    if (claimsRodtep(item)) return 'RoDTEP does not apply to an Ex-Bond job. Set RoDTEP to N.';
+  }
+  if (claimsRodtep(item) && RODTEP_BARRED_SCHEMES.includes(code)) {
+    return 'RoDTEP is not applicable for scheme ' + code + ' (60, 61, 64, 65, 98, 99). Set RoDTEP to N.';
+  }
+  return '';
+}
+
+/**
+ * The RoDTEP flag iCAFFE gives an item once its RITC or scheme code is changed: N for scheme 60, 61, 64, 65, 98 and
+ * 99 and on an Ex-Bond job, else Y when the RITC is in the RoDTEP schedule and N when it is not. '' leaves the flag as
+ * it is (no two-digit scheme yet, RITC not yet eight digits, or the schedule not read).
+ */
+export function rodtepFlagFor(item, job, rodtepRows) {
+  const code = schemeCodeOf(item && item.scheme);
+  if (!/^\d{2}$/.test(code)) return '';
+  if (isExBondJob(job) || RODTEP_BARRED_SCHEMES.includes(code)) return 'N';
+  const ritc = typed(item.ritc).replace(/\D/g, '');
+  const rows = Array.isArray(rodtepRows) ? rodtepRows : [];
+  if (ritc.length !== 8 || !rows.length) return '';
+  return rows.some((row) => typed(row && row.tariffItem).replace(/\D/g, '') === ritc) ? 'Y' : 'N';
+}
+
 /** Rotation No and Rotation / LEO Date go together. */
 export function rotationProblem(job) {
   const hasNo = Boolean(typed(job && job.rotationNo));
@@ -169,6 +214,10 @@ export function schemePartProblems(job, { items, unitCodes } = {}) {
   const rotation = rotationProblem(job);
   if (rotation) problems.push('Other Details: ' + rotation);
   const where = (name, row) => name + ', Inv ' + (row.invSr || 1) + ' Item ' + (row.itemSr || 1) + ': ';
+  for (const item of Array.isArray(items) ? items : []) {
+    const problem = rodtepItemProblem(item, job);
+    if (problem) problems.push(where('Items', item) + problem);
+  }
   const eouRows = Array.isArray(items) ? eouRowsFor(job && job.eouRows, items) : rowsOf(job && job.eouRows);
   const jobWorkRows = Array.isArray(items) ? jobWorkRowsFor(job && job.jobWorkRows, items) : rowsOf(job && job.jobWorkRows);
   for (const row of eouRows.filter(isEouRowTyped)) {
@@ -209,13 +258,39 @@ export function iecSearchRows(parties, text, limit = 200) {
   return { rows: found.slice(0, limit), isMore: found.length > limit };
 }
 
+/**
+ * iCAFFE's F7 on Branch Sr No of an EOU row: the addresses of the job's own exporter (not of the EOU's IEC) - Sr No,
+ * the two street lines, city, state, pin and GSTIN. The exporter is the one picked on the job, else the party whose
+ * IEC is the job's exporter IEC. Picking a line puts only its Sr No in the box.
+ */
+export function exporterBranchRows(parties, { shipperId, shipperIec } = {}) {
+  const list = Array.isArray(parties) ? parties : [];
+  const iec = typed(shipperIec).toUpperCase();
+  const exporter = (shipperId != null && typed(shipperId) && list.find((party) => String(party && party.id) === String(shipperId)))
+    || (iec && list.find((party) => party && party.isShipper !== false && typed(party.taxId).toUpperCase() === iec));
+  if (!exporter) return [];
+  return (Array.isArray(exporter.branches) ? exporter.branches : [])
+    .map((branch, index) => ({
+      id: 'branch-' + index,
+      branchSrNo: typed(branch && branch.branchSrNo).replace(/\D/g, ''),
+      street1: typed(branch && (branch.address1 ?? branch.street)),
+      street2: typed(branch && branch.address2),
+      city: typed(branch && branch.city),
+      state: typed(branch && (branch.state ?? branch.stateProvince)),
+      pin: typed(branch && (branch.pinCode ?? branch.pin)),
+      gstin: typed(branch && (branch.gstin ?? branch.gstinNo)).toUpperCase(),
+    }))
+    .filter((line) => line.branchSrNo)
+    .sort((one, other) => Number(one.branchSrNo) - Number(other.branchSrNo));
+}
+
 /** What picking a line of that window puts in the EOU row: the IEC, and the branch when the line has one. */
 export function iecPickOf(line) {
   const branchSrNo = typed(line && line.branchSrNo).replace(/\D/g, '');
   return branchSrNo ? { iecCode: typed(line.iecCode), branchSrNo } : { iecCode: typed(line && line.iecCode) };
 }
 
-// ---- Job Work from an Excel sheet (iCAFFE's "Read Excel"; here the sheet is this screen's own Download Sample)
+// ---- EOU and Job Work from an Excel sheet (iCAFFE's "Read Excel"; here the sheet is this screen's own Download Sample)
 
 // INV NO and ITEM NO say which item, then every box of the grid under its own name
 const sheetNameOf = (box) => box.label.replace(/\.$/, '');
@@ -235,8 +310,53 @@ export function jobWorkSheetRows(rows) {
 const sheetText = (box, value, toDate) => {
   if (box.type === 'date') return typed(toDate(value));
   if (box.digits) return typed(value).replace(/\D/g, '');
+  if (box.type === 'yn') return /^Y/i.test(typed(value)) ? 'Y' : /^N/i.test(typed(value)) ? 'N' : typed(value).toUpperCase();
   return box.type === 'number' ? typed(value) : typed(value).toUpperCase();
 };
+
+// the cells of one sheet row, found by their heading whatever its spacing or case
+const cellsOf = (sheetRow) => {
+  const cells = new Map(Object.entries(sheetRow || {}).map(([name, value]) => [sameName(name), value]));
+  return (...names) => names.map((name) => cells.get(sameName(name))).find((value) => typed(value) !== '');
+};
+
+/** The rows of the EOU tab as sheet rows, for the sample to fill in: INV NO, ITEM NO, then iCAFFE's 13 boxes. */
+export function eouSheetRows(rows) {
+  return (rows || []).filter((row) => !row.isGone).map((row) => ({
+    'INV NO': row.invSr,
+    'ITEM NO': row.itemSr,
+    ...Object.fromEntries(EOU_BOXES.map((box) => [sheetNameOf(box), row[box.key] ?? ''])),
+  }));
+}
+
+/**
+ * Fills the EOU rows from a sheet (iCAFFE's "EOU Excel"). EOU Detail has one row per item, so a sheet row goes to the
+ * row of its item (INV NO + ITEM NO) and a second sheet row of the same item overwrites the first. An empty cell
+ * leaves the box as it is; Y / YES and N / NO become Y and N. `toDate` turns a sheet date into yyyy-mm-dd. Comes back
+ * with the rows, how many sheet rows were used, the items not found and the values longer than their box.
+ */
+export function eouRowsFromSheet(sheetRows, saved, items, toDate = typed) {
+  const rows = eouRowsFor(saved, items).map((row) => ({ ...row }));
+  const result = { rows, used: 0, notFound: [], tooLong: [] };
+  for (const sheetRow of sheetRows || []) {
+    const cell = cellsOf(sheetRow);
+    const key = typed(cell(...INV_NAMES)) + '/' + typed(cell(...ITEM_NAMES));
+    const target = rows.find((row) => !row.isGone && itemOf(row) === key);
+    if (!target) {
+      result.notFound.push(key.replace(/^\//, '?/').replace(/\/$/, '/?'));
+      continue;
+    }
+    for (const box of EOU_BOXES) {
+      const value = cell(sheetNameOf(box), box.key);
+      if (value === undefined) continue;
+      const text = sheetText(box, value, toDate);
+      if (box.max && text.length > box.max) result.tooLong.push(key + ' ' + box.label);
+      target[box.key] = text;
+    }
+    result.used += 1;
+  }
+  return result;
+}
 
 /**
  * Fills the Job Work rows from a sheet. A sheet row goes to its item (INV NO + ITEM NO): to the item's next row this
@@ -250,8 +370,7 @@ export function jobWorkRowsFromSheet(sheetRows, saved, items, toDate = typed) {
   const filled = new Set();
   const result = { rows, used: 0, added: 0, notFound: [], tooLong: [], notifications: {} };
   for (const sheetRow of sheetRows || []) {
-    const cells = new Map(Object.entries(sheetRow || {}).map(([name, value]) => [sameName(name), value]));
-    const cell = (...names) => names.map((name) => cells.get(sameName(name))).find((value) => typed(value) !== '');
+    const cell = cellsOf(sheetRow);
     const key = typed(cell(...INV_NAMES)) + '/' + typed(cell(...ITEM_NAMES));
     const own = rows.filter((row) => !row.isGone && itemOf(row) === key);
     if (!own.length) {

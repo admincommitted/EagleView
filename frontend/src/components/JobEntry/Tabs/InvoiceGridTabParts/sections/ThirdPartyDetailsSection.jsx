@@ -1,10 +1,19 @@
+import { useState } from 'react';
 import { ArrowUpDown, CheckSquare, Copy, Pencil, RefreshCw, Settings2, Trash2, X } from 'lucide-react';
 import { Button, ComboInput, Field, FlagInput, Input, NumberInput, Section } from '@/components/ui';
 import { BE_INVOICE_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
+import HandCarriageModal, { handCarriageRowsOf } from './HandCarriageModal';
 
 export default function ThirdPartyDetailsSection({ ctx }) {
   const { masters, handleArrangeSerial, handleClear, handleDelete, handleDeleteMultiple, handleDuplicateInvoice, handleInvoiceFieldChange, handleModify, handleSave, invoiceFormData, setInvoiceFormData, showAdditionalDetails, showAeoDetails, showThirdPartyDetails } = ctx;
   const form = invoiceFormData || {};
+  const [handCarriageOpen, setHandCarriageOpen] = useState(false);
+  const handCarriageRows = handCarriageRowsOf(form);
+  // Y opens the details window, as on iCAFFE
+  const setHandCarriage = (value) => {
+    setField('handCarriage')(value);
+    if (String(value || '').toUpperCase() === 'Y') setHandCarriageOpen(true);
+  };
   const setField = (name) => (value) => handleInvoiceFieldChange({ target: { name, value } });
   const text = (name, props = {}) => <Input name={name} {...beLimit(BE_INVOICE_LIMITS[name], form[name] || '')} value={form[name] || ''} onChange={handleInvoiceFieldChange} {...props} />;
   const country = (name) => (
@@ -62,7 +71,12 @@ export default function ThirdPartyDetailsSection({ ctx }) {
                 <Field label="Description" className="tw:min-w-56 tw:flex-1">{text('additionalDescription', { placeholder: 'Description' })}</Field>
                 <Field label="Relationship [B/W Buyer & Seller]">{text('buyerSellerRelationship', { className: 'tw:w-12 tw:text-center' })}</Field>
                 <Field label="Hand Carriage [Y/N]">
-                  <FlagInput name="handCarriage" value={form.handCarriage || ''} onValueChange={setField('handCarriage')} />
+                  <FlagInput name="handCarriage" value={form.handCarriage || ''} onValueChange={setHandCarriage} />
+                  {String(form.handCarriage || '').toUpperCase() === 'Y' && (
+                    <Button size="sm" variant="link" onClick={() => setHandCarriageOpen(true)} title="Hand carry id / warehouse">
+                      Details ({handCarriageRows.length})
+                    </Button>
+                  )}
                 </Field>
               </div>
               <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:flex-row">
@@ -85,6 +99,9 @@ export default function ThirdPartyDetailsSection({ ctx }) {
         <Button variant="success" onClick={handleArrangeSerial}><ArrowUpDown /> Arrange Invoice Serial No</Button>
         <Button variant={showAdditionalDetails ? 'secondary' : 'success'} onClick={toggleOther} title="Revenue deposit, description, PO / contract / LC, hand carriage"><Settings2 /> Other Details</Button>
       </div>
+
+      <HandCarriageModal open={handCarriageOpen} rows={handCarriageRows} onClose={() => setHandCarriageOpen(false)}
+        onChange={(rows) => setInvoiceFormData((previous) => ({ ...previous, handCarriageRows: rows }))} />
     </>
   );
 }

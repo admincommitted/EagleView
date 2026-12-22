@@ -1,46 +1,54 @@
+import { useRef } from 'react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui';
+import { Button, Field, Input } from '@/components/ui';
 
 /**
- * A Y/N switch of the item with its details window. Keyboard: Tab to it, then Y / N, Space switches, Enter opens the
- * details window. Switching to Y opens the window too.
+ * One "[Y/N]" box of the item, as iCAFFE's Export item screen has them: the label with [Y/N] beside it and a one-letter
+ * box. Only Y or N goes in. Leaving the box after it was turned to Y opens the details window (as iCAFFE does on blur);
+ * Enter on a Y opens it again, and so does the small … button beside the box (it shows how many rows are kept).
  */
-export default function ItemSwitch({ label, field, formData, handleFormChange, onOpen, count }) {
+export default function ItemSwitch({ label, field, formData, handleFormChange, onOpen, count, labelWidth = '112px' }) {
   const isOn = String(formData[field] || 'N').toUpperCase() === 'Y';
-  const setSwitch = (answer) => {
-    handleFormChange(field, answer);
-    if (answer === 'Y' && onOpen) onOpen();
+  const turnedOn = useRef(false);
+
+  const type = (event) => {
+    const letter = event.target.value.slice(-1).toUpperCase();
+    if (letter !== 'Y' && letter !== 'N') return;
+    if (letter === 'Y' && !isOn) turnedOn.current = true;
+    if (letter === 'N') turnedOn.current = false;
+    handleFormChange(field, letter);
   };
-  const handleKeyDown = (event) => {
-    const key = event.key.toUpperCase();
-    if (key === 'Y' || key === 'N') {
+  const leave = () => {
+    if (turnedOn.current && onOpen) onOpen();
+    turnedOn.current = false;
+  };
+  const keyDown = (event) => {
+    if (event.key === 'Enter' && isOn && onOpen) {
       event.preventDefault();
-      if ((key === 'Y') !== isOn) setSwitch(key);
-    } else if (event.key === 'Enter' && onOpen && isOn) {
-      event.preventDefault();
+      turnedOn.current = false;
       onOpen();
     }
   };
 
   return (
-    <span className={cn('tw:inline-flex tw:h-[26px] tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:px-0.5', isOn ? 'tw:border-success/50 tw:bg-success/10' : 'tw:border-border tw:bg-background')}>
-      <Button
-        size="sm"
-        variant={isOn ? 'default' : 'secondary'}
-        className={cn('tw:h-5 tw:rounded-full tw:px-2 tw:text-[10.5px] tw:font-extrabold', isOn && 'tw:border-success tw:bg-success tw:hover:bg-success/85')}
-        title={`${label}: ${isOn ? 'Yes' : 'No'} - Y / N keys, Space switches${onOpen ? ', Enter opens the details' : ''}`}
-        onClick={() => setSwitch(isOn ? 'N' : 'Y')}
-        onKeyDown={handleKeyDown}
-      >
-        <span className="tw:size-1.5 tw:rounded-full tw:bg-current tw:opacity-70" />
-        {isOn ? 'Y' : 'N'}
-      </Button>
-      <span className="tw:whitespace-nowrap tw:pr-1 tw:text-[11px] tw:font-semibold tw:text-foreground" title={label}>{label}</span>
+    <Field label={<span title={label}>{label} <span className="tw:font-normal tw:text-muted-foreground">[Y/N]</span></span>} labelWidth={labelWidth}>
+      <Input
+        data-allow-text=""
+        aria-label={`${label} Y or N`}
+        title={`${label}: type Y or N${onOpen ? ' - leaving a Y opens the details, Enter opens them again' : ''}`}
+        className={cn('tw:w-9 tw:flex-none tw:text-center tw:font-bold tw:uppercase', isOn ? 'tw:border-success tw:bg-success/10 tw:text-success' : 'tw:text-muted-foreground')}
+        value={isOn ? 'Y' : 'N'}
+        onChange={type}
+        onFocus={(event) => event.target.select()}
+        onBlur={leave}
+        onKeyDown={keyDown}
+      />
       {onOpen && (
-        <Button size="sm" variant="outline" tabIndex={-1} className="tw:h-5 tw:min-w-[22px] tw:rounded-full tw:px-1.5 tw:font-extrabold tw:text-primary" title={`${label} details`} onClick={onOpen}>
+        <Button size="sm" variant="outline" tabIndex={-1} className="tw:h-[22px] tw:min-w-[26px] tw:flex-none tw:px-1.5 tw:font-extrabold tw:text-primary"
+          title={`${label} details`} onClick={onOpen}>
           {count || '…'}
         </Button>
       )}
-    </span>
+    </Field>
   );
 }

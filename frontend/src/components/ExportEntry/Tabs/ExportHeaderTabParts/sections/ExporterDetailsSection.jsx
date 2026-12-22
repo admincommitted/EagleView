@@ -124,12 +124,16 @@ export default function ExporterDetailsSection({ ctx }) {
     exportData, setExportData, setField, handleChange, chas, cities, searchCities, states, indianPorts, parties,
     selectedShipper, shipperBranches, shipperAdCodes, selectShipperBranch, fromParty, setIsCategoryModalOpen,
   } = ctx;
+  // iCAFFE: 'Enter Correct Exporter State!!' - the state must be one of the State master (by code or name)
+  const typedState = String(exportData.shipperState || '').trim().toUpperCase();
+  const stateUnknown = Boolean(typedState) && states.length > 0
+    && !states.some((state) => String(state.stateCode || '').trim().toUpperCase() === typedState || String(state.stateName || '').trim().toUpperCase() === typedState);
   const selectCha = (chaNo) => setExportData((prev) => ({ ...prev, chaNo, ...chaFields(chas.find((cha) => cha.chaCode === chaNo)) }));
   const changeMoowr = (value) => setExportData((prev) => ({ ...prev, autoField_31: value, ...(value === 'Yes' ? { exBondJob: 'Y' } : {}) }));
   const branchPlaceholder = !selectedShipper ? '-- select exporter --' : shipperBranches.length ? '-- SELECT --' : '-- no branch in Party Master --';
 
   return (
-    <Section title="Exporter Details">
+    <Section variant="panel" title="Exporter Details">
       <div className={FIELD_ROW}>
         <Field label="Location (Port)" required labelWidth={LEFT_LABEL} className="tw:flex-1">
           <CustomsPortSelect ports={indianPorts} exportData={exportData} setExportData={setExportData} className="tw:w-[110px] tw:flex-none" />
@@ -169,8 +173,8 @@ export default function ExporterDetailsSection({ ctx }) {
             <ComboInput placeholder="CITY" {...sbLimit(SB_HEADER_LIMITS.shipperCity, exportData.shipperCity || '')} options={cities} getValue={(city) => city.cityName} getLabel={() => ''} filter={(city, query) => includesText(city.cityName, query)}
               value={exportData.shipperCity || ''} onValueChange={(text) => { setField('shipperCity')(text); searchCities(text); }} onSelect={(city) => setField('shipperCity')(city.cityName)} />
           </Field>
-          <Field label="State" className="tw:flex-1">
-            <ComboInput placeholder="STATE" options={states} getValue={(state) => state.stateCode} getLabel={(state) => state.stateName}
+          <Field label="State" className="tw:flex-1" note={stateUnknown ? <WarningText>Enter correct exporter state (not in the State master)</WarningText> : null}>
+            <ComboInput placeholder="STATE" aria-invalid={stateUnknown} options={states} getValue={(state) => state.stateCode} getLabel={(state) => state.stateName}
               filter={(state, query) => includesText(state.stateName, query) || includesText(state.stateCode, query)}
               value={exportData.shipperState || ''} onValueChange={setField('shipperState')} onSelect={(state) => setField('shipperState')(state.stateCode)} />
           </Field>

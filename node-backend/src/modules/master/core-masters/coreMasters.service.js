@@ -33,6 +33,13 @@ import {
 import { ensureColumns } from '../../../utils/db/ensureColumns.js';
 import { cleanBody } from '../shared/cleanBody.js';
 import { partyIncludes, replacePartyChildren } from '../party/party.service.js';
+import {
+  licenceIncludes,
+  licenceItemsProblem,
+  licenceWithItems,
+  orderedLicence,
+  replaceLicenceItems,
+} from '../licence/licenceItems.service.js';
 
 /** IATA special handling codes (the GET /:category fallback list). */
 export const SPH_CODES = [
@@ -190,13 +197,23 @@ function categoryWhere(category, query) {
   return null;
 }
 
-/** The rows of a generic master; party categories come with their addresses and codes. */
+/** The rows of a generic master; party categories come with their addresses and codes, licences with their items. */
 export async function findCategoryRows(category, Model, query) {
   const include = Model.name === 'Party' ? partyIncludes() : [];
   const where = categoryWhere(category, query);
   if (PARTY_ROLE_FLAGS[category]) return Model.findAll({ where, include });
+  if (category === 'licenses') {
+    return (await Model.findAll({ ...(where && { where }), include: licenceIncludes() })).map(orderedLicence);
+  }
   if (where) return Model.findAll({ where });
   return Model.findAll({ include });
+}
+
+// a licence's export / import items are checked before anything of it is saved
+function checkLicenceItems(category, body) {
+  if (category !== 'licenses') return;
+  const problem = licenceItemsProblem(body);
+  if (problem) throw failed(BadRequestError, problem);
 }
 
 function checkPartyIec(category, body) {
@@ -210,21 +227,30 @@ function checkPartyIec(category, body) {
 export async function createCategoryItem(category, body) {
   const Model = await modelOfCategory(category);
   checkPartyIec(category, body);
+  checkLicenceItems(category, body);
   const payload = cleanBody(Model, body);
   if (PARTY_ROLE_FLAGS[category]) payload[PARTY_ROLE_FLAGS[category]] = true;
-  return Model.create(payload);
+  const created = await Model.create(payload);
+  if (category !== 'licenses') return created;
+  await replaceLicenceItems(created.id, body);
+  return licenceWithItems(created.id);
 }
 
 /** A party's address / AD code / drawback lists sent with the edit replace the saved ones. */
 export async function updateCategoryItem(category, id, body) {
   const Model = await modelOfCategory(category);
   checkPartyIec(category, body);
+  checkLicenceItems(category, body);
   const primaryKey = Model.primaryKeyAttribute || 'id';
   const changes = cleanBody(Model, body, { keepPk: false });
   if (category === 'parties') for (const field of KYC_FIELDS) delete changes[field];
   const [updatedCount] = await Model.update(changes, { where: { [primaryKey]: id } });
   if (updatedCount === 0) throw failed(NotFoundError, 'Item not found');
   if (category === 'parties') await replacePartyChildren(id, body);
+  if (category === 'licenses') {
+    await replaceLicenceItems(id, body);
+    return licenceWithItems(id);
+  }
   return Model.findByPk(id, { include: category === 'parties' ? partyIncludes() : undefined });
 }
 

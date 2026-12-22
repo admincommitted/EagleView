@@ -8,7 +8,7 @@ export default function ConsigneeDetailsSection({ ctx }) {
   const consigneeInIndia = String(countryCode).toUpperCase() === 'IN';
 
   return (
-    <Section title="Consignee Details">
+    <Section variant="panel" title="Consignee Details">
       <div className={FIELD_ROW}>
         <Field label="Consignee Name" required labelWidth={LEFT_LABEL} className="tw:flex-1">
           <PartySelect type="CONSIGNEE" parties={parties} exportData={exportData} setExportData={setExportData} />

@@ -8,6 +8,8 @@ import { TotalsBar } from './POItemsTable';
 import { blankItem, itemsTotals, lineAmounts, poItemProblem, rupees, ukDate } from './purchaseFormat';
 
 const MIN_SEARCH_LENGTH = 2;
+// The entry line's columns are only as wide as their boxes (Qty and GST % are about 55px), so each label sits
+// above its box here; beside it, the label and the box would not fit and the box would run over the next column.
 const ENTRY_LINE =
   'tw:grid tw:grid-cols-2 tw:items-end tw:gap-x-1.5 tw:gap-y-1.5 tw:sm:grid-cols-4 tw:lg:grid-cols-[minmax(115px,1.15fr)_minmax(100px,1.05fr)_minmax(95px,0.95fr)_56px_minmax(92px,0.9fr)_54px_minmax(88px,0.85fr)_minmax(98px,0.95fr)_auto]';
 const serverFiltered = () => true;
@@ -132,7 +134,7 @@ export default function POItemsEditor({ items, onItemsChange, draft, onDraftChan
     <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-2">
       <div onKeyDown={saveOnEnter}>
         <div className={ENTRY_LINE}>
-          <Field label="Item Name" required className="tw:col-span-2 tw:sm:col-span-2 tw:lg:col-span-1">
+          <Field layout="col" label="Item Name" required className="tw:col-span-2 tw:sm:col-span-2 tw:lg:col-span-1">
             <ComboInput
               ref={itemNameBox}
               placeholder="Item name (2+ letters)..."
@@ -146,7 +148,7 @@ export default function POItemsEditor({ items, onItemsChange, draft, onDraftChan
               onFocus={() => searchHistory(item.itemName)}
             />
           </Field>
-          <Field label="Department" required={departments.length > 0} className="tw:col-span-1">
+          <Field layout="col" label="Department" required={departments.length > 0} className="tw:col-span-1">
             <SelectBox
               clearable
               placeholder="Select..."
@@ -156,7 +158,7 @@ export default function POItemsEditor({ items, onItemsChange, draft, onDraftChan
               onValueChange={pickDepartment}
             />
           </Field>
-          <Field label="Employee Name" className="tw:col-span-1">
+          <Field layout="col" label="Employee Name" className="tw:col-span-1">
             <Input
               data-allow-text=""
               placeholder="Employee..."
@@ -164,17 +166,17 @@ export default function POItemsEditor({ items, onItemsChange, draft, onDraftChan
               onChange={(event) => changeItem({ employeeName: event.target.value })}
             />
           </Field>
-          <Field label="Qty" required>
+          <Field layout="col" label="Qty" required>
             <NumberInput align="right" value={item.quantity} onValueChange={(quantity) => changeItem({ quantity })} />
           </Field>
-          <Field label="Unit Price" required>
+          <Field layout="col" label="Unit Price" required>
             <NumberInput align="right" value={item.unitPrice} onValueChange={(unitPrice) => changeItem({ unitPrice })} />
           </Field>
-          <Field label="GST %" required>
+          <Field layout="col" label="GST %" required>
             <NumberInput align="right" placeholder="%" value={item.gstRate} onValueChange={(gstRate) => changeItem({ gstRate })} />
           </Field>
-          <Field label="GST Amt"><Input readOnly tabIndex={-1} className="tw:text-right" value={rupees(lineTotals.gst)} /></Field>
-          <Field label="Total"><Input readOnly tabIndex={-1} className="tw:text-right tw:font-bold" value={rupees(lineTotals.total)} /></Field>
+          <Field layout="col" label="GST Amt"><Input readOnly tabIndex={-1} className="tw:text-right" value={rupees(lineTotals.gst)} /></Field>
+          <Field layout="col" label="Total"><Input readOnly tabIndex={-1} className="tw:text-right tw:font-bold" value={rupees(lineTotals.total)} /></Field>
           <div className="tw:col-span-2 tw:flex tw:min-w-0 tw:flex-nowrap tw:items-center tw:gap-1 tw:pt-2 tw:sm:col-span-4 tw:lg:col-span-1">
             <Button variant="default" title={editing ? `Save the changes to item ${editAt + 1}` : 'Add this item to the PO'} onClick={saveLine}>
               <Plus /> {editing ? 'Update' : 'Add'}

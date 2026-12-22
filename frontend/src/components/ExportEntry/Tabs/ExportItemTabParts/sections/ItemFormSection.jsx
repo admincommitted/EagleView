@@ -3,7 +3,7 @@ import { Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
 import { igstBasisOf } from '@/utils/exportFob';
-import { Button, Checkbox, ComboInput, Field, Input, Label, NumberInput, SelectBox } from '@/components/ui';
+import { Button, Checkbox, ComboInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
 import { PanelBand } from '../../ExportInvoiceTabParts/sections/FormPanel';
 import SegmentedChoice from '../../ExportInvoiceTabParts/sections/SegmentedChoice';
 import { districtsOf } from '../districtCodes';
@@ -169,10 +169,6 @@ function GstOriginFields({ ctx }) {
 
   return (
     <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:px-2.5 tw:py-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-4">
-      <Field label="Job Work Notn" labelWidth="86px">
-        <Input data-allow-text="" maxLength={10} placeholder="notification no" title="Job-work notification number (SB jobWorkNotificationNo); blank when the export is not under job work"
-          value={formData.jobWorkNotificationNo || ''} onChange={(event) => handleFormChange('jobWorkNotificationNo', event.target.value.toUpperCase())} />
-      </Field>
       <Field label="End Use" labelWidth="86px">
         <ComboInput upper placeholder="e.g. GNX100" {...sbLimit(SB_ITEM_LIMITS.endUse, formData.endUse || '')} listClassName="tw:min-w-80" options={END_USE_OPTIONS}
           value={formData.endUse || ''} onValueChange={(code) => handleFormChange('endUse', code.toUpperCase())} />
@@ -204,6 +200,11 @@ function GstOriginFields({ ctx }) {
   );
 }
 
+// The [Y/N] boxes laid out as iCAFFE's Export item screen: Single Window Details (RoDTEP, SW Info, SW Statement, Supp
+// Docs, Re-Export, Manf. Details, then SW Const, SW Prod, SW Ctrl), Other Details (Accessory, Cess, Third Party, AR4,
+// Reward) and the line with Add In Template, Add In Middle and Copy Licence.
+const SWITCH_GRID = 'tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:md:grid-cols-3 tw:xl:grid-cols-6';
+
 function SwitchesFields({ ctx }) {
   const { formData, handleFormChange, setIsSwInfoModalOpen, setIsSwStatementModalOpen, setIsESanchitModalOpen, setIsReExportModalOpen, setDetailWindow } = ctx;
   const detailProps = (key) => ({ onOpen: () => setDetailWindow(key), count: detailCount(key, formData) });
@@ -211,12 +212,12 @@ function SwitchesFields({ ctx }) {
     { label: 'RoDTEP', field: 'rodtep' },
     { label: 'SW Info', field: 'swInfo', onOpen: () => setIsSwInfoModalOpen(true), count: asList(formData.swInfos).length },
     { label: 'SW Statement', field: 'swStatement', onOpen: () => setIsSwStatementModalOpen(true) },
-    { label: 'Supporting Docs', field: 'suppDocs', onOpen: () => setIsESanchitModalOpen(true), count: asList(formData.eSanchitList).length },
+    { label: 'Supp Docs', field: 'suppDocs', onOpen: () => setIsESanchitModalOpen(true), count: asList(formData.eSanchitList).length },
     { label: 'Re-Export', field: 'reExport', onOpen: () => setIsReExportModalOpen(true), count: Array.isArray(formData.reExports) ? formData.reExports.length : 0 },
-    { label: 'Manufacturer', field: 'manfDetails', ...detailProps('manf') },
-    { label: 'SW Constituent', field: 'swConst', ...detailProps('swConst') },
-    { label: 'SW Production', field: 'swProd', ...detailProps('swProd') },
-    { label: 'SW Control', field: 'swCtrl', ...detailProps('swCtrl') },
+    { label: 'Manf. Details', field: 'manfDetails', ...detailProps('manf') },
+    { label: 'SW Const', field: 'swConst', ...detailProps('swConst') },
+    { label: 'SW Prod', field: 'swProd', ...detailProps('swProd') },
+    { label: 'SW Ctrl', field: 'swCtrl', ...detailProps('swCtrl') },
   ];
   const other = [
     { label: 'Accessory', field: 'accessory', ...detailProps('accessory') },
@@ -225,46 +226,45 @@ function SwitchesFields({ ctx }) {
     { label: 'AR4', field: 'ar4' },
     { label: 'Reward', field: 'reward' },
   ];
-  const switchRow = (heading, switches) => (
-    <>
-      <span className="tw:self-center tw:text-[10px] tw:font-bold tw:tracking-widest tw:text-muted-foreground">{heading}</span>
-      {switches.map((props) => <ItemSwitch key={props.field} {...props} formData={formData} handleFormChange={handleFormChange} />)}
-    </>
-  );
+  const boxes = (switches) => switches.map((props) => <ItemSwitch key={props.field} {...props} formData={formData} handleFormChange={handleFormChange} />);
 
   return (
-    <div className={BODY}>
-      <div className="tw:flex tw:flex-wrap tw:gap-1.5">{switchRow('SW', singleWindow)}</div>
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
-        {switchRow('OTHER', other)}
-        <span className="tw:hidden tw:flex-1 tw:lg:block" />
-        <Label className="tw:h-[26px] tw:cursor-pointer tw:gap-1.5 tw:rounded-full tw:border tw:border-border tw:bg-background tw:px-2 tw:text-[11px] tw:font-semibold">
-          <Checkbox checked={!!formData.addInTemplate} onCheckedChange={(checked) => handleFormChange('addInTemplate', checked === true)} />
-          Add in template
-        </Label>
-        <Field label={<span title="Add in middle: before item no">Add before item</span>} labelWidth="104px" className="tw:w-full tw:sm:w-[186px]">
-          <NumberInput decimals={0} placeholder="no" value={formData.addInMiddle || ''} onValueChange={(itemNo) => handleFormChange('addInMiddle', itemNo)} />
-        </Field>
-        <Field label={<span title="Copy licence rows from item no">Copy licence of</span>} labelWidth="104px" className="tw:w-full tw:sm:w-[186px]">
-          <NumberInput decimals={0} placeholder="item" value={formData.copyLicence || ''} onValueChange={(itemNo) => handleFormChange('copyLicence', itemNo)} />
-        </Field>
+    <>
+      <div className={BODY}>
+        <div className={SWITCH_GRID}>{boxes(singleWindow)}</div>
       </div>
-    </div>
+      <PanelBand title="Other Details" className="tw:border-t" />
+      <div className={BODY}>
+        <div className={SWITCH_GRID}>{boxes(other)}</div>
+        <div className={SWITCH_GRID}>
+          <Field label="Add In Template" labelWidth="112px">
+            <Checkbox checked={!!formData.addInTemplate} onCheckedChange={(checked) => handleFormChange('addInTemplate', checked === true)} aria-label="Add in template" />
+          </Field>
+          <Field label={<span title="The new item goes before this item no of the same invoice">Add In Middle <span className="tw:font-normal tw:text-muted-foreground">[Item No]</span></span>} labelWidth="112px">
+            <NumberInput decimals={0} className="tw:w-16 tw:flex-none" value={formData.addInMiddle || ''} onValueChange={(itemNo) => handleFormChange('addInMiddle', itemNo)} />
+          </Field>
+          <Field label={<span title="Copy the licence rows of this item no">Copy Licence <span className="tw:font-normal tw:text-muted-foreground">[Item No]</span></span>} labelWidth="112px">
+            <NumberInput decimals={0} className="tw:w-16 tw:flex-none" value={formData.copyLicence || ''} onValueChange={(itemNo) => handleFormChange('copyLicence', itemNo)} />
+          </Field>
+        </div>
+      </div>
+    </>
   );
 }
 
 export default function ItemFormSection({ ctx }) {
   const { editing, formData, setFormData, detailWindow, setDetailWindow } = ctx;
   return (
-    <div className="glass-panel tw:mb-2 tw:p-0 tw:text-entry">
+    // a white box like the SB Header and Invoice forms (a glass-panel would be tinted by the entry screen's CSS)
+    <div className="tw:mb-2 tw:rounded-md tw:border tw:border-border tw:bg-card tw:p-0 tw:text-entry">
       {detailWindow && (
         <ItemDetailWindow key={detailWindow} which={detailWindow} onClose={() => setDetailWindow('')} formData={formData} setFormData={setFormData} />
       )}
-      <PanelBand title="Item Details" note={editing ? `editing item ${formData.itemSr || ''} of invoice ${formData.invSr || 1}` : 'new item'} />
+      <PanelBand title="Item Details" className="tw:rounded-t-md" note={editing ? `editing item ${formData.itemSr || ''} of invoice ${formData.invSr || 1}` : 'new item'} />
       <ItemDetailsFields ctx={ctx} />
       <PanelBand title="GST, Origin & Packages" className="tw:border-t" />
       <GstOriginFields ctx={ctx} />
-      <PanelBand title="Single Window & Other Details" note="click Y/N to switch · … opens the details" className="tw:border-t" />
+      <PanelBand title="Single Window Details" note="type Y or N · leaving a Y (or …) opens the details" className="tw:border-t" />
       <SwitchesFields ctx={ctx} />
       <ItemActionsBar ctx={ctx} />
     </div>

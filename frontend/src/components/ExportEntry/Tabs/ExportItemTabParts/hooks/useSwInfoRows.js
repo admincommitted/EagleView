@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
+import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
+import { isExBondJob, rodtepFlagFor, schemeCodeOf } from '@/utils/exportSchemeParts';
 
 const GENERATED_KEYS = ['CHR/SQC', 'ORC/STO', 'ORC/DOO', 'DTY/RDT', 'ORC/EPT', 'DTY/GCESS'];
 const MOOWR_KEY = 'DIR/MOOWR';
@@ -17,15 +19,28 @@ const signature = (rows) => JSON.stringify(rows.map((row) => [row.swInfoField1, 
  * of other types typed in the SW Info window are kept.
  */
 export default function useSwInfoRows({ formData, setFormData, selectedRowId, exportData, rodtepsMaster }) {
-  // RoDTEP is switched on once, when the scheme of the same item is changed to a 19 scheme (a manual N is kept)
-  const lastScheme = useRef({ row: undefined, scheme: undefined });
+  // RoDTEP is set the way iCAFFE sets it, only when the RITC or the scheme of the same item is changed (an item just
+  // opened keeps its flag, and so does a flag typed by hand until the RITC or scheme changes again): N for scheme 60,
+  // 61, 64, 65, 98, 99 and on an Ex-Bond job, else Y / N by the RoDTEP schedule. Without the schedule, a change to a
+  // 19 scheme still switches it on.
+  const lastPick = useRef({ row: undefined, scheme: undefined, ritc: undefined });
   useEffect(() => {
     const scheme = String(formData.scheme || '');
-    const previous = lastScheme.current;
-    lastScheme.current = { row: selectedRowId, scheme };
-    const changedTo19 = previous.scheme !== undefined && previous.row === selectedRowId && previous.scheme !== scheme && isScheme19(scheme) && !isScheme19(previous.scheme);
-    if (changedTo19 && formData.rodtep !== 'Y') setFormData((form) => ({ ...form, rodtep: 'Y' }));
-  }, [formData.scheme, selectedRowId]); // eslint-disable-line react-hooks/exhaustive-deps
+    const ritc = String(formData.ritc || '').replace(/\D/g, '');
+    const previous = lastPick.current;
+    lastPick.current = { row: selectedRowId, scheme, ritc };
+    if (previous.scheme === undefined || previous.row !== selectedRowId) return;
+    if (previous.scheme === scheme && previous.ritc === ritc) return;
+    let flag = rodtepFlagFor(formData, exportData, rodtepsMaster);
+    if (!flag && previous.scheme !== scheme && isScheme19(scheme) && !isScheme19(previous.scheme)) flag = 'Y';
+    if (!flag || flag === formData.rodtep) return;
+    setFormData((form) => ({ ...form, rodtep: flag }));
+    if (flag === 'N' && formData.rodtep === 'Y') {
+      if (isExBondJob(exportData)) toast('RoDTEP set to N: it does not apply to an Ex-Bond job', { icon: 'ℹ️' });
+      else if (['60', '61', '64', '65', '98', '99'].includes(schemeCodeOf(scheme))) toast(`RoDTEP set to N: it does not apply to scheme ${schemeCodeOf(scheme)}`, { icon: 'ℹ️' });
+      else toast('RoDTEP set to N: this RITC is not in the RoDTEP schedule', { icon: 'ℹ️' });
+    }
+  }, [formData.scheme, formData.ritc, selectedRowId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const qty = formData.qty || '';

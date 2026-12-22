@@ -1,5 +1,5 @@
-// Rotation, EOU Detail and Bill of Entry Particulars - JOBWORK of an Export job: what stops the job before its
-// Shipping Bill is made, in the order and the words of iCAFFE.
+// Rotation, EOU Detail and Bill of Entry Particulars - JOBWORK of an Export job, and the RoDTEP / Ex-Bond scheme code
+// rule of its items: what stops the job before its Shipping Bill is made, in the order and the words of iCAFFE.
 //
 // This is the server's copy of the rules the Export screen uses - keep the two the same:
 //   frontend/src/utils/exportSchemeParts.js   (schemePartProblems and the row helpers under it)
@@ -110,7 +110,9 @@ function eouRowProblem(row) {
   const missing = EOU_NEEDS.find(([box]) => !typed(row[box]));
   if (missing) return missing[1];
   if (!isYesNo(row.itemValueVerified)) return 'Item Value Verified must be Y or N';
-  return isYesNo(row.sample) ? '' : 'Sample must be Y or N';
+  if (!isYesNo(row.sample)) return 'Sample must be Y or N';
+  // iCAFFE asks for the Commissionerate last, after the two Y / N boxes
+  return typed(row.commissionerate) ? '' : 'Enter Commissionerate.';
 }
 
 /** The unit codes of the UQC master that are in use, as a set of upper-case codes. */
@@ -142,6 +144,34 @@ function jobWorkRowProblem(row, unitCodes) {
   return isKnownUnit(row.unit, unitCodes) ? '' : 'Enter valid Unit Code';
 }
 
+// ---- RoDTEP of an item and the scheme codes of an Ex-Bond job (iCAFFE ExpItem.js: CheckRodtepSchemeWise and
+// ValidateRodTep). iCAFFE's message also names schemes 03, 21, 26 and 50, but it only stops these six; scheme 03
+// (Advance Authorisation) does claim RoDTEP, at the Appendix 4RE rates.
+
+/** Scheme codes that never claim RoDTEP. */
+const RODTEP_BARRED_SCHEMES = ['60', '61', '64', '65', '98', '99'];
+/** The only scheme codes an item of an Ex-Bond job may carry. */
+const EX_BOND_SCHEMES = ['00', '98', '99'];
+
+/** "19 - DRAWBACK" -> "19" */
+const schemeCodeOf = (scheme) => typed(scheme).split(/[\s-]/)[0];
+/** The job's Ex-Bond Job box: 'Y' on the screen, true in the database. */
+const isExBondJob = (job) => Boolean(job) && (job.exBondJob === true || /^(y|yes|true|1)$/i.test(typed(job.exBondJob)));
+const claimsRodtep = (item) => /^y/i.test(typed(item && item.rodtep));
+
+/** What stops an item for its RoDTEP flag or its scheme code; '' when nothing does. */
+function rodtepItemProblem(item, job) {
+  const code = schemeCodeOf(item && item.scheme);
+  if (isExBondJob(job)) {
+    if (code && !EX_BOND_SCHEMES.includes(code)) return 'Only scheme code 00, 98 and 99 apply to an Ex-Bond job.';
+    if (claimsRodtep(item)) return 'RoDTEP does not apply to an Ex-Bond job. Set RoDTEP to N.';
+  }
+  if (claimsRodtep(item) && RODTEP_BARRED_SCHEMES.includes(code)) {
+    return 'RoDTEP is not applicable for scheme ' + code + ' (60, 61, 64, 65, 98, 99). Set RoDTEP to N.';
+  }
+  return '';
+}
+
 /** Rotation No and Rotation / LEO Date go together. */
 function rotationProblem(job) {
   const hasNo = Boolean(typed(job && job.rotationNo));
@@ -160,6 +190,10 @@ export function schemePartProblems(job, { items, unitCodes } = {}) {
   const rotation = rotationProblem(job);
   if (rotation) problems.push('Other Details: ' + rotation);
   const where = (name, row) => name + ', Inv ' + (row.invSr || 1) + ' Item ' + (row.itemSr || 1) + ': ';
+  for (const item of Array.isArray(items) ? items : []) {
+    const problem = rodtepItemProblem(item, job);
+    if (problem) problems.push(where('Items', item) + problem);
+  }
   const hasItems = Array.isArray(items);
   const eouRows = hasItems ? eouRowsFor(job && job.eouRows, items) : rowsOf(job && job.eouRows);
   const jobWorkRows = hasItems ? jobWorkRowsFor(job && job.jobWorkRows, items) : rowsOf(job && job.jobWorkRows);

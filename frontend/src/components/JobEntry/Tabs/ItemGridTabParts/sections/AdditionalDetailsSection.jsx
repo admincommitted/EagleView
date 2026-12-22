@@ -16,6 +16,16 @@ const itemParticulars = (headerOrigin) => [
   { name: 'transitCountry', label: 'Transit country', maxLength: 2, placeholder: 'CC' },
 ];
 
+// the manufacturer's address for ICEGATE (itemsModel itemManufacturer...) - mandatory for goods FSSAI clears
+const MANUFACTURER_DETAILS = [
+  { name: 'itemManufacturerAddress1', label: 'Address 1', maxLength: 70, wide: true },
+  { name: 'itemManufacturerAddress2', label: 'Address 2', maxLength: 50, wide: true },
+  { name: 'itemManufacturerCity', label: 'City', maxLength: 35 },
+  { name: 'itemManufacturerSubdivision', label: 'State / Province', maxLength: 35 },
+  { name: 'itemManufacturerPin', label: 'PIN / ZIP', maxLength: 10 },
+  { name: 'itemManufacturerCountry', label: 'Country', maxLength: 2, placeholder: 'CC', title: 'Two-letter country code of the manufacturer' },
+];
+
 const ITEM_ACTIONS = [
   { label: 'Save', icon: CheckSquare, variant: 'success', handler: 'handleSave' },
   { label: 'Modify', icon: Pencil, variant: 'success', handler: 'handleModify' },
@@ -41,6 +51,15 @@ export default function AdditionalDetailsSection({ ctx }) {
             <Input name={particular.name} maxLength={particular.maxLength} required={particular.required} placeholder={particular.placeholder}
               title={particular.title} defaultValue={selectedItem[particular.name] || ''} className="tw:uppercase"
               onBlur={particular.name === 'model' ? () => askItemHistory(false) : undefined} />
+          </Field>
+        ))}
+      </Section>
+
+      <Section title="Manufacturer Address (needed for FSSAI goods)" bodyClassName="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
+        {MANUFACTURER_DETAILS.map((detail) => (
+          <Field key={detail.name} label={detail.label} labelClassName="tw:md:min-w-[90px]" className={cn(detail.wide && 'tw:sm:col-span-2')}>
+            <Input name={detail.name} maxLength={detail.maxLength} placeholder={detail.placeholder} title={detail.title}
+              defaultValue={selectedItem[detail.name] || ''} className="tw:uppercase" />
           </Field>
         ))}
       </Section>

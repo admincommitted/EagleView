@@ -129,6 +129,8 @@ import ImportFinalDoc from './ImportFinalDoc.js';
 import ItemTemplate from './ItemTemplate.js';
 import JobTimeline from './JobTimeline.js';
 import License from './License.js';
+import LicenseExportItem from './LicenseExportItem.js';
+import LicenseImportItem from './LicenseImportItem.js';
 import PartyItemMaster from './PartyItemMaster.js';
 import PenaltyRule from './PenaltyRule.js';
 import POItem from './POItem.js';
@@ -209,6 +211,12 @@ function defineMasterAssociations() {
 
   TactRateSector.hasMany(TactRateDetail, { foreignKey: 'sectorId', as: 'rateDetails' });
   TactRateDetail.belongsTo(TactRateSector, { foreignKey: 'sectorId' });
+
+  // the Licence master: export items (Sr No E) and the import items (Sr No C) under them
+  License.hasMany(LicenseExportItem, { foreignKey: 'licenseId', as: 'exportItems', onDelete: 'CASCADE' });
+  LicenseExportItem.belongsTo(License, { foreignKey: 'licenseId' });
+  License.hasMany(LicenseImportItem, { foreignKey: 'licenseId', as: 'importItems', onDelete: 'CASCADE' });
+  LicenseImportItem.belongsTo(License, { foreignKey: 'licenseId' });
 }
 
 function defineAwbAssociations() {
@@ -486,6 +494,8 @@ export {
   ItemTemplate,
   JobTimeline,
   License,
+  LicenseExportItem,
+  LicenseImportItem,
   PartyItemMaster,
   PenaltyRule,
   POItem,

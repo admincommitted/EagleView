@@ -1,10 +1,13 @@
 import toast from 'react-hot-toast';
 import askConfirm, { askText } from '@/components/common/askConfirm';
 import { useJobContext } from '../../../JobContext';
+import { handCarriageProblem } from '../sections/HandCarriageModal';
 import { cleanInvoice, indexOfInvoiceNumber, invoiceNumberOf, invoiceSerialOf, remapItems, upperTrim } from './invoiceData';
 
 const ICEGATE_INVOICE_NO_LENGTH = 16;
 const VALID_TERMS = ['CIF', 'FOB', 'CF', 'CI'];
+const MAX_FREIGHT_RATE = 20;
+const MAX_INSURANCE_RATE = 1.125;
 
 const numberOf = (value) => parseFloat(String(value ?? '').replace(/,/g, '')) || 0;
 // [label, amount box, % box] of the charges an invoice can carry
@@ -25,6 +28,11 @@ const checkInvoiceForm = (form) => {
   // and dropped the amount without a word, so the invoice is not put in until one of them is cleared (11-Dec-2026).
   const doubled = CHARGE_PAIRS.filter(([, amount, rate]) => numberOf(form[amount]) > 0 && numberOf(form[rate]) > 0).map(([label]) => label);
   if (doubled.length) { toast.error(`${doubled.join(', ')}: give an amount OR a %, not both - clear one of the two`); return false; }
+  // iCAFFE's limits for a charge given as a %: freight 20 %, insurance 1.125 %
+  if (numberOf(form.freightRate) > MAX_FREIGHT_RATE) { toast.error(`Max Freight Rate ${MAX_FREIGHT_RATE} % allowed`); return false; }
+  if (numberOf(form.insuranceRate) > MAX_INSURANCE_RATE) { toast.error(`Max Insurance Rate ${MAX_INSURANCE_RATE} % allowed`); return false; }
+  const handCarriage = handCarriageProblem(form);
+  if (handCarriage) { toast.error(handCarriage); return false; }
   return true;
 };
 

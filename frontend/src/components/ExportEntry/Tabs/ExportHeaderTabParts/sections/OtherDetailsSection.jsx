@@ -68,7 +68,7 @@ export default function OtherDetailsSection({ ctx }) {
   };
 
   return (
-    <Section title="Other Details" bodyClassName={FIVE_COLUMNS}>
+    <Section variant="panel" title="Other Details" bodyClassName={FIVE_COLUMNS}>
       {OTHER_FIELDS.map(({ special, fromItems, ...field }) => (
         <Fragment key={field.name}>
           {special ? specialFields[special] : <TextField {...field} {...totalProps(fromItems)} labelWidth={LABEL_WIDTH} exportData={exportData} onChange={handleChange} />}

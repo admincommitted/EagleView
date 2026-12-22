@@ -1,13 +1,20 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, DateInput, Input, NumberInput, SelectBox } from '@/components/ui';
 import { useExportContext } from '../../ExportContext';
+import { exportEntryApi } from '../../exportEntryApi';
 import { num, isLicenceItem, invOf, itemNoOf, licenceRowErrors } from './schemeUtils';
 import { SchemeGrid, StatusText } from './SchemeParts';
+import LicenceSearchWindow from './LicenceSearchWindow';
+import {
+  earlierLicenceLine, licenceBalanceWarning, licenceLinePatch, masterLicenceOf, masterLicencePatch, nextLicenceRow, pickedLicencePatch, qtyAtRate,
+} from './licenceLines';
 
 // Scheme > License (ICEGATE SB "LICENCE" table: registration no / date, item Sr in Part E and Part C, quantity,
-// export quantity, indigenous / imported). An item can have more than one licence row.
+// export quantity, indigenous / imported). An item can have more than one licence row. F7 on Reg No lists the
+// exporter's licences and leaving Sn C fills the import item and Qty from the Licence master, as iCAFFE does (a
+// licence not in the master: from the last use of that licence line).
 const IND_IMP_OPTIONS = [{ value: 'M', label: 'M - Imp' }, { value: 'I', label: 'I - Ind' }];
 const LICENCE_TYPES = ['DEEC', 'EPCG', 'DFIA'];
 const WARN_ROW = 'tw:bg-warning/10 tw:even:bg-warning/10';
@@ -61,18 +68,74 @@ function syncedRows(previousRows, items, licenceItems) {
 }
 
 export default function LicenseTab() {
-  const { items, licenseItems, setLicenseItems } = useExportContext();
+  const { items, licenseItems, setLicenseItems, exportData } = useExportContext();
+  const shipperId = exportData && exportData.shipperId;
+  const shipperIec = String((exportData && exportData.shipperIec) || '').trim();
+  const shipperName = exportData && exportData.shipperName;
+  const jobId = exportData && exportData.id;
+  const [history, setHistory] = useState([]);
+  const [licences, setLicences] = useState([]); // the exporter's licences of the Licence master, with their items
+  const [historyState, setHistoryState] = useState('loading');
+  const [searchRow, setSearchRow] = useState(null); // the row whose F7 opened the Licence Details window
   const licenceItems = useMemo(() => (items || []).map((item, index) => ({ item, index })).filter(({ item }) => isLicenceItem(item)), [items]);
 
   useEffect(() => {
     setLicenseItems((previous) => syncedRows(previous, items, licenceItems));
   }, [licenceItems, setLicenseItems]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const update = (id, field, value) => setLicenseItems((previous) => previous.map((row) => (row.id === id ? { ...row, [field]: value } : row)));
+  // the exporter's licences and its licence lines on its other jobs, read again when the exporter changes
+  useEffect(() => {
+    if (!shipperId && !shipperIec) {
+      setHistory([]);
+      setLicences([]);
+      setHistoryState('ready');
+      return undefined;
+    }
+    let isCurrent = true;
+    setHistoryState('loading');
+    exportEntryApi.licenceHistory({ iec: shipperIec, shipperId, jobId })
+      .then((reply) => {
+        if (!isCurrent) return;
+        setHistory(Array.isArray(reply && reply.data) ? reply.data : []);
+        setLicences(Array.isArray(reply && reply.licences) ? reply.licences : []);
+        setHistoryState('ready');
+      })
+      .catch(() => { if (isCurrent) setHistoryState('failed'); });
+    return () => { isCurrent = false; };
+  }, [shipperId, shipperIec, jobId]);
+
+  // a Qty typed by hand stays; a Qty worked out from the licence follows the Exp Qty
+  const changedRow = (row, field, value) => {
+    const next = { ...row, [field]: value };
+    if (field === 'qty') next.qtyAuto = false;
+    // another licence or Sr No: the old import item's balance and Qty no longer apply (the next fill puts its own Qty)
+    if (['regNo', 'snE', 'snC'].includes(field)) Object.assign(next, { licQty: 0, usedQty: 0, qtyRate: 0, qtyAuto: true });
+    if (field === 'expQty' && row.qtyAuto && row.qtyRate > 0) next.qty = qtyAtRate(row.qtyRate, value) || row.qty;
+    return next;
+  };
+  const update = (id, field, value) => setLicenseItems((previous) => previous.map((row) => (row.id === id ? changedRow(row, field, value) : row)));
+  const patchRow = (id, patch) => setLicenseItems((previous) => previous.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+  const openSearch = (event, row) => {
+    if (event.key !== 'F7') return;
+    event.preventDefault();
+    setSearchRow(row);
+  };
+  const pickLicence = (line) => {
+    if (searchRow) patchRow(searchRow.id, pickedLicencePatch(searchRow, line));
+    setSearchRow(null);
+  };
+  // leaving Sn C: the import item and Qty from the Licence master, else from the last use of this licence line
+  const fillFromEarlierLine = (row) => {
+    const item = (items || []).find((one) => one.id === row.itemId);
+    const expUnit = item && (item.unit || item.uqc);
+    const patch = masterLicencePatch(row, masterLicenceOf(licences, row), { expUnit })
+      || licenceLinePatch(row, earlierLicenceLine(history, row), { expUnit });
+    if (patch) patchRow(row.id, patch);
+  };
   const itemKey = (row) => row.invNo + '/' + row.itemNo;
   const addRow = (row) => setLicenseItems((previous) => {
     const sameItem = previous.filter((other) => itemKey(other) === itemKey(row));
-    const added = { ...row, id: newRowId(row.itemId), srNo: sameItem.length + 1, regNo: '', regDate: '', snE: '', snC: '', qty: '', licNo: '', licDt: '', impDesc: '', eoQty: '', eoVal: '' };
+    const added = { ...row, ...nextLicenceRow(row), id: newRowId(row.itemId), srNo: sameItem.length + 1 };
     const lastOfItem = previous.map(itemKey).lastIndexOf(itemKey(row));
     const insertAt = (lastOfItem >= 0 ? lastOfItem : previous.findIndex((other) => other.id === row.id)) + 1;
     return [...previous.slice(0, insertAt), added, ...previous.slice(insertAt)];
@@ -86,6 +149,7 @@ export default function LicenseTab() {
 
   const rows = licenseItems || [];
   const incompleteRows = rows.filter((row) => licenceRowErrors(row).length).length;
+  const overBalanceRows = rows.filter((row) => licenceBalanceWarning(row)).length;
 
   const textCell = (field, { required = false, className } = {}) => (row) => (
     <Input data-allow-text="" aria-invalid={required && isBlank(row[field])} className={className} value={row[field] ?? ''} onChange={(event) => update(row.id, field, event.target.value)} />
@@ -101,11 +165,30 @@ export default function LicenseTab() {
     { key: 'invNo', header: 'Inv', align: 'center', width: 'tw:w-[40px]', className: 'tw:font-semibold tw:text-success', cell: (row) => row.invNo },
     { key: 'itemNo', header: 'Itm', align: 'center', width: 'tw:w-[40px]', className: 'tw:font-semibold tw:text-head', cell: (row) => row.itemNo },
     { key: 'srNo', header: 'Sr', align: 'center', width: 'tw:w-[34px]', cell: (row) => row.srNo },
-    { key: 'regNo', header: 'Reg No *', width: 'tw:w-[120px]', cell: textCell('regNo', { required: true }) },
+    {
+      key: 'regNo', header: 'Reg No *', width: 'tw:w-[120px]',
+      cell: (row) => (
+        <Input data-allow-text="" aria-invalid={isBlank(row.regNo)} placeholder="F7" title="F7: the licences of this job's exporter" value={row.regNo ?? ''}
+          onChange={(event) => update(row.id, 'regNo', event.target.value)} onKeyDown={(event) => openSearch(event, row)} />
+      ),
+    },
     { key: 'regDate', header: 'Reg Dt *', width: 'tw:w-[112px]', cell: dateCell('regDate', { required: true }) },
     { key: 'snE', header: 'Sn E *', width: 'tw:w-[56px]', cell: textCell('snE', { required: true }) },
-    { key: 'snC', header: 'Sn C *', width: 'tw:w-[56px]', cell: textCell('snC', { required: true }) },
-    { key: 'qty', header: 'Qty *', width: 'tw:w-[74px]', cell: numberCell('qty', { required: true }) },
+    {
+      key: 'snC', header: 'Sn C *', width: 'tw:w-[56px]',
+      cell: (row) => (
+        <Input data-allow-text="" aria-invalid={isBlank(row.snC)} title="Leaving this box fills the import item and Qty from the Licence master" value={row.snC ?? ''}
+          onChange={(event) => update(row.id, 'snC', event.target.value)} onBlur={() => fillFromEarlierLine(row)} />
+      ),
+    },
+    {
+      key: 'qty', header: 'Qty *', width: 'tw:w-[74px]',
+      cell: (row) => (
+        <NumberInput align="right" aria-invalid={!(num(row.qty) > 0)} value={row.qty ?? ''} onValueChange={(text) => update(row.id, 'qty', text)}
+          className={cn(row.qtyAuto && 'tw:bg-success/5 tw:italic', licenceBalanceWarning(row) && 'tw:bg-warning/15 tw:text-warning')}
+          title={licenceBalanceWarning(row) || (row.qtyAuto ? 'Worked out from the licence: ' + Number(Number(row.qtyRate).toFixed(5)) + ' per unit of Exp Qty' : undefined)} />
+      ),
+    },
     { key: 'expQty', header: 'Exp Qty *', width: 'tw:w-[74px]', cell: numberCell('expQty', { required: true }) },
     { key: 'uqc', header: 'UQC', width: 'tw:w-[50px]', cell: textCell('uqc', { className: 'tw:bg-success/5' }) },
     { key: 'expDesc', header: 'Exp Item Desc', cell: textCell('expDesc', { className: 'tw:min-w-[140px]' }) },
@@ -135,10 +218,10 @@ export default function LicenseTab() {
           columns={columns}
           rows={rows}
           rowKey={(row) => row.id}
-          rowClassName={(row) => licenceRowErrors(row).length > 0 && WARN_ROW}
+          rowClassName={(row) => (licenceRowErrors(row).length > 0 || licenceBalanceWarning(row)) && WARN_ROW}
           rowTitle={(row) => {
             const missing = licenceRowErrors(row);
-            return missing.length ? 'Missing: ' + missing.join(', ') : '';
+            return [missing.length ? 'Missing: ' + missing.join(', ') : '', licenceBalanceWarning(row)].filter(Boolean).join('\n');
           }}
           emptyText="No item has a licence scheme code."
         />
@@ -146,9 +229,12 @@ export default function LicenseTab() {
       <div className="tw:mt-2 tw:flex tw:flex-col tw:gap-1 tw:rounded tw:border tw:border-border tw:bg-page tw:px-4 tw:py-1.5 tw:text-[11px] tw:md:flex-row tw:md:items-center tw:md:justify-between">
         <StatusText tone={incompleteRows ? 'warn' : 'good'}>
           {incompleteRows ? `${incompleteRows} row(s) incomplete` : `${rows.length} row(s) complete`}
+          {overBalanceRows > 0 && ` · ${overBalanceRows} row(s) above the licence balance`}
         </StatusText>
-        <span className="tw:text-muted-foreground">* Sent to ICEGATE: Reg No, Reg Dt, Sn E / Sn C (item Sr in Part E / C), Qty, Exp Qty, Ind/Imp. Lic No, type and EO are for your records.</span>
+        <span className="tw:text-muted-foreground">* Sent to ICEGATE: Reg No, Reg Dt, Sn E / Sn C (item Sr in Part E / C), Qty, Exp Qty, Ind/Imp. Lic No, type and EO are for your records. F7 on Reg No: this exporter's licences. Leaving Sn C fills the import item and Qty (import qty / export qty of the licence x Exp Qty) from the Licence master, else from the last use of that line.</span>
       </div>
+      <LicenceSearchWindow open={Boolean(searchRow)} history={history} licences={licences} exporter={{ shipperId, shipperIec, shipperName }}
+        startText={searchRow ? searchRow.regNo : ''} state={historyState} onPick={pickLicence} onClose={() => setSearchRow(null)} />
     </div>
   );
 }

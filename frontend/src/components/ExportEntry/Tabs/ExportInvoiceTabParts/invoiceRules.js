@@ -95,7 +95,9 @@ export function checkInvoice({ formData, invoices, selectedId, natureOfContract,
   const paymentNature = String(formData.pymtNature || '').slice(0, 2).toUpperCase();
   if (paymentNature && !PAYMENT_NATURES.includes(paymentNature)) errors.push('Payment nature must be DP, AP, LC, DA or NA');
   // the realisation period under FEMA is only a warning of the ICEGATE check; iCAFFE files SBs with 180 days and more
-  if (text(formData.pymtPeriod) && !/^\d{1,3}$/.test(text(formData.pymtPeriod))) errors.push('Payment period must be in days (0 - 999)');
+  // iCAFFE: 'Period of payment should be less than 365 days!!'
+  if (text(formData.pymtPeriod) && !/^\d{1,3}$/.test(text(formData.pymtPeriod))) errors.push('Payment period must be in days (0 - 365)');
+  else if (Number(text(formData.pymtPeriod)) > 365) errors.push('Period of payment should be less than 365 days');
   if (parseFloat(formData.invFobInr) < 0) errors.push('Charges are more than the invoice value (FOB below 0)');
 
   if (consigneeSame === 'N' && !text(buyerDetails.name || formData.buyer)) errors.push('Buyer name is needed when the buyer is not the consignee');

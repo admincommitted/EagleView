@@ -2,6 +2,7 @@ import toast from 'react-hot-toast';
 import askConfirm, { askText } from '@/components/common/askConfirm';
 import { asList } from '@/utils/asList';
 import { validateIcegateRules } from '@/utils/IcegateValidators';
+import { rodtepItemProblem } from '@/utils/exportSchemeParts';
 import { buildItemRow, clearedItemForm, invoiceSerialOf, missingItemFields, newItemForm, renumberItems } from '../itemForm';
 import { readItemsSheet } from '../itemSheet';
 
@@ -17,8 +18,14 @@ export default function useItemActions(ctx) {
 
   const itemOk = () => {
     const missing = missingItemFields(formData, exportData);
-    if (missing.length) toast.error(`Fill: ${missing.join(', ')}`);
-    return missing.length === 0;
+    if (missing.length) {
+      toast.error(`Fill: ${missing.join(', ')}`);
+      return false;
+    }
+    // iCAFFE's RoDTEP / Ex-Bond scheme code rule
+    const rodtepProblem = rodtepItemProblem(formData, exportData);
+    if (rodtepProblem) toast.error(rodtepProblem);
+    return !rodtepProblem;
   };
 
   const clearForm = (invSr) => {
@@ -116,8 +123,10 @@ export default function useItemActions(ctx) {
     toast.success('Item serial numbers arranged (1, 2, 3 ... in each invoice)');
   };
 
-  const duplicateItem = () => {
-    const original = selectedRowId ? items.find((item) => item.id === selectedRowId) : null;
+  // the open item, or the row whose Copy was pressed in the list (a button click passes its event, not an id)
+  const duplicateItem = (rowId) => {
+    const id = typeof rowId === 'number' || typeof rowId === 'string' ? rowId : selectedRowId;
+    const original = id != null ? items.find((item) => item.id === id) : null;
     if (!original) {
       toast.error('Open the item to copy first (pencil icon in the list)');
       return;

@@ -16,6 +16,9 @@ const WELCOME = {
 };
 const SUGGESTIONS = ["Today's summary", 'Pending jobs', 'BE 1234567', 'duty 85171300', 'rate USD', 'help'];
 const BLINK_KEYFRAMES = '@keyframes chatbot-blink { 0%, 96%, 98%, 100% { transform: scaleY(1); opacity: 1; } 97%, 99% { transform: scaleY(0.1); opacity: 0.5; } }';
+// soft waves behind the robot: each one grows a little past the button and fades out, three of them a second apart
+const WAVE_KEYFRAMES = '@keyframes chatbot-wave { 0% { transform: scale(1); opacity: 0.45; } 70% { opacity: 0.12; } 100% { transform: scale(1.55); opacity: 0; } }';
+const WAVE_DELAYS = ['0s', '1s', '2s'];
 
 const toMessage = (saved) => ({ id: saved.id, text: saved.text, sender: saved.role === 'user' ? 'user' : 'bot', timestamp: saved.createdAt });
 
@@ -184,7 +187,7 @@ export default function ChatBotWidget() {
 
   return (
     <>
-      <style>{BLINK_KEYFRAMES}</style>
+      <style>{BLINK_KEYFRAMES + WAVE_KEYFRAMES}</style>
 
       <Button
         variant="ghost"
@@ -195,8 +198,15 @@ export default function ChatBotWidget() {
           isOpen ? 'tw:scale-0' : 'tw:scale-100'
         )}
       >
-        <span className="tw:absolute tw:inset-0 tw:animate-ping tw:rounded-full tw:border-2 tw:border-primary tw:opacity-50" />
-        <RobotAvatar className="tw:size-full" />
+        {WAVE_DELAYS.map((delay) => (
+          <span
+            key={delay}
+            aria-hidden="true"
+            style={{ animationDelay: delay }}
+            className="tw:pointer-events-none tw:absolute tw:inset-0 tw:rounded-full tw:bg-primary/40 tw:opacity-0 tw:animate-[chatbot-wave_3s_ease-out_infinite] tw:motion-reduce:hidden"
+          />
+        ))}
+        <RobotAvatar className="tw:relative tw:z-[1] tw:size-full tw:shadow-md tw:shadow-primary/35" />
       </Button>
 
       <div

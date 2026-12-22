@@ -6,12 +6,12 @@ import { Button, FileButton, Tabs, TabsList, TabsTrigger } from '@/components/ui
 import { useExportContext } from '../ExportContext';
 import { SCHEME_CONFIG } from './Schemes/SchemeConfig';
 import { num, licenceRowErrors, ar4Missing } from './Schemes/schemeUtils';
-import { EXCEL_TABS, templateOf, dbkRowsFromSheet, licenceRowsFromSheet, ar4PatchesFromSheet, jobWorkFromSheet } from './Schemes/schemeExcel';
+import { EXCEL_TABS, templateOf, dbkRowsFromSheet, licenceRowsFromSheet, ar4PatchesFromSheet, eouFromSheet, jobWorkFromSheet } from './Schemes/schemeExcel';
 import { eouRowProblem, eouRowsFor, isEouRowTyped, isJobWorkRowTyped, jobWorkRowProblem, jobWorkRowsFor } from '../../../utils/exportSchemeParts';
 import useUnitCodes from './Schemes/useUnitCodes';
 
 // Scheme tab (Dbk / RoSCTL / RoDTEP / License / AR4 / MOOWR): Save saves the job (same as Save on the SB Header),
-// Reset clears the details of the open sub-tab after a second click, Excel fills the Dbk / License / AR4 / Job Work rows.
+// Reset clears the details of the open sub-tab after a second click, Excel fills the Dbk / License / AR4 / EOU / Job Work rows.
 const RESET_NOTES = {
   rodtep: 'RoDTEP follows the items: set Claim per item.',
   rosctl: 'RoSCTL follows the items (scheme 60) and their DBK No; nothing to clear.',
@@ -67,7 +67,8 @@ export default function ExportSchemeTab() {
 
   const downloadTemplate = () => {
     const jobWorkRows = jobWorkRowsFor(exportData && exportData.jobWorkRows, items);
-    const template = templateOf(activeSubTab, { dbkItems, licenseItems, ar4Rows, jobWorkRows });
+    const eouRows = eouRowsFor(exportData && exportData.eouRows, items);
+    const template = templateOf(activeSubTab, { dbkItems, licenseItems, ar4Rows, eouRows, jobWorkRows });
     if (!template) { toast('No Excel template for this tab - fill it on the screen.', { icon: 'ℹ️' }); return; }
     if (!template.rows.length) { toast.error('No rows in this tab to put in the template.'); return; }
     const workbook = XLSX.utils.book_new();
@@ -77,7 +78,7 @@ export default function ExportSchemeTab() {
 
   const fillFromExcel = async ([file]) => {
     if (!file) return;
-    if (!canExcel) { toast.error('Excel upload is for the Dbk, License, AR4 and Job Work tabs.'); return; }
+    if (!canExcel) { toast.error('Excel upload is for the Dbk, License, AR4, EOU and Job Work tabs.'); return; }
     let buffer;
     try {
       buffer = await file.arrayBuffer();
@@ -96,6 +97,10 @@ export default function ExportSchemeTab() {
       } else if (activeSubTab === 'license') {
         result = licenceRowsFromSheet(sheetRows, licenseItems);
         setLicenseItems(result.rows);
+      } else if (activeSubTab === 'eou') {
+        result = eouFromSheet(sheetRows, exportData && exportData.eouRows, items);
+        const { rows } = result;
+        setExportData((previous) => ({ ...previous, eouRows: rows }));
       } else if (activeSubTab === 'jobwork') {
         // the notification number of a sheet row belongs to the item, so it is written there too
         result = jobWorkFromSheet(sheetRows, exportData && exportData.jobWorkRows, items);

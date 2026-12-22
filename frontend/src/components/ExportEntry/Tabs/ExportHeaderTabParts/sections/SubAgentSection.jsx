@@ -8,7 +8,7 @@ export default function SubAgentSection({ ctx }) {
   const flagBox = <SelectBox size="sm" className="tw:w-[56px]" options={['Y', 'N']} value={subAgentFlag} onValueChange={setField('subAgentFlag')} />;
 
   return (
-    <Section title="SubAgent Details" actions={flagBox}>
+    <Section variant="panel" title="SubAgent Details" actions={flagBox}>
       {subAgentFlag === 'Y' && (
         <div className={FIELD_ROW}>
           <Field label="SubAgent Name" labelWidth={LEFT_LABEL} className="tw:flex-1">

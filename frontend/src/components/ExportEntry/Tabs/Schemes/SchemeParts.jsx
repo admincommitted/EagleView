@@ -9,10 +9,11 @@ const TONES = {
   muted: 'tw:text-muted-foreground',
 };
 
+// the summary strip is the box's title band, as on the SB Header / Invoice / Items forms
 export function SchemeSummary({ title, actions, children }) {
   return (
-    <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3.5 tw:gap-y-1 tw:border-b tw:border-border tw:bg-page tw:px-3 tw:py-1.5 tw:text-entry">
-      <b className="tw:text-head">{title}</b>
+    <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3.5 tw:gap-y-1 tw:border-b tw:border-border tw:bg-accent/40 tw:px-3 tw:py-1 tw:text-entry">
+      <b className="tw:text-[11.5px] tw:tracking-wide tw:uppercase tw:text-head">{title}</b>
       {children}
       {actions && <div className="tw:ml-auto tw:flex tw:flex-wrap tw:items-center tw:gap-2">{actions}</div>}
     </div>
@@ -33,7 +34,7 @@ export function SummaryChip({ label, value, tone }) {
 }
 
 export function SchemeFootnote({ className, children }) {
-  return <div className={cn('tw:border-t tw:border-border tw:bg-page tw:px-3 tw:py-1 tw:text-[11px] tw:text-muted-foreground', className)}>{children}</div>;
+  return <div className={cn('tw:border-t tw:border-border tw:bg-card tw:px-3 tw:py-1 tw:text-[11px] tw:text-muted-foreground', className)}>{children}</div>;
 }
 
 export function StatusText({ tone, children }) {

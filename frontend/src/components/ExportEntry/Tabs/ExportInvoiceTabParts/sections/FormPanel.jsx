@@ -11,9 +11,11 @@ export function PanelBand({ title, note, noteClassName, actions, className }) {
   );
 }
 
+// The body is white like the SB Header and the Items form; the light tint (bg-page) is only for the title band and
+// the button / totals strips.
 export default function FormPanel({ title, note, noteClassName, actions, className, bodyClassName, children }) {
   return (
-    <div className={cn('tw:min-w-0 tw:rounded-md tw:border tw:border-border tw:bg-page', className)}>
+    <div className={cn('tw:min-w-0 tw:rounded-md tw:border tw:border-border tw:bg-card', className)}>
       <PanelBand title={title} note={note} noteClassName={noteClassName} actions={actions} className="tw:rounded-t-md" />
       <div className={cn('tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5 tw:px-2.5 tw:py-1.5', bodyClassName)}>{children}</div>
     </div>

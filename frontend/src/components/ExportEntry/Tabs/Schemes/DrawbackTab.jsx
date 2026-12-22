@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Button, ComboInput, Input, NumberInput, SelectBox } from '@/components/ui';
 import { useExportContext } from '../../ExportContext';
 import { useMasterList } from '../../useExportCalc';
-import { num, r2, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy } from './schemeUtils';
+import { num, r2, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, DBK_TYPES, dbkRowsOfType } from './schemeUtils';
 import { SchemeFootnote, SchemeGrid, SchemeSummary, SummaryChip } from './SchemeParts';
 
 // Scheme > Dbk: one row per drawback item (scheme 19 / 60). The rows and their rates / amounts are kept up to date by
@@ -42,6 +43,9 @@ function rowChecks(row, item, master) {
 export default function DrawbackTab() {
   const { items, dbkItems, setDbkItems } = useExportContext();
   const master = useMasterList('/masters/drawbacks');
+  // iCAFFE's Drawback Type: which lines of the schedule the DBK No list offers (a DBK No typed in full is always found)
+  const [dbkType, setDbkType] = useState('All');
+  const dbkOptions = dbkRowsOfType(master, dbkType, dbkNoOf);
 
   const itemOf = (row) => (items || []).find((item, index) => (row.itemId != null && item.id === row.itemId)
     || (invOf(item) === String(row.invNo) && itemNoOf(item, index) === String(row.itemNo))) || null;
@@ -132,7 +136,7 @@ export default function DrawbackTab() {
       key: 'dbkNo', header: 'DBK No *', width: 'tw:w-[140px]',
       cell: ({ row }) => (
         <ComboInput
-          options={master}
+          options={dbkOptions}
           value={row.dbkNo || ''}
           onValueChange={(text) => typeDbkNo(row.id, text)}
           onSelect={(scheduleRow) => applySchedule(row.id, scheduleRow)}
@@ -178,9 +182,15 @@ export default function DrawbackTab() {
       <SchemeSummary
         title="Drawback (scheme 19 / 60)"
         actions={(
-          <Button size="sm" disabled={!firstWithDbkNo || !rows.some((row) => !row.dbkNo)} onClick={copyFirstToBlank} title="Put the first DBK No in every row that has none">
-            Copy DBK No to blank rows
-          </Button>
+          <>
+            <label className="tw:flex tw:items-center tw:gap-1 tw:text-[11px] tw:text-muted-foreground" title="Which lines of the drawback schedule the DBK No list shows: Branded = brand rate lines (DBK No 98..)">
+              Drawback Type
+              <SelectBox className="tw:w-[96px]" options={DBK_TYPES} value={dbkType} onValueChange={setDbkType} />
+            </label>
+            <Button size="sm" disabled={!firstWithDbkNo || !rows.some((row) => !row.dbkNo)} onClick={copyFirstToBlank} title="Put the first DBK No in every row that has none">
+              Copy DBK No to blank rows
+            </Button>
+          </>
         )}
       >
         <SummaryChip label="Items" value={rows.length} />

@@ -16,6 +16,7 @@ import { patchImportItems } from './importJobItemsPatch.service.js';
 import { listImportJobs } from './importJobList.service.js';
 import { importItemHistory } from './importJobItemHistory.service.js';
 import { buildSampleBeFile } from './importJobSample.service.js';
+import { jobsWithHawbNo } from './hawbNoCheck.service.js';
 
 export async function saveJob(req, res) {
   res.json(await saveImportJob(req.body, { user: req.user }));
@@ -80,6 +81,11 @@ export async function pinSuggestions(req, res) {
 
 export async function jobsByBeNo(req, res) {
   res.json({ success: true, data: await findJobsByBeNo(digitsOf(req.query.beNo), req.query.beDate) });
+}
+
+export async function hawbNoCheck(req, res) {
+  const { no, iec, jobId, jobDate } = req.query;
+  res.json({ success: true, data: await jobsWithHawbNo({ no, iec, jobId, jobDate }) });
 }
 
 export async function itemHistory(req, res) {

@@ -1,9 +1,11 @@
+import toast from 'react-hot-toast';
 import { Badge, Button, ComboInput, DateInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
 import { perUnit, rateText, toNotation, unitsOf, PER_100_CURRENCIES } from '@/utils/cbicExchange';
 import FormPanel from './FormPanel';
 import SegmentedChoice from './SegmentedChoice';
 import { ADD_FLAG_OF_CONTRACT } from '../invoiceRules';
 import { SB_INVOICE_LIMITS, sbLimit } from '../../../sbTextLimits';
+import { exportEntryApi } from '../../../exportEntryApi';
 
 const LABEL_WIDTH = '92px';
 const STANDARD_RATE_OPTIONS = [{ value: 'N', label: 'Std' }, { value: 'Y', label: 'Non-std' }];
@@ -43,6 +45,22 @@ export default function InvoiceDetailsSection({ ctx }) {
     ? `Read as ${rateText(formData.currency, formData.exchRate, formData.unitInRs)} = Rs ${perUnit(formData.currency, formData.exchRate, formData.unitInRs).toFixed(4)} for one ${currency}`
     : '';
   const serial = invoices.findIndex((invoice) => invoice.id === selectedId) + 1;
+  // iCAFFE warns when the exporter already used this invoice no in this financial year; it does not stop the save
+  const checkInvoiceNo = async () => {
+    const no = String(formData.no || '').trim();
+    if (!no || !exportData || !(exportData.shipperIec || exportData.shipperId)) return;
+    try {
+      const reply = await exportEntryApi.invoiceNoCheck({
+        no, iec: exportData.shipperIec, shipperId: exportData.shipperId, jobId: exportData.id, financialYearId: exportData.financialYearId, jobDate: exportData.jobDate,
+      });
+      const jobs = Array.isArray(reply && reply.data) ? reply.data : [];
+      if (jobs.length) {
+        toast(`This Invoice No. already exists for the current financial year - job ${jobs.map((job) => job.jobNo || '?').join(', ')}`, { icon: '⚠️', duration: 7000 });
+      }
+    } catch {
+      // the check is only a warning; a failed read stays quiet
+    }
+  };
 
   // the master holds the rate for ONE unit; it is put into CBIC notation here (x100 for JPY / KRW)
   const pickCurrency = (master) => {
@@ -62,7 +80,7 @@ export default function InvoiceDetailsSection({ ctx }) {
     >
       <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-4">
         <Field label="Invoice No" required labelWidth={LABEL_WIDTH}>
-          <Input data-allow-text="" required {...sbLimit(SB_INVOICE_LIMITS.no, formData.no || '')} value={formData.no || ''} onChange={(event) => setField('no', event.target.value.toUpperCase())} />
+          <Input data-allow-text="" required {...sbLimit(SB_INVOICE_LIMITS.no, formData.no || '')} value={formData.no || ''} onChange={(event) => setField('no', event.target.value.toUpperCase())} onBlur={checkInvoiceNo} />
         </Field>
         <Field label="Invoice Date" required labelWidth={LABEL_WIDTH}>
           <DateInput required value={formData.date} onValueChange={(date) => setField('date', date)} />
