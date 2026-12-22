@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import { ReportPage } from '../../JobEntry/Tabs/ReportTabParts/reportTable';
+import { SB_NOT_READ } from './ExportReportTabParts/sbChecklistExcel';
 import useExportReportTab from './ExportReportTabParts/useExportReportTab';
 import SBChecklistSection from './ExportReportTabParts/sections/SBChecklistSection';
 import IndianCustomEdiSection from './ExportReportTabParts/sections/IndianCustomEdiSection';
@@ -16,6 +17,7 @@ function SbChecklist({ ctx }) {
   return (
     <div ref={ctx.reportRef}>
       <ReportPage className="tw:mx-auto tw:box-border tw:max-w-[1000px] tw:text-[10px] tw:leading-[1.4] tw:[font-family:Arial,Helvetica,sans-serif] tw:print:max-w-none tw:print:text-[9.5px] tw:print:leading-[1.35]">
+        {ctx.sbRead === 'failed' && <p className="tw:m-0 tw:mb-2 tw:border tw:border-solid tw:border-black tw:p-1 tw:font-bold">{SB_NOT_READ}</p>}
         <IndianCustomEdiSection ctx={ctx} />
         <ItemNoSection ctx={ctx} />
         <RodtepDetailsSection ctx={ctx} />

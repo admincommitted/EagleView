@@ -133,6 +133,8 @@ const ICEGATE_SCHEME_NAMES = { 19: 'DRAWBACK (DBK)', 60: 'DRAWBACK AND ROSCTL' }
 
 const portText = (code, name) => (code ? `${name || ''} ( ${code} )`.trim() : (name || ''));
 const joinFilled = (values, separator) => values.filter(Boolean).join(separator);
+// the loading port's own name; the customs location's name only when both are the same place
+const loadingNameOf = (job) => job.loadingPortName || (job.loadingPortCode === job.customsPortCode ? job.customsPortName : '') || '';
 
 // the item's own RoDTEP / Reward switches first (as the SB); a file's rewardItem only when the item has neither
 function rewardFlag(item) {
@@ -141,6 +143,13 @@ function rewardFlag(item) {
     : '';
   const flag = ownSwitch || item.rewardItem || (isRosctlItem(item) || claimsRodtep(item) ? 'Y' : 'N');
   return String(flag).toUpperCase().slice(0, 1) || 'N';
+}
+
+// what the rate is for: "NOS", or "12 DOZ" for a rate per 12 dozen
+function ratePerText(item) {
+  const rateUnit = item.rateUnit || item.unit || item.uqc || '';
+  const per = num(item.per);
+  return joinFilled([per > 0 && per !== 1 ? String(per) : '', rateUnit], ' ');
 }
 
 const invoiceCharges = (invoice) => [
@@ -179,14 +188,20 @@ export function buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMas
     return {
       item, index, invSr: item.invSr || 1, itemSr: item.itemSr || index + 1,
       invNo: invoice.no || invoice.invoiceNo || '', invDate: checklistDate(invoice.date || invoice.invoiceDate),
-      qty: item.qty || item.quantity || '', unit: item.unit || item.uqc || '', rate: item.rate || item.price || item.unitPrice || '', total: item.totalFc || item.total || '',
+      qty: item.qty || item.quantity || '', unit: item.unit || item.uqc || '', ratePer: ratePerText(item), checklistDesc: item.chkDesc || '', rate: item.rate || item.price || item.unitPrice || '', total: item.totalFc || item.total || '',
       fobFc: exchangeRate && fob ? fixed2(fob / exchangeRate) : '', fobInr: fob ? fixed2(fob) : '', currency: invoice.currency || '',
       scheme: code ? schemeText(code) : '', reward: rewardFlag(item),
       rodtep: claimsRodtep(item) ? 'Y' : 'N', rosctl: isRosctlItem(item) ? 'Y' : 'N',
       unitPmv: filedUnitPmv(item) ? fixed2(filedUnitPmv(item)) : '', totalPmv: filedTotalPmv(item) ? fixed2(filedTotalPmv(item)) : '',
       igstRate: taxable > 0 && igstAmount > 0 ? (Math.round(igstAmount / taxable * 100000) / 1000).toFixed(3) : '',
       hawb: item.hawb || item.hawbNo || '', totalPkg: item.totalPkgs || item.totalPackage || '0', accessory: item.accessory || item.accessoryStatus || '',
-      mfgType: item.mfgType || '', mfgCode: item.mfgCode || '', mfgAddr: joinFilled([item.mfgAddress1, item.mfgAddress2, item.mfgCity, item.mfgState, item.mfgPin], ', '),
+      accessoryDesc: /^Y/i.test(String(item.accessory || '')) ? (item.accessoryDesc || '') : '', jobWorkNo: item.jobWorkNotificationNo || '',
+      // the Manufacturer window keeps manfProd*; mfg* (from a file) only for a box the window left empty - as the SB
+      mfgName: item.manfProdName || '', mfgType: item.manfProdCdType || item.mfgType || '', mfgCode: item.manfProdCode || item.mfgCode || '',
+      mfgAddr: joinFilled([
+        item.manfProdAddress1 || item.mfgAddress1, item.manfProdAddress2 || item.mfgAddress2, item.manfProdCity || item.mfgCity,
+        item.manfProdSubDiv || item.manfProdState || item.mfgState, item.manfProdPin || item.mfgPin, item.manfProdCountry || item.mfgCountry,
+      ], ', '),
       sourceState: item.sourceState || '', transitCountry: item.transitCountry || '',
     };
   });
@@ -227,7 +242,10 @@ export function buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMas
     expType: EXPORTER_TYPES[fieldOf('mercManuf').toUpperCase()] || fieldOf('exporterType', 'ExpType'),
     cha: chaNo,
     chaName: fieldOf('chaName') || ((chaMaster || []).find((row) => String(row.chaCode || '').trim() === chaNo.trim()) || {}).chaName || '',
-    loadPort: portText(fieldOf('customsPortCode', 'loadingPortCode'), fieldOf('customsPortName', 'loadingPortName')),
+    // an ICD job is filed at the ICD but loaded at the sea / air port: two different places
+    customsPort: portText(fieldOf('customsPortCode', 'loadingPortCode'), fieldOf('customsPortCode') ? fieldOf('customsPortName') : fieldOf('loadingPortName')),
+    loadPort: portText(fieldOf('loadingPortCode', 'customsPortCode'), fieldOf('loadingPortCode') ? loadingNameOf(job) : fieldOf('customsPortName')),
+    rbiWaiver: joinFilled([fieldOf('rbiNo', 'RBIWaiver', 'rbiWaiverNo'), checklistDate(fieldOf('rbiWaiverDate', 'RBIWaiverDate'))], ' / '),
     destCountry: fieldOf('destCountryName') || fieldOf('destCountryCode'), destPort: portText(fieldOf('destPortCode'), fieldOf('destPortName')),
     discCountry: fieldOf('discCountryName', 'destCountryName') || fieldOf('discCountryCode', 'destCountryCode'),
     discPort: portText(fieldOf('discPortCode', 'destPortCode'), fieldOf('discPortName', 'destPortName')),

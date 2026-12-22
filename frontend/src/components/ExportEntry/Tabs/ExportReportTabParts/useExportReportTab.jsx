@@ -10,6 +10,7 @@ import { printReport } from '../../../JobEntry/Tabs/ReportTabParts/printReport';
 import { reportMailHtml } from '../../../JobEntry/Tabs/ReportTabParts/reportCss';
 import { downloadReportPdf } from '../../../JobEntry/Tabs/ReportTabParts/downloadReportPdf';
 import { buildChecklist, checklistTotals, docTypeTextOf, infoCodeTextOf, shippingBillRequest, singleWindowRows } from './checklistData';
+import { extraSectionsOf } from './checklistExtras';
 import { checklistSheetRows } from './sbChecklistExcel';
 
 const REPORT_FILE = {
@@ -75,6 +76,7 @@ export default function useExportReportTab() {
   const [pendingPrint, setPendingPrint] = useState(null);
   const [sbJson, setSbJson] = useState(null);
   const [cache01, setCache01] = useState(null);
+  const [sbRead, setSbRead] = useState('loading'); // loading | ready | failed: the Shipping Bill of the server
   const reportRef = useRef(null);
 
   const rodteps = useMasterList('/masters/rodteps');
@@ -88,20 +90,25 @@ export default function useExportReportTab() {
 
   // the Shipping Bill the server builds (CACHE01) gives the checklist its SW statements / info / documents
   useEffect(() => {
-    if (!exportData || !(items || []).length) { setCache01(null); return undefined; }
+    if (!exportData || !(items || []).length) { setCache01(null); setSbRead('ready'); return undefined; }
     let live = true;
+    setSbRead('loading');
     const timer = setTimeout(async () => {
       try {
         const result = await exportEntryApi.previewSb(shippingBillRequest({ exportData, items, dbkItems, licenseItems }));
-        if (live) setCache01(result && result.success && result.cache01 ? result.cache01 : null);
+        if (!live) return;
+        const built = result && result.success && result.cache01 ? result.cache01 : null;
+        setCache01(built);
+        setSbRead(built ? 'ready' : 'failed');
       } catch {
-        if (live) setCache01(null);
+        if (live) { setCache01(null); setSbRead('failed'); }
       }
     }, PREVIEW_DELAY_MS);
     return () => { live = false; clearTimeout(timer); };
-  }, [exportData, items, dbkItems, licenseItems]);
+  }, [exportData, items, dbkItems, licenseItems, refreshKey]); // Refresh reads the Shipping Bill again too
 
   const singleWindow = useMemo(() => singleWindowRows(cache01, exportData, items), [cache01, exportData, items]);
+  const extraSections = useMemo(() => extraSectionsOf(cache01), [cache01]);
   const checklist = useMemo(
     () => buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMaster, schemeMaster, chaMaster, cache01 }),
     [exportData, items, dbkItems, rodteps, rosctlMaster, schemeMaster, chaMaster, cache01],
@@ -112,7 +119,16 @@ export default function useExportReportTab() {
 
   const onRefresh = () => setRefreshKey((key) => key + 1);
 
+  // containers, AR4, re-export ... come with the Shipping Bill of the server: a checklist taken before it answered
+  // would leave them out without a word
+  const checklistNotReady = () => {
+    if (reportType !== 'checklist' || sbRead !== 'loading') return false;
+    toast('The checklist is still reading the Shipping Bill - try again in a moment');
+    return true;
+  };
+
   const onPrint = () => {
+    if (checklistNotReady()) return;
     const el = printArea();
     if (!el || !el.innerHTML.trim()) { toast.error('Nothing to print yet'); return; }
     // the S/B checklist prints "Printed On" and "Page x of y" on every page, as iCAFFE prints it
@@ -134,6 +150,7 @@ export default function useExportReportTab() {
   }, [pendingPrint, reportType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sendReportMail = async (to, subject) => {
+    if (checklistNotReady()) return false;
     const el = printArea();
     if (shownTextLength(el) < 50) { toast.error('Report is not ready yet'); return false; }
     const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#000">${reportMailHtml(el)}<p style="color:#64748b;font-size:11px;margin-top:16px">Draft checklist for checking; final values are as filed / assessed by Customs.</p></div>`;
@@ -150,7 +167,8 @@ export default function useExportReportTab() {
 
   // the S/B checklist in one Excel file, the same values as on the screen
   const handleDownloadExcel = () => {
-    const rows = checklistSheetRows({ exportData, containers, checklist, singleWindow, totals, infoCodeText, docTypeText });
+    if (sbRead === 'loading') { toast('The checklist is still reading the Shipping Bill - try again in a moment'); return; }
+    const rows = checklistSheetRows({ exportData, containers, licenseItems, checklist, singleWindow, extraSections, sbRead, totals, infoCodeText, docTypeText });
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), 'Checklist');
     XLSX.writeFile(workbook, `Shipping_Bill_${jobTag}.xlsx`);
@@ -172,6 +190,7 @@ export default function useExportReportTab() {
   };
 
   const handleDownloadPDF = async () => {
+    if (checklistNotReady()) return undefined;
     const result = await downloadReportPdf(reportRef.current, { fileName: `Shipping_Bill_${jobTag}`, watermark: watermark ? 'DRAFT' : '' });
     if (result === 'long') {
       toast('This report is too long for a PDF file - Print opens now; choose "Save as PDF" there', { duration: 7000 });
@@ -197,7 +216,7 @@ export default function useExportReportTab() {
 
   return {
     exportData, jobData: exportData, items, allItems: items, containers, dbkItems, licenseItems, rodteps, chaDisplayName,
-    checklist, singleWindow, totals, infoCodeText, docTypeText,
+    checklist, singleWindow, extraSections, sbRead, totals, infoCodeText, docTypeText,
     viewMode, setViewMode, reportType, setReportType, landscape, setLandscape, watermark, setWatermark, refreshKey, onRefresh, reportRef,
     onPrint, printReportId, sendReportMail, exportReportExcel, handleExportExcel: handleDownloadExcel, handleDownloadPDF,
     sbJson, loadSbJson, handleSaveToBackend,

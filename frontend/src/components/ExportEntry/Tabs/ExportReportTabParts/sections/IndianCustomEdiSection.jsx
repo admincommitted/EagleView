@@ -2,6 +2,7 @@
 import { Fragment } from 'react';
 import { ReportBody, ReportRow, ReportTableHeader } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
 import { hidesInsurance } from '../checklistData';
+import { exporterClassText, headerExtrasOf, invoiceExtrasOf, thirdPartyLinesOf } from '../checklistExtras';
 import { CheckCell, CheckFieldTable, CheckHeadCell, CheckRule, CheckSectionTitle, CheckTable, KEEP_TOGETHER } from '../checklistParts';
 
 const GSTIN_TYPE_CODES = { GSTIN: 'GSN' };
@@ -22,7 +23,6 @@ function PartyBlock({ title, children }) {
 function InvoiceBlock({ invoiceRow, invoiceCount, job, dbkValue }) {
   const { invoice, index, no, date, valInr, fobInr, fobFc, contract, rate, buyer, buyerAddr, charges } = invoiceRow;
   const noInsurance = hidesInsurance(contract);
-  const thirdPartyLines = [invoice.tpAddress1, invoice.tpAddress2, [invoice.tpCity, invoice.tpCntry].filter(Boolean).join(', ')].filter(Boolean);
   const boldValue = (value, colSpan) => ({ value, colSpan, look: 'line', className: 'tw:font-bold' });
   return (
     <div className={KEEP_TOGETHER}>
@@ -64,12 +64,13 @@ function InvoiceBlock({ invoiceRow, invoiceCount, job, dbkValue }) {
       <CheckFieldTable
         rows={[
           ['Nature of Payment', String(invoice.pymtNature || '').split('||')[0].trim(), 'Payment Prd.', invoice.pymtPeriod ? invoice.pymtPeriod + ' DAYS' : ''],
+          ...invoiceExtrasOf(invoice).map(([label, value]) => [label, { value, colSpan: 3 }]),
           ["Buyer's Name & Address", {
             colSpan: 3,
             value: <>{buyer ? <strong>{buyer}</strong> : (buyerAddr.length ? null : ': Same as Consignee')}<LinesBelow lines={buyerAddr} /></>,
           }],
           ...(invoice.thirdParty === 'Y' && invoice.tpName
-            ? [['Third Party', { colSpan: 3, value: <><strong>{invoice.tpName}</strong><LinesBelow lines={thirdPartyLines} /></> }]]
+            ? [['Third Party', { colSpan: 3, value: <><strong>{invoice.tpName}</strong><LinesBelow lines={thirdPartyLinesOf(invoice)} /></> }]]
             : []),
         ]}
       />
@@ -109,7 +110,7 @@ export default function IndianCustomEdiSection({ ctx }) {
         rows={[
           ['Job No', job.jobNo || '', 'Job Dt', checklist.jobDate, 'User Job No', checklist.userJobNo],
           ['SB No', checklist.sbNo, 'SB Dt', checklist.sbDate, '', ''],
-          ['Port of Loading', checklist.loadPort, '', '', 'CHA', `${checklist.cha}${checklist.chaName ? ' ' + checklist.chaName : ''}`],
+          ['Customs Location', checklist.customsPort, '', '', 'CHA', `${checklist.cha}${checklist.chaName ? ' ' + checklist.chaName : ''}`],
           ['', '', '', '', 'State/Orig', job.stateOriginName || job.stateOriginCode || ''],
         ]}
       />
@@ -124,6 +125,7 @@ export default function IndianCustomEdiSection({ ctx }) {
           <div>GSTIN Id : {checklist.gstinId}</div>
           <div>PAN No : {checklist.pan}</div>
           <div>Exp Type : {checklist.expType}</div>
+          <div>Exp Class : {exporterClassText(job)}</div>
           <div className="tw:font-bold">{job.shipperName || ''}</div>
           <div>{job.shipperAddress1 || ''} {job.shipperAddress2 || ''}</div>
           <div>{job.shipperCity || ''} {job.shipperState || ''} {job.shipperPin || ''}</div>
@@ -150,7 +152,8 @@ export default function IndianCustomEdiSection({ ctx }) {
           [isSea ? 'Master BL No.' : 'Master AWB No.', checklist.mawb, isSea ? 'House BL No.' : 'House AWB No.', checklist.hawb],
           ['DBK Bank A/C No', job.drawbackAcNo || '', 'Forex Bank A/C No.', job.forexCode || ''],
           ['Service Tax Refund(Y/N)', job.serviceTaxRefund || 'N', 'Ad Code', job.adCode || ''],
-          ['RBI Wai. No / RBI Wai. Date', [job.rbiWaiverNo, job.rbiWaiverDate].filter(Boolean).join(' / '), 'IFSC Code', job.ifscCd || ''],
+          ['RBI Wai. No / RBI Wai. Date', checklist.rbiWaiver, 'IFSC Code', job.ifscCd || ''],
+          ...headerExtrasOf(job).map(([label, value]) => [label, { value, colSpan: 3 }]),
           ['Marks & No.', { value: marks, colSpan: 3 }],
           ['Total Taxable Value', totals.taxable, 'Total IGST Amt', totals.igst],
         ]}
