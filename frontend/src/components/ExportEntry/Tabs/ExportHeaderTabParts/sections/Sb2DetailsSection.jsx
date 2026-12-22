@@ -3,6 +3,7 @@ import { Button, ComboInput, DateInput, Field, FlagInput, Input, Section, Select
 import { TextField } from '../helpers';
 import { FIELD_ROW, FIVE_COLUMNS, includesText, UQC_LIST } from '../headerLists';
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
+import { PACKAGE_OPTIONS } from '@/utils/packageCodes';
 
 const LABEL_WIDTH = '120px';
 const NO_YES = ['No', 'Yes'];
@@ -181,7 +182,10 @@ export default function Sb2DetailsSection({ ctx }) {
             value={exportData.natureOfCargo || ''} onValueChange={setField('natureOfCargo')} />
         </Field>
         <TextField label="Total Packages" name="autoField_14" labelWidth={LABEL_WIDTH} exportData={exportData} onChange={handleChange} />
-        <UqcField label="Unit" name="pkgsUnit" ctx={ctx} />
+        {/* the kind of package (PKG, BOX, CTN ...), from the package list as on iCAFFE, not the quantity units (UQC) */}
+        <Field label="Unit" labelWidth={LABEL_WIDTH}>
+          <ComboInput placeholder="PKG" upper options={PACKAGE_OPTIONS} value={exportData.pkgsUnit || ''} onValueChange={setField('pkgsUnit')} />
+        </Field>
       </div>
 
       <MarksRow exportData={exportData} handleChange={handleChange} setIsMarksNoModalOpen={setIsMarksNoModalOpen} />
