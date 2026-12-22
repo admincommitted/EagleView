@@ -169,10 +169,6 @@ function GstOriginFields({ ctx }) {
 
   return (
     <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:px-2.5 tw:py-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-4">
-      <Field label="Job Work Notn" labelWidth="86px">
-        <Input data-allow-text="" maxLength={10} placeholder="notification no" title="Job-work notification number (SB jobWorkNotificationNo); blank when the export is not under job work"
-          value={formData.jobWorkNotificationNo || ''} onChange={(event) => handleFormChange('jobWorkNotificationNo', event.target.value.toUpperCase())} />
-      </Field>
       <Field label="End Use" labelWidth="86px">
         <ComboInput upper placeholder="e.g. GNX100" {...sbLimit(SB_ITEM_LIMITS.endUse, formData.endUse || '')} listClassName="tw:min-w-80" options={END_USE_OPTIONS}
           value={formData.endUse || ''} onValueChange={(code) => handleFormChange('endUse', code.toUpperCase())} />

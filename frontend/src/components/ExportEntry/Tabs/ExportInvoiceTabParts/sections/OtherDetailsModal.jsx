@@ -1,10 +1,10 @@
 import { DateInput, Field, Input, Modal } from '@/components/ui';
 
+// Contract No is typed on the invoice itself, and the buyer's order / proforma boxes went nowhere (not in the ICEGATE
+// file, not on any print), so only these stay here, as on iCAFFE
 const OTHER_DETAILS = [
-  { label: 'Exporter Contract No', key: 'contractNo' }, { label: 'Contract Date', key: 'contractDate', date: true },
+  { label: 'Contract Date', key: 'contractDate', date: true },
   { label: 'L/C No', key: 'lcNo' }, { label: 'L/C Date', key: 'lcDate', date: true },
-  { label: "Buyer's Order No", key: 'poNo' }, { label: 'Order Date', key: 'poDate', date: true },
-  { label: 'Proforma Invoice No', key: 'proformaNo' }, { label: 'Proforma Date', key: 'proformaDate', date: true },
 ];
 
 export default function OtherDetailsModal({ ctx }) {
