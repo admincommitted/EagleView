@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import askConfirm from '@/components/common/askConfirm';
-import { itemFobFromInvoice, withItemIgst } from '@/utils/exportFob';
+import { itemFobFromInvoice, withItemIgst, withItemPmv } from '@/utils/exportFob';
 import { perUnit } from '@/utils/cbicExchange';
 import { formFromItem, invoiceSerialOf, renumberItems } from '../itemForm';
 
@@ -71,7 +71,8 @@ export default function useItemList({
         if (fobShare) next.itemFob = fobShare;
         else if (rupeesPerUnit && total) next.itemFob = (total * rupeesPerUnit).toFixed(2);
         // the IGST of an item that pays it follows the new quantity / price (it used to stay on the old value)
-        return invoice ? withItemIgst(next, invoice) : next;
+        // and so does its PMV %
+        return invoice ? withItemIgst(withItemPmv(next, invoice), invoice) : next;
       }
       return next;
     }));

@@ -1,36 +1,58 @@
 // Export FOB in one place, also for a job read from a file / Excel / AI PDF that never had the invoice open.
 //
-// Rule (same as the Invoices tab form): FOB (INR) = invoice value x rate - freight (CIF / CF) - insurance (CIF / CI),
+// Rule, checked against 383 export invoices of iCAFFE (22-Dec-2026):
+//   FOB (INR) = invoice value x rate - freight (CIF / CF) - insurance (CIF / CI) - discount - other deductions + packing
 // each charge converted with the rate of its own currency (blank currency = the invoice currency, INR = 1, other
-// currencies = Currency master export rate). An item gets its share of the invoice FOB in proportion to its value.
-// Commission, discount and other deductions are shown and sent to ICEGATE but not taken out of
-// FOB - iCAFFE does not take them out (job 16518: commission USD 223 -> FOB Rs 21,14,825.00 = value - freight;
-// job 38962: other deduction EUR 740 -> FOB = invoice value).
+// currencies = Currency master export rate). Commission is shown and sent to ICEGATE but never taken out of FOB
+// (iCAFFE job 16518: commission USD 223, FOB Rs 21,14,825.00 = value - freight).
+// An item gets its share of the invoice FOB in proportion to its value; with packing the FOB is more than the value
+// (job 32721: item USD 9,043.20, packing USD 4,176, item FOB USD 13,219.20).
 import { perUnit, normCur } from './cbicExchange';
 
 const num = (v) => { const x = parseFloat(String(v ?? '').replace(/,/g, '')); return isFinite(x) ? x : 0; };
 const pick = (o, ...keys) => { for (const k of keys) { const v = o && o[k]; if (v !== undefined && v !== null && String(v).trim() !== '') return v; } return ''; };
 
-export const contractOf = (inv) => {
-  const c = String(pick(inv, 'contractType', 'natureOfContract', 'incoterm') || 'FOB').trim().toUpperCase().replace(/\s+/g, '');
-  if (c === 'C&F' || c === 'CFR' || c === 'CNF') return 'CF';
-  return c;
+// ICEGATE (and iCAFFE) know four natures of contract only. The other Incoterms go to the one that has the same charges
+// inside the price: EXW / FCA / FAS none, CPT the freight, CIP freight and insurance. The delivered terms (DAP, DPU,
+// DAT, DDP) carry the freight, and the insurance too when the invoice gives one.
+const CONTRACT_OF_TERM = [
+  [/^(EXW|EXWORKS?|FCA|FAS|FOB|FOR)/, 'FOB'], [/^(CIF|CIP|CANDFANDI)/, 'CIF'], [/^(CFR|CNF|CPT|CANDF|CF)/, 'CF'], [/^(CI$|CANDI)/, 'CI'],
+];
+const DELIVERED_TERM = /^(DAP|DPU|DAT|DDP|DDU)/;
+
+/** CIF / CF / CI / FOB of any Incoterm ("C&F", "C.I.F. DUBAI", "EXW", "DAP" ...). A term not known comes back as typed. */
+export const contractFromTerms = (terms, { insured = false } = {}) => {
+  const typed = String(terms || '').trim().toUpperCase();
+  const plain = typed.replace(/&/g, 'AND').replace(/[^A-Z]/g, '');
+  if (!plain) return 'FOB';
+  if (DELIVERED_TERM.test(plain)) return insured ? 'CIF' : 'CF';
+  const known = CONTRACT_OF_TERM.find(([pattern]) => pattern.test(plain));
+  return known ? known[1] : typed;
 };
+
+export const contractOf = (inv) => contractFromTerms(pick(inv, 'contractType', 'natureOfContract', 'incoterm'), {
+  insured: num(pick(inv, 'insuranceAmount', 'insAmt')) > 0 || num(inv && inv.insuranceRate) > 0,
+});
 
 // rupees for one unit of the invoice currency
 export const invoiceRate = (inv) => perUnit(inv && inv.currency, inv && (inv.exchRate || inv.exchangeRate), inv && inv.unitInRs);
 
-// the charges taken out of the invoice value, as [amount, currency]
+const packingOf = (inv) => [pick(inv, 'packingAmount'), pick(inv, 'packingCurr')];
+
+// the charges between the invoice value and the FOB, as [amount, currency, sign]
 const chargesOf = (inv) => {
   const c = contractOf(inv);
   const list = [];
-  if (c === 'CIF' || c === 'CF') list.push([pick(inv, 'freightAmount', 'freightAmt'), pick(inv, 'freightCurr', 'freightCurrency')]);
-  if (c === 'CIF' || c === 'CI') list.push([pick(inv, 'insuranceAmount', 'insAmt'), pick(inv, 'insuranceCurr', 'insuranceCurrency')]);
+  if (c === 'CIF' || c === 'CF') list.push([pick(inv, 'freightAmount', 'freightAmt'), pick(inv, 'freightCurr', 'freightCurrency'), -1]);
+  if (c === 'CIF' || c === 'CI') list.push([pick(inv, 'insuranceAmount', 'insAmt'), pick(inv, 'insuranceCurr', 'insuranceCurrency'), -1]);
+  list.push([pick(inv, 'discountAmount'), pick(inv, 'discountCurr'), -1]);
+  list.push([pick(inv, 'otherAmount', 'otherDeductionsAmount'), pick(inv, 'otherCurr', 'otherDeductionsCurr'), -1]);
+  list.push([...packingOf(inv), 1]);
   return list.filter(([a]) => num(a) !== 0);
 };
 
 // rate of a charge currency; null when the currency is not the invoice's / INR and the master has no rate (yet)
-const chargeRate = (inv, cur, currencies) => {
+export const chargeRate = (inv, cur, currencies) => {
   const c = normCur(cur);
   if (!c || c === normCur(inv && inv.currency)) return invoiceRate(inv);
   if (c === 'INR') return 1;
@@ -45,25 +67,65 @@ export const invoiceFobInr = (inv, currencies) => {
   const ex = invoiceRate(inv);
   if (!value || !ex) return null;
   let fob = value * ex;
-  for (const [amt, cur] of chargesOf(inv)) {
+  for (const [amt, cur, sign] of chargesOf(inv)) {
     const r = chargeRate(inv, cur, currencies);
     if (r === null) return null;
-    fob -= num(amt) * r;
+    fob += sign * num(amt) * r;
   }
   return Math.round(fob * 100) / 100;
 };
 
-// item value in the invoice currency
-export const itemValueFc = (it) => num(it && (it.totalFc || it.total)) || (num(it && it.qty) * num(it && (it.rate ?? it.price)) / (num(it && it.per) || 1));
+// amount of a charge given as a % of the invoice value (or of `base`, in the invoice currency), in the charge's own
+// currency: 1% of USD 1,000 with the charge in INR is 10 x the rate, as iCAFFE does for freight and insurance
+export const amountFromPercent = (inv, percent, cur, currencies, base) => {
+  const amount = num(base ?? pick(inv, 'value', 'invoiceValue')) * num(percent) / 100;
+  const own = invoiceRate(inv), other = chargeRate(inv, cur, currencies);
+  return own > 0 && other > 0 ? amount * own / other : amount;
+};
+
+// item value in the invoice currency: qty x rate / per in full (the total box is rounded to 2 decimals, which moves
+// the rupee figures); a total that is not qty x rate (an invoice rounded by the exporter) is taken as it is
+export const itemValueFc = (it) => {
+  const total = num(it && (it.totalFc || it.total));
+  const worked = num(it && it.qty) * num(it && (it.rate ?? it.price)) / (num(it && it.per) || 1);
+  return total && Math.abs(total - worked) > 0.0051 ? total : worked || total;
+};
+
+// the part of the invoice value that is FOB (more than 1 when packing is added); 1 when the FOB is not known yet
+const fobShareOf = (inv) => {
+  const value = num(pick(inv, 'value', 'invoiceValue')) * invoiceRate(inv), fob = num(inv && inv.invFobInr);
+  return value > 0 && fob > 0 ? fob / value : 1;
+};
 
 // item FOB (INR) as text, from its invoice; null when it cannot be worked out
 export const itemFobFromInvoice = (it, inv) => {
   const ex = invoiceRate(inv);
   const tot = itemValueFc(it);
   if (!ex || !tot) return null;
-  const v = num(pick(inv, 'value', 'invoiceValue')), f = num(inv && inv.invFobInr);
-  const share = v > 0 && f > 0 ? Math.min(1, f / (v * ex)) : 1;
-  return (tot * ex * share).toFixed(2);
+  return (tot * ex * fobShareOf(inv)).toFixed(2);
+};
+
+// ----- PMV of an export item -----
+// PMV % works on the item's FOB without the packing: iCAFFE never puts the invoice's packing charge in the PMV. PMV per
+// unit is for the "Per" of the rate (rate per 100 -> PMV per 100), as iCAFFE files it.
+export const itemPmvFor = (it, inv) => {
+  const percent = num(it && it.pmvPer);
+  const manual = it && (it.pmvOption ? it.pmvOption !== 'Percentage' : it.pmvType === 'M');
+  const fob = num(itemFobFromInvoice(it, inv));
+  if (manual || !(percent > 0) || !(fob > 0)) return null;
+  const value = num(pick(inv, 'value', 'invoiceValue')) * invoiceRate(inv);
+  const [packing, packingCur] = packingOf(inv);
+  const packingShare = value > 0 && num(inv && inv.invFobInr) > 0 ? num(packing) * (chargeRate(inv, packingCur) || 0) / value : 0;
+  const base = fob - itemValueFc(it) * invoiceRate(inv) * packingShare;
+  const totalPmv = Math.round(base * percent) / 100;
+  return { totalPmv, pmv: Math.round(totalPmv * (num(it.per) || 1) / (num(it.qty) || 1) * 100) / 100 };
+};
+
+// the item with its PMV in line with its quantity, rate and invoice (the same object when nothing changes)
+export const withItemPmv = (it, inv) => {
+  const worked = it && inv ? itemPmvFor(it, inv) : null;
+  if (!worked || (num(it.totalPmv) === worked.totalPmv && num(it.pmv) === worked.pmv)) return it;
+  return { ...it, ...worked, unitPmv: worked.pmv };
 };
 
 // ----- IGST of an export item (11-Dec-2026) -----
@@ -75,7 +137,19 @@ export const paysIgst = (status) => /\(P\)|^P$/i.test(String(status || '').trim(
 
 export const igstBasisOf = (inv) => {
   const basis = String((inv && inv.igstBasedOn) || '').trim().toUpperCase();
+  if (basis === 'MAN') return 'MANUAL'; // iCAFFE's word for it
   return basis === 'FOB' || basis === 'MANUAL' ? basis : 'CIF';
+};
+
+// "IGST Based On" of an invoice that came without it (a file, iCAFFE's Excel): read from the taxable values its items
+// already have, so a typed value is never worked out again by itself. '' = nothing to read it from yet.
+export const igstBasisFromItems = (inv, invoiceItems) => {
+  const ex = invoiceRate(inv);
+  const paying = (invoiceItems || []).filter((it) => paysIgst(it.igstPayStatus || it.igstPaymentStatus) && num(it.taxableValue) > 0);
+  if (!ex || !paying.length || !num(inv && inv.invFobInr)) return '';
+  const all = (valueOf) => paying.every((it) => Math.abs(num(it.taxableValue) - valueOf(it)) <= 1);
+  if (all((it) => itemValueFc(it) * ex)) return 'CIF';
+  return all((it) => num(itemFobFromInvoice(it, inv))) ? 'FOB' : 'MANUAL';
 };
 
 // taxable value of the item in INR by the invoice's choice; null when it is not worked out here (MANUAL, or the

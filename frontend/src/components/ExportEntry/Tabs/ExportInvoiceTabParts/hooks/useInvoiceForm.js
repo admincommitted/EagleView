@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import askConfirm from '@/components/common/askConfirm';
+import { contractOf, igstBasisOf } from '@/utils/exportFob';
 import useUnsavedEdits from './useUnsavedEdits';
 import { ADD_FLAG_OF_CONTRACT, EMPTY_BUYER, EMPTY_INVOICE_FORM, invoiceNoOf } from '../invoiceRules';
 
@@ -57,11 +58,14 @@ export default function useInvoiceForm({ exportData, registerPendingEdits }) {
     setFormData({
       ...invoice, no: invoiceNoOf(invoice), date: invoice.date || invoice.invoiceDate || '', value: invoice.value || invoice.invoiceValue || '',
       exchRate: invoice.exchRate || invoice.exchangeRate || '', buyer: invoice.buyer || invoice.buyerName || '',
+      // a file keeps the other deductions under both names: here they are one box, so emptying it empties both
+      otherRate: invoice.otherRate || invoice.otherDeductionsRate || '', otherCurr: invoice.otherCurr || invoice.otherDeductionsCurr || '',
+      otherAmount: invoice.otherAmount || invoice.otherDeductionsAmount || '', otherDeductionsRate: '', otherDeductionsCurr: '', otherDeductionsAmount: '',
     });
-    const contract = String(invoice.contractType || invoice.natureOfContract || 'CIF').toUpperCase();
+    const contract = contractOf(invoice);
     setNatureOfContract(contract);
     setAddFreightInsurance(invoice.addFreight || ADD_FLAG_OF_CONTRACT[contract] || 'B');
-    setIgstBasedOn(invoice.igstBasedOn || 'CIF');
+    setIgstBasedOn(igstBasisOf(invoice));
     setConsigneeSame(invoice.consigneeSame || (invoice.buyer && exportData.consigneeName && !sameName(invoice.buyer, exportData.consigneeName) ? 'N' : 'Y'));
     setThirdPartyDetails(invoice.thirdParty === 'Y' || invoice.tpName ? 'Y' : 'N');
     setBuyerDetails({

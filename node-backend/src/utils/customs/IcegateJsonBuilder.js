@@ -2322,14 +2322,14 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
       // rate unit and "Per" of the Items tab (a rate per 1000 PCS is filed per 1000).
       unitOfRate: s(item.rateUnit || item.unit || item.uqc || '', 3),
       noOfUnit: n(item.per) > 0 ? n(item.per) : 1,
-      // presentMarketValue is per unit (iCAFFE 19513: 85,509.60 per NOS for 11 NOS); an item without PMV
-      // sends its FOB per unit
+      // presentMarketValue is per unit of the rate (iCAFFE 19513: 85,509.60 per NOS for 11 NOS; 32349, rate per 100:
+      // PMV per 100); an item without PMV sends its FOB per unit
       presentMarketValue:
         n(item.pmv || item.unitPmv || 0) ||
         (() => {
           const f = n(item.itemFob || item.fobValue || item.value || 0),
             q = n(item.qty || item.quantity || 0);
-          return q > 0 ? Math.round((f / q) * 100) / 100 : f;
+          return q > 0 ? Math.round(((f * (n(item.per) || 1)) / q) * 100) / 100 : f;
         })(),
       jobWorkNotificationNo: s(item.jobWorkNotificationNo || '', 10),
       thirdParty: s(item.thirdParty || 'N', 1),

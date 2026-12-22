@@ -15,7 +15,7 @@ export const apportionInvoiceCharges = (invoices, currencies) => {
     const ex = invoiceRate(inv);
     const value = parseFloat(inv.invoiceValue || inv.value) || items.reduce((s, it) => s + itemValueFc(it), 0);
     const invFob = parseFloat(inv.invFobInr) || invoiceFobInr({ ...inv, value }, currencies) || 0;
-    const share = value > 0 && ex > 0 && invFob > 0 ? Math.min(1, invFob / (value * ex)) : 1;
+    const share = value > 0 && ex > 0 && invFob > 0 ? invFob / (value * ex) : 1; // more than 1 with packing
     const updatedItems = items.map(item => {
       const fc = itemValueFc(item) * share;
       return { ...item, fobValue: parseFloat(fc.toFixed(2)), fobValueInr: parseFloat((fc * (ex || 1)).toFixed(2)) };

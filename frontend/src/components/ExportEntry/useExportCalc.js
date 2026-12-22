@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useExportContext } from './ExportContext';
 import { getMaster } from '../../utils/masterCache';
 import { loadForeignPorts } from '../../utils/foreignPorts';
-import { invoiceFobInr, itemFobFromInvoice } from '../../utils/exportFob';
+import { igstBasisFromItems, invoiceFobInr, itemFobFromInvoice } from '../../utils/exportFob';
 import { num, isDbkItem, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, flagOn } from './Tabs/Schemes/schemeUtils';
 
 const listOf = (reply) => (Array.isArray(reply) ? reply : (reply && Array.isArray(reply.data) ? reply.data : []));
@@ -165,6 +165,22 @@ export default function useExportCalc() {
       return changed ? next : previous;
     });
   }, [items, invoices, setItems]);
+
+  // an invoice that came without "IGST Based On" (a file, iCAFFE's Excel) gets the one its items were made with
+  useEffect(() => {
+    if (!(items || []).length || !(invoices || []).some((invoice) => isBlank(invoice.igstBasedOn))) return;
+    setExportData((previous) => {
+      let changed = false;
+      const next = (previous.invoices || []).map((invoice, index) => {
+        const igstBasedOn = isBlank(invoice.igstBasedOn)
+          ? igstBasisFromItems(invoice, items.filter((item) => (parseInt(item.invSr, 10) || 1) === index + 1)) : '';
+        if (!igstBasedOn) return invoice;
+        changed = true;
+        return { ...invoice, igstBasedOn };
+      });
+      return changed ? { ...previous, invoices: next } : previous;
+    });
+  }, [items, invoices, setExportData]);
 
   // a job being opened / a new job (no items yet): the drawback rows are not touched
   useEffect(() => {

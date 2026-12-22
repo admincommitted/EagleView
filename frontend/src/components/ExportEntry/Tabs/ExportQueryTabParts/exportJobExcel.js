@@ -2,6 +2,7 @@ import toast from 'react-hot-toast';
 import { toDisplayDate } from '@/lib/dates';
 import { getMaster } from '@/utils/masterCache';
 import { toNotation } from '@/utils/cbicExchange';
+import { contractFromTerms } from '@/utils/exportFob';
 import { sbNoOf, STAGE_TEXT } from './exportJobList';
 import {
   ICAFFE_SAMPLES, SHEETS_NOT_READ, containersFromRows, dbkRowsFromItems, downloadIcaffeSample, headerFromSb1, invoiceFromIcaffeRow, itemsFromIcaffeRows,
@@ -85,11 +86,11 @@ const exporterAndPorts = (job) => ({
 
 function invoiceFrom(row, index, firstRow, header, rateFor) {
   const currency = upper(row.currency || firstRow.currency);
-  const terms = upper(row.terms || firstRow.terms || 'FOB').replace('C&F', 'CF');
   const typedRate = amount(row.exchangerate || row.exchrate || row.rate);
   const masterRate = typedRate ? null : rateFor(currency);
   const freight = amount(row.freight);
   const insurance = amount(row.insurance);
+  const terms = contractFromTerms(row.terms || firstRow.terms, { insured: parseFloat(insurance) > 0 });
   return {
     id: index + 1, no: (row.invoiceno || '').toUpperCase(), date: excelDate(row.invoicedate), currency, value: amount(row.invoicevalue),
     contractType: terms, natureOfContract: terms, addFreight: ADD_FREIGHT_BY_TERMS[terms] || 'N',

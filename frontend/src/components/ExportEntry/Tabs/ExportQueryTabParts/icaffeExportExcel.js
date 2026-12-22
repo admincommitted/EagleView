@@ -3,6 +3,7 @@
 //   iCaffeExcel_Export.xls           the whole job: SB_1, INVOICE, Item, License, THIRDPARTY, JOBWORK, AR4, CESS,
 //                                    EOU_Details, SB_2, Packing, Container, ESanchit
 //   iCaffe_EXCEL_FOR_EXPORT(.._DBK)  the items of a job on Sheet1
+import { contractFromTerms } from '@/utils/exportFob';
 import { toIsoDate } from '../Schemes/schemeUtils';
 
 export const ICAFFE_JOB_SHEETS = [
@@ -272,7 +273,8 @@ const ADD_FREIGHT_BY_TERMS = { CIF: 'B', CI: 'I', CF: 'F', FOB: 'N' };
 export function invoiceFromIcaffeRow(row, index, header, rateFor) {
   const get = rowReader(row);
   const currency = upper(get('Currency_Code', 'Currency'));
-  const terms = upper(get('Nature_of_Contract', 'Terms')).replace('C&F', 'CF') || 'FOB';
+  const insured = ['Insurance_Rate', 'Insurance_Amount'].some((column) => parseFloat(numberText(get(column))) > 0);
+  const terms = contractFromTerms(get('Nature_of_Contract', 'Terms'), { insured });
   const masterRate = rateFor(currency);
   const sameAsConsignee = text(get('Consignee_and_Buyer_same')) ? yesNo(get('Consignee_and_Buyer_same')) : 'Y';
   const charge = (name, label) => {
