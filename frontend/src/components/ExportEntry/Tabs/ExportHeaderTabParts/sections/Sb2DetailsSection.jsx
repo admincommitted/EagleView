@@ -167,7 +167,7 @@ export default function Sb2DetailsSection({ ctx }) {
   };
 
   return (
-    <Section title="SB2 Details">
+    <Section variant="panel" title="SB2 Details">
       <div className={FIVE_COLUMNS}>
         {/* goes to the SB JSON as stuffModel.sampleAccompanied */}
         <Field label="Sample Accomp." labelWidth={LABEL_WIDTH}>

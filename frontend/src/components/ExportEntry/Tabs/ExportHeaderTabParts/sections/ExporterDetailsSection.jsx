@@ -129,7 +129,7 @@ export default function ExporterDetailsSection({ ctx }) {
   const branchPlaceholder = !selectedShipper ? '-- select exporter --' : shipperBranches.length ? '-- SELECT --' : '-- no branch in Party Master --';
 
   return (
-    <Section title="Exporter Details">
+    <Section variant="panel" title="Exporter Details">
       <div className={FIELD_ROW}>
         <Field label="Location (Port)" required labelWidth={LEFT_LABEL} className="tw:flex-1">
           <CustomsPortSelect ports={indianPorts} exportData={exportData} setExportData={setExportData} className="tw:w-[110px] tw:flex-none" />
