@@ -262,10 +262,10 @@ export default function ExportReportPanel({ ctx }) {
   };
 
   return (
-    <div className="no-print tw:flex tw:h-full tw:flex-col tw:overflow-hidden tw:rounded-lg tw:border tw:border-border tw:bg-card">
-      <div className="tw:border-b tw:border-border tw:bg-secondary tw:px-3 tw:py-2.5">
+    <div className="no-print tw:flex tw:h-full tw:flex-col tw:overflow-hidden tw:rounded-md tw:border tw:border-border tw:bg-card">
+      <div className="tw:border-b tw:border-border tw:bg-accent/40 tw:px-3 tw:py-2">
         <div className="tw:flex tw:items-center tw:justify-between tw:gap-2">
-          <div className="tw:text-sm tw:font-extrabold">Reports</div>
+          <div className="tw:text-[11.5px] tw:font-bold tw:tracking-wide tw:uppercase tw:text-head">Reports</div>
           <Badge variant="outline" className="tw:text-[11px]" title="Job these reports are for">Job: {savedJobNo || 'not saved'}</Badge>
         </div>
         <Input className="tw:mt-2" data-allow-text="" leftIcon={Search} placeholder="Search report..." value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search report" />

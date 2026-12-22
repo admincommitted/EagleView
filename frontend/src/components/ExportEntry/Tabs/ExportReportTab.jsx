@@ -105,13 +105,13 @@ export default function ExportReportTab() {
         <SBChecklistSection ctx={ctx} />
 
         {viewMode === 'JSON' ? <SbJsonPreview sbJson={sbJson} /> : (
-          <div className="tw:flex-1 tw:overflow-y-auto tw:bg-page tw:p-2 tw:md:p-4">
+          <div className="tw:flex-1 tw:overflow-y-auto tw:p-2 tw:md:p-4">
             <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:flex-row tw:lg:flex-wrap tw:lg:items-start">
               <div className="tw:h-[420px] tw:w-full tw:lg:sticky tw:lg:top-0 tw:lg:h-[calc(100vh-230px)] tw:lg:min-h-[420px] tw:lg:w-auto tw:lg:max-w-full tw:lg:flex-[0_0_330px]">
                 <ExportReportPanel ctx={ctx} />
               </div>
               <div className={cn(
-                'tw:w-full tw:min-w-0 tw:overflow-x-auto tw:rounded-[4px] tw:border tw:border-[#cbd5e1] tw:bg-white tw:p-3 tw:text-black',
+                'tw:w-full tw:min-w-0 tw:overflow-x-auto tw:rounded-md tw:border tw:border-border tw:bg-white tw:p-3 tw:text-black',
                 'tw:md:p-5 tw:lg:w-auto tw:lg:flex-[1_1_600px]',
               )}>
                 <div id="report-print-area" key={`${reportType}:${refreshKey}`}>

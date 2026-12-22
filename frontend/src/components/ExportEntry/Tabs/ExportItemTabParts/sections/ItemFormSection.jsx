@@ -255,11 +255,12 @@ function SwitchesFields({ ctx }) {
 export default function ItemFormSection({ ctx }) {
   const { editing, formData, setFormData, detailWindow, setDetailWindow } = ctx;
   return (
-    <div className="glass-panel tw:mb-2 tw:p-0 tw:text-entry">
+    // a white box like the SB Header and Invoice forms (a glass-panel would be tinted by the entry screen's CSS)
+    <div className="tw:mb-2 tw:rounded-md tw:border tw:border-border tw:bg-card tw:p-0 tw:text-entry">
       {detailWindow && (
         <ItemDetailWindow key={detailWindow} which={detailWindow} onClose={() => setDetailWindow('')} formData={formData} setFormData={setFormData} />
       )}
-      <PanelBand title="Item Details" note={editing ? `editing item ${formData.itemSr || ''} of invoice ${formData.invSr || 1}` : 'new item'} />
+      <PanelBand title="Item Details" className="tw:rounded-t-md" note={editing ? `editing item ${formData.itemSr || ''} of invoice ${formData.invSr || 1}` : 'new item'} />
       <ItemDetailsFields ctx={ctx} />
       <PanelBand title="GST, Origin & Packages" className="tw:border-t" />
       <GstOriginFields ctx={ctx} />
