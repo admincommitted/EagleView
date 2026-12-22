@@ -8,6 +8,7 @@ import {
   saveSbNo,
 } from './exportJob.service.js';
 import { exporterLicenceHistory, exporterLicences } from './licenceHistory.service.js';
+import { jobsWithInvoiceNo } from './invoiceNoCheck.service.js';
 
 export async function nextSequence(req, res) {
   const { branchId, shipmentMode, financialYearId } = req.query;
@@ -43,6 +44,12 @@ export async function licenceHistory(req, res) {
     exporterLicences({ iec, shipperId, jobId }),
   ]);
   res.json({ success: true, data, licences });
+}
+
+// the exporter's other jobs of this financial year that already have this invoice no (Invoice tab, leaving Invoice No)
+export async function invoiceNoCheck(req, res) {
+  const { no, iec, shipperId, jobId, financialYearId, jobDate } = req.query;
+  res.json({ success: true, data: await jobsWithInvoiceNo({ no, iec, shipperId, jobId, financialYearId, jobDate }) });
 }
 
 export async function deleteJob(req, res) {
