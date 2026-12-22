@@ -12,7 +12,8 @@ import { asObjectOrNull } from './popupValues';
 import { isFssaiAgency, itemParticularsProblem } from './itemParticulars';
 import responseBody from './responseBody';
 
-const UPPERCASE_FIELDS = ['brandName', 'model', 'endUse', 'genericDesc', 'manufacturer', 'countryOfOrigin', 'accessories', 'sourceCountry', 'transitCountry'];
+const UPPERCASE_FIELDS = ['brandName', 'model', 'endUse', 'genericDesc', 'manufacturer', 'countryOfOrigin', 'accessories', 'sourceCountry', 'transitCountry',
+  'itemManufacturerAddress1', 'itemManufacturerAddress2', 'itemManufacturerCity', 'itemManufacturerSubdivision', 'itemManufacturerPin', 'itemManufacturerCountry'];
 const DUTY_LINES = ['bcd', 'cvd', 'adlCvd', 'sws', 'sapta', 'healthCess'];
 const DUTY_LINE_PARTS = ['NotificationNo', 'SrNo', 'Rate', 'Flag', 'Amount', 'Unit'];
 const POPUP_FLAG_FIELDS = ['schemeCodCategoryFlag', 'licenceFlag', 'reImportFlag', 'rspDutyFlag', 'ncdCustomDutyFlag', 'antiDumpingDutyFlag', 'otherDutyFlag', 'swInfotypeFlag', 'swConstituentFlag',
