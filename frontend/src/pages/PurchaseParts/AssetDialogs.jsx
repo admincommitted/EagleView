@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, ComboInput, DataTable, DateInput, Field, Input, Modal, Textarea } from '@/components/ui';
+import { Button, Checkbox, ComboInput, DataTable, DateInput, Field, Input, Modal, Textarea } from '@/components/ui';
 import { purchaseApi } from './purchaseApi';
 import FilePicker from './FilePicker';
-import { ACTION_TEXT } from './assetStock';
+import { ACTION_TEXT, poNumberOf, samePoAssets } from './assetStock';
 import { ukDate } from './purchaseFormat';
 
 const DIALOG_WIDTH = 350;
@@ -34,27 +34,55 @@ function DialogButton({ variant, label, onClick, disabled }) {
   return <Button variant={variant} className="tw:w-full" disabled={disabled} onClick={onClick}>{label}</Button>;
 }
 
-const fileForm = (fieldName, file) => {
+// the other asset ids go before the file, so the server has them when the file arrives
+const fileForm = (fieldName, file, otherIds = []) => {
   const formData = new FormData();
+  if (otherIds.length) formData.append('assetIds', otherIds.join(','));
   formData.append(fieldName, file);
   return formData;
 };
 
-function UploadDialog({ kind, asset, onClose, onSaved }) {
+/**
+ * Photo or bill upload. A bill can go on several assets with one file: the ticked ones, or (from one row)
+ * every unit of the same PO, which is ticked by default since one bill usually covers the whole PO.
+ */
+function UploadDialog({ kind, assets, allAssets, onClose, onSaved }) {
   const upload = UPLOADS[kind];
   const [file, setFile] = useState(null);
+  const [wholePo, setWholePo] = useState(true);
+  const isBill = kind === 'bill';
+  const poAssets = isBill && assets.length === 1 ? samePoAssets(assets[0], allAssets) : [];
+  const offerPo = poAssets.length > 1;
+  const targets = offerPo && wholePo ? poAssets : assets;
+  const hadBill = isBill ? targets.filter((asset) => asset.billUrl).length : 0;
   const send = async () => {
+    const [first, ...others] = targets;
     try {
-      await purchaseApi.sendAssetForm(asset.id, kind, fileForm(upload.fileField, file));
+      await purchaseApi.sendAssetForm(first.id, kind, fileForm(upload.fileField, file, isBill ? others.map((asset) => asset.id) : []));
+      if (targets.length > 1) toast.success(`Bill put on ${targets.length} assets`);
       onSaved();
-    } catch {
-      toast.error(upload.failText);
+    } catch (error) {
+      toast.error(errorMessage(error) || upload.failText);
     }
   };
   return (
     <Modal open title={upload.title} width={DIALOG_WIDTH} onClose={onClose}
       footer={<DialogButton variant="default" label={upload.okLabel} disabled={!file} onClick={send} />}>
-      <FilePicker accept={upload.accept} file={file} onFile={setFile} />
+      <div className="tw:flex tw:flex-col tw:gap-3">
+        {isBill && !offerPo && assets.length > 1 && <p className="tw:m-0 tw:text-[11px]">For {assets.length} assets: {tagsOf(assets)}</p>}
+        <FilePicker accept={upload.accept} file={file} onFile={setFile} />
+        {offerPo && (
+          <label className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:text-[11px]">
+            <Checkbox checked={wholePo} onCheckedChange={(checked) => setWholePo(checked === true)} />
+            Apply to all {poAssets.length} assets of {poNumberOf(assets[0]) || 'this PO'}
+          </label>
+        )}
+        {hadBill > 0 && (
+          <p className="tw:m-0 tw:text-[11px] tw:text-warning">
+            {targets.length > 1 ? `${hadBill} of these already have a bill; it will be replaced.` : 'This asset already has a bill; it will be replaced.'}
+          </p>
+        )}
+      </div>
     </Modal>
   );
 }
@@ -196,10 +224,10 @@ function HistoryDialog({ asset, onClose }) {
 }
 
 /** dialog: { kind: 'photo' | 'bill' | 'assign' | 'return' | 'discard' | 'history', asset } or { kind, assets } for several */
-export default function AssetDialog({ dialog, onClose, onSaved }) {
+export default function AssetDialog({ dialog, allAssets = [], onClose, onSaved }) {
   const { kind, asset } = dialog;
   const assets = dialog.assets || (asset ? [asset] : []);
-  if (UPLOADS[kind]) return <UploadDialog kind={kind} asset={asset} onClose={onClose} onSaved={onSaved} />;
+  if (UPLOADS[kind]) return <UploadDialog kind={kind} assets={assets} allAssets={allAssets} onClose={onClose} onSaved={onSaved} />;
   if (kind === 'assign') return <AssignDialog assets={assets} onClose={onClose} onSaved={onSaved} />;
   if (kind === 'return') return <ReturnDialog assets={assets} onClose={onClose} onSaved={onSaved} />;
   if (kind === 'discard') return <DiscardDialog asset={asset} onClose={onClose} onSaved={onSaved} />;

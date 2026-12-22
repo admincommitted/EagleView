@@ -96,6 +96,16 @@ export async function attachAssetFile(assetId, column, fileUrl) {
   return asset;
 }
 
+/** One uploaded bill put on several assets at once: the units of a PO usually all come on the same bill. */
+export async function attachBillToAssets(assetIds, fileUrl) {
+  if (!fileUrl) throw new BadRequestError('Image or PDF file is required', errorBody('Image or PDF file is required'));
+  const ids = [...new Set(assetIds.map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+  const found = await Asset.count({ where: { id: ids } });
+  if (!ids.length || found !== ids.length) throw new BadRequestError('Some of these assets were not found', errorBody('Some of these assets were not found'));
+  await Asset.update({ billUrl: fileUrl }, { where: { id: ids } });
+  return { updated: ids.length, billUrl: fileUrl };
+}
+
 // ---- units of a PO line, assignment and history ------------------------------------------------------------------
 
 /** The assets already made for a PO line: by its id, or (made before units were counted) the same name on that PO. */

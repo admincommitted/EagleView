@@ -47,6 +47,17 @@ export function filterAssets(assets, filters) {
 }
 
 const STATUS_TEXT = { IN_STOCK: 'In Stock', ASSIGNED: 'Assigned', DISCARDED: 'Discarded' };
+/** The PO number an asset came in on, read from its "Received via PO: ..." description. */
+export const poNumberOf = (asset) => {
+  const found = /PO:\s*(\S+)/i.exec(String(asset.description || ''));
+  return found ? found[1] : '';
+};
+
+/** Every asset (not discarded) that came in on the same PO as this one; just the asset itself when it has no PO. */
+export const samePoAssets = (asset, assets) => (asset.sourcePurchaseId
+  ? assets.filter((other) => other.id === asset.id || (other.status !== 'DISCARDED' && other.sourcePurchaseId === asset.sourcePurchaseId))
+  : [asset]);
+
 export const ACTION_TEXT = { INWARD: 'Received', ASSIGN: 'Assigned', TRANSFER: 'Transferred', RETURN: 'Returned', DISCARD: 'Discarded' };
 const showDay = (value) => (value ? ukDate(value) : '');
 

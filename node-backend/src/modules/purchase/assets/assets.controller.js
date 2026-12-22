@@ -27,8 +27,10 @@ export async function discardAsset(req, res) {
   ApiResponse.send(res, await assetsService.discardAsset(req.params.id, req.body, uploadedFileUrl(req.file), doneByOf(req)));
 }
 
+// assetIds (comma separated) puts the same bill on the other assets too, e.g. every unit of one PO
 export async function attachBill(req, res) {
-  ApiResponse.send(res, await assetsService.attachAssetFile(req.params.id, 'billUrl', uploadedFileUrl(req.file)));
+  const others = String((req.body && req.body.assetIds) || '').split(',').filter(Boolean);
+  ApiResponse.send(res, await assetsService.attachBillToAssets([req.params.id, ...others], uploadedFileUrl(req.file)));
 }
 
 export async function attachPhoto(req, res) {

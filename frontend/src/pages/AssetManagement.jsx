@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Download, Package, RotateCcw, Search, Undo2, UserPlus } from 'lucide-react';
+import { Download, FileText, Package, RotateCcw, Search, Undo2, UserPlus } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DateInput, Field, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
@@ -144,12 +144,15 @@ export default function AssetManagement() {
             <Badge variant="info" className="tw:text-[11px]">Showing: {shownAssets.length} of {tabAssets.length}</Badge>
             {activeTab === 'DIRECTORY' && (
               <div className="tw:ml-auto tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-                <span className="tw:text-[11px] tw:text-muted-foreground">{tickedAssets.length ? `${tickedAssets.length} ticked` : 'Tick assets to give several at once'}</span>
+                <span className="tw:text-[11px] tw:text-muted-foreground">{tickedAssets.length ? `${tickedAssets.length} ticked` : 'Tick assets to work on several at once'}</span>
                 <Button variant="default" disabled={!tickedAssets.length} onClick={() => setDialog({ kind: 'assign', assets: tickedAssets })}>
                   <UserPlus /> Assign Ticked
                 </Button>
                 <Button disabled={!assignedTicked.length} onClick={() => setDialog({ kind: 'return', assets: assignedTicked })}>
                   <Undo2 className="tw:text-warning" /> Return Ticked
+                </Button>
+                <Button disabled={!tickedAssets.length} onClick={() => setDialog({ kind: 'bill', assets: tickedAssets })}>
+                  <FileText className="tw:text-primary" /> Upload Bill Ticked
                 </Button>
               </div>
             )}
@@ -163,7 +166,7 @@ export default function AssetManagement() {
         </>
       ))}
 
-      {dialog && <AssetDialog dialog={dialog} onClose={() => setDialog(null)} onSaved={dialogSaved} />}
+      {dialog && <AssetDialog dialog={dialog} allAssets={assets} onClose={() => setDialog(null)} onSaved={dialogSaved} />}
     </div>
   );
 }
