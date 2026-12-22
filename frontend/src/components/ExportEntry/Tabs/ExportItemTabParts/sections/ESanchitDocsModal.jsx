@@ -22,7 +22,7 @@ const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const MAX_MASTER_OPTIONS = 80;
 const JOB_LIST_LIMIT = 2000;
 const IRN_PATTERN = /^\d{16}$/;
-const BOX = 'tw:grid tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:bg-page tw:p-2.5';
+const BOX = 'tw:grid tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:bg-card tw:p-2.5';
 
 const newDocId = (index = '') => `doc-${Date.now()}-${index}${Math.random().toString(36).slice(2, 6)}`;
 const ymd = (value) => {

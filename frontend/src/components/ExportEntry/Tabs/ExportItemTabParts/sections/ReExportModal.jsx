@@ -299,7 +299,6 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
       width={1100}
       closeOnOutside={false}
       onClose={onClose}
-      bodyClassName="tw:bg-page"
       footer={(
         <>
           <FileButton variant="default" accept=".xlsx,.xls" onFiles={readExcel}><Upload /> Read Excel</FileButton>
@@ -310,7 +309,7 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
         </>
       )}
     >
-      <div className={cn(CARD, 'tw:flex tw:flex-wrap tw:items-end tw:gap-2.5 tw:bg-accent/40')}>
+      <div className={cn(CARD, 'tw:flex tw:flex-wrap tw:items-end tw:gap-2.5')}>
         <Field label="FIND BE - BE NO" layout="col" className="tw:w-[150px]">
           <NumberInput decimals={0} maxLength={10} value={find.beNo} onValueChange={(beNo) => setFind((previous) => ({ ...previous, beNo }))}
             onKeyDown={(event) => { if (event.key === 'Enter') findBe(); }} />
