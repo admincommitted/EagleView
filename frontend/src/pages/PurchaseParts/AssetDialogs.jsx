@@ -5,6 +5,9 @@ import { Button, Checkbox, ComboInput, DataTable, DateInput, Field, Input, Modal
 import { purchaseApi } from './purchaseApi';
 import FilePicker from './FilePicker';
 import { ACTION_TEXT, poNumberOf, samePoAssets } from './assetStock';
+import { printHandoverSlip } from './assetPrint';
+import { ReceiveToStockDialog } from '../ConsumableParts/ConsumableDialogs';
+import { BranchInput, ImportDialog, MoveBranchDialog, RepairBackDialog, RepairDialog, WarrantyMailDialog } from './AssetMoreDialogs';
 import { ukDate } from './purchaseFormat';
 
 const DIALOG_WIDTH = 350;
@@ -20,6 +23,7 @@ export const HISTORY_COLUMNS = [
   { key: 'action', header: 'Action', cell: (entry) => <b>{ACTION_TEXT[entry.action] || entry.action}</b> },
   { key: 'assignedTo', header: 'Employee' },
   { key: 'department', header: 'Department' },
+  { key: 'branch', header: 'Branch' },
   { key: 'remarks', header: 'Remarks', className: 'tw:whitespace-normal' },
   { key: 'doneBy', header: 'Done By' },
 ];
@@ -35,9 +39,10 @@ function DialogButton({ variant, label, onClick, disabled }) {
 }
 
 // the other asset ids go before the file, so the server has them when the file arrives
-const fileForm = (fieldName, file, otherIds = []) => {
+const fileForm = (fieldName, file, otherIds = [], fields = {}) => {
   const formData = new FormData();
   if (otherIds.length) formData.append('assetIds', otherIds.join(','));
+  Object.entries(fields).filter(([, value]) => value).forEach(([key, value]) => formData.append(key, value));
   formData.append(fieldName, file);
   return formData;
 };
@@ -50,6 +55,7 @@ function UploadDialog({ kind, assets, allAssets, onClose, onSaved }) {
   const upload = UPLOADS[kind];
   const [file, setFile] = useState(null);
   const [wholePo, setWholePo] = useState(true);
+  const [warranty, setWarranty] = useState('');
   const isBill = kind === 'bill';
   const poAssets = isBill && assets.length === 1 ? samePoAssets(assets[0], allAssets) : [];
   const offerPo = poAssets.length > 1;
@@ -58,7 +64,8 @@ function UploadDialog({ kind, assets, allAssets, onClose, onSaved }) {
   const send = async () => {
     const [first, ...others] = targets;
     try {
-      await purchaseApi.sendAssetForm(first.id, kind, fileForm(upload.fileField, file, isBill ? others.map((asset) => asset.id) : []));
+      const extra = isBill ? { warrantyExpiryDate: warranty } : {};
+      await purchaseApi.sendAssetForm(first.id, kind, fileForm(upload.fileField, file, isBill ? others.map((asset) => asset.id) : [], extra));
       if (targets.length > 1) toast.success(`Bill put on ${targets.length} assets`);
       onSaved();
     } catch (error) {
@@ -71,6 +78,11 @@ function UploadDialog({ kind, assets, allAssets, onClose, onSaved }) {
       <div className="tw:flex tw:flex-col tw:gap-3">
         {isBill && !offerPo && assets.length > 1 && <p className="tw:m-0 tw:text-[11px]">For {assets.length} assets: {tagsOf(assets)}</p>}
         <FilePicker accept={upload.accept} file={file} onFile={setFile} />
+        {isBill && (
+          <Field label="Warranty Till (optional)" layout="col">
+            <DateInput value={warranty} onValueChange={setWarranty} />
+          </Field>
+        )}
         {offerPo && (
           <label className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:text-[11px]">
             <Checkbox checked={wholePo} onCheckedChange={(checked) => setWholePo(checked === true)} />
@@ -109,8 +121,10 @@ function AssignDialog({ assets, onClose, onSaved }) {
   const single = assets.length === 1 ? assets[0] : null;
   const [form, setForm] = useState({
     assignedTo: (single && single.assignedTo) || '', department: (single && single.assignedDepartment) || '', date: todayIso(), remarks: '',
+    branch: (single && single.branch) || '',
   });
   const [saving, setSaving] = useState(false);
+  const [printSlip, setPrintSlip] = useState(true);
   const set = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
   const assign = async () => {
     if (!form.assignedTo.trim() && !form.department.trim()) { toast.error('Enter the employee name or the department'); return; }
@@ -118,6 +132,7 @@ function AssignDialog({ assets, onClose, onSaved }) {
     try {
       const reply = await purchaseApi.assignAssets({ ids: assets.map((asset) => asset.id), ...form });
       toast.success(`${reply.updated} asset(s) assigned to ${form.assignedTo || form.department}`);
+      if (printSlip) printHandoverSlip({ assets, assignedTo: form.assignedTo, department: form.department, date: form.date });
       onSaved();
     } catch (error) {
       toast.error(errorMessage(error) || 'Failed to assign');
@@ -136,10 +151,15 @@ function AssignDialog({ assets, onClose, onSaved }) {
           <ComboInput placeholder="Pick or type the department" options={departments} getValue={(row) => row.name} getLabel={(row) => row.name}
             value={form.department} onValueChange={set('department')} />
         </Field>
+        <Field label="Branch (optional)" layout="col"><BranchInput value={form.branch} onValueChange={set('branch')} placeholder="Leave empty to keep the branch" /></Field>
         <Field label="Date" layout="col"><DateInput value={form.date} onValueChange={set('date')} /></Field>
         <Field label="Remarks (optional)" layout="col">
           <Textarea rows={2} data-allow-text="" value={form.remarks} onChange={(event) => set('remarks')(event.target.value)} />
         </Field>
+        <label className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:text-[11px]">
+          <Checkbox checked={printSlip} onCheckedChange={(checked) => setPrintSlip(checked === true)} />
+          Print the handover slip for the employee to sign
+        </label>
       </div>
     </Modal>
   );
@@ -223,7 +243,10 @@ function HistoryDialog({ asset, onClose }) {
   );
 }
 
-/** dialog: { kind: 'photo' | 'bill' | 'assign' | 'return' | 'discard' | 'history', asset } or { kind, assets } for several */
+/**
+ * dialog: { kind: 'photo' | 'bill' | 'assign' | 'return' | 'discard' | 'history' | 'repair' | 'move', asset } or { kind, assets } for
+ * several; { kind: 'repairBack', repair }; { kind: 'import' } and { kind: 'warrantyMail' } need nothing more.
+ */
 export default function AssetDialog({ dialog, allAssets = [], onClose, onSaved }) {
   const { kind, asset } = dialog;
   const assets = dialog.assets || (asset ? [asset] : []);
@@ -231,5 +254,11 @@ export default function AssetDialog({ dialog, allAssets = [], onClose, onSaved }
   if (kind === 'assign') return <AssignDialog assets={assets} onClose={onClose} onSaved={onSaved} />;
   if (kind === 'return') return <ReturnDialog assets={assets} onClose={onClose} onSaved={onSaved} />;
   if (kind === 'discard') return <DiscardDialog asset={asset} onClose={onClose} onSaved={onSaved} />;
+  if (kind === 'repair') return <RepairDialog assets={assets} onClose={onClose} onSaved={onSaved} />;
+  if (kind === 'repairBack') return <RepairBackDialog repair={dialog.repair} onClose={onClose} onSaved={onSaved} />;
+  if (kind === 'move') return <MoveBranchDialog assets={assets} onClose={onClose} onSaved={onSaved} />;
+  if (kind === 'import') return <ImportDialog onClose={onClose} onSaved={onSaved} />;
+  if (kind === 'warrantyMail') return <WarrantyMailDialog onClose={onClose} />;
+  if (kind === 'receiveStock') return <ReceiveToStockDialog row={dialog.row} onClose={onClose} onSaved={onSaved} />;
   return <HistoryDialog asset={asset} onClose={onClose} />;
 }

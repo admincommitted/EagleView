@@ -99,6 +99,9 @@ import WhatsappNotificationQueue from './WhatsappNotificationQueue.js';
 
 import Asset from './Asset.js';
 import AssetAssignment from './AssetAssignment.js';
+import AssetRepair from './AssetRepair.js';
+import ConsumableItem from './ConsumableItem.js';
+import ConsumableEntry from './ConsumableEntry.js';
 import AWBDocument from './AWBDocument.js';
 import AwbExtraDoc from './AwbExtraDoc.js';
 import AwbTemplate from './AwbTemplate.js';
@@ -464,6 +467,9 @@ export {
   WhatsappNotificationQueue,
   Asset,
   AssetAssignment,
+  AssetRepair,
+  ConsumableItem,
+  ConsumableEntry,
   AWBDocument,
   AwbExtraDoc,
   AwbTemplate,

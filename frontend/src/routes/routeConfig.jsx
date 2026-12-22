@@ -22,6 +22,7 @@ const PurchaseOrderMaster = lazy(() => import('@/pages/PurchaseOrderMaster'));
 const POApproval = lazy(() => import('@/pages/POApproval'));
 const POView = lazy(() => import('@/pages/POView'));
 const AssetManagement = lazy(() => import('@/pages/AssetManagement'));
+const ConsumableStock = lazy(() => import('@/pages/ConsumableStock'));
 
 const JobEntryLayout = lazy(() => import('@/components/JobEntry/JobEntryLayout'));
 const ExportEntryLayout = lazy(() => import('@/components/ExportEntry/ExportEntryLayout'));
@@ -103,6 +104,7 @@ export const privateRoutes = [
   { path: '/po-approval/:id', element: <POApproval /> },
   { path: '/po-view/:id', element: <POView /> },
   { path: '/asset-management', element: <AssetManagement /> },
+  { path: '/consumables', element: <ConsumableStock /> },
 
   { path: '/job-entry/*', element: <JobEntryLayout /> },
   { path: '/export-entry/*', element: <ExportEntryLayout /> },

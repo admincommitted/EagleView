@@ -52,6 +52,15 @@ export const purchaseApi = {
   returnAssets: (body) => postData('/assets/return', body),
   /** filters: { assetId, from, to, department, person, action } */
   assetHistory: (filters) => getData('/assets/history', { params: filters }),
+  moveAssetsToBranch: (body) => postData('/assets/move-branch', body),
+  /** filters: { status: OPEN | CLOSED | ALL, from, to } */
+  assetRepairs: (filters) => getData('/assets/repairs', { params: filters }),
+  sendAssetsForRepair: (body) => postData('/assets/repairs', body),
+  closeAssetRepair: (repairId, body) => postData(`/assets/repairs/${repairId}/close`, body),
+  importAssets: (rows) => postData('/assets/import', { rows }),
+  warrantyMail: () => getData('/assets/warranty-mail'),
+  saveWarrantyMail: (body) => putData('/assets/warranty-mail', body),
+  sendWarrantyMailNow: () => postData('/assets/warranty-mail/send'),
 
   pendingVouchers: async () => refusedUnlessOk(await getData('/vouchers/pending-approvals')),
   setVoucherStatus: async (id, update) => refusedUnlessOk(await postData(`/vouchers/update-status/${id}`, update)),

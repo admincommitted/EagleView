@@ -1,6 +1,8 @@
 import { Op } from 'sequelize';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../core/http/index.js';
 import { Asset, AssetAssignment, POItem, PurchaseOrder, sequelize } from '../../../models/index.js';
+import { badRequest, dayOr, errorBody, idsOf, tagOf, text, todayIst } from './assetCommon.js';
+import { openRepairsByAsset } from './assetRepairs.service.js';
 
 const EDITABLE_FIELDS = [
   'assetName', 'description', 'status', 'assignedTo', 'assignedDepartment', 'branch', 'category', 'assetTag', 'purchaseValue',
@@ -10,17 +12,8 @@ const DEFAULT_ALERT_DAYS = 30;
 const MAX_ALERT_DAYS = 365;
 const ALERT_LIMIT = 50;
 const ONE_DAY_MS = 86400000;
-const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const MAX_UNITS_PER_LINE = 500;
 const MAX_HISTORY_ROWS = 5000;
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-const todayIst = () => new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 10);
-const dayOr = (value, fallback) => (ISO_DAY.test(String(value || '').trim()) ? String(value).trim() : fallback);
-const text = (value) => String(value ?? '').trim();
-const tagOf = (id) => 'AST-' + String(id).padStart(5, '0');
-
-const errorBody = (message) => ({ body: { error: message } });
 
 /** The editable fields the form sent ('' saved as null). */
 const editableFields = (body) => Object.fromEntries(
@@ -33,7 +26,14 @@ async function findAsset(assetId) {
   return asset;
 }
 
-export const listAssets = () => Asset.findAll({ order: [['createdAt', 'DESC']] });
+/** Every asset, newest first; one with a vendor for repair carries that repair (underRepair). */
+export async function listAssets() {
+  const [assets, repairs] = await Promise.all([Asset.findAll({ order: [['createdAt', 'DESC']] }), openRepairsByAsset()]);
+  return assets.map((asset) => {
+    const repair = repairs.get(asset.id);
+    return repair ? { ...asset.get({ plain: true }), underRepair: true, repair } : asset;
+  });
+}
 
 /** Warranties expired or expiring within the next N days (1 to 365, default 30). */
 export function listExpiringWarranties(daysValue) {
@@ -97,12 +97,13 @@ export async function attachAssetFile(assetId, column, fileUrl) {
 }
 
 /** One uploaded bill put on several assets at once: the units of a PO usually all come on the same bill. */
-export async function attachBillToAssets(assetIds, fileUrl) {
+export async function attachBillToAssets(assetIds, fileUrl, warrantyTill) {
   if (!fileUrl) throw new BadRequestError('Image or PDF file is required', errorBody('Image or PDF file is required'));
   const ids = [...new Set(assetIds.map(Number).filter((id) => Number.isInteger(id) && id > 0))];
   const found = await Asset.count({ where: { id: ids } });
   if (!ids.length || found !== ids.length) throw new BadRequestError('Some of these assets were not found', errorBody('Some of these assets were not found'));
-  await Asset.update({ billUrl: fileUrl }, { where: { id: ids } });
+  const warranty = dayOr(warrantyTill, null);
+  await Asset.update({ billUrl: fileUrl, ...(warranty ? { warrantyExpiryDate: warranty } : {}) }, { where: { id: ids } });
   return { updated: ids.length, billUrl: fileUrl };
 }
 
@@ -129,6 +130,7 @@ export async function receivePoLine(itemId, doneBy) {
     if (!item) throw new NotFoundError('PO item not found', errorBody('PO item not found'));
     const po = item.PurchaseOrder;
     if (po && po.status !== 'Approved') throw new BadRequestError('PO is not approved', errorBody('PO is not approved'));
+    if (item.receivedAs === 'STOCK') throw badRequest('This PO item went into consumable stock, not assets');
     const quantity = Math.max(1, Math.round(Number(item.quantity) || 1));
     if (quantity > MAX_UNITS_PER_LINE) throw new BadRequestError(`At most ${MAX_UNITS_PER_LINE} units per line`, errorBody('Too many units'));
 
@@ -160,12 +162,11 @@ export async function receivePoLine(itemId, doneBy) {
       }, { transaction });
       made.push(asset);
     }
-    if (!item.isReceived) await item.update({ isReceived: true, receivedAt: new Date() }, { transaction });
+    if (!item.isReceived) await item.update({ isReceived: true, receivedAt: new Date(), receivedAs: 'ASSETS' }, { transaction });
     return { created: made.length, units: quantity, assets: made };
   });
 }
 
-const idsOf = (body) => [...new Set((Array.isArray(body && body.ids) ? body.ids : []).map((id) => parseInt(id, 10)).filter((id) => id > 0))];
 
 async function assetsForAction(body, transaction) {
   const ids = idsOf(body);
@@ -186,16 +187,22 @@ export async function assignAssets(body, doneBy) {
   if (!assignedTo && !department) throw new BadRequestError('Enter the employee name or the department', errorBody('Enter the employee name or the department'));
   const day = dayOr(body && body.date, todayIst());
   const remarks = text(body && body.remarks) || null;
+  const branch = text(body && body.branch) || null;
+  const repairs = await openRepairsByAsset();
   return sequelize.transaction(async (transaction) => {
     const assets = await assetsForAction(body, transaction);
+    const away = assets.filter((asset) => repairs.has(asset.id));
+    if (away.length) throw badRequest(`With a repair vendor, can not be given out: ${away.map((asset) => asset.assetTag).join(', ')}`);
     for (const asset of assets) {
       const transfer = asset.status === 'ASSIGNED';
       await AssetAssignment.create({
         assetId: asset.id, action: transfer ? 'TRANSFER' : 'ASSIGN', assignedTo: assignedTo || null, department: department || null,
         actionDate: day, remarks: transfer ? [`from ${text(asset.assignedTo) || '-'} (${text(asset.assignedDepartment) || '-'})`, remarks].filter(Boolean).join(' - ') : remarks,
-        doneBy,
+        doneBy, branch,
       }, { transaction });
-      await asset.update({ status: 'ASSIGNED', assignedTo: assignedTo || null, assignedDepartment: department || null, assignedDate: day }, { transaction });
+      await asset.update({
+        status: 'ASSIGNED', assignedTo: assignedTo || null, assignedDepartment: department || null, assignedDate: day, ...(branch ? { branch } : {}),
+      }, { transaction });
     }
     return { updated: assets.length };
   });
@@ -212,6 +219,25 @@ export async function returnAssets(body, doneBy) {
         assetId: asset.id, action: 'RETURN', assignedTo: asset.assignedTo, department: asset.assignedDepartment, actionDate: day, remarks, doneBy,
       }, { transaction });
       await asset.update({ status: 'IN_STOCK', assignedTo: null, assignedDepartment: null, assignedDate: null }, { transaction });
+    }
+    return { updated: assets.length };
+  });
+}
+
+/** Moves the chosen assets to another branch (they keep whoever holds them). */
+export async function moveToBranch(body, doneBy) {
+  const branch = text(body && body.branch);
+  if (!branch) throw badRequest('Pick the branch');
+  const day = dayOr(body && body.date, todayIst());
+  const remarks = text(body && body.remarks) || null;
+  return sequelize.transaction(async (transaction) => {
+    const assets = (await assetsForAction(body, transaction)).filter((asset) => text(asset.branch) !== branch);
+    for (const asset of assets) {
+      await AssetAssignment.create({
+        assetId: asset.id, action: 'MOVE', assignedTo: asset.assignedTo, department: asset.assignedDepartment, branch, actionDate: day, doneBy,
+        remarks: [`from ${text(asset.branch) || '-'}`, remarks].filter(Boolean).join(' - '),
+      }, { transaction });
+      await asset.update({ branch }, { transaction });
     }
     return { updated: assets.length };
   });

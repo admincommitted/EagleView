@@ -6,12 +6,13 @@ const AssetAssignment = sequelize.define(
   'AssetAssignment',
   {
     assetId: { type: DataTypes.INTEGER, allowNull: false },
-    action: { type: DataTypes.STRING(20), allowNull: false }, // INWARD | ASSIGN | TRANSFER | RETURN | DISCARD
+    action: { type: DataTypes.STRING(20), allowNull: false }, // INWARD | ASSIGN | TRANSFER | RETURN | DISCARD | MOVE | REPAIR_OUT | REPAIR_BACK
     assignedTo: { type: DataTypes.STRING(150), allowNull: true }, // the employee, typed by hand
     department: { type: DataTypes.STRING(150), allowNull: true },
     actionDate: { type: DataTypes.DATEONLY, allowNull: false },
     remarks: { type: DataTypes.TEXT, allowNull: true },
     doneBy: { type: DataTypes.STRING(150), allowNull: true }, // the login that did it
+    branch: { type: DataTypes.STRING(150), allowNull: true }, // the branch the asset went to (assign / move)
   },
   { indexes: [{ fields: ['assetId'] }, { fields: ['actionDate'] }] },
 );

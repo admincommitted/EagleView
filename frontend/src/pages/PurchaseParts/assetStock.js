@@ -19,13 +19,14 @@ export function inwardRows(approvedPOs, assets) {
     const units = Math.max(1, Math.round(Number(item.quantity) || 1));
     const inStock = Math.min(units, assetsOfLine(item, po, assets));
     return { item, po, units, inStock, toReceive: item.isReceived ? units - inStock : units };
-  })).filter((row) => row.toReceive > 0);
+  })).filter((row) => row.toReceive > 0 && row.item.receivedAs !== 'STOCK');
 }
 
 export const ASSET_STATUS_OPTIONS = [
   { value: 'ALL', label: 'All' }, { value: 'IN_STOCK', label: 'In Stock' }, { value: 'ASSIGNED', label: 'Assigned' },
+  { value: 'UNDER_REPAIR', label: 'Under Repair' },
 ];
-export const NO_ASSET_FILTERS = { from: '', to: '', status: 'ALL', department: '', search: '' };
+export const NO_ASSET_FILTERS = { from: '', to: '', status: 'ALL', department: '', branch: '', search: '' };
 
 // the day an asset came in (older assets without one: the day they were made)
 export const inwardDayOf = (asset) => dayOf(asset.inwardDate || asset.createdAt);
@@ -36,17 +37,38 @@ const SEARCHED_KEYS = ['assetName', 'assetTag', 'assignedTo', 'assignedDepartmen
 export function filterAssets(assets, filters) {
   const search = text(filters.search).toLowerCase();
   const department = text(filters.department).toLowerCase();
+  const branch = text(filters.branch).toLowerCase();
   return assets.filter((asset) => {
     const day = inwardDayOf(asset);
     if (filters.from && day < filters.from) return false;
     if (filters.to && day > filters.to) return false;
-    if (filters.status && filters.status !== 'ALL' && asset.status !== filters.status) return false;
+    if (filters.status === 'UNDER_REPAIR' && !asset.underRepair) return false;
+    if (filters.status && !['ALL', 'UNDER_REPAIR'].includes(filters.status) && asset.status !== filters.status) return false;
     if (department && text(asset.assignedDepartment).toLowerCase() !== department) return false;
+    if (branch && text(asset.branch).toLowerCase() !== branch) return false;
     return !search || SEARCHED_KEYS.some((key) => text(asset[key]).toLowerCase().includes(search));
   });
 }
 
 const STATUS_TEXT = { IN_STOCK: 'In Stock', ASSIGNED: 'Assigned', DISCARDED: 'Discarded' };
+/** Who holds what: one row per employee name (any letter case) with their assigned assets and total value. */
+export function employeeHoldings(assets) {
+  const byName = new Map();
+  assets.forEach((asset) => {
+    const employee = text(asset.assignedTo);
+    if (asset.status !== 'ASSIGNED' || !employee) return;
+    const key = employee.toUpperCase();
+    if (!byName.has(key)) byName.set(key, { key, employee, departments: new Set(), assets: [], value: 0 });
+    const row = byName.get(key);
+    row.assets.push(asset);
+    row.value += Number(asset.purchaseValue) || 0;
+    if (text(asset.assignedDepartment)) row.departments.add(text(asset.assignedDepartment));
+  });
+  return [...byName.values()]
+    .map((row) => ({ ...row, departments: [...row.departments].join(', '), count: row.assets.length }))
+    .sort((one, other) => one.employee.localeCompare(other.employee));
+}
+
 /** The PO number an asset came in on, read from its "Received via PO: ..." description. */
 export const poNumberOf = (asset) => {
   const found = /PO:\s*(\S+)/i.exec(String(asset.description || ''));
@@ -58,10 +80,13 @@ export const samePoAssets = (asset, assets) => (asset.sourcePurchaseId
   ? assets.filter((other) => other.id === asset.id || (other.status !== 'DISCARDED' && other.sourcePurchaseId === asset.sourcePurchaseId))
   : [asset]);
 
-export const ACTION_TEXT = { INWARD: 'Received', ASSIGN: 'Assigned', TRANSFER: 'Transferred', RETURN: 'Returned', DISCARD: 'Discarded' };
+export const ACTION_TEXT = {
+  INWARD: 'Received', ASSIGN: 'Assigned', TRANSFER: 'Transferred', RETURN: 'Returned', DISCARD: 'Discarded',
+  MOVE: 'Moved Branch', REPAIR_OUT: 'Sent for Repair', REPAIR_BACK: 'Back from Repair',
+};
 const showDay = (value) => (value ? ukDate(value) : '');
 
-async function writeSheet(fileName, sheetName, header, lines) {
+export async function writeSheet(fileName, sheetName, header, lines) {
   const XLSX = await import('xlsx');
   const sheet = XLSX.utils.aoa_to_sheet([header, ...lines]);
   sheet['!cols'] = header.map((title, column) => ({ wch: Math.min(50, Math.max(title.length, ...lines.map((line) => String(line[column] ?? '').length)) + 2) }));
@@ -73,16 +98,24 @@ async function writeSheet(fileName, sheetName, header, lines) {
 const today = () => new Date().toISOString().slice(0, 10);
 
 export const assetsToExcel = (assets) => writeSheet(`Asset_Directory_${today()}.xlsx`, 'Assets',
-  ['Sr No', 'Asset Code', 'Asset Name', 'Category', 'Branch', 'Inward Date', 'Value', 'Status', 'Assigned To', 'Department', 'Assigned Date', 'Description'],
+  ['Sr No', 'Asset Code', 'Asset Name', 'Category', 'Branch', 'Inward Date', 'Value', 'Status', 'Assigned To', 'Department', 'Assigned Date',
+    'Warranty Till', 'Under Repair', 'Description'],
   assets.map((asset, index) => [
     index + 1, asset.assetTag || '', asset.assetName || '', asset.category || '', asset.branch || '', showDay(inwardDayOf(asset)),
     Number(asset.purchaseValue) || 0, STATUS_TEXT[asset.status] || asset.status || '', asset.assignedTo || '', asset.assignedDepartment || '',
-    showDay(asset.assignedDate), asset.description || '',
+    showDay(asset.assignedDate), showDay(asset.warrantyExpiryDate), asset.underRepair ? 'Yes' : '', asset.description || '',
   ]));
 
 export const historyToExcel = (rows) => writeSheet(`Asset_History_${today()}.xlsx`, 'History',
-  ['Sr No', 'Date', 'Asset Code', 'Asset Name', 'Action', 'Employee', 'Department', 'Remarks', 'Done By'],
+  ['Sr No', 'Date', 'Asset Code', 'Asset Name', 'Action', 'Employee', 'Department', 'Branch', 'Remarks', 'Done By'],
   rows.map((row, index) => [
     index + 1, showDay(row.actionDate), row.assetTag || '', row.assetName || '', ACTION_TEXT[row.action] || row.action, row.assignedTo || '',
-    row.department || '', row.remarks || '', row.doneBy || '',
+    row.department || '', row.branch || '', row.remarks || '', row.doneBy || '',
+  ]));
+
+export const repairsToExcel = (rows) => writeSheet(`Asset_Repairs_${today()}.xlsx`, 'Repairs',
+  ['Sr No', 'Asset Code', 'Asset Name', 'With', 'Vendor', 'Problem', 'Sent On', 'Expected Back', 'Back On', 'Cost', 'Status', 'Remarks'],
+  rows.map((row, index) => [
+    index + 1, row.assetTag || '', row.assetName || '', row.assignedTo || '', row.vendorName || '', row.problem || '', showDay(row.sentDate),
+    showDay(row.expectedDate), showDay(row.returnDate), row.cost == null ? '' : Number(row.cost), row.status === 'OPEN' ? 'With Vendor' : 'Back', row.remarks || '',
   ]));

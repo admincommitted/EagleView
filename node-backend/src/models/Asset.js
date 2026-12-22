@@ -20,6 +20,8 @@ const Asset = sequelize.define('Asset', {
   poItemId: { type: DataTypes.INTEGER },
   inwardDate: { type: DataTypes.DATEONLY },
   assignedDate: { type: DataTypes.DATEONLY },
+  // the warranty date the alert mail last went out for (so one asset is mailed once per warranty date)
+  warrantyAlertFor: { type: DataTypes.DATEONLY },
 });
 
 export default Asset;

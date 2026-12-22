@@ -1,4 +1,4 @@
-import { FileText, History, Image as ImageIcon, Plus, Trash2, Undo2, UserPlus } from 'lucide-react';
+import { FileText, History, Image as ImageIcon, PackageOpen, Plus, Trash2, Undo2, UserPlus, Wrench } from 'lucide-react';
 import { Button, DataTable } from '@/components/ui';
 import StatusBadge from './StatusBadge';
 import { inwardDayOf } from './assetStock';
@@ -13,7 +13,7 @@ const ASSET_STATUS_TONES = {
 };
 const statusFallback = (status) => ({ variant: 'danger', label: String(status).replace('_', ' ') });
 
-export function AssetInwardTable({ rows, onReceive }) {
+export function AssetInwardTable({ rows, onReceive, onReceiveStock }) {
   const columns = [
     { key: 'srNo', header: 'Sr. No.', width: 60, cell: (row, index) => index + 1 },
     { key: 'poNumber', header: 'PO Number', cell: ({ po }) => <a href={`/po-view/${po.id}`} target="_blank" rel="noreferrer" className={LINK}>{po.poNumber}</a> },
@@ -28,10 +28,16 @@ export function AssetInwardTable({ rows, onReceive }) {
     {
       key: 'action', header: 'Action',
       // every unit becomes its own asset (AST-...), so each one can be given to a different person
+      // or, for consumables (paper, toner ...), the whole quantity goes into consumable stock as a count
       cell: (row) => (
-        <Button variant="success" size="sm" onClick={() => onReceive(row)}>
-          <Plus /> {row.inStock ? `Receive remaining ${row.toReceive}` : `Receive ${row.toReceive} unit${row.toReceive === 1 ? '' : 's'}`}
-        </Button>
+        <div className="tw:flex tw:flex-nowrap tw:gap-1.5">
+          <Button variant="success" size="sm" onClick={() => onReceive(row)}>
+            <Plus /> {row.inStock ? `Receive remaining ${row.toReceive}` : `Receive ${row.toReceive} unit${row.toReceive === 1 ? '' : 's'}`}
+          </Button>
+          {onReceiveStock && !row.inStock && !row.item.isReceived && (
+            <Button size="sm" onClick={() => onReceiveStock(row)}><PackageOpen className="tw:text-primary" /> Receive to Stock</Button>
+          )}
+        </div>
       ),
     },
   ];
@@ -54,6 +60,12 @@ function AssetStatus({ asset }) {
   return (
     <div className="tw:flex tw:flex-col tw:gap-1">
       <StatusBadge status={asset.status} tones={ASSET_STATUS_TONES} fallback={statusFallback(asset.status)} className="tw:rounded-sm" />
+      {asset.underRepair && asset.repair && (
+        <div className="tw:text-[11px] tw:text-warning">
+          <b>UNDER REPAIR</b><br />{asset.repair.vendorName || '-'}<br />
+          <span className="tw:text-muted-foreground">since {ukDate(asset.repair.sentDate)}</span>
+        </div>
+      )}
       {asset.status === 'ASSIGNED' && (
         <div className="tw:text-[11px] tw:text-success">
           <b>Assigned To:</b><br />{asset.assignedTo || '-'}{asset.assignedDepartment ? <><br />({asset.assignedDepartment})</> : null}
@@ -83,7 +95,8 @@ function AssetPhoto({ asset }) {
 const assetActions = (asset) => [
   { dialog: 'photo', label: 'Add Photo', icon: ImageIcon, variant: 'default' },
   { dialog: 'bill', label: 'Upload Bill', icon: FileText, variant: 'secondary' },
-  asset.status !== 'DISCARDED' && { dialog: 'assign', label: asset.status === 'ASSIGNED' ? 'Transfer' : 'Assign', icon: UserPlus, variant: 'success' },
+  asset.status !== 'DISCARDED' && !asset.underRepair && { dialog: 'assign', label: asset.status === 'ASSIGNED' ? 'Transfer' : 'Assign', icon: UserPlus, variant: 'success' },
+  asset.status !== 'DISCARDED' && !asset.underRepair && { dialog: 'repair', label: 'Repair', icon: Wrench, variant: 'secondary' },
   asset.status === 'ASSIGNED' && { dialog: 'return', label: 'Return', icon: Undo2, variant: 'warning' },
   asset.status !== 'DISCARDED' && { dialog: 'discard', label: 'Discard', icon: Trash2, variant: 'destructive' },
   { dialog: 'history', label: 'History', icon: History, variant: 'warning' },
@@ -99,6 +112,7 @@ export function AssetDirectoryTable({ assets, onOpenDialog, selection }) {
           <div className="tw:text-[11px] tw:font-bold tw:text-primary">{asset.assetTag || 'NO TAG'}</div>
           <b className="tw:text-sm">{asset.assetName}</b>
           {inwardDayOf(asset) && <div className="tw:text-[11px] tw:text-muted-foreground">Inward {ukDate(inwardDayOf(asset))}</div>}
+          {asset.branch && <div className="tw:text-[11px] tw:text-muted-foreground">Branch: {asset.branch}</div>}
         </>
       ),
     },
@@ -109,6 +123,7 @@ export function AssetDirectoryTable({ assets, onOpenDialog, selection }) {
           <div className="tw:text-muted-foreground"><AssetDescription asset={asset} /></div>
           <div className="tw:mt-1"><b>Value:</b> ₹{asset.purchaseValue || '0'}</div>
           {asset.billUrl && <div className="tw:mt-1"><a href={asset.billUrl} target="_blank" rel="noreferrer" className="tw:text-[11px] tw:text-primary">View Bill/Warranty</a></div>}
+          {asset.warrantyExpiryDate && <div className="tw:text-[11px] tw:text-muted-foreground">Warranty till {ukDate(asset.warrantyExpiryDate)}</div>}
         </>
       ),
     },

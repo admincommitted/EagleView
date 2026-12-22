@@ -1,5 +1,8 @@
 import { ApiResponse } from '../../../core/http/index.js';
 import * as assetsService from './assets.service.js';
+import * as importService from './assetImport.service.js';
+import * as repairsService from './assetRepairs.service.js';
+import * as warrantyMail from './assetWarrantyMail.service.js';
 
 const HTTP_CREATED = 201;
 
@@ -30,7 +33,8 @@ export async function discardAsset(req, res) {
 // assetIds (comma separated) puts the same bill on the other assets too, e.g. every unit of one PO
 export async function attachBill(req, res) {
   const others = String((req.body && req.body.assetIds) || '').split(',').filter(Boolean);
-  ApiResponse.send(res, await assetsService.attachBillToAssets([req.params.id, ...others], uploadedFileUrl(req.file)));
+  const body = req.body || {};
+  ApiResponse.send(res, await assetsService.attachBillToAssets([req.params.id, ...others], uploadedFileUrl(req.file), body.warrantyExpiryDate));
 }
 
 export async function attachPhoto(req, res) {
@@ -47,6 +51,38 @@ export async function assignAssets(req, res) {
 
 export async function returnAssets(req, res) {
   ApiResponse.send(res, await assetsService.returnAssets(req.body, doneByOf(req)));
+}
+
+export async function moveToBranch(req, res) {
+  ApiResponse.send(res, await assetsService.moveToBranch(req.body, doneByOf(req)));
+}
+
+export async function listRepairs(req, res) {
+  ApiResponse.send(res, await repairsService.listRepairs(req.query));
+}
+
+export async function sendForRepair(req, res) {
+  ApiResponse.send(res, await repairsService.sendForRepair(req.body || {}, doneByOf(req)));
+}
+
+export async function closeRepair(req, res) {
+  ApiResponse.send(res, await repairsService.closeRepair(req.params.repairId, req.body, doneByOf(req)));
+}
+
+export async function importAssets(req, res) {
+  ApiResponse.send(res, await importService.importAssets(req.body, doneByOf(req)), HTTP_CREATED);
+}
+
+export async function warrantyMailSettings(req, res) {
+  ApiResponse.send(res, await warrantyMail.warrantyMailSettings());
+}
+
+export async function saveWarrantyMailSettings(req, res) {
+  ApiResponse.send(res, await warrantyMail.saveWarrantyMailSettings(req.body));
+}
+
+export async function sendWarrantyMailNow(req, res) {
+  ApiResponse.send(res, await warrantyMail.sendWarrantyMail({ manual: true }));
 }
 
 export async function assetHistory(req, res) {

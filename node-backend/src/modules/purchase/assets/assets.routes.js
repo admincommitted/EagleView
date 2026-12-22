@@ -6,8 +6,9 @@ import { UPLOADS_DIR } from '../../../config/env.js';
 import { asyncHandler } from '../../../core/http/index.js';
 import { validate } from '../../../middlewares/validate.middleware.js';
 import {
-  assetHistory, assignAssets, attachBill, attachPhoto, createAsset, discardAsset, listAssets, listExpiringWarranties, receivePoLine,
-  returnAssets, updateAsset,
+  assetHistory, assignAssets, attachBill, attachPhoto, closeRepair, createAsset, discardAsset, importAssets, listAssets, listExpiringWarranties,
+  listRepairs, moveToBranch, receivePoLine, returnAssets, saveWarrantyMailSettings, sendForRepair, sendWarrantyMailNow, updateAsset,
+  warrantyMailSettings,
 } from './assets.controller.js';
 import { createAssetSchema } from './assets.validation.js';
 
@@ -42,6 +43,15 @@ router.post('/assign', asyncHandler(assignAssets));
 router.post('/return', asyncHandler(returnAssets));
 router.get('/history', asyncHandler(assetHistory));
 router.get('/:id/history', asyncHandler(assetHistory));
+// branch moves, repairs, old assets from Excel and the warranty alert mail
+router.post('/move-branch', asyncHandler(moveToBranch));
+router.get('/repairs', asyncHandler(listRepairs));
+router.post('/repairs', asyncHandler(sendForRepair));
+router.post('/repairs/:repairId/close', asyncHandler(closeRepair));
+router.post('/import', asyncHandler(importAssets));
+router.get('/warranty-mail', asyncHandler(warrantyMailSettings));
+router.put('/warranty-mail', asyncHandler(saveWarrantyMailSettings));
+router.post('/warranty-mail/send', asyncHandler(sendWarrantyMailNow));
 router.post('/', validate({ body: createAssetSchema }, { errorBody: (message) => ({ error: message }) }), asyncHandler(createAsset));
 router.put('/:id', asyncHandler(updateAsset));
 router.post('/:id/discard', upload.single('photo'), asyncHandler(discardAsset));

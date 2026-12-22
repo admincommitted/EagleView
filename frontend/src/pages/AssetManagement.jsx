@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Download, FileText, Package, RotateCcw, Search, Undo2, UserPlus } from 'lucide-react';
+import { Download, FileText, Mail, MapPin, Package, QrCode, RotateCcw, Search, Undo2, Upload, UserPlus, Wrench } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DateInput, Field, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
 import AssetDialog from './PurchaseParts/AssetDialogs';
+import AssetEmployeeTab from './PurchaseParts/AssetEmployeeTab';
 import AssetHistoryTab from './PurchaseParts/AssetHistoryTab';
+import AssetRepairsTab from './PurchaseParts/AssetRepairsTab';
+import { printAssetLabels } from './PurchaseParts/assetPrint';
 import PageHeader from './PurchaseParts/PageHeader';
 import { AssetDirectoryTable, AssetInwardTable } from './PurchaseParts/assetTables';
 import { ASSET_STATUS_OPTIONS, NO_ASSET_FILTERS, assetsToExcel, filterAssets, inwardRows } from './PurchaseParts/assetStock';
@@ -13,14 +16,16 @@ import { ASSET_STATUS_OPTIONS, NO_ASSET_FILTERS, assetsToExcel, filterAssets, in
 const TABS = [
   { value: 'GRN', label: 'Stock Inward (GRN)' },
   { value: 'DIRECTORY', label: 'Asset Directory', heading: 'ASSET DIRECTORY' },
+  { value: 'EMPLOYEE', label: 'By Employee' },
+  { value: 'REPAIRS', label: 'Repairs' },
   { value: 'HISTORY', label: 'Assignment History' },
   { value: 'DISCARDED', label: 'Discarded Assets', heading: 'DISCARDED ASSETS' },
 ];
 
 const isOnTab = (asset, tab) => (tab === 'DIRECTORY' ? asset.status !== 'DISCARDED' : asset.status === 'DISCARDED');
 
-/** From / To (inward date), Status, Department, search and the Excel of what is shown. */
-function AssetFilters({ filters, setFilters, departments, showStatus, onExcel }) {
+/** From / To (inward date), Status, Department, Branch, search; the Excel of what is shown, the import and the warranty mail. */
+function AssetFilters({ filters, setFilters, departments, branches, showStatus, onExcel, onImport, onWarrantyMail }) {
   const set = (key) => (value) => setFilters((current) => ({ ...current, [key]: value }));
   const filtered = Object.keys(NO_ASSET_FILTERS).some((key) => filters[key] !== NO_ASSET_FILTERS[key]);
   return (
@@ -31,12 +36,19 @@ function AssetFilters({ filters, setFilters, departments, showStatus, onExcel })
       <Field label="Department" layout="col">
         <SelectBox className="tw:w-40" clearable clearLabel="All" placeholder="All" options={departments} value={filters.department} onValueChange={(value) => set('department')(value || '')} />
       </Field>
+      <Field label="Branch" layout="col">
+        <SelectBox className="tw:w-36" clearable clearLabel="All" placeholder="All" options={branches} value={filters.branch} onValueChange={(value) => set('branch')(value || '')} />
+      </Field>
       <Field label="Search" layout="col">
         <Input leftIcon={Search} data-allow-text="" className="tw:w-full tw:sm:w-[260px]" placeholder="Code, name, person..." value={filters.search}
           onChange={(event) => set('search')(event.target.value)} />
       </Field>
       {filtered && <Button onClick={() => setFilters(NO_ASSET_FILTERS)}><RotateCcw /> Clear</Button>}
-      <Button className="tw:ml-auto" onClick={onExcel}><Download className="tw:text-success" /> Export Excel</Button>
+      <div className="tw:ml-auto tw:flex tw:flex-wrap tw:gap-2">
+        {onWarrantyMail && <Button onClick={onWarrantyMail}><Mail className="tw:text-primary" /> Warranty Mail</Button>}
+        {onImport && <Button onClick={onImport}><Upload className="tw:text-primary" /> Import Excel</Button>}
+        <Button onClick={onExcel}><Download className="tw:text-success" /> Export Excel</Button>
+      </div>
     </div>
   );
 }
@@ -49,6 +61,7 @@ export default function AssetManagement() {
   const [filters, setFilters] = useState(NO_ASSET_FILTERS);
   const [ticked, setTicked] = useState([]);
   const [dialog, setDialog] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const loadAssets = async () => {
     setLoading(true);
@@ -74,6 +87,19 @@ export default function AssetManagement() {
     loadApprovedPOs();
   }, []);
 
+  // a scanned QR label opens /asset-management?asset=AST-00001: show that asset and its history, once
+  const linkOpened = useRef(false);
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('asset');
+    if (!wanted || linkOpened.current || !assets.length) return;
+    linkOpened.current = true;
+    const asset = assets.find((row) => String(row.assetTag || '').toUpperCase() === wanted.toUpperCase() || String(row.id) === wanted);
+    if (!asset) { toast.error(`Asset ${wanted} not found`); return; }
+    setActiveTab(asset.status === 'DISCARDED' ? 'DISCARDED' : 'DIRECTORY');
+    setFilters({ ...NO_ASSET_FILTERS, search: asset.assetTag || '' });
+    setDialog({ kind: 'history', asset });
+  }, [assets]);
+
   // every unit still to come on the PO line becomes its own asset
   const receiveItem = async ({ item, toReceive }) => {
     try {
@@ -88,13 +114,17 @@ export default function AssetManagement() {
   };
 
   const changeTab = (tab) => { setActiveTab(tab); setTicked([]); };
-  const dialogSaved = () => { setDialog(null); setTicked([]); loadAssets(); };
+  const dialogSaved = () => { setDialog(null); setTicked([]); loadAssets(); loadApprovedPOs(); setRefreshKey((key) => key + 1); };
 
   const inward = inwardRows(approvedPOs, assets);
   const tabAssets = assets.filter((asset) => isOnTab(asset, activeTab));
   const shownAssets = filterAssets(tabAssets, activeTab === 'DIRECTORY' ? filters : { ...filters, status: 'ALL' });
   const departments = useMemo(
     () => [...new Set(assets.map((asset) => String(asset.assignedDepartment || '').trim()).filter(Boolean))].sort(),
+    [assets],
+  );
+  const branches = useMemo(
+    () => [...new Set(assets.map((asset) => String(asset.branch || '').trim()).filter(Boolean))].sort(),
     [assets],
   );
   const tab = TABS.find((entry) => entry.value === activeTab);
@@ -105,6 +135,7 @@ export default function AssetManagement() {
     onToggleAll: () => setTicked(tickedAssets.length === shownAssets.length ? [] : shownAssets.map((asset) => asset.id)),
   } : undefined;
   const assignedTicked = tickedAssets.filter((asset) => asset.status === 'ASSIGNED');
+  const repairableTicked = tickedAssets.filter((asset) => !asset.underRepair);
 
   const exportExcel = async () => {
     if (!shownAssets.length) { toast.error('Nothing to export'); return; }
@@ -129,13 +160,17 @@ export default function AssetManagement() {
         <Card>
           <CardHeader><CardTitle>Pending Stock Inwards (Approved POs)</CardTitle></CardHeader>
           <CardContent>
-            <AssetInwardTable rows={inward} onReceive={receiveItem} />
+            <AssetInwardTable rows={inward} onReceive={receiveItem} onReceiveStock={(row) => setDialog({ kind: 'receiveStock', row })} />
             {inward.length > 0 && <div className="tw:text-right tw:font-bold tw:text-muted-foreground">Total Count: {inward.length}</div>}
           </CardContent>
         </Card>
       )}
 
       {activeTab === 'HISTORY' && <AssetHistoryTab />}
+
+      {activeTab === 'REPAIRS' && <AssetRepairsTab refreshKey={refreshKey} onBack={(repair) => setDialog({ kind: 'repairBack', repair })} />}
+
+      {activeTab === 'EMPLOYEE' && <AssetEmployeeTab assets={assets} onReturn={(held) => setDialog({ kind: 'return', assets: held })} />}
 
       {(activeTab === 'DIRECTORY' || activeTab === 'DISCARDED') && (loading ? <div>Loading assets...</div> : (
         <>
@@ -154,10 +189,22 @@ export default function AssetManagement() {
                 <Button disabled={!tickedAssets.length} onClick={() => setDialog({ kind: 'bill', assets: tickedAssets })}>
                   <FileText className="tw:text-primary" /> Upload Bill Ticked
                 </Button>
+                <Button disabled={!tickedAssets.length} onClick={() => printAssetLabels(tickedAssets)}>
+                  <QrCode className="tw:text-primary" /> Print QR Labels
+                </Button>
+                <Button disabled={!repairableTicked.length} onClick={() => setDialog({ kind: 'repair', assets: repairableTicked })}>
+                  <Wrench className="tw:text-warning" /> Repair Ticked
+                </Button>
+                <Button disabled={!tickedAssets.length} onClick={() => setDialog({ kind: 'move', assets: tickedAssets })}>
+                  <MapPin className="tw:text-primary" /> Move Branch
+                </Button>
               </div>
             )}
           </div>
-          <AssetFilters filters={filters} setFilters={setFilters} departments={departments} showStatus={activeTab === 'DIRECTORY'} onExcel={exportExcel} />
+          <AssetFilters filters={filters} setFilters={setFilters} departments={departments} branches={branches} showStatus={activeTab === 'DIRECTORY'}
+            onExcel={exportExcel}
+            onImport={activeTab === 'DIRECTORY' ? () => setDialog({ kind: 'import' }) : undefined}
+            onWarrantyMail={activeTab === 'DIRECTORY' ? () => setDialog({ kind: 'warrantyMail' }) : undefined} />
           <Card>
             <CardContent className="tw:p-3 tw:md:p-5">
               <AssetDirectoryTable assets={shownAssets} selection={selection} onOpenDialog={(kind, asset) => setDialog({ kind, asset })} />
