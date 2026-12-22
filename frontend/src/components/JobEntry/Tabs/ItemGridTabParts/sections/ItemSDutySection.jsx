@@ -121,7 +121,7 @@ export default function ItemSDutySection({ ctx }) {
   const assessableText = () => {
     const form = document.getElementById('item-form');
     const live = (name) => form?.elements.namedItem(name)?.value || '';
-    const estimate = itemAssessableINR({ itemValue: live('value') || selectedItem.value, invNo: live('invNo') || selectedItem.invNo, invSrNo: selectedItem.invSrNo }, invoices, jobData);
+    const estimate = itemAssessableINR({ itemValue: live('value') || selectedItem.value, invNo: live('invNo') || selectedItem.invNo, invSrNo: selectedItem.invSrNo, reimportData: selectedItem.reimportData }, invoices, jobData);
     return estimate.rateFound
       ? `Ass. value ₹ ${estimate.av.toLocaleString('en-IN', { minimumFractionDigits: 2 })} (estimate)`
       : `Exchange rate for ${estimate.currency || 'invoice currency'} missing - duty not calculated`;
