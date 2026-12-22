@@ -168,6 +168,29 @@ export const schemeCodeOf = (scheme) => typed(scheme).split(/[\s-]/)[0];
 export const isExBondJob = (job) => Boolean(job) && (job.exBondJob === true || /^(y|yes|true|1)$/i.test(typed(job.exBondJob)));
 const claimsRodtep = (item) => /^y/i.test(typed(item && item.rodtep));
 
+// ---- NFEI (no foreign exchange involved) and scheme 99 go together (iCAFFE ExpItem.js: ValidateSchemeCode)
+
+const NFEI_SCHEME = '99';
+// an item read from a file may have its code only under schemeCode
+const itemSchemeCode = (item) => schemeCodeOf(item && (item.scheme || item.schemeCode));
+/** The job's NFEI box: 'Yes' / 'No' on the screen, 'Y' / 'N' in an iCAFFE file. */
+export const isNfeiJob = (job) => /^y/i.test(typed(job && job.nfeiFlag));
+/** What is wrong between the job's NFEI box and an item's scheme code; '' when they agree (or no scheme is typed). */
+export function nfeiSchemeProblem(item, job) {
+  const code = itemSchemeCode(item);
+  if (!code || (code === NFEI_SCHEME) === isNfeiJob(job)) return '';
+  return code === NFEI_SCHEME
+    ? 'Scheme 99 is only for an NFEI job. Set NFEI to Yes on the SB Header, or choose another scheme.'
+    : 'The job is NFEI: the scheme must be 99, not ' + code + '.';
+}
+
+/** The item as an NFEI job files it: scheme 99, and no RoDTEP claim (flag and the DTY / RDT line of its SW info). */
+export function asNfeiItem(item) {
+  if (itemSchemeCode(item) === NFEI_SCHEME && !claimsRodtep(item)) return item;
+  const swInfos = rowsOf(item.swInfos).filter((row) => !(/^DTY$/i.test(typed(row.swInfoField1 || row.type)) && /^RDT$/i.test(typed(row.swInfoField2 || row.qual))));
+  return { ...item, scheme: '99 - NFEI', schemeCode: NFEI_SCHEME, rodtep: 'N', ...(item.swInfos === undefined ? {} : { swInfos }) };
+}
+
 /** What stops an item for its RoDTEP flag or its scheme code; '' when nothing does. */
 export function rodtepItemProblem(item, job) {
   const code = schemeCodeOf(item && item.scheme);
@@ -215,8 +238,9 @@ export function schemePartProblems(job, { items, unitCodes } = {}) {
   if (rotation) problems.push('Other Details: ' + rotation);
   const where = (name, row) => name + ', Inv ' + (row.invSr || 1) + ' Item ' + (row.itemSr || 1) + ': ';
   for (const item of Array.isArray(items) ? items : []) {
-    const problem = rodtepItemProblem(item, job);
-    if (problem) problems.push(where('Items', item) + problem);
+    for (const problem of [nfeiSchemeProblem(item, job), rodtepItemProblem(item, job)]) {
+      if (problem) problems.push(where('Items', item) + problem);
+    }
   }
   const eouRows = Array.isArray(items) ? eouRowsFor(job && job.eouRows, items) : rowsOf(job && job.eouRows);
   const jobWorkRows = Array.isArray(items) ? jobWorkRowsFor(job && job.jobWorkRows, items) : rowsOf(job && job.jobWorkRows);

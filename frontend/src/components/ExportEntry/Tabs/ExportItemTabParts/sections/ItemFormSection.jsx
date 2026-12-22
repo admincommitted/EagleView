@@ -3,6 +3,7 @@ import { Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
 import { igstBasisOf } from '@/utils/exportFob';
+import { isNfeiJob } from '@/utils/exportSchemeParts';
 import { Button, Checkbox, ComboInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
 import { PanelBand } from '../../ExportInvoiceTabParts/sections/FormPanel';
 import SegmentedChoice from '../../ExportInvoiceTabParts/sections/SegmentedChoice';
@@ -61,6 +62,7 @@ function SearchButton({ title, onClick }) {
 function ItemDetailsFields({ ctx }) {
   const { exportData, formData, handleFormChange, schemesList, openSchemeSearch, openRitcSearch, showCcr } = ctx;
   const ritcWhenEntered = useRef(null);
+  const nfei = isNfeiJob(exportData);
   const invoices = exportData?.invoices || [];
   const invoiceOptions = invoices.length
     ? invoices.map((invoice, index) => ({ value: String(index + 1), label: `${index + 1} - ${invoice.no || 'NEW'}` }))
@@ -108,9 +110,10 @@ function ItemDetailsFields({ ctx }) {
           <Input value={formData.itemSr ?? ''} onChange={(event) => handleFormChange('itemSr', event.target.value)} />
         </Field>
         <Field label="Scheme" labelWidth="54px">
-          <Input data-allow-text="" className="tw:w-[82px] tw:flex-none" value={schemeCodeOf(formData.scheme)}
+          <Input data-allow-text="" className="tw:w-[82px] tw:flex-none" value={schemeCodeOf(formData.scheme)} readOnly={nfei}
+            title={nfei ? 'NFEI is Yes on the SB Header: every item is scheme 99' : undefined}
             onChange={(event) => handleFormChange('scheme', event.target.value)} onBlur={completeScheme} />
-          <SearchButton title="Search scheme codes" onClick={() => openSchemeSearch(FORM_TARGET)} />
+          {!nfei && <SearchButton title="Search scheme codes" onClick={() => openSchemeSearch(FORM_TARGET)} />}
           <Input readOnly tabIndex={-1} title="Scheme description" value={schemeDescriptionOf(formData.scheme)} />
         </Field>
         <Field label="RITC" labelWidth="34px">

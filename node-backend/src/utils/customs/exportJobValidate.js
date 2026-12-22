@@ -1,6 +1,8 @@
 // Checks when an Export (SB) job is saved - the same idea as the Import job checks (importJobValidate.js): wrong
 // dates, negative values or a repeated invoice are refused at save time instead of being found only when the SB goes
 // to ICEGATE. Only impossible values are refused - a draft may still be incomplete.
+import { alignNfei } from './sbSchemeParts.js';
+
 const MIN_YEAR = 1990;
 const MAX_YEAR = 2100;
 const IST_OFFSET_MS = 5.5 * 3600000;
@@ -171,12 +173,23 @@ function checkContainers(p, { err }) {
   });
 }
 
+// NFEI = Yes and scheme 99 go together, on every item (sbSchemeParts.js)
+function checkNfei(p, { err }) {
+  const itemsOf = (invoice) => (Array.isArray(invoice && invoice.items) ? invoice.items : []).filter((item) => item && typeof item === 'object');
+  const invoices = Array.isArray(p.invoices) ? p.invoices : [];
+  for (const { item, problem } of alignNfei(p, invoices.flatMap(itemsOf))) {
+    const position = invoices.findIndex((invoice) => itemsOf(invoice).includes(item));
+    err(`Invoice ${position + 1} item ${str(item.itemSr) || itemsOf(invoices[position]).indexOf(item) + 1}`, problem);
+  }
+}
+
 function validateExportSave(p) {
   const checker = createChecker();
   if (!p || typeof p !== 'object') return { errors: ['No job data'] };
   checkJobHeader(p, checker);
   checkInvoices(p, checker);
   checkContainers(p, checker);
+  checkNfei(p, checker);
   return { errors: checker.errors };
 }
 

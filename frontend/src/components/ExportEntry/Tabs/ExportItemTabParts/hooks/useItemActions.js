@@ -2,7 +2,7 @@ import toast from 'react-hot-toast';
 import askConfirm, { askText } from '@/components/common/askConfirm';
 import { asList } from '@/utils/asList';
 import { validateIcegateRules } from '@/utils/IcegateValidators';
-import { rodtepItemProblem } from '@/utils/exportSchemeParts';
+import { nfeiSchemeProblem, rodtepItemProblem } from '@/utils/exportSchemeParts';
 import { buildItemRow, clearedItemForm, invoiceSerialOf, missingItemFields, newItemForm, renumberItems } from '../itemForm';
 import { readItemsSheet } from '../itemSheet';
 
@@ -22,10 +22,10 @@ export default function useItemActions(ctx) {
       toast.error(`Fill: ${missing.join(', ')}`);
       return false;
     }
-    // iCAFFE's RoDTEP / Ex-Bond scheme code rule
-    const rodtepProblem = rodtepItemProblem(formData, exportData);
-    if (rodtepProblem) toast.error(rodtepProblem);
-    return !rodtepProblem;
+    // iCAFFE's NFEI and RoDTEP / Ex-Bond scheme code rules
+    const schemeProblem = nfeiSchemeProblem(formData, exportData) || rodtepItemProblem(formData, exportData);
+    if (schemeProblem) toast.error(schemeProblem);
+    return !schemeProblem;
   };
 
   const clearForm = (invSr) => {

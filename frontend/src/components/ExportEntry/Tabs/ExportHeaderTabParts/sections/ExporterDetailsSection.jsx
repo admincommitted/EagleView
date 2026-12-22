@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { Button, ComboInput, DateInput, Field, Input, Section, SelectBox } from '@/components/ui';
 import { CustomsPortSelect, PartySelect, TextField, WarningText } from '../helpers';
 import { FIELD_ROW, HALF_ROW, includesText, LEFT_LABEL, RIGHT_LABEL } from '../headerLists';
+import { isNfeiJob } from '@/utils/exportSchemeParts';
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
 
 const YES_NO = ['Y', 'N'];
@@ -129,8 +130,9 @@ function NfeiFields({ exportData, setField, setIsCategoryModalOpen }) {
 export default function ExporterDetailsSection({ ctx }) {
   const {
     exportData, setExportData, setField, handleChange, chas, cities, searchCities, states, customsPorts, parties,
-    selectedShipper, shipperBranches, shipperAdCodes, selectShipperBranch, fromParty, setIsCategoryModalOpen,
+    selectedShipper, shipperBranches, shipperAdCodes, selectShipperBranch, fromParty, setIsCategoryModalOpen, changeNfei,
   } = ctx;
+  const nfei = isNfeiJob(exportData);
   // iCAFFE: 'Enter Correct Exporter State!!' - the state must be one of the State master (by code or name)
   const typedState = String(exportData.shipperState || '').trim().toUpperCase();
   const stateUnknown = Boolean(typedState) && states.length > 0
@@ -218,10 +220,10 @@ export default function ExporterDetailsSection({ ctx }) {
           <SelectBox className="tw:w-[72px]" options={NO_YES} value={exportData.autoField_31 || 'No'} onValueChange={changeMoowr} />
         </Field>
         <Field label="NFEI">
-          <SelectBox className="tw:w-[72px]" options={NO_YES} value={exportData.nfeiFlag || 'No'} onValueChange={setField('nfeiFlag')} />
+          <SelectBox className="tw:w-[72px]" options={NO_YES} value={nfei ? 'Yes' : 'No'} onValueChange={changeNfei} />
         </Field>
       </div>
-      {exportData.nfeiFlag === 'Yes' && <NfeiFields exportData={exportData} setField={setField} setIsCategoryModalOpen={setIsCategoryModalOpen} />}
+      {nfei && <NfeiFields exportData={exportData} setField={setField} setIsCategoryModalOpen={setIsCategoryModalOpen} />}
     </Section>
   );
 }

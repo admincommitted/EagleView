@@ -7,7 +7,7 @@ import { useExportContext } from './ExportContext';
 import { getMaster } from '../../utils/masterCache';
 import { loadForeignPorts } from '../../utils/foreignPorts';
 import { igstBasisFromItems, invoiceFobInr, itemFobFromInvoice } from '../../utils/exportFob';
-import { num, isDbkItem, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, flagOn } from './Tabs/Schemes/schemeUtils';
+import { num, schemeCodeOf, isDbkItem, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, flagOn } from './Tabs/Schemes/schemeUtils';
 
 const listOf = (reply) => (Array.isArray(reply) ? reply : (reply && Array.isArray(reply.data) ? reply.data : []));
 
@@ -165,6 +165,12 @@ export default function useExportCalc() {
       return changed ? next : previous;
     });
   }, [items, invoices, setItems]);
+
+  // a job read from a file does not say NFEI: it is one when every item carries scheme 99
+  useEffect(() => {
+    if (!isBlank(exportData.nfeiFlag) || !(items || []).length || !items.every((item) => schemeCodeOf(item) === '99')) return;
+    setExportData((previous) => (isBlank(previous.nfeiFlag) ? { ...previous, nfeiFlag: 'Yes' } : previous));
+  }, [items, exportData.nfeiFlag, setExportData]);
 
   // an invoice that came without "IGST Based On" (a file, iCAFFE's Excel) gets the one its items were made with
   useEffect(() => {

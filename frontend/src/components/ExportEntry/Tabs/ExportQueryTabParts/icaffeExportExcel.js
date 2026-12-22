@@ -253,7 +253,7 @@ export function headerFromSb1(row) {
     shipperBranchSrNo: text(get('Branch Sr_No')),
     shipperAddress1: upper(get('Exporter_Address_1')), shipperAddress2: upper(get('Exporter_Address_2')), shipperCity: upper(get('Exporter_City')),
     shipperState: upper(get('Exporter_State')), shipperPin: text(get('Pin_Code')),
-    nfeiFlag: yesNo(get('NFEI')), shipperGstinType: GSTN_TYPES[upper(get('GSTN_Type_Code'))] || upper(get('GSTN_Type_Code')),
+    nfeiFlag: yesNo(get('NFEI')) === 'Y' ? 'Yes' : 'No', shipperGstinType: GSTN_TYPES[upper(get('GSTN_Type_Code'))] || upper(get('GSTN_Type_Code')),
     shipperGstin: upper(get('GSTIN_No')), mercManuf: MERCHANT_CODES[upper(get('Merchant_Manufacturer'))] || upper(get('Merchant_Manufacturer')), shipperClass: upper(get('Class')), adCode: text(get('AD_Code')),
     subAgentFlag: subAgent, ...(subAgent === 'Y' ? { subAgentName: upper(get('SubAgent_Name')), subAgentAddress1: upper(get('Sub_Agent_Address')) } : {}),
     consigneeName: upper(get('Consignee_Name')),
