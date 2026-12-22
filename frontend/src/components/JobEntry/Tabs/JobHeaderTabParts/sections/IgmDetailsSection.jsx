@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Download, Edit, PlusSquare, RefreshCw, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, ComboInput, DataTable, DateInput, Field, Input, NumberInput, Section } from '@/components/ui';
@@ -6,6 +6,7 @@ import IcegateIgmModal from './IcegateIgmModal';
 import { dateColumn } from './igmDisplay';
 import { editColumn, removeColumn } from './rowActionColumns';
 import { BE_HEADER_LIMITS, beLimit } from '@/components/JobEntry/beTextLimits';
+import { jobEntryApi } from '@/components/JobEntry/jobEntryApi';
 
 const LABEL_WIDTH = '75px';
 const FIELD_ROW = 'tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2 tw:lg:flex tw:lg:items-center tw:lg:gap-4';
@@ -46,8 +47,8 @@ const IGM_GRID_COLUMNS = [
   { key: 'lineNo', header: 'Line No.' },
 ];
 
-function JobField({ jobData, onChange, name, fallback, label, title, date, placeholder, maxLength, required, labelWidth = LABEL_WIDTH, className = 'tw:flex-1' }) {
-  const box = { name, required, value: jobData[name] || jobData[fallback] || '', onChange };
+function JobField({ jobData, onChange, onBlur, name, fallback, label, title, date, placeholder, maxLength, required, labelWidth = LABEL_WIDTH, className = 'tw:flex-1' }) {
+  const box = { name, required, value: jobData[name] || jobData[fallback] || '', onChange, ...(onBlur ? { onBlur } : {}) };
   return (
     <Field label={title ? <span title={title}>{label}</span> : label} required={required} labelWidth={labelWidth} className={className}>
       {date ? <DateInput {...box} /> : <Input {...box} {...beLimit(maxLength, box.value)} placeholder={placeholder} />}
@@ -103,6 +104,22 @@ export default function IgmDetailsSection({ ctx }) {
     toast.success('IGM details filled from ICEGATE (' + (line.kind === 'HAWB' ? 'house ' + line.hawbNo : (transportMode === 'S' ? 'BL line' : 'MAWB line')) + '). Check them, then press Add.');
   };
 
+  // iCAFFE warns when the importer already used this HAWB no in the same financial year. Only a warning, the save goes on.
+  const hawbChecked = useRef('');
+  const checkHawbNo = async (event) => {
+    const hawbNo = String(event.target.value || '').trim().toUpperCase();
+    const iec = String(jobData.autoField_5 || jobData.iecCode || '').trim();
+    if (!hawbNo || !iec || hawbChecked.current === hawbNo + '|' + iec) return;
+    hawbChecked.current = hawbNo + '|' + iec;
+    try {
+      const reply = await jobEntryApi.hawbNoCheck({ no: hawbNo, iec, jobId: jobData.id || '', jobDate: jobData.jobDate || '' });
+      const jobs = Array.isArray(reply && reply.data) ? reply.data : [];
+      if (jobs.length) toast.error(`This HAWB No. already exists for the current financial year - job ${jobs.map((job) => job.jobNo).join(', ')}`, { duration: 8000 });
+    } catch {
+      // only a warning - a failed check does not stop the entry
+    }
+  };
+
   const gridColumns = [editColumn(handleEditIgmRow), removeColumn(handleRemoveIgmRow), ...IGM_GRID_COLUMNS];
 
   return (
@@ -110,7 +127,7 @@ export default function IgmDetailsSection({ ctx }) {
       <Section title="IGM Details" className="tw:rounded-sm tw:border tw:border-border tw:p-2">
         <div className={FIELD_ROW}>
           {REFERENCE_FIELDS.map((field) => (
-            <JobField key={field.name} {...fieldProps} {...field} label={air ? field.label : field.nonAirLabel || field.label} required={igmRequired} />
+            <JobField key={field.name} {...fieldProps} {...field} onBlur={field.name === 'hawbNo' ? checkHawbNo : undefined} label={air ? field.label : field.nonAirLabel || field.label} required={igmRequired} />
           ))}
         </div>
 

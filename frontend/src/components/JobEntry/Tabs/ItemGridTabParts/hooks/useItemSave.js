@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import toast from 'react-hot-toast';
 import askConfirm from '../../../../common/askConfirm';
 import { jobEntryApi } from '../../../jobEntryApi';
@@ -8,6 +9,8 @@ import { planExBondQty, readExBondQtyWorkbook } from '../../exBondQtyExcel';
 import { computeItemDuty } from '../helpers';
 import { getItemForm } from './itemForm';
 import { asObjectOrNull } from './popupValues';
+import { isFssaiAgency, itemParticularsProblem } from './itemParticulars';
+import responseBody from './responseBody';
 
 const UPPERCASE_FIELDS = ['brandName', 'model', 'endUse', 'genericDesc', 'manufacturer', 'countryOfOrigin', 'accessories', 'sourceCountry', 'transitCountry'];
 const DUTY_LINES = ['bcd', 'cvd', 'adlCvd', 'sws', 'sapta', 'healthCess'];
@@ -78,6 +81,32 @@ export default function useItemSave(grid) {
 
   const saveJob = (changes) => { if (onSave) later(() => onSave(changes)); };
   const isExBond = String(jobData?.autoField_51 || jobData?.beType || '').toUpperCase() === 'X';
+
+  // whether FSSAI clears an RITC (Tariff master's agency list), asked once per RITC; unknown = not checked
+  const fssaiByRitc = useRef(new Map());
+  const isFssaiRitc = async (ritc) => {
+    const code = String(ritc || '').replace(/\D/g, '');
+    if (code.length !== 8) return false;
+    if (fssaiByRitc.current.has(code)) return fssaiByRitc.current.get(code);
+    try {
+      const response = await responseBody(jobEntryApi.tariffLine(code));
+      const fssai = Boolean(response && response.success && isFssaiAgency(response.data && response.data.pgaAgencies));
+      fssaiByRitc.current.set(code, fssai);
+      return fssai;
+    } catch {
+      return false;
+    }
+  };
+
+  // iCAFFE's item particulars check before SAVE / MODIFY; true when the item may go on
+  const particularsOk = async (formData) => {
+    if (isExBond) return true;
+    const fields = readItemFields(formData);
+    const headerOrigin = jobData?.autoField_20 || jobData?.countryOfOrigin || '';
+    const problem = itemParticularsProblem(fields, { headerOrigin, fssai: await isFssaiRitc(fields.ritc) });
+    if (problem) toast.error(problem);
+    return !problem;
+  };
 
   // an item with a new quantity: value = quantity x unit price and the duty estimate, as MODIFY and Re-Calculate do
   const withQuantity = (item, qty) => {
@@ -291,13 +320,14 @@ export default function useItemSave(grid) {
     setTimeout(() => { const form = getItemForm(); if (form) form.reset(); }, 0);
   };
 
-  const handleModify = (event) => {
+  const handleModify = async (event) => {
     if (event) event.preventDefault();
     if (!selectedRowId || !items.some((item) => item.id === selectedRowId)) {
       toast.error('Please select the item in the grid first (click its row), then Modify.');
       return;
     }
     const formData = new FormData(getItemForm());
+    if (!(await particularsOk(formData))) return;
     const newQty = parseFloat(formData.get('qty') || 0);
     // ex-bond: no more than the warehouse balance can be cleared
     if (selectedItem._whBalanceQty !== undefined) {
@@ -331,7 +361,7 @@ export default function useItemSave(grid) {
     saveJob({ items: newItems, _notify: 'Item ' + (formData.get('itemSrNo') || '') + ' modified' });
   };
 
-  const handleSave = (event) => {
+  const handleSave = async (event) => {
     if (event) event.preventDefault();
     const form = getItemForm();
     if (!form) return;
@@ -356,6 +386,7 @@ export default function useItemSave(grid) {
       handleModify();
       return;
     }
+    if (!(await particularsOk(formData))) return;
 
     const newItem = {
       id: Date.now(),

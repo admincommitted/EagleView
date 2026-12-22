@@ -27,6 +27,24 @@ const statementLevel = (row) => {
 const isJobLevelStatement = (row) => /^(BE|INVOICE)$/i.test(String(row.stmtFor || ''));
 
 // Single Window popups of the selected item: information types, constituents, production, control and statements
+// a typed date as yyyymmdd: 22/12/2026, 22-12-2026 or 2026-12-22; '' when it is not a full date
+const dateKey = (value) => {
+  const text = String(value || '').trim();
+  const dayFirst = text.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (dayFirst) return dayFirst[3] + dayFirst[2].padStart(2, '0') + dayFirst[1].padStart(2, '0');
+  const yearFirst = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return yearFirst ? yearFirst[1] + yearFirst[2] + yearFirst[3] : '';
+};
+
+// iCAFFE: the manufacturing date and the expiry date can not be the same, and the goods can not expire before they are made
+const productionDatesProblem = (mnfDate, expDate) => {
+  const made = String(mnfDate || '').trim().toUpperCase();
+  const expires = String(expDate || '').trim().toUpperCase();
+  if (made && expires && made === expires) return 'Please check manufacturing date / expiry date - they are the same';
+  if (dateKey(made) && dateKey(expires) && dateKey(made) > dateKey(expires)) return 'Date of manufacture must be before the date of expiry';
+  return '';
+};
+
 export default function useSwPopups(grid) {
   const { items, setItems, selectedRowId, selectedItem, jobData, setJobData, invoices } = grid;
   const swInfo = useRowListPopup({ grid, dataKey: 'swInfoData', flagName: 'swInfotypeFlag', emptyForm: EMPTY_SW_INFO });
@@ -64,6 +82,8 @@ export default function useSwPopups(grid) {
 
   const addSwProdRow = () => {
     if (!swProduction.form.batch) return;
+    const problem = productionDatesProblem(swProduction.form.mnfDate, swProduction.form.expDate);
+    if (problem) { toast.error(problem); return; }
     swProduction.addRow(swProduction.form);
   };
 

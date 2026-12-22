@@ -9,6 +9,7 @@ import {
   filedJson,
   getJob,
   getJobByJobNo,
+  hawbNoCheck,
   importFromFile,
   itemHistory,
   jobLogs,
@@ -47,6 +48,7 @@ router.get('/sample/:kind', handleRoute(downloadSample));
 router.get('/pin-suggest', handleRoute(pinSuggestions));
 router.get('/by-be', validate({ query: byBeQuerySchema }, { errorBody: successFalseError }), handleRoute(jobsByBeNo));
 router.get('/item-history', handleRoute(itemHistory));
+router.get('/hawb-no-check', handleRoute(hawbNoCheck));
 router.get('/:id', handleRoute(getJob));
 router.get('/by-jobno/:jobNo', handleRoute(getJobByJobNo));
 

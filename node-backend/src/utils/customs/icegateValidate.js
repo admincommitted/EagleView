@@ -497,6 +497,10 @@ function validateBE(json, opts = {}) {
     // transaction, payment terms, related buyer; invoice value = sum of the items (error 260)
     if (num(inv.freightValue) > 0 && num(inv.freightRate) > 0)
       c.err(w, 'Freight: give the amount or the rate, not both');
+    // iCAFFE's limits for a rate: freight 20 %, insurance 1.125 %
+    if (num(inv.freightRate) > 20) c.err(w, 'Freight rate ' + str(inv.freightRate) + ' % - at most 20 % is allowed');
+    if (num(inv.insuranceRate) > 1.125)
+      c.err(w, 'Insurance rate ' + str(inv.insuranceRate) + ' % - at most 1.125 % is allowed');
     if (num(inv.insuranceValue) > 0 && num(inv.insuranceRate) > 0)
       c.err(w, 'Insurance: give the amount or the rate, not both');
     if (num(inv.freightValue) > 0 && !CUR3.test(str(inv.freightCurrency))) c.err(w, 'Freight currency is missing');
@@ -605,9 +609,15 @@ function validateBE(json, opts = {}) {
       );
       if (!sd.some((r) => str(r.dutyType) === 'G' && str(r.notificationNo)))
         c.err(w, 'IGST notification no / Sr No is missing (Items > IGST duty) - ICEGATE error 399');
-      for (const r of sd)
+      for (const r of sd) {
         if (str(r.notificationNo) && !str(r.notificationSrNo))
           c.err(w, 'Notification ' + str(r.notificationNo) + ': Sr No is empty');
+        // iCAFFE: an exemption notification needs its IGST flag, C (customs) or G (GST)
+        const igstFlag = str(r.customsNotnExemptingIgstFlag).toUpperCase();
+        if (str(r.exmpNotificationNo) && !igstFlag)
+          c.err(w, 'Exemption notification ' + str(r.exmpNotificationNo) + ': select the IGST Flag (C/G)');
+        else if (igstFlag && !['C', 'G'].includes(igstFlag)) c.err(w, 'IGST Flag must be C or G (now "' + igstFlag + '")');
+      }
       if (
         !(m.infoTypeModel || []).some(
           (r) =>

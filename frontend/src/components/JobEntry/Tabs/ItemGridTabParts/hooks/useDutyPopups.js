@@ -116,6 +116,8 @@ export default function useDutyPopups(grid) {
     const row = { ...dutyForm, notificationNo: String(dutyForm.notificationNo || '').trim(), notificationSrNo: String(dutyForm.notificationSrNo || '').trim() };
     if (!row.notificationNo) { toast.error('Enter the notification no.'); return; }
     if (!row.dutyType || !row.addlDutyFlag) { toast.error('Select Duty Type and Add Duty Type'); return; }
+    // iCAFFE: an exemption notification needs the IGST flag (C = customs, G = GST)
+    if (String(row.exmpNotificationNo || '').trim() && !/^[CG]$/i.test(String(row.igstFlag || '').trim())) { toast.error('Please select IGST Flag (C/G)'); return; }
     setTempDutyRows((previous) => (dutyEditIdx !== null
       ? previous.map((existing, index) => (index === dutyEditIdx ? { ...existing, ...row } : existing))
       : [...previous, { ...row, _k: Date.now() }]));
