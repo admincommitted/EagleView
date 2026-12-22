@@ -109,6 +109,9 @@ export const itemFobFromInvoice = (it, inv) => {
 // Rule, checked against iCAFFE's own PMV calculation on 1,093 items of 504 air jobs (22-Dec-2026):
 //   total PMV = item FOB without the packing x PMV %,  PMV per unit = total PMV / quantity x "Per" of the rate
 // (rate per 100 -> PMV per 100). iCAFFE takes the packing off as a bare number (USD 116 as Rs 116); that is not copied.
+// the PMV % of an item that comes without a PMV, iCAFFE's own default; without it the SB would file the bare FOB as PMV
+export const DEFAULT_PMV_PERCENT = '110';
+
 const toPaisa = (amount) => Math.round(amount * 100 + 1e-6) / 100;
 
 // The part of the invoice value the PMV % works on: the value less freight, insurance, discount and other deductions,

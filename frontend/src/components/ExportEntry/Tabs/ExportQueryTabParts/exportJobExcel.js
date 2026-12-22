@@ -2,7 +2,7 @@ import toast from 'react-hot-toast';
 import { toDisplayDate } from '@/lib/dates';
 import { getMaster } from '@/utils/masterCache';
 import { toNotation } from '@/utils/cbicExchange';
-import { contractFromTerms } from '@/utils/exportFob';
+import { contractFromTerms, DEFAULT_PMV_PERCENT } from '@/utils/exportFob';
 import { sbNoOf, STAGE_TEXT } from './exportJobList';
 import {
   ICAFFE_SAMPLES, SHEETS_NOT_READ, containersFromRows, dbkRowsFromItems, downloadIcaffeSample, headerFromSb1, invoiceFromIcaffeRow, itemsFromIcaffeRows,
@@ -112,7 +112,7 @@ function itemsFrom(itemRows, invoiceCount) {
     const rate = amount(row.rate || row.price);
     const unit = upper(row.unit || 'NOS').slice(0, 3);
     const total = (parseFloat(qty) || 0) && (parseFloat(rate) || 0) ? (parseFloat(qty) * parseFloat(rate)).toFixed(2) : '';
-    return { id: Date.now() + index, invSr, itemSr: nextItemSr[invSr], scheme: row.scheme || '', ritc: ritcOf(row.ritc), desc: upper(row.description), qty, unit, per: '1', rate, rateUnit: unit, totalFc: total };
+    return { id: Date.now() + index, invSr, itemSr: nextItemSr[invSr], scheme: row.scheme || '', ritc: ritcOf(row.ritc), desc: upper(row.description), qty, unit, per: '1', rate, rateUnit: unit, totalFc: total, pmvOption: 'Percentage', pmvPer: DEFAULT_PMV_PERCENT };
   }).filter(Boolean);
   return { items, skipped };
 }

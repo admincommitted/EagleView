@@ -1,9 +1,12 @@
 import { asList, withItemLists } from '@/utils/asList';
+import { DEFAULT_PMV_PERCENT } from '@/utils/exportFob';
 import { detailMissing } from './itemDetailWindows';
 
+// every blank form starts with the default PMV % (first item, Add Item, and the form left after Save / Modify / Clear), as
+// iCAFFE's does
 export const BLANK_ITEM_FORM = {
   invSr: 1, itemSr: 1, scheme: '', ritc: '', desc: '', chkDesc: '', qty: '', unit: '', per: '1', rate: '', rateUnit: '', totalFc: '',
-  pmvOption: 'Percentage', pmvPer: '', pmv: '', totalPmv: '', itemFob: '',
+  pmvOption: 'Percentage', pmvPer: DEFAULT_PMV_PERCENT, pmv: '', totalPmv: '', itemFob: '',
   endUse: '', igstPayStatus: 'Select', taxableValue: '', igstRate: '', igstAmt: '',
   rodtep: 'N', swInfo: 'N', swStatement: 'N', suppDocs: 'N', reExport: 'N', manfDetails: 'N',
   sourceState: '', stateCode: '', hawb: '', totalPkgs: '', swConst: 'N', swProd: 'N', swCtrl: 'N',
@@ -23,7 +26,7 @@ export const clearedItemForm = (invSr, itemSr, previous) => ({
 // the form of Add Item
 export const newItemForm = (invSr, itemSr) => ({
   ...BLANK_ITEM_FORM, invSr, itemSr, eSanchitList: [],
-  unit: 'NOS', rateUnit: 'NOS', pmvPer: '110', taxableValue: '0', igstRate: '0', igstAmt: '0',
+  unit: 'NOS', rateUnit: 'NOS', taxableValue: '0', igstRate: '0', igstAmt: '0',
 });
 
 // the list keeps both the screen names and the names the SB builder / grid read

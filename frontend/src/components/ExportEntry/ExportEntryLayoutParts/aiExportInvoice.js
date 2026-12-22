@@ -1,4 +1,4 @@
-import { contractFromTerms } from '@/utils/exportFob';
+import { contractFromTerms, DEFAULT_PMV_PERCENT } from '@/utils/exportFob';
 
 const ADD_FREIGHT_BY_TERMS = { CIF: 'B', CI: 'I', CF: 'F', FOB: 'N' };
 const DAY_FIRST_DATE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/;
@@ -25,7 +25,7 @@ function itemFromExtract(line, index) {
     ritc: String(line.ritc || '').replace(/\D/g, '').slice(0, 8),
     desc: String(line.desc || '').toUpperCase(),
     qty: qty ? String(qty) : '', unit, rateUnit: unit, per: '1', rate: rate ? String(rate) : '',
-    totalFc: amount ? amount.toFixed(2) : '', igstPayStatus: 'Select', endUse: '',
+    totalFc: amount ? amount.toFixed(2) : '', igstPayStatus: 'Select', endUse: '', pmvOption: 'Percentage', pmvPer: DEFAULT_PMV_PERCENT,
   };
 }
 
