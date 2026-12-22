@@ -820,7 +820,7 @@ export function recalcDuty(items, invoices, jobData) {
     }
     return {
       ...item, value: item.value || (estimate.itemValue ? estimate.itemValue.toFixed(2) : item.value), assessableValueInr: estimate.av.toFixed(2),
-      bcdAmount: estimate.bcd.toFixed(2), swsAmount: estimate.sws.toFixed(2), healthCessAmount: estimate.health ? estimate.health.toFixed(2) : item.healthCessAmount,
+      bcdAmount: estimate.bcd.toFixed(2), swsAmount: estimate.sws.toFixed(2), saptaAmount: estimate.saptaRelief ? estimate.saptaRelief.toFixed(2) : '', healthCessAmount: estimate.health ? estimate.health.toFixed(2) : item.healthCessAmount,
       igstData: igst ? { ...igst, amount: estimate.igst.toFixed(2) } : igst, totalDuty: estimate.total.toFixed(2),
     };
   });

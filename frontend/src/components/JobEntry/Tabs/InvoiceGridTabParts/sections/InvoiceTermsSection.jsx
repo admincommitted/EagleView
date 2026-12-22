@@ -79,9 +79,9 @@ function termsWorking({ form, term, jobData, previewRateFor }) {
 // one line of the working: how the charge was arrived at, in words
 function chargeNote({ included, assumed, assumedPercent, amount, amountCurrency, rate, term, capped }) {
   if (included) return `Included in the invoice value (terms ${term})`;
-  if (assumed) return `Not given - taken as ${assumedPercent}% of the invoice value (and its misc charges)`;
-  const given = numberOf(amount) ? `${plainAmount(amount)} ${amountCurrency}` : `${plainAmount(rate)}% of the invoice value (and its misc charges)`;
-  return capped ? `${given} - by air only 20% of the invoice value + misc charges is taken` : given;
+  if (assumed) return `Not given - taken as ${assumedPercent}% of the invoice value (with its misc charges, less its discount)`;
+  const given = numberOf(amount) ? `${plainAmount(amount)} ${amountCurrency}` : `${plainAmount(rate)}% of the invoice value (with its misc charges, less its discount)`;
+  return capped ? `${given} - by air only 20% of the invoice value + misc charges - discount is taken` : given;
 }
 
 // "How it is worked out" (11-Dec-2026): the popup used to take freight and insurance without a word on what a blank

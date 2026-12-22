@@ -101,7 +101,7 @@ export default function useInvoiceListTools({ invoices, commitInvoices, addMissi
       return {
         duty,
         item: {
-          ...item, assessableValueInr: duty.av.toFixed(2), bcdAmount: duty.bcd.toFixed(2), swsAmount: duty.sws.toFixed(2),
+          ...item, assessableValueInr: duty.av.toFixed(2), bcdAmount: duty.bcd.toFixed(2), swsAmount: duty.sws.toFixed(2), saptaAmount: duty.saptaRelief ? duty.saptaRelief.toFixed(2) : '',
           igstData: igstData ? { ...igstData, amount: duty.igst.toFixed(2) } : igstData, totalDuty: duty.total.toFixed(2),
         },
       };

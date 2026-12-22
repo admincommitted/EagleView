@@ -380,7 +380,7 @@ export default function ImportChecklistEAnnex({ jobData, items, esanchitDocs, ma
   const notes = [...new Set(rateNotes)];
   const sum = (field) => dutyRows.reduce((total, row) => total + (row.duty[field] || 0), 0);
   const totAv = sum('av'), totBcd = sum('bcd'), totSws = sum('sws'), totIgst = sum('igst'), totHealth = sum('health'), totAdd = sum('add'), totOther = sum('other');
-  const totCvd = sum('cvd') + sum('adlCvd') + sum('sapta'), totCess = sum('compCess');
+  const totCvd = sum('cvd') + sum('adlCvd'), totCess = sum('compCess');
   // every duty line of the estimate; the gross total is printed to the paisa (as iCAFFE), only the duty payable is
   // rounded to the rupee like ICES
   const totGross = Math.round((totBcd + totSws + totIgst + totHealth + totAdd + totOther + totCvd + totCess) * 100) / 100;
@@ -955,7 +955,7 @@ function ItemRows({ item, duty, screen, country, svbText, aidcRow, igstRow, cess
       {(cessRow || duty.compCess > 0) && <DutyLine label="GST Compensation Cess" notification={cessRow ? `${cessRow.notificationNo} ${cessRow.notificationSrNo}` : ''} rate={parseJsonObject(screen.igstData).cessRate || 0} amount={duty.compCess || 0} />}
       {item.antiDumpingDutyNotification && <DutyLine label={antiDumpingLabel} notification={joinNotification(item.antiDumpingDutyNotification, item.antiDumpingDutySerialNumber)} rate={parseJsonObject(screen.addData).rate} amount={duty.add} />}
       {item.safeguardDutyNotn && <DutyLine label="Safeguard Duty" notification={joinNotification(item.safeguardDutyNotn, item.safeguardDutyNotnSrNo)} rate={0} amount={0} />}
-      {item.saptaNotn && <DutyLine label="SAPTA / Preferential" notification={joinNotification(item.saptaNotn, item.saptaSerialNumber)} rate={screen.saptaRate} amount={screen.saptaAmount} />}
+      {item.saptaNotn && <DutyLine label="SAPTA / Preferential (concession)" notification={joinNotification(item.saptaNotn, item.saptaSerialNumber)} rate={screen.saptaRate} amount={duty.saptaRelief || 0} />}
       {item.additionalCvdNotn && <DutyLine label="Additional CVD" notification={joinNotification(item.additionalCvdNotn, item.additionalCvdSrNo)} rate={screen.adlCvdRate} amount={screen.adlCvdAmount} />}
       {item.ncdNotn && <DutyLine label="NCD" notification={joinNotification(item.ncdNotn, item.ncdNotnSrNo)} rate={ncd.ncdRate} amount={ncd.ncdAmount} />}
       {item.additionalNotification1 && <DutyLine label="Additional Notn 1" notification={joinNotification(item.additionalNotification1, item.additionalNotification1SrNo)} rate={0} amount={0} />}

@@ -24,9 +24,11 @@ const DUTY_BOXES = [
   { suffix: 'Unit', header: 'Unit' },
 ];
 
-const RECALCULATING_BOXES = ['bcdRate', 'bcdUnit', 'swsRate', 'healthCessRate'];
+const RECALCULATING_BOXES = ['bcdRate', 'bcdUnit', 'swsRate', 'saptaRate', 'healthCessRate'];
 const BOX_EXTRAS = {
   bcdUnit: { title: 'Unit the specific BCD rate is per (from the tariff, e.g. KGS)', className: 'tw:uppercase' },
+  saptaRate: { title: 'Concession of the preferential notification (050/2018 ...): the % taken off the BCD and the AIDC, e.g. BCD 10 % with 5 here is 9.5 %' },
+  saptaAmount: { title: 'Duty the concession saves - worked out, already taken off the BCD and the AIDC' },
 };
 
 // A tariff line is not always a percentage: most of chapters 50-63 read "20% or Rs 115 per kg, whichever is higher",
@@ -160,6 +162,7 @@ export default function ItemSDutySection({ ctx }) {
     })),
   ];
   const bcdUnit = String(selectedItem.bcdUnit || '').toUpperCase();
+  const savedDuty = computeItemDuty(selectedItem, invoices, jobData);
 
   return (
     <div className="tw:flex tw:flex-col tw:gap-3 tw:lg:flex-row">
@@ -181,7 +184,7 @@ export default function ItemSDutySection({ ctx }) {
               title="Only needed when the item quantity is in a different unit than the specific rate (fabric billed in metres, duty per kg)" onChange={recalcDuty} />
           </Field>
           <span id="item-bcd-basis-note" className="tw:min-w-[180px] tw:flex-1 tw:text-muted-foreground">
-            {dutyBasisText(computeItemDuty(selectedItem, invoices, jobData).bcdBasis)}
+            {dutyBasisText(savedDuty.bcdBasis, savedDuty.saptaRelief)}
           </span>
         </div>
       </Section>

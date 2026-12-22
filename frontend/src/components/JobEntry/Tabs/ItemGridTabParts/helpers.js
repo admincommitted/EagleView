@@ -82,20 +82,23 @@ export function itemAssessableINR({ itemValue, invSrNo, invNo, reimportData }, i
   const terms = String(invoice.terms || invoice.termsOfInvoice || '').toUpperCase();
   const invoiceInr = invoiceForeignValue * invoiceRate;
 
-  // misc charges come first: a freight / insurance RATE is a % of invoice value + misc charges
+  // misc charges come first: a freight / insurance RATE is a % of invoice value + misc charges - discount
   const misc = toNumber(invoice.miscCharges)
     ? inRupees(invoice.miscCharges, invoice.miscCurrency)
     : (toNumber(invoice.miscChargesRate) ? toNumber(invoice.miscChargesRate) / 100 * invoiceInr : 0);
+  const ofInvoice = (amount, currency, ratePercent) => (toNumber(amount) ? inRupees(amount, currency) : toNumber(ratePercent) / 100 * invoiceInr);
+  const discount = ofInvoice(invoice.discountAmount, invoice.discountCurrency, invoice.discountRate);
+  // the FOB every freight / insurance % works on: the discount comes off first, as iCAFFE does it (jobs 10265, 10269)
+  const fobInr = invoiceInr + misc - discount;
   const charge = (amount, currency, ratePercent) => (toNumber(amount)
     ? inRupees(amount, currency)
-    : (toNumber(ratePercent) ? toNumber(ratePercent) / 100 * (invoiceInr + misc) : 0));
+    : (toNumber(ratePercent) ? toNumber(ratePercent) / 100 * fobInr : 0));
   const isAir = /^A/i.test(String(jobData.shipmentMode || jobData.autoField_52 || jobData.transportMode || ''));
 
   // Customs Valuation Rules, 2007 as ICES applies them: freight not given -> 20 % of FOB, insurance not given ->
-  // 1.125 % of FOB, air freight capped at 20 % of FOB. The FOB is the invoice value with its misc charges, as iCAFFE
+  // 1.125 % of FOB, air freight capped at 20 % of FOB. The FOB is the invoice value with its misc charges less its discount, as iCAFFE
   // takes it (job 10345: 2,37,100.80 + misc 71,577.60 -> freight 61,735.68). The flags say which figure is notional
   // (marked on the checklist).
-  const fobInr = invoiceInr + misc;
   const notional = {};
   const freightIncluded = FREIGHT_INCLUDED_TERMS.includes(terms);
   let freight = freightIncluded ? 0 : charge(invoice.freightValue, invoice.freightCurrency, invoice.freightRate);
@@ -109,9 +112,7 @@ export function itemAssessableINR({ itemValue, invSrNo, invNo, reimportData }, i
   // estimate): the local agency commission and the loading charges are added, the discount is taken off
   // (Customs Valuation Rules, 2007, rule 10). A rate is a % of the invoice value; a loading rate is a % of the value
   // landed so far - invoice, charges, freight and insurance - as the old 1 % landing charge was.
-  const ofInvoice = (amount, currency, ratePercent) => (toNumber(amount) ? inRupees(amount, currency) : toNumber(ratePercent) / 100 * invoiceInr);
   const agency = ofInvoice(invoice.agencyCommAmount, invoice.agencyCommCurrency, invoice.agencyCommRate);
-  const discount = ofInvoice(invoice.discountAmount, invoice.discountCurrency, invoice.discountRate);
   const landed = invoiceInr + misc + agency - discount + freight + insurance;
   const loading = toNumber(invoice.loadingAmount) ? inRupees(invoice.loadingAmount, invoice.loadingCurrency) : toNumber(invoice.loadingRate) / 100 * landed;
   const cif = itemForeignValue * invoiceRate + itemShare * (freight + insurance + misc + agency + loading - discount);
@@ -166,9 +167,11 @@ const PART_DUTY_NOTIFICATION = /^0?72\/2017/;
 const REIMPORT_NOTIFICATION = /^0?45\/2017/;
 
 // Duty estimate for one item (checklist only; ICEGATE computes the real duty), added up the way ICES does:
-//   BCD = AV x rate (or the SAPTA / preferential rate when BCD is blank); Health cess = AV x rate
+//   BCD = AV x rate; Health cess = AV x rate
+//   SAPTA / APTA rate (050/2018 ...) = the concession, a % taken off the BCD and the AIDC, not a duty of its own:
+//   BCD 10 % with a rate of 5 is 9.5 % (iCAFFE job 10260), BCD 20 % + AIDC 7.5 % with 43 is 11.4 % + 4.275 % (8028)
 //   SWS = 10 % of BCD + AIDC + Health cess (iCAFFE jobs 10197, 10347), nil when a notification exempts it
-//   CVD / Addl CVD / SAPTA-as-additional / Anti-dumping / other duties (AIDC = "Infra Cess") = AV x their %
+//   CVD / Addl CVD / Anti-dumping / other duties (AIDC = "Infra Cess") = AV x their %
 //   (a typed Duty Amount is used when there is no %)
 //   IGST and Compensation cess = rate x (AV + every customs duty above)
 //   Totals are kept to the paisa per item; the BE total is rounded to the rupee (totalRounded).
@@ -229,7 +232,6 @@ export function computeItemDuty(item, invoices = [], jobData = {}) {
   const bcdUqc = item.bcdSpecUqc || item.bcdUnit || item.specUqc;
   let bcdLine;
   if (hasValue(item.bcdRate) || hasValue(item.bcdSpecAmount)) bcdLine = dutyLine(item.bcdRate, item.bcdSpecAmount, bcdUqc, item.bcdRateBasis, item.bcdAmount);
-  else if (hasValue(item.saptaRate)) bcdLine = dutyLine(item.saptaRate, '', '', 'A', item.bcdAmount);
   else bcdLine = { amount: toNumber(item.bcdAmount), adv: null, spec: null, applied: 'A', needQty: false, units: null };
 
   // every duty line is rounded to the paisa before it is added up or used as the IGST base, as ICES does
@@ -245,20 +247,25 @@ export function computeItemDuty(item, invoices = [], jobData = {}) {
   // a BCD typed as an amount only is already what is payable
   const bcdWorkedOut = bcdLine.adv !== null || bcdLine.spec !== null;
   const partDutyPercent = bcdWorkedOut && PART_DUTY_NOTIFICATION.test(partDutyNotification) ? toNumber(otherDuty.Aggregate_rate) : 0;
-  const fullBcd = toPaisa(bcdLine.amount);
+  // the concession works on a rate; an amount typed without one is already what is payable
+  const concession = paysReimportDuty ? 0 : Math.min(Math.max(toNumber(item.saptaRate), 0), 100) / 100;
+  const tariffBcd = toPaisa(bcdLine.amount);
+  const fullBcd = bcdWorkedOut && concession ? toPaisa(bcdLine.amount * (1 - concession)) : tariffBcd;
   const bcd = toPaisa(paysReimportDuty ? reimportDuty.customs : partDutyPercent ? fullBcd * partDutyPercent / 100 : fullBcd);
   const tariffDuty = (rate, amount) => (paysReimportDuty ? 0 : toPaisa(percentOrAmount(rate, amount)));
   const health = tariffDuty(item.healthCessRate, item.healthCessAmount);
   const cvd = tariffDuty(item.cvdRate, item.cvdAmount);
   const adlCvd = tariffDuty(item.adlCvdRate, item.adlCvdAmount);
-  const sapta = hasValue(item.bcdRate) && !paysReimportDuty ? toPaisa(percentOrAmount(item.saptaRate, item.saptaAmount)) : 0; // used as the BCD above when BCD is blank
   const antiDumping = asObject(item.addData);
   const add = toPaisa(hasValue(antiDumping.rate) ? av * toNumber(antiDumping.rate) / 100 : toNumber(antiDumping.amount));
   // a line marked foregone (exempted) is shown but neither paid nor in the IGST base
+  const aidcRate = otherDuty['Infra Cess_rate'];
+  const tariffAidc = hasValue(aidcRate) && !paysReimportDuty ? av * toNumber(aidcRate) / 100 : 0;
+  const saptaRelief = toPaisa(tariffBcd - fullBcd + tariffAidc * concession); // for the screen and the checklist only
   const otherLines = (paysReimportDuty ? [] : OTHER_DUTY_NAMES.filter((dutyName) => !(partDutyPercent && dutyName === 'Aggregate'))).map((dutyName) => ({
     name: dutyName === 'Infra Cess' ? 'AIDC' : dutyName,
     foregone: /^Y/i.test(String(otherDuty[dutyName + '_foregone'] || '')),
-    amount: toPaisa(hasValue(otherDuty[dutyName + '_rate']) ? av * toNumber(otherDuty[dutyName + '_rate']) / 100 : toNumber(otherDuty[dutyName + '_dutyAmount'])),
+    amount: toPaisa(hasValue(otherDuty[dutyName + '_rate']) ? av * toNumber(otherDuty[dutyName + '_rate']) / 100 * (dutyName === 'Infra Cess' ? 1 - concession : 1) : toNumber(otherDuty[dutyName + '_dutyAmount'])),
   })).filter((line) => line.amount);
   const other = otherLines.reduce((sum, line) => sum + (line.foregone ? 0 : line.amount), 0);
   const aidc = (otherLines.find((line) => line.name === 'AIDC') || {}).amount || 0;
@@ -270,7 +277,7 @@ export function computeItemDuty(item, invoices = [], jobData = {}) {
     const full = fullBcd + toPaisa((fullBcd + health + swsOnOther) * swsPercent / 100);
     otherLines.push({ name: 'Aggregate', foregone: true, amount: toPaisa(full - bcd - sws) }); // the part 072/2017 lets off
   }
-  const customsDuties = bcd + sws + health + cvd + adlCvd + sapta + add + other;
+  const customsDuties = bcd + sws + health + cvd + adlCvd + add + other;
 
   const igst = asObject(item.igstData);
   const igstBase = toPaisa(av) + customsDuties;
@@ -289,7 +296,7 @@ export function computeItemDuty(item, invoices = [], jobData = {}) {
 
   // duty foregone (BCD debited to a licence / scrip, or every duty of an EOU / exempted item) stays in the IGST base
   // and the SWS but is not payable
-  const gross = bcd + sws + health + cvd + adlCvd + sapta + add + other + igstAmount + compCess;
+  const gross = bcd + sws + health + cvd + adlCvd + add + other + igstAmount + compCess;
   const exempted = exemption === 'BCD' ? bcd : exemption === 'ALL' ? customsDuties - add + (igstForegone ? igstAmount : 0) : 0;
   const foregone = Math.min(hasValue(item.dutyForegone) ? toNumber(item.dutyForegone) : exempted, gross);
   const total = gross - foregone;
@@ -314,7 +321,7 @@ export function computeItemDuty(item, invoices = [], jobData = {}) {
     health: roundToPaisa(health),
     cvd: roundToPaisa(cvd),
     adlCvd: roundToPaisa(adlCvd),
-    sapta: roundToPaisa(sapta),
+    saptaRelief: roundToPaisa(saptaRelief),
     add: roundToPaisa(add),
     other: roundToPaisa(other),
     aidc: roundToPaisa(aidc),
@@ -340,7 +347,12 @@ export function igstBaseFromForm(form, selectedItem, invoices = [], jobData = {}
 const rupees = (amount) => '₹ ' + Number(amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
 
 // What the duty estimate actually applied, in words the operator can check against the tariff page
-export function dutyBasisText(basis) {
+export function dutyBasisText(basis, saptaRelief = 0) {
+  const parts = [bcdBasisText(basis), saptaRelief ? 'SAPTA concession ' + rupees(saptaRelief) + ' taken off the BCD / AIDC' : ''];
+  return parts.filter(Boolean).join('. ');
+}
+
+function bcdBasisText(basis) {
   if (!basis) return '';
   if (basis.needQty) return 'Specific rate is per ' + basis.uqc + ' - put the quantity in ' + basis.uqc + ' in "Qty in duty unit", else only the % is applied';
   if (basis.adv !== null && basis.spec !== null) return 'BCD: ' + rupees(basis.adv) + ' by rate, ' + rupees(basis.spec) + ' at the specific rate - ' + (basis.applied === 'S' ? 'specific' : 'rate') + ' applied';
@@ -348,7 +360,7 @@ export function dutyBasisText(basis) {
   return '';
 }
 
-const REFRESH_DUTY_FIELDS = ['value', 'qty', 'price', 'uqc', 'unit', 'invNo', 'bcdRate', 'bcdAmount', 'bcdUnit', 'bcdSpecAmount', 'bcdRateBasis', 'specQty', 'swsNotificationNo', 'swsRate', 'healthCessRate', 'healthCessAmount'];
+const REFRESH_DUTY_FIELDS = ['value', 'qty', 'price', 'uqc', 'unit', 'invNo', 'bcdRate', 'bcdAmount', 'bcdUnit', 'bcdSpecAmount', 'bcdRateBasis', 'specQty', 'saptaRate', 'swsNotificationNo', 'swsRate', 'healthCessRate', 'healthCessAmount'];
 
 // Re-fills the item form's duty boxes from what is typed in it. Every box is read and written through the item form
 // itself (#item-form), never through the page: name="qty", "rate", "flag" and "uqc" also exist in the popups.
@@ -373,8 +385,9 @@ export function refreshItemDutyBoxes(selectedItem, invoices = [], jobData = {}) 
 
   const duty = computeItemDuty(liveItem, invoices, jobData);
   if (field('bcdAmount') && (fieldValue('bcdRate') !== '' || fieldValue('bcdSpecAmount') !== '')) field('bcdAmount').value = duty.bcd.toFixed(2);
+  if (field('saptaAmount')) field('saptaAmount').value = duty.saptaRelief ? duty.saptaRelief.toFixed(2) : '';
   const note = document.getElementById('item-bcd-basis-note');
-  if (note) note.textContent = dutyBasisText(duty.bcdBasis);
+  if (note) note.textContent = dutyBasisText(duty.bcdBasis, duty.saptaRelief);
   if (field('swsAmount')) field('swsAmount').value = duty.sws.toFixed(2);
   if (field('healthCessAmount') && fieldValue('healthCessRate') !== '') field('healthCessAmount').value = (valuation.av * percentOr('healthCessRate', 0) / 100).toFixed(2);
   return valuation;

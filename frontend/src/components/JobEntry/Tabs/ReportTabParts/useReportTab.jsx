@@ -45,11 +45,11 @@ function itemDuty(item, job) {
   const cvd = amount(item.cvdAmount);
   const adlCvd = amount(item.adlCvdAmount);
   const health = amount(item.healthCessAmount);
-  const sapta = amount(item.saptaAmount);
+  const saptaRelief = amount(item.saptaAmount); // what the concession saved: already out of the BCD
   return {
     av: parseFloat(item.assessableValueInr || 0) || 0,
-    bcd, sws, igst, cvd, adlCvd, health, sapta, add: 0, other: 0, compCess: 0, foregone: 0,
-    total: bcd + sws + igst + cvd + adlCvd + health + sapta,
+    bcd, sws, igst, cvd, adlCvd, health, saptaRelief, add: 0, other: 0, compCess: 0, foregone: 0,
+    total: bcd + sws + igst + cvd + adlCvd + health,
   };
 }
 
@@ -111,7 +111,7 @@ function dutyTotals(allItems, jobData) {
     totalCVD: total((duty) => duty.cvd),
     totalAdlCVD: total((duty) => duty.adlCvd),
     totalHealthCess: total((duty) => duty.health),
-    totalSAPTA: total((duty) => duty.sapta),
+    totalSAPTA: total((duty) => duty.saptaRelief),
     totalADD: total((duty) => duty.add),
     totalOtherDuty: total((duty) => duty.other),
     totalCompCess: total((duty) => duty.compCess),

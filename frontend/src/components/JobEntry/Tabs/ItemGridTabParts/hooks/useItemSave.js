@@ -26,7 +26,7 @@ const POPUP_DATA_SOURCES = {
   previousBeData: 'prevBeData', cvdData: 'cvdData', docsData: 'docsData', swInfoData: 'swInfoData', swConstData: 'swConstData', swProdData: 'swProdData',
   swCtrlData: 'swCtrlData', swStmtData: 'swStmtData', reimportData: 'reimportData', rspData: 'rspData', ncdData: 'ncdData',
 };
-const DUTY_FORM_FIELDS = ['value', 'qty', 'price', 'invNo', 'bcdRate', 'bcdAmount', 'bcdUnit', 'bcdSpecAmount', 'bcdRateBasis', 'specQty', 'swsRate', 'healthCessRate', 'healthCessAmount'];
+const DUTY_FORM_FIELDS = ['value', 'qty', 'price', 'invNo', 'bcdRate', 'bcdAmount', 'bcdUnit', 'bcdSpecAmount', 'bcdRateBasis', 'specQty', 'swsRate', 'saptaRate', 'healthCessRate', 'healthCessAmount'];
 
 const toInt = (value) => parseInt(value, 10) || 0;
 const byInvoiceAndItemSr = (first, second) => (parseInt(first.invSrNo, 10) || 1) - (parseInt(second.invSrNo, 10) || 1) || toInt(first.itemSrNo) - toInt(second.itemSrNo);
@@ -70,6 +70,7 @@ const withDutyEstimate = (item, duty) => {
     assessableValueInr: duty.av.toFixed(2),
     bcdAmount: duty.bcd.toFixed(2),
     swsAmount: duty.sws.toFixed(2),
+    saptaAmount: duty.saptaRelief ? duty.saptaRelief.toFixed(2) : '',
     healthCessAmount: duty.health ? duty.health.toFixed(2) : item.healthCessAmount,
     igstData: igst ? { ...igst, amount: duty.igst.toFixed(2) } : igst,
     totalDuty: duty.total.toFixed(2),
@@ -301,6 +302,7 @@ export default function useItemSave(grid) {
     const setBox = (name, value) => { const element = form && form.elements[name]; if (element) element.value = value; };
     setBox('bcdAmount', estimate.bcd.toFixed(2));
     setBox('swsAmount', estimate.sws.toFixed(2));
+    setBox('saptaAmount', estimate.saptaRelief ? estimate.saptaRelief.toFixed(2) : '');
     if (estimate.health) setBox('healthCessAmount', estimate.health.toFixed(2));
     const igst = asObjectOrNull(selectedItem.igstData);
     setItems(items.map((item) => (item.id === selectedRowId ? {
