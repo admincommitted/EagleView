@@ -27,9 +27,11 @@ export function CheckRule({ thick = false, className }) {
   return <hr className={cn('tw:my-[8px] tw:border-0 tw:border-t tw:border-solid tw:border-black', thick && 'tw:border-t-4', className)} />;
 }
 
+// border-0 first: "dashed" sets the style of all four sides, and without it the top and the sides came out as thick
+// dashed bars around every section title (only the line under the title is wanted)
 export function CheckSectionTitle({ className, children }) {
   return (
-    <div className={cn('tw:mt-[15px] tw:mb-[5px] tw:border-b tw:border-dashed tw:border-black tw:pb-[2px] tw:text-[11px] tw:font-bold tw:text-black tw:capitalize', className)}>
+    <div className={cn('tw:mt-[15px] tw:mb-[5px] tw:border-0 tw:border-b tw:border-dashed tw:border-black tw:pb-[2px] tw:text-[11px] tw:font-bold tw:text-black tw:capitalize', className)}>
       {children}
     </div>
   );

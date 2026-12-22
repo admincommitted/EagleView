@@ -164,7 +164,7 @@ export default function IndianCustomEdiSection({ ctx }) {
       ))}
 
       <div className="tw:my-[15px]" />
-      <CheckRule thick />
+      <CheckRule />
     </>
   );
 }
