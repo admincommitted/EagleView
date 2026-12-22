@@ -352,11 +352,11 @@ async function createItems(poId, items, transaction) {
     const rawDept = item.department || item.Department?.name || '';
     const department = deptRow ? deptRow.name : (rawDept ? String(rawDept).trim() : null);
     const rawEmp = item.employeeName ?? item.employee_name ?? '';
-    const employeeName = rawEmp ? String(rawEmp).trim() : null;
+    const employeeName = rawEmp ? String(rawEmp).trim().toUpperCase() : null;
     const created = await POItem.create(
       {
         PO_ID: poId,
-        itemName: item.itemName,
+        itemName: String(item.itemName || '').trim().toUpperCase(), // kept in capitals, whatever the caller sent
         departmentId: deptRow ? deptRow.id : departmentId,
         department,
         employeeName,
