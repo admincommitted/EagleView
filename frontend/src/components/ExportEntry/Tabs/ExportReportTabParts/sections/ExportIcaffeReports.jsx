@@ -312,7 +312,8 @@ export function ExportValueDeclarationReport({ d }) {
   const job = d || {};
   const invoice = (job.invoices || [])[0] || {};
   const box = (on) => (on ? '[X]' : '[ ]');
-  const nature = typed(invoice.natureOfTransaction || invoice.transactionNature).toUpperCase();
+  // the invoice's nature of transaction, else the SB Header's Shipment Type (S outright sale / C consignment / O others)
+  const nature = typed(invoice.natureOfTransaction || invoice.transactionNature || job.shipmentType).toUpperCase();
   return (
     <ReportPage>
       <ReportTitle className="tw:mb-[2px]">Annexure - A</ReportTitle>

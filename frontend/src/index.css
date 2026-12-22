@@ -329,12 +329,13 @@ table td {
 :root {
   /* the colour picked in Settings > Theme arrives as --primary-color-end (App.jsx); --primary-color is only the default */
   --theme-base: var(--primary-color-end, var(--primary-color, #0369a1));
-  --grid-line: color-mix(in srgb, var(--theme-base) 22%, #d5dbe3);
+  /* 22-Dec-2026: grids are plain white - every row white (no blue every other row) and nearly grey lines */
+  --grid-line: color-mix(in srgb, var(--theme-base) 8%, #d5dbe3);
   --grid-vline: color-mix(in srgb, var(--grid-line) 50%, var(--bg-panel, #ffffff));
   --grid-head-bg: var(--theme-base);
   --grid-head-fg: #ffffff;
   --grid-head-line: color-mix(in srgb, var(--theme-base) 55%, #ffffff);
-  --grid-zebra: color-mix(in srgb, var(--theme-base) 5%, var(--bg-panel, #ffffff));
+  --grid-zebra: var(--bg-panel, #ffffff);
   --grid-hover: color-mix(in srgb, var(--theme-base) 4%, var(--bg-panel, #ffffff)); /* 22-Nov-2026: 13% -> 8% -> 4%, a lighter hover row */
 }
 @media screen {

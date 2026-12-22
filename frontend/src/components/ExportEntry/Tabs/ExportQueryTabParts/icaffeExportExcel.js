@@ -230,6 +230,10 @@ export function itemsFromIcaffeRows(rows, invoiceCount, lastSerial = {}) {
   return { items, skipped };
 }
 
+// iCAFFE's codes as the SB Header's lists keep them: Merchant R is our M, the GSTN types are kept by name
+const MERCHANT_CODES = { R: 'M' };
+const GSTN_TYPES = { GSN: 'GSTIN', GSG: 'GST GOVERNMENT', GSD: 'GST DIPLOMAT', PSP: 'PASSPORT', ADH: 'AADHAAR' };
+
 // air port codes end in 4 (INDEL4), sea ports in 1, ICDs in 6
 const modeOfPort = (port) => (/4$/.test(port) ? 'AIR' : /[16]$/.test(port) ? 'SEA' : 'AIR');
 
@@ -248,8 +252,8 @@ export function headerFromSb1(row) {
     shipperBranchSrNo: text(get('Branch Sr_No')),
     shipperAddress1: upper(get('Exporter_Address_1')), shipperAddress2: upper(get('Exporter_Address_2')), shipperCity: upper(get('Exporter_City')),
     shipperState: upper(get('Exporter_State')), shipperPin: text(get('Pin_Code')),
-    nfeiFlag: yesNo(get('NFEI')), shipperGstinType: upper(get('GSTN_Type_Code')), shipperGstin: upper(get('GSTIN_No')),
-    mercManuf: upper(get('Merchant_Manufacturer')), shipperClass: upper(get('Class')), adCode: text(get('AD_Code')),
+    nfeiFlag: yesNo(get('NFEI')), shipperGstinType: GSTN_TYPES[upper(get('GSTN_Type_Code'))] || upper(get('GSTN_Type_Code')),
+    shipperGstin: upper(get('GSTIN_No')), mercManuf: MERCHANT_CODES[upper(get('Merchant_Manufacturer'))] || upper(get('Merchant_Manufacturer')), shipperClass: upper(get('Class')), adCode: text(get('AD_Code')),
     subAgentFlag: subAgent, ...(subAgent === 'Y' ? { subAgentName: upper(get('SubAgent_Name')), subAgentAddress1: upper(get('Sub_Agent_Address')) } : {}),
     consigneeName: upper(get('Consignee_Name')),
     consigneeAddress1: upper(get('Consignee_Address_1')), consigneeAddress2: upper(get('Consignee_Address_2')),
