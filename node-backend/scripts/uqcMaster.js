@@ -28,10 +28,10 @@ function sayReport(report) {
   say(`UQC master of ${database}`);
   say(`  ${report.total} unit codes, ${report.inUse} in use`);
   say('');
-  if (!report.missingCustoms.length) say('  Customs (the 36 units of a Bill of Entry / Shipping Bill): all there');
+  if (!report.missingCustoms.length) say('  Customs (the 37 units of a Bill of Entry / Shipping Bill): all there');
   else {
     say(
-      `  Customs (the 36 units of a Bill of Entry / Shipping Bill): ${report.missingCustoms.length} not in the master`,
+      `  Customs (the 37 units of a Bill of Entry / Shipping Bill): ${report.missingCustoms.length} not in the master`,
     );
     sayUnits(report.missingCustoms);
   }

@@ -18,7 +18,7 @@ const isWellMade = (list) =>
     ([code, description]) => /^[A-Z]{3}$/.test(code) && description === description.trim().toUpperCase() && description,
   );
 const repeatsIn = (list) => list.map(([code]) => code).filter((code, index, all) => all.indexOf(code) !== index);
-check('Customs takes 36 units, the GST lists have 47', [CUSTOMS_UNITS.length, GST_UNITS.length], [36, 47]);
+check('Customs takes 37 units (MBT since 2021), the GST lists have 47', [CUSTOMS_UNITS.length, GST_UNITS.length], [37, 47]);
 check(
   'every code is three letters with a description, and none is in a list twice',
   [isWellMade(CUSTOMS_UNITS), isWellMade(GST_UNITS), repeatsIn(CUSTOMS_UNITS), repeatsIn(GST_UNITS)],
@@ -37,14 +37,15 @@ const OLD_MASTER =
   'BAG BKL BTL BUN CBM CCM CEN CGM CKM CMS CMT CRT CTM CTN DOZ DRM FTS GGK GIF GMS GRS GYD HKS INC KGA KGS KLR KME KWH LBS LTR MGM MGS MLT MMT MTR MTS MWH NOS OZA PAC PCS PRS QTL ROL SET SQF SQI SQM SQY TBS TGM THD THS TKW TON TUB UG UNT VLS YDS';
 const old = uqcMasterReport(rowsOf(OLD_MASTER));
 check(
-  'it has every Customs unit and lacks nine of the GST ones',
+  'of the Customs units it lacks only MBT, and nine of the GST ones',
   [old.total, old.inUse, codesOf(old.missingCustoms), codesOf(old.missingGst)],
-  [61, 61, '', 'BAL BDL BOU BOX CAN GGR MLS OTH UGS'],
+  [61, 61, 'MBT', 'BAL BDL BOU BOX CAN GGR MLS OTH UGS'],
 );
 check(
-  'those nine are what would be added, each with its description',
+  'those ten are what would be added, each with its description',
   old.toAdd.map((unit) => unit.code + ' ' + unit.description),
   [
+    'MBT METRIC MILLION BRITISH THERMAL UNIT',
     'BAL BALE',
     'BDL BUNDLES',
     'BOU BILLION OF UNITS',
@@ -74,7 +75,7 @@ check(
     codesOf(empty.toAdd.slice(0, 3)),
     new Set(empty.toAdd.map((unit) => unit.code)).size,
   ],
-  [0, 36, 47, 59, 'CBM CCM CMS', 59],
+  [0, 37, 47, 60, 'CBM CCM CMS', 60],
 );
 const loose = uqcMasterReport([
   { uqcCode: ' kgs ', description: 'Kilograms' },
@@ -100,9 +101,9 @@ check('a unit of neither list is shown with its description', loose.notInLists, 
 check(
   'something that is not a list of rows is an empty master',
   [uqcMasterReport(null).total, uqcMasterReport('rows').toAdd.length],
-  [0, 59],
+  [0, 60],
 );
-const full = uqcMasterReport(rowsOf(OLD_MASTER + ' BAL BDL BOU BOX CAN GGR MLS OTH UGS'));
-check('with the nine added nothing is left to add', [full.total, full.toAdd, full.missingGst], [70, [], []]);
+const full = uqcMasterReport(rowsOf(OLD_MASTER + ' MBT BAL BDL BOU BOX CAN GGR MLS OTH UGS'));
+check('with the ten added nothing is left to add', [full.total, full.toAdd, full.missingGst], [71, [], []]);
 
 console.log('UQC lists: ' + passed + ' checks pass');
