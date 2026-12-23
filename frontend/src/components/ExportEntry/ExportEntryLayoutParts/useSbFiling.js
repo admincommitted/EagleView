@@ -9,6 +9,7 @@ import { schemePartProblems } from '../../../utils/exportSchemeParts';
 import { loadUnitCodes } from '../../../utils/unitCodes';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
 import { exportEntryApi } from '../exportEntryApi';
+import { closeUnlock } from './exportFiledLock';
 import { amendmentFields, invoicesWithItems, sbRequestOf } from './sbRequest';
 
 const IDLE = { loading: false, result: null, error: null };
@@ -69,7 +70,7 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation, saveJ
     // a job with an SB No was filed - sending it again would file a second Shipping Bill (the server stops it too)
     const filedSbNo = String(exportData.sbNo || exportData.sbNumber || '').trim();
     if (filedSbNo && !exportData._amend) {
-      toast.error(`This job already has SB No ${filedSbNo}${exportData.sbDate ? ` dt ${exportData.sbDate}` : ''} - it was filed. For a change use Amend in the Export job list.`, { duration: 7000 });
+      toast.error(`This job already has SB No ${filedSbNo}${exportData.sbDate ? ` dt ${exportData.sbDate}` : ''} - it was filed. For a change click "Unlock for amendment" (top bar) or use Amend in the Export job list.`, { duration: 7000 });
       return;
     }
     if (await stopForUnsavedEdits('check and send the SB')) return;
@@ -136,8 +137,7 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation, saveJ
         setExportData((job) => {
           const filed = { ...job, icegateStatus: job._amend ? 'Amended' : 'Filed', icegateUniqueId: reply.uniqueId || job.icegateUniqueId, isAmended: !!job._amend };
           if (!filed.status || filed.status === 'DRAFT') filed.status = 'SUBMITTED';
-          delete filed._amend;
-          return filed;
+          return closeUnlock(filed);
         });
         return;
       }

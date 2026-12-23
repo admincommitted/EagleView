@@ -1,7 +1,10 @@
-import { Button, badgeVariants } from '@/components/ui';
+import { Badge, Button, badgeVariants } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import DocketFromJob from '../../DocketFromJob';
+import { isFiledSb, isLockedSb } from './exportFiledLock';
 import { filingStatusClass, filingStatusText } from '../../JobEntry/JobEntryLayoutParts/jobStatus';
+
+const WRAPPING_BADGE = 'tw:h-auto tw:max-w-full tw:flex-wrap tw:whitespace-normal tw:md:whitespace-nowrap';
 
 const isRejected = (exportData) => /rejected/i.test(exportData.icegateStatus || '');
 const isAccepted = (exportData) => /accepted/i.test(exportData.icegateStatus || '');
@@ -23,8 +26,25 @@ function StripValue({ label, valueClassName, children }) {
   return <span>{label}: <strong className={cn('tw:text-foreground', valueClassName)}>{children}</strong></span>;
 }
 
+function FiledLockBadge({ exportData, onUnlock }) {
+  if (!isFiledSb(exportData)) return null;
+  if (isLockedSb(exportData)) {
+    return (
+      <Badge variant="warning" className={WRAPPING_BADGE}>
+        🔒 LOCKED
+        <Button variant="warning" size="sm" onClick={onUnlock}>Unlock for amendment</Button>
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="danger" className={WRAPPING_BADGE} title={exportData.amendUnlockedBy ? `Unlocked by ${exportData.amendUnlockedBy}` : ''}>
+      🔓 AMENDMENT MODE - save the change, then send the amendment
+    </Badge>
+  );
+}
+
 // The job line above the tabs: job no (or the one the next save gets), docket, mode, filing status and the ICEGATE reply.
-export default function ExportInfoStrip({ exportData, predictedJobNo, icegateResult, onShowReply }) {
+export default function ExportInfoStrip({ exportData, predictedJobNo, icegateResult, onShowReply, onUnlock }) {
   const isSavedJobNo = exportData.jobNo && exportData.jobNo !== 'DRAFT';
   const replyButton = icegateReplyButton(exportData);
   return (
@@ -35,6 +55,7 @@ export default function ExportInfoStrip({ exportData, predictedJobNo, icegateRes
       <StripValue label="MODE" valueClassName="tw:text-primary">{exportData.shipmentMode || exportData.ShipmentMode || '---'}</StripValue>
       <StripDivider />
       <StripValue label="STATUS" valueClassName={filingStatusClass(exportData, icegateResult)}>{filingStatusText(exportData, icegateResult)}</StripValue>
+      <FiledLockBadge exportData={exportData} onUnlock={onUnlock} />
       {replyButton && (
         <Button size="sm" className={cn(badgeVariants({ variant: replyButton.variant }), 'tw:ml-1.5 tw:h-auto tw:cursor-pointer')} title="Ask ICEGATE what ICES answered: SB No / Date or the error list" onClick={onShowReply}>
           {replyButton.label}

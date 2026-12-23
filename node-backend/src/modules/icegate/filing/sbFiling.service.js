@@ -15,6 +15,7 @@ import { checkJobNo } from '../../../utils/customs/icegateJobNo.js';
 import { writeFlat } from '../../../utils/customs/sbFileReader.js';
 import { checkSbAck } from '../../../utils/customs/icegateAck.js';
 import { logIcegate } from '../../../utils/customs/icegateLog.js';
+import { closeSbUnlock } from '../../customs/export-job/exportFiledLock.js';
 import { loadExportJob } from '../../customs/export-job/exportJob.service.js';
 import { validityWarningsOf } from '../../settings/validity-alerts/validityAlerts.service.js';
 import { savedSbRequest } from './savedSbRequest.service.js';
@@ -159,6 +160,7 @@ async function rememberSenderId(jobId, loginId) {
   const extra = parseAdditionalData(job.additionalData);
   extra.icegateSenderId = loginId;
   delete extra.icegateAck;
+  closeSbUnlock(extra);
   await ExportJob.update({ additionalData: JSON.stringify(extra) }, { where: { id: jobId } });
 }
 

@@ -7,6 +7,7 @@ import { apportionInvoiceCharges } from '../../../utils/calculations';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
 import { exportEntryApi } from '../exportEntryApi';
 import { invoicesWithItems } from './sbRequest';
+import { LOCKED_SB_MESSAGE, isLockedSb, unlockFields } from './exportFiledLock';
 import { savedContainersWithNo, toSavedContainers } from './exportContainers';
 
 const SHOWN_PROBLEMS = 6;
@@ -54,7 +55,7 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
   const { exportData, setExportData, items, containers, docs, dbkItems, licenseItems } = screen;
 
   const buildPayload = () => {
-    const payload = { ...exportData };
+    const payload = { ...exportData, ...unlockFields(exportData) };
     if (activeBranch && !activeBranch.isAll) payload.branchId = activeBranch.id;
     if (activeYear) payload.financialYearId = activeYear.id;
     if (payload.invoices?.length) payload.invoices = invoicesWithItems(payload.invoices, items);
@@ -73,6 +74,10 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
 
   // answers true when the job was saved (Send to ICEGATE saves first and goes on only then)
   const saveDraft = async () => {
+    if (isLockedSb(exportData)) {
+      toast.error(LOCKED_SB_MESSAGE, { duration: 8000 });
+      return false;
+    }
     if (await stopForUnsavedEdits('save the job')) return false;
     if (saving.current) {
       toast('Saving... please wait', { icon: '⏳' });
@@ -121,7 +126,7 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
         onSaved();
         return true;
       }
-      if (reply.stale) {
+      if (reply.stale || reply.locked) {
         toast.error(reply.error, { id: toastId, duration: 15000 });
       } else if (Array.isArray(reply.problems) && reply.problems.length) {
         toast.error(problemsMessage(reply.problems), { id: toastId, duration: 10000 });

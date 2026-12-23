@@ -1,6 +1,7 @@
 import { ExportJob, ImportFinalDoc, ImportJob, JobTimeline } from '../../../models/index.js';
 import { unpackExtra } from '../../../utils/db/extraFields.js';
 import { exportStatusFor } from '../../../utils/customs/exportStage.js';
+import { checkJobRight } from '../shared/jobRights.js';
 import { ForbiddenError, NotFoundError } from '../../../core/http/index.js';
 
 const MAX_MESSAGE_LENGTH = 4000;
@@ -167,10 +168,17 @@ export async function addTimelineEntry({ jobId, module, eventType, message, auth
   return { success: true, data: { ...row.toJSON(), timestamp: row.createdAt }, statusUpdated };
 }
 
-/** A remark can be removed by the user who wrote it or by an admin. */
+// what a user writes on a job; everything else (unlock for amendment, ICEGATE sent / reply, document changes, a deleted
+// job) is the record of what happened and stays
+const DELETABLE_EVENTS = ['REMARK', 'STATUS'];
+
+/** A remark can be removed by the user who wrote it or by an admin; the job's own record by nobody. */
 export async function deleteTimelineEntry(id, user, userName) {
   const row = await JobTimeline.findByPk(id);
   if (!row) throw failure(NotFoundError, 'Remark not found');
+  await checkJobRight(user, row.module, 'edit');
+  if (!DELETABLE_EVENTS.includes(String(row.eventType || 'REMARK').toUpperCase()))
+    throw failure(ForbiddenError, 'This line is the record of the job (not a remark) and cannot be deleted');
   const isAdmin = String((user && user.role) || '').toLowerCase() === 'admin';
   if (!isAdmin && String(row.author || '').toUpperCase() !== String(userName).toUpperCase()) {
     throw failure(ForbiddenError, 'Only the user who wrote this remark (or an admin) can delete it');

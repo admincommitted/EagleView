@@ -265,6 +265,15 @@ function filedJobRefusal(job, extra, isAdmin) {
   return new ConflictError(error, { body: { success: false, filed: true, canForce: isAdmin, error } });
 }
 
+const deletedJobText = (job, extra) =>
+  [
+    `Filed job ${job.jobNo} deleted by an admin`,
+    `SB No ${job.sbNo || extra.sbNumber || '-'}${job.sbDate ? ` dt ${job.sbDate}` : ''}`,
+    `ICEGATE ${job.icegateStatus || '-'} ${job.icegateUniqueId || ''}`.trim(),
+    `exporter ${job.shipperName || extra.shipperName || '-'}`,
+    `status ${job.status || '-'}`,
+  ].join(' | ');
+
 /**
  * A job already sent to ICEGATE (SB No, ICEGATE id, LEO, or status past DRAFT) is deleted only by an admin with
  * ?force=1 (the screen asks for the job no first). Children first, all in one transaction.
@@ -286,6 +295,19 @@ export async function deleteExportJob(jobId, { force, user }) {
     await ExportDocument.destroy({ where: { exportJobId: job.id }, transaction });
     await ExportDrawback.destroy({ where: { exportJobId: job.id }, transaction });
     await ExportLicense.destroy({ where: { exportJobId: job.id }, transaction });
+    // a filed SB leaves a record of what was deleted and by whom, in the same transaction: no record, no delete
+    if (filed) {
+      await JobTimeline.create(
+        {
+          module: 'EXPORT',
+          jobId: String(job.id),
+          eventType: 'JOB_DELETED',
+          message: deletedJobText(job, extra),
+          author: (user && (user.username || user.name)) || '',
+        },
+        { transaction },
+      );
+    }
     await job.destroy({ transaction });
   });
 }
