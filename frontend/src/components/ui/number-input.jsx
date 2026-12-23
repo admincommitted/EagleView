@@ -14,7 +14,8 @@ function NumberInput({
   const clean = (text) => {
     let s = String(text ?? "").replace(/,/g, "").replace(negative ? /[^0-9.-]/g : /[^0-9.]/g, "")
     if (negative) s = (s.startsWith("-") ? "-" : "") + s.replace(/-/g, "")
-    if (decimals === 0) return s.replace(/\./g, "")
+    // a whole number: a pasted "41.00" is 41, not 4100
+    if (decimals === 0) return s.split(".")[0]
     const [whole, ...rest] = s.split(".")
     if (!rest.length) return whole
     let frac = rest.join("")

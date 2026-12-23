@@ -49,17 +49,22 @@ const cleanTyped = (rule, value) => {
   return rule.max ? text.slice(0, rule.max) : text;
 };
 
-const containerFieldRows = (isSea) => [
+// iCAFFE's lists; a value saved earlier that is not in the list stays visible
+const SEAL_TYPES = ['BTSL', 'ESEAL', 'RFID'];
+const EQUIPMENT_TYPES = [{ value: 'CN', label: 'CN - Container' }, { value: 'BB', label: 'BB - Break bulk' }];
+const withSaved = (options, saved) => (saved && !options.some((option) => (option.value || option) === saved) ? [saved, ...options] : options);
+
+const containerFieldRows = (isSea, form) => [
   [
     { name: 'ContainerNumber', label: isSea ? 'Container No' : 'ULD No', required: true, placeholder: isSea ? 'CSQU3054383' : 'AKE12345AI', className: 'tw:md:flex-[2]' },
-    { name: 'ContainerSize', label: 'Size', kind: 'select', options: ['20', '40', '45'] },
+    { name: 'ContainerSize', label: 'Size', kind: 'select', required: true, options: withSaved(['20', '40', '45'], form.ContainerSize) },
     {
       name: 'ContainerType', label: 'Type', kind: 'select',
       options: [{ value: 'GP', label: 'GP - General' }, { value: 'HC', label: 'HC - High cube' }, { value: 'OT', label: 'OT - Open top' }, { value: 'RF', label: 'RF - Reefer' }, { value: 'FR', label: 'FR - Flat rack' }, { value: 'TK', label: 'TK - Tank' }],
     },
     { name: 'ExciseSealNo', label: 'Seal No' },
     { name: 'SealDate', label: 'Seal Date', kind: 'date' },
-    { name: 'SealTypeIndicator', label: 'Seal Type', placeholder: 'e.g. RFID' },
+    { name: 'SealTypeIndicator', label: 'Seal Type', kind: 'select', required: true, options: withSaved(SEAL_TYPES, form.SealTypeIndicator) },
     { name: 'SealDeviceID', label: 'Seal Device ID' },
   ],
   [
@@ -67,7 +72,7 @@ const containerFieldRows = (isSea) => [
     { name: 'VGM', label: 'VGM (Kgs)' },
     { name: 'MovementDocumentType', label: 'Movement Doc Type' },
     { name: 'MovementDocumentNumber', label: 'Movement Doc No' },
-    { name: 'EqmntType', label: 'Equipment Type', kind: 'select', options: [{ value: 'CN', label: 'CN - Container' }, { value: 'TE', label: 'TE - Trailer' }, { value: 'RO', label: 'RO - RoRo' }] },
+    { name: 'EqmntType', label: 'Equipment Type', kind: 'select', options: withSaved(EQUIPMENT_TYPES, form.EqmntType) },
     { name: 'EqmntQty', label: 'Eqp Qty' },
     { name: 'EqmntQtyCode', label: 'Qty Code' },
   ],
@@ -106,6 +111,10 @@ function containerErrors(container, index, rows, isSea) {
   if (!containerNo) errors.push(isSea ? 'Container No is empty' : 'ULD No is empty');
   else if (isSea && !CONTAINER_NO_PATTERN.test(containerNo)) errors.push(`${containerNo}: container No is 4 letters + 7 digits (e.g. CSQU3054383)`);
   if (containerNo && rows.some((row, rowIndex) => rowIndex !== index && String(row.ContainerNumber || '').toUpperCase() === containerNo)) errors.push(`${containerNo} is already in the list`);
+  if (!String(container.ContainerSize || '').trim()) errors.push(`${containerNo}: Size is mandatory`);
+  const sealType = String(container.SealTypeIndicator || '').trim().toUpperCase();
+  if (!sealType) errors.push(`${containerNo}: Seal Type is mandatory`);
+  else if (!SEAL_TYPES.includes(sealType)) errors.push(`${containerNo}: Seal Type must be ${SEAL_TYPES.join(', ')} (now ${sealType})`);
   if (container.SealDate && new Date(container.SealDate) > new Date()) errors.push(`${containerNo}: seal date is in the future`);
   if (String(container.VGM || '').trim() && !(parseFloat(container.VGM) > 0)) errors.push(`${containerNo}: VGM must be a number`);
   if (String(container.NoOfPktsStuffed || '').trim() && !/^\d+$/.test(String(container.NoOfPktsStuffed).trim())) errors.push(`${containerNo}: packets stuffed must be a whole number`);
@@ -232,7 +241,7 @@ export function ContainerWindow({ open, onClose, list, onSave, mode, totalPackag
     <GridEntryModal
       open={open} title={isSea ? 'Container Details' : 'ULD Details'} width={1080} onClose={onClose}
       footer={<WindowFooter summary={summary} note={note} extra={excelButtons} editing={editIndex >= 0} onClearForm={editor.resetForm} onCancel={onClose} onOk={confirm} />}
-      fieldRows={containerFieldRows(isSea)} values={form}
+      fieldRows={containerFieldRows(isSea, form)} values={form}
       onFieldChange={(name, value) => setForm((current) => ({ ...current, [name]: cleanTyped(CONTAINER_BOX_RULES[name], value) }))}
       addLabel={editIndex >= 0 ? `Update row ${editIndex + 1}` : 'Add'} onAdd={addOrUpdate}
       columns={columns} rows={rows} selectedKey={editIndex >= 0 ? editIndex : undefined}

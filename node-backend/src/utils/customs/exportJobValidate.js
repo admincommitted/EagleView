@@ -41,6 +41,13 @@ const plusDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY_M
 const JOB_DATES = ['jobDate', 'sbDate', 'leoDate', 'mawbDate', 'hawbDate', 'ewayBillDate'];
 const NOT_FUTURE = ['jobDate', 'sbDate', 'leoDate'];
 const JOB_NUMS = ['grossWeight', 'totalPackages', 'fobRs', 'dbkRs'];
+// SB2 Details boxes, by the names the operator sees
+export const SB2_NUMBERS = {
+  autoField_14: 'Total Packages',
+  autoField_17: 'Total Loose Pkgs',
+  autoField_18: 'Gross Wt.',
+  autoField_19: 'Net Wt.',
+};
 const INV_NUMS = [
   'value',
   'exchRate',
@@ -103,7 +110,17 @@ function checkJobHeader(p, { err, dateCheck, numCheck }) {
   const iec = str(p.shipperIec);
   if (iec && !/^[A-Z0-9]{10}$/i.test(iec)) err(J, `Exporter IEC "${iec}" must be 10 letters / digits`);
   const gstin = str(p.shipperGstin);
-  if (gstin && !/^[0-9A-Z]{15}$/i.test(gstin)) err(J, `Exporter GSTIN "${gstin}" is not a valid 15-character GSTIN`);
+  // the number is checked by its type: an exporter may go with a PAN, a passport ... instead of a GSTIN
+  const gstnType = str(p.shipperGstinType).toUpperCase() || 'GSTIN';
+  if (gstin && ['GSTIN', 'GSN', 'GST'].includes(gstnType) && !/^[0-9A-Z]{15}$/i.test(gstin))
+    err(J, `Exporter GSTIN "${gstin}" is not a valid 15-character GSTIN`);
+  if (gstin && ['PAN', 'INCOME TAX PAN'].includes(gstnType) && !/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(gstin))
+    err(J, `Exporter PAN "${gstin}" is not a valid 10-character PAN`);
+  for (const [key, label] of Object.entries(SB2_NUMBERS)) {
+    const value = numOf(p[key]);
+    if (Number.isNaN(value)) err(J, `${label} "${str(p[key])}" is not a number`);
+    else if (value < 0) err(J, `${label} cannot be negative (${value})`);
+  }
   const pin = str(p.shipperPin);
   if (pin && !/^\d{6}$/.test(pin)) err(J, `Exporter PIN "${pin}" must be 6 digits`);
   for (const k of ['sbNo', 'sbNumber']) {
@@ -175,7 +192,8 @@ function checkContainers(p, { err }) {
 
 // NFEI = Yes and scheme 99 go together, on every item (sbSchemeParts.js)
 function checkNfei(p, { err }) {
-  const itemsOf = (invoice) => (Array.isArray(invoice && invoice.items) ? invoice.items : []).filter((item) => item && typeof item === 'object');
+  const itemsOf = (invoice) =>
+    (Array.isArray(invoice && invoice.items) ? invoice.items : []).filter((item) => item && typeof item === 'object');
   const invoices = Array.isArray(p.invoices) ? p.invoices : [];
   for (const { item, problem } of alignNfei(p, invoices.flatMap(itemsOf))) {
     const position = invoices.findIndex((invoice) => itemsOf(invoice).includes(item));

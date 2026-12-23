@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Button, ComboInput, DateInput, Field, FlagInput, Input, Section, SelectBox } from '@/components/ui';
+import { Button, ComboInput, DateInput, Field, FlagInput, Input, NumberInput, Section, SelectBox } from '@/components/ui';
 import { TextField } from '../helpers';
 import { FIELD_ROW, FIVE_COLUMNS, includesText, UQC_LIST } from '../headerLists';
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
@@ -32,9 +32,9 @@ const isoDay = (value) => {
 
 // in screen order, five to a row; `special` boxes are drawn by the section itself
 const fieldsFor = (text) => [
-  { name: 'autoField_17', label: 'Total Loose Pkgs' },
-  { name: 'autoField_18', label: 'Gross Wt.' },
-  { name: 'autoField_19', label: 'Net Wt.' },
+  { name: 'autoField_17', label: 'Total Loose Pkgs', decimals: 0 },
+  { name: 'autoField_18', label: 'Gross Wt.', decimals: 3 },
+  { name: 'autoField_19', label: 'Net Wt.', decimals: 3 },
   { name: 'grWtUnit', special: 'uqc' },
   { name: 'sealType', special: 'sealType' },
   { name: 'autoField_20', label: text.units },
@@ -67,6 +67,15 @@ function WindowSwitch({ label, flag, onFlagChange, onOpen, buttonText, title }) 
     <Field label={label} labelWidth={LABEL_WIDTH}>
       <SelectBox className="tw:w-[58px] tw:flex-none" options={YES_NO_SWITCH} value={flag === 'Y' ? 'Y' : 'N'} onValueChange={onFlagChange} />
       <Button size="sm" variant="secondary" title={title} onClick={onOpen}>{buttonText}</Button>
+    </Field>
+  );
+}
+
+// a figure of the SB file: only digits can be typed, a pasted "1,250" becomes 1250
+function FigureField({ label, name, decimals, exportData, onChange }) {
+  return (
+    <Field label={label} labelWidth={LABEL_WIDTH}>
+      <NumberInput name={name} decimals={decimals} maxLength={decimals ? 14 : 8} value={exportData[name] || ''} onChange={onChange} />
     </Field>
   );
 }
@@ -164,6 +173,7 @@ export default function Sb2DetailsSection({ ctx }) {
   const drawField = ({ special, ...field }) => {
     if (special === 'date') return specialFields.date(field.name, field.label);
     if (special) return specialFields[special];
+    if (field.decimals !== undefined) return <FigureField {...field} exportData={exportData} onChange={handleChange} />;
     return <TextField {...field} labelWidth={LABEL_WIDTH} exportData={exportData} onChange={handleChange} />;
   };
 
@@ -181,7 +191,7 @@ export default function Sb2DetailsSection({ ctx }) {
           <SelectBox required clearable clearLabel="Select" placeholder="Select" className="tw:w-full" options={shipmentMode === 'AIR' ? PACKAGED_CARGO : SEA_CARGO}
             value={exportData.natureOfCargo || ''} onValueChange={setField('natureOfCargo')} />
         </Field>
-        <TextField label="Total Packages" name="autoField_14" labelWidth={LABEL_WIDTH} exportData={exportData} onChange={handleChange} />
+        <FigureField label="Total Packages" name="autoField_14" decimals={0} exportData={exportData} onChange={handleChange} />
         {/* the kind of package (PKG, BOX, CTN ...), from the package list as on iCAFFE, not the quantity units (UQC) */}
         <Field label="Unit" labelWidth={LABEL_WIDTH}>
           <ComboInput placeholder="PKG" upper options={PACKAGE_OPTIONS} value={exportData.pkgsUnit || ''} onValueChange={setField('pkgsUnit')} />

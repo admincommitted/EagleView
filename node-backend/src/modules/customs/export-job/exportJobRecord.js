@@ -37,12 +37,16 @@ const ITEM_LISTS = [
 const BOOLEAN_KEYS = { item: ['addInTemplate'], drawback: ['valManual', 'dbkQtyAuto'] };
 const TRUE_TEXT_RX = /^(1|true|y|yes)$/i;
 
+// Each list is read by a query of its own. Joined into one query the rows multiply: a job of 104 items, 104 drawback
+// and 208 licence rows came to more than 2 million rows, and it never finished saving or opening.
+const ownQuery = (model, as) => ({ model, as, separate: true, order: [['id', 'ASC']] });
+
 export const exportJobWithChildren = () => [
   { model: ExportInvoice, as: 'invoices', include: [{ model: ExportItem, as: 'items' }] },
-  { model: ExportContainer, as: 'containers' },
-  { model: ExportDocument, as: 'docs' },
-  { model: ExportDrawback, as: 'dbkItems' },
-  { model: ExportLicense, as: 'licenseItems' },
+  ownQuery(ExportContainer, 'containers'),
+  ownQuery(ExportDocument, 'docs'),
+  ownQuery(ExportDrawback, 'dbkItems'),
+  ownQuery(ExportLicense, 'licenseItems'),
 ];
 
 /** Older jobs kept extra UI fields as JSON in additionalData. */

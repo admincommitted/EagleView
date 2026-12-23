@@ -9,6 +9,7 @@ import { errorMessage } from '@/services/axiosInstance';
 import askConfirm from '@/components/common/askConfirm';
 import { Button, Checkbox, DataTable, DateInput, Field, FileButton, Input, Label, Modal, SelectBox } from '@/components/ui';
 import { exportEntryApi } from '../../../exportEntryApi';
+import { SB_DOCUMENT_REFERENCE_LIMIT } from '../../../sbTextLimits';
 import { answerOf } from '../answerOf';
 
 const EMPTY = {
@@ -63,8 +64,14 @@ function missingOf(doc) {
   if (!doc.docCode) missing.push('Doc. code');
   if (doc.irn && !IRN_PATTERN.test(doc.irn)) missing.push('IRN must be 16 digits');
   if (!doc.irn && !doc.file) missing.push(doc.signedOnly ? 'IRN (upload the signed PDF on e-Sanchit and enter its IRN)' : 'IRN (or a PDF to upload)');
+  const reference = String(doc.refNo || doc.drn || '').trim();
+  // a PDF still to be uploaded gets its DRN, which stands for the reference, with the IRN
+  if (!reference && doc.irn) missing.push('Doc. Ref. No. (or the DRN)');
+  else if (reference.length > SB_DOCUMENT_REFERENCE_LIMIT) missing.push(`Doc. Ref. No. is ${reference.length} characters, the Shipping Bill takes ${SB_DOCUMENT_REFERENCE_LIMIT}`);
   if (!doc.issuerName) missing.push('Issuing party name');
+  if (!String(doc.issuerAddress1 || '').trim()) missing.push('Issuing party address 1');
   if (!doc.beneficiaryName) missing.push('Beneficiary name');
+  if (!String(doc.beneficiaryAddress1 || '').trim()) missing.push('Beneficiary address 1');
   if (!doc.placeOfIssue) missing.push('Place of issue');
   if (!doc.issueDate) missing.push('Issue date');
   if (doc.issueDate && new Date(doc.issueDate) > new Date()) missing.push('Issue date is in the future');
@@ -92,7 +99,7 @@ function PartyBox({ prefix, title, form, onChange, onSameAsExporter }) {
         <Button variant="secondary" onClick={onSameAsExporter}>Same as exporter</Button>
       </div>
       <div className="tw:grid tw:grid-cols-[1fr_2fr] tw:gap-2">{box('Code', 'Code', { max: 17 })}{box('Name *', 'Name', { max: 70 })}</div>
-      {box('Address 1', 'Address1', { max: 70 })}
+      {box('Address 1 *', 'Address1', { max: 70 })}
       {box('Address 2', 'Address2', { max: 70 })}
       <div className="tw:grid tw:grid-cols-[2fr_1fr] tw:gap-2">{box('City', 'City', { max: 35 })}<DocField label="Pin" name={`${prefix}Pin`} form={form} onChange={onChange} max={10} /></div>
     </div>
@@ -443,10 +450,10 @@ export default function ESanchitDocsModal({
       <div className={cn(BOX, 'tw:grid-cols-1 tw:items-end tw:md:grid-cols-3 tw:lg:grid-cols-[1.2fr_1.2fr_1fr_2fr_1.4fr]')}>
         <DocField label="IRN (16 digits)" name="irn" form={form} onChange={setValue} max={16} placeholder="from e-Sanchit" />
         <DocField label="DRN" name="drn" form={form} onChange={setValue} max={35} />
-        <DocField label="Doc. Ref. No." name="refNo" form={form} onChange={setValue} max={35} upper placeholder="e.g. invoice no" />
+        <DocField label="Doc. Ref. No." name="refNo" form={form} onChange={setValue} max={SB_DOCUMENT_REFERENCE_LIMIT} upper placeholder="empty = DRN" />
         <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-1">
           <Field label="Doc. Code *" layout="col">
-            <Input className="tw:w-[90px] tw:flex-none" maxLength={6} placeholder="CODE" value={form.docCode || ''} onChange={(event) => setValue('docCode', event.target.value.replace(/\D/g, ''))} />
+            <Input className="tw:w-[90px] tw:flex-none" maxLength={6} placeholder="CODE" value={form.docCode || ''} onChange={(event) => setValue('docCode', event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ''))} />
             <SelectBox clearable clearLabel="-- choose from master --" placeholder="-- choose from master --" options={codeOptions} value={form.docCode || ''}
               onValueChange={(code) => {
                 const master = (esanchitMasters || []).find((row) => String(row.documentCode) === code);

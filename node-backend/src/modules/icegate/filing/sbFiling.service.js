@@ -9,6 +9,7 @@ import {
 } from '../../../core/http/index.js';
 import { buildSB_CACHE01 } from '../../../utils/customs/IcegateJsonBuilder.js';
 import { validateIcegateJson } from '../../../utils/customs/icegateValidate.js';
+import { SB2_NUMBERS } from '../../../utils/customs/exportJobValidate.js';
 import { unitCodesOf } from '../../../utils/customs/sbSchemeParts.js';
 import { checkJobNo } from '../../../utils/customs/icegateJobNo.js';
 import { writeFlat } from '../../../utils/customs/sbFileReader.js';
@@ -111,6 +112,7 @@ const screenChecks = (exportData, invoices) => ({
   mode: exportData.shipmentMode,
   epzTyped: exportData.autoField_11,
   invoices: invoices || [],
+  typedNumbers: Object.fromEntries(Object.entries(SB2_NUMBERS).map(([key, label]) => [label, exportData[key]])),
 });
 
 /**

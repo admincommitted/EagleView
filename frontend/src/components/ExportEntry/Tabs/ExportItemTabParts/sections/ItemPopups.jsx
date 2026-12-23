@@ -34,7 +34,7 @@ export default function ItemPopups({ ctx }) {
       <CodeSearchModals ctx={ctx} />
       <SwStatementModal ctx={ctx} />
       <SwInfoModal ctx={ctx} />
-      {isReExportModalOpen && <ReExportModal open onClose={() => setIsReExportModalOpen(false)} formData={formData} handleFormChange={handleFormChange} />}
+      {isReExportModalOpen && <ReExportModal open onClose={() => setIsReExportModalOpen(false)} formData={formData} handleFormChange={handleFormChange} isMoowr={/^Y/i.test(String(exportData?.autoField_31 || ''))} />}
       <ESanchitDocsModal
         open={isESanchitModalOpen}
         onClose={() => setIsESanchitModalOpen(false)}

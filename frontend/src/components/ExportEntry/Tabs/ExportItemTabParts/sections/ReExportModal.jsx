@@ -5,6 +5,7 @@ import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
 import { Button, DataTable, DateInput, Field, FileButton, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
+import { asList } from '@/utils/asList';
 import { exportEntryApi } from '../../../exportEntryApi';
 import { answerOf } from '../answerOf';
 
@@ -51,7 +52,7 @@ const YES_NO_OPTIONS = [{ value: 'Y', label: 'Y - Yes' }, { value: 'N', label: '
 
 const BE_FIELDS = [
   { label: 'BE SITE', key: F.site, max: 6, upper: true, required: true, placeholder: 'INDEL4' },
-  { label: 'BE NO', key: F.beNo, max: 10, digits: true, required: true },
+  { label: 'BE NO', key: F.beNo, max: 7, digits: true, required: true },
   { label: 'BE DATE', key: F.beDate, date: true, required: true },
   { label: 'BE INV SR NO', key: F.inv, max: 5, digits: true, required: true },
   { label: 'BE ITEM SR NO', key: F.item, max: 4, digits: true, required: true },
@@ -69,6 +70,8 @@ const VALUE_FIELDS = [
   { label: 'OTHER IDENTIFIABLE PARAMETER', key: F.para, max: 120, span: 5 },
 ];
 const DECLARATION_FIELDS = DECLARATIONS.map(([key, label]) => ({ label: label.toUpperCase(), key, yesNo: true }));
+// ICEGATE cannot look up a manual BE, so its figures must be given here (the same rule as iCAFFE)
+const MANUAL_BE_KEYS = [F.desc, F.uqc, F.assessed, F.duty, F.dutyDate];
 const SPAN_CLASSES = {
   5: 'tw:col-span-2 tw:md:col-span-3 tw:lg:col-span-5',
   6: 'tw:col-span-2 tw:md:col-span-3 tw:lg:col-span-6',
@@ -79,16 +82,28 @@ const FIELD_GRID = 'tw:grid tw:grid-cols-2 tw:gap-x-2.5 tw:gap-y-2 tw:md:grid-co
 
 const blankRow = () => ({ [F.manual]: 'N' });
 
-const reExportErrors = (row) => {
+// declarationsNeeded: not asked for goods under a DIR SW Info row (MOOWR ...)
+const reExportErrors = (row, declarationsNeeded) => {
   const errors = [];
   if (!/^[A-Z0-9]{6}$/.test(String(row[F.site] || '').trim().toUpperCase())) errors.push('BE Site must be the 6-character customs code (e.g. INDEL4)');
-  if (!/^\d{1,10}$/.test(String(row[F.beNo] || '').trim())) errors.push('BE No must be numeric');
+  if (!/^\d{1,7}$/.test(String(row[F.beNo] || '').trim())) errors.push('BE No must be a number of up to 7 digits');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row[F.beDate] || ''))) errors.push('BE Date is mandatory');
   if (!(number(row[F.inv]) >= 1)) errors.push('BE Inv Sr No is mandatory');
   if (!(number(row[F.item]) >= 1)) errors.push('BE Item Sr No is mandatory');
   if (!(number(row[F.used]) > 0)) errors.push('Qty Utilised must be more than 0');
   if (number(row[F.qty]) > 0 && number(row[F.used]) > number(row[F.qty])) errors.push('Qty Utilised is more than the BE Qty');
   if (row[F.uqc] && !/^[A-Z]{3}$/.test(String(row[F.uqc]).toUpperCase())) errors.push('BE UQC must be 3 letters');
+  if (declarationsNeeded) {
+    if (row[F.manual] === 'Y') {
+      if (!String(row[F.desc] || '').trim()) errors.push('Manual BE: Description is mandatory');
+      if (!String(row[F.uqc] || '').trim()) errors.push('Manual BE: BE UQC is mandatory');
+      if (!(number(row[F.assessed]) > 0)) errors.push('Manual BE: BE Assessed Value is mandatory');
+      if (!(number(row[F.duty]) > 0)) errors.push('Manual BE: BE Duty Paid is mandatory');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row[F.dutyDate] || ''))) errors.push('Manual BE: Duty Payment Date is mandatory');
+    }
+    const unanswered = DECLARATIONS.filter(([key]) => !yesNo(row[key])).map(([, label]) => label);
+    if (unanswered.length) errors.push(`Say Y or N: ${unanswered.join(', ')}`);
+  }
   return errors;
 };
 
@@ -139,7 +154,8 @@ function ReExportField({ field, row, onChange }) {
  * Re-Export window of an item (ICEGATE SB "Reexport" table: the import BE each re-exported item came in on). "Find in
  * import jobs" fills the form from our own import job of that BE. OK keeps the rows and sets Re-Export = Y / N.
  */
-export default function ReExportModal({ open, onClose, formData, handleFormChange }) {
+export default function ReExportModal({ open, onClose, formData, handleFormChange, isMoowr }) {
+  const declarationsNeeded = !isMoowr && !asList(formData.swInfos).some((row) => String(row?.swInfoField1 || '').trim().toUpperCase() === 'DIR');
   const [rows, setRows] = useState(() => savedRows(formData.reExports));
   const [form, setForm] = useState(blankRow);
   const [editId, setEditId] = useState(null);
@@ -156,7 +172,7 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
 
   const addOrUpdate = () => {
     const row = { ...form, [F.site]: String(form[F.site] || '').trim().toUpperCase(), [F.uqc]: String(form[F.uqc] || '').trim().toUpperCase(), [F.beNo]: String(form[F.beNo] || '').trim() };
-    const errors = reExportErrors(row);
+    const errors = reExportErrors(row, declarationsNeeded);
     if (errors.length) {
       toast.error(errors.join('\n'), { duration: 5000 });
       return;
@@ -225,7 +241,7 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
       const skipped = [];
       sheetRows.forEach((sheetRow, index) => {
         const row = rowFromSheet(sheetRow, index);
-        const errors = reExportErrors(row);
+        const errors = reExportErrors(row, declarationsNeeded);
         if (errors.length) skipped.push(`row ${index + 2}: ${errors[0]}`);
         else read.push(row);
       });
@@ -285,9 +301,11 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
       ),
     },
   ];
+  const isNeeded = (field) => field.required
+    || (declarationsNeeded && (DECLARATION_FIELDS.includes(field) || (form[F.manual] === 'Y' && MANUAL_BE_KEYS.includes(field.key))));
   const fieldGrid = (fields) => (
     <div className={FIELD_GRID}>
-      {fields.map((field) => <ReExportField key={field.key} field={field} row={form} onChange={(value) => setValue(field.key, value)} />)}
+      {fields.map((field) => <ReExportField key={field.key} field={isNeeded(field) ? { ...field, required: true } : field} row={form} onChange={(value) => setValue(field.key, value)} />)}
     </div>
   );
 

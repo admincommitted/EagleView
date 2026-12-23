@@ -342,6 +342,8 @@ function rowsOf(value) {
 function n(v) {
   return Number(v) || 0;
 }
+// a figure typed the way it is written on paper: "1,250" is 1250
+const typedNumber = (v) => n(String(v ?? '').replace(/,/g, ''));
 
 const yesNo = (value) => (/^y/i.test(String(value ?? '').trim()) ? 'Y' : 'N');
 const typed = (value) => String(value ?? '').trim();
@@ -1146,7 +1148,10 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
       if (c) usedCur.add(c);
     }),
   );
-  const isNonStandard = (e) => String(e.standardCurrency || 'Y').trim().toUpperCase() === 'N';
+  const isNonStandard = (e) =>
+    String(e.standardCurrency || 'Y')
+      .trim()
+      .toUpperCase() === 'N';
   const exchangeModel = exIn
     .filter((e) => e && e.currencyCode && (!usedCur.size || usedCur.has(String(e.currencyCode).trim().toUpperCase())))
     .map((e) => ({
@@ -1412,9 +1417,15 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     // Hand Carriage = Y on the invoice: its passenger rows (Hand Carry Id / Warehouse) go on every item of that
     // invoice as SW info type HAC, as iCAFFE keeps them (Invoice > Hand Carriage details)
     const invoiceOfItem = (invoices || [])[(parseInt(invSr, 10) || 1) - 1] || {};
-    if (String(invoiceOfItem.handCarriage || '').trim().toUpperCase() === 'Y')
+    if (
+      String(invoiceOfItem.handCarriage || '')
+        .trim()
+        .toUpperCase() === 'Y'
+    )
       asList(invoiceOfItem.handCarriageRows).forEach((r) => {
-        const qualifier = String(r.qualifier || '').trim().toUpperCase();
+        const qualifier = String(r.qualifier || '')
+          .trim()
+          .toUpperCase();
         const text = String(r.text || '').trim();
         const already = infoTypeModel.some(
           (x) =>
@@ -2262,7 +2273,7 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
     periodOfPayment: s(inv.pymtPeriod || inv.periodOfPayment || '0', 3),
     thirdPartyName: s(inv.tpName || '', 70),
     thirdPartyAddress1: s(inv.tpAddress1 || '', 70),
-    thirdPartyAddress2: s(inv.tpAddress2 || '', 70),
+    thirdPartyAddress2: s(inv.tpAddress2 || '', 50), // the JSON takes 70, the flat file 50
     thirdPartyCity: s(inv.tpCity || '', 35),
     // subdivision name, else the code box next to it (tpCntr1); tpState is a file's copy.
     thirdPartyCountrySubdivision: s(inv.tpCntryDiv || inv.tpCntr1 || inv.tpState || '', 35),
@@ -2373,7 +2384,7 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
         const v = String(item.igstPayStatus || item.igstPaymentStatus || item.igstStatus || '');
         if (v.includes('Bond') || v.includes('LUT') || v === 'N') return 'LUT';
         if (v.includes('Payment') || v === 'P') return 'P';
-        if (v.includes('Not') || v === 'NA') return 'NIL';
+        if (v.includes('Not') || v === 'NA' || v === 'NIL') return 'NA'; // as iCAFFE files it (JSON and flat file)
         if (/^select$/i.test(v.trim())) return ''; // nothing picked on the Items tab
         return s(v, 3);
       })(),
@@ -2441,7 +2452,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           consigneeAddress4: s(d.consigneeAddress4 || '', 35),
           consigneeCountry: s(d.consigneeCountryCode || d.consigneeCountry || '', 2),
           categoryForNEFISB: s(d.nfeiCategoryCode || '', 2),
-          rbiWaiverNo: s(d.rbiNo || d.RBIWaiver || d.rbiWaiverNo || '', 20),
+          // an NFEI job without an RBI waiver goes with 0, as iCAFFE files it
+          rbiWaiverNo: s(d.rbiNo || d.RBIWaiver || d.rbiWaiverNo || (d.nfeiCategoryCode ? '0' : ''), 20),
           rbiWaiverDate: fmtDate(d.rbiWaiverDate || d.RBIWaiverDate),
           // the Loading Port box first (an ICD job is filed at the ICD but loaded at the sea / air port); customs location only when it is empty.
           portOfLoading: s(d.loadingPortCode || d.customsPortCode || d.autoField_5 || d.loadingPort || portCode, 6),
@@ -2454,13 +2466,13 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           // SB2 Details screen keeps these in autoField_14..24 (Total Pkgs, Marks, Loose, Gross/Net Wt, MAWB/HAWB).
           // the SB2 Details boxes first; grossWeight / totalPackages / mawbNo ... (job columns, other imports) only
           // when the box is empty, so what the operator typed wins
-          grossWeight: n(d.autoField_18 || d.grossWeight) || 0,
-          netWeight: n(d.autoField_19 || d.netWeight) || 0,
+          grossWeight: typedNumber(d.autoField_18 || d.grossWeight),
+          netWeight: typedNumber(d.autoField_19 || d.netWeight),
           unitOfMeasurement: s(d.grWtUnit || d.uqc || '', 3),
           // no made-up 1 when Total Packages is empty (so the check "must be more than 0" can fire).
-          totalNumberOfPackages: n(d.autoField_14 || d.totalPackages || d.totalPkgs) || 0,
+          totalNumberOfPackages: typedNumber(d.autoField_14 || d.totalPackages || d.totalPkgs),
           marksNumbers: s([d.autoField_15, d.autoField_16].filter(Boolean).join(' ') || d.marksNumbers || '', 300),
-          numberOfLoosePackets: n(d.autoField_17 || d.loosePackets || 0),
+          numberOfLoosePackets: typedNumber(d.autoField_17 || d.loosePackets),
           numberOfContainers: n(sbContainerRows(d).length),
           mawbnumber: s(d.autoField_22 || d.mawbNo || d.mawbnumber || '', 15),
           hawbnumber: s(d.autoField_24 || d.hawbNo || d.hawbnumber || '', 15),
@@ -2959,7 +2971,7 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
             // Doc. Ref. No. of the window when it is typed, else the e-Sanchit DRN: per the ICEGATE advisory on LPCOs,
             // "Document reference number" is the number of the document itself (licence / permit /
             // certificate no).
-            documentReferenceNo: s(doc.refNo || doc.drn || '', 35),
+            documentReferenceNo: s(doc.refNo || doc.drn || '', 17),
             placeOfIssue: s(doc.placeOfIssue || doc.issueLocation || '', 35),
             documentIssueDate: dt(doc.issueDate || doc.date),
             documentExpiryDate: dt(doc.expiryDate),
@@ -3003,10 +3015,10 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           iec: s(String(it.tpExpIec).toUpperCase(), 10),
           branchSerialNo: n(it.tpExpBranch),
           exporterName: s(it.tpExpName, 50),
-          exporterAddress1: s(it.tpExpAddress1, 50),
+          exporterAddress1: s(it.tpExpAddress1, 35), // the JSON takes 50, the flat file 35
           exporterAddress2: s(it.tpExpAddress2, 35),
           city: s(it.tpExpCity, 35),
-          pin: n(it.tpExpPin),
+          pin: n(it.tpExpPin) || '',
           gstnType: s(String(it.tpExpGstnType || '').toUpperCase(), 3),
           gstnId: s(String(it.tpExpGstnId || '').toUpperCase(), 20),
           itemThirdPartyValue: s(/^Y/i.test(String(it.tpExpValue || '')) ? 'Y' : 'N', 1),
@@ -3108,6 +3120,7 @@ const SB_NUM = {
     totalPackage: [0, 1],
   },
   dbkModel: { drawbackQuantity: [3] },
+  licenceModel: { quantity: [3], exportQuantity: [3] },
   infoType: { infoMeasure: [6] },
   exchangeModel: { rate: [4], unitInRs: [2] },
   sbModel: { grossWeight: [3, 1], netWeight: [3, 1], totalNumberOfPackages: [0, 1], numberOfContainers: [0, 1] },
@@ -3182,8 +3195,15 @@ function conformSB(json, opts = {}) {
   const order = ICEGATE_SCHEMA.SB && ICEGATE_SCHEMA.SB.keyOrder;
   if (!order || !json) return conformToSchema('SB', json, opts);
   const amend = !!(opts.isAmendment || opts.amendment);
+  // a line break or tab typed in a box (marks & numbers, remarks) becomes a space, as in the flat file
   const txt = (v) =>
-    v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v).trim();
+    v === undefined || v === null
+      ? ''
+      : typeof v === 'object'
+        ? JSON.stringify(v)
+        : String(v)
+            .replace(/[\r\n\t\x1d]+/g, ' ')
+            .trim();
   const fmt = (v, rule) => {
     const t = txt(v);
     if (!rule || t === '') return t;
