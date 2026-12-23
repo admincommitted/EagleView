@@ -412,6 +412,8 @@ const ymd = (value) => {
   const match = text.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
   return match ? `${match[3]}-${match[2]}-${match[1]}` : text;
 };
+// "0" or "000000" in a PIN box means it was left empty
+const pinOf = (value) => (/^0*$/.test(cleanText(value)) ? '' : cleanText(value));
 const badRequest = (message) => Object.assign(new Error(message), { status: 400 });
 
 // RoSCTL schemes: the reward flag of such an item is its RoSCTL claim, never a RoDTEP one
@@ -584,7 +586,7 @@ function toExportScreen(doc) {
     shipperAddress2: cleanText(sb.impExpAddress2),
     shipperCity: cleanText(sb.impExpCity),
     shipperState: cleanText(sb.impExpState),
-    shipperPin: cleanText(sb.impExpPin),
+    shipperPin: pinOf(sb.impExpPin),
     mercManuf: /^F/i.test(cleanText(sb.typeOfExporter)) ? 'F' : cleanText(sb.typeOfExporter) ? 'M' : '',
     shipperClass: cleanText(sb.exporterClass),
     stateOriginCode: cleanText(sb.stateOfOriginExporter),
@@ -612,6 +614,7 @@ function toExportScreen(doc) {
     autoField_14: cleanText(sb.totalNumberOfPackages),
     autoField_16: cleanText(sb.marksNumbers),
     autoField_17: cleanText(sb.numberOfLoosePackets),
+    autoField_20: num(sb.numberOfContainers) > 0 ? cleanText(sb.numberOfContainers) : '',
     autoField_22: cleanText(sb.mawbnumber),
     autoField_24: cleanText(sb.hawbnumber),
     shipperGstinType: GST_TYPE[cleanText(sb.gstnType).toUpperCase()] || cleanText(sb.gstnType),
@@ -730,7 +733,7 @@ function toExportScreen(doc) {
       mfgAddress2: cleanText(r.itemManufacturerProducerGrowerAddress2),
       mfgCity: cleanText(r.itemManufacturerProducerGrowerCity),
       mfgState: cleanText(r.itemManufacturerProducerGrowerCountrySubdivision),
-      mfgPin: cleanText(r.itemManufacturerProducerGrowerPin),
+      mfgPin: pinOf(r.itemManufacturerProducerGrowerPin),
       mfgCountry: cleanText(r.itemManufacturerCountry),
       // the Items tab > Manufacturer window reads manfProd*
       manfProdCdType: cleanText(r.itemManufacturerProducerCodeType),
@@ -739,7 +742,7 @@ function toExportScreen(doc) {
       manfProdAddress2: cleanText(r.itemManufacturerProducerGrowerAddress2),
       manfProdCity: cleanText(r.itemManufacturerProducerGrowerCity),
       manfProdSubDiv: cleanText(r.itemManufacturerProducerGrowerCountrySubdivision),
-      manfProdPin: cleanText(r.itemManufacturerProducerGrowerPin),
+      manfProdPin: pinOf(r.itemManufacturerProducerGrowerPin),
       manfProdCountry: cleanText(r.itemManufacturerCountry),
       dbkNo: dbk ? cleanText(dbk.dbkScheduleNumber) : '',
       dbkQty: dbk ? cleanText(dbk.drawbackQuantity) : '',
@@ -830,7 +833,7 @@ function toExportScreen(doc) {
       tpCntryDiv: cleanText(r.thirdPartyCountrySubdivision),
       tpCntry: cleanText(r.thirdPartCountryCode),
       tpCntr2: cleanText(r.thirdPartCountryCode),
-      tpPin: cleanText(r.thirdPartyPin),
+      tpPin: pinOf(r.thirdPartyPin),
       thirdParty: cleanText(r.thirdPartyName) ? 'Y' : 'N',
       aeoCode: cleanText(r.authorizedEconomicOperatorCode),
       aeoCountry: cleanText(r.authorizedEconomicOperatorCountry),
@@ -976,7 +979,7 @@ function itemWindowsOf(m, inv, itm) {
       tpExpAddress1: cleanText(party.exporterAddress1),
       tpExpAddress2: cleanText(party.exporterAddress2),
       tpExpCity: cleanText(party.city),
-      tpExpPin: +cleanText(party.pin) ? cleanText(party.pin) : '',
+      tpExpPin: pinOf(party.pin),
       tpExpGstnType: cleanText(party.gstnType),
       tpExpGstnId: cleanText(party.gstnId),
       tpExpValue: cleanText(party.itemThirdPartyValue),
@@ -1152,6 +1155,8 @@ const FLAT_MAX = {
   'supportingDocs.icegateId': 15,
   'supportingDocs.documentReferenceNo': 17,
 };
+// amounts of the Re-Export table go with six decimals in the flat file (two in the JSON)
+const FLAT_DECIMALS = { beAssessedValue: 6, beDutyPaid: 6, beAssessableValueClaimed: 6 };
 const cleanFlatField = (value) =>
   (value === undefined || value === null ? '' : String(value)).replace(/[\x1d\r\n\t]+/g, ' ').trim();
 const isYes = (value) => /^Y/i.test(cleanFlatField(value));
@@ -1165,7 +1170,9 @@ function flatRecord(row, { model, cols, rowLength, lead }, prefix, opts) {
   }
   for (const [index, key] of Object.entries(cols)) {
     if (+index >= rowLength) continue;
-    const value = cleanFlatField(row[key]) || (model === 'supportingDocs' && FLAT_BLANK_FILLERS[key]) || '';
+    let value = cleanFlatField(row[key]) || (model === 'supportingDocs' && FLAT_BLANK_FILLERS[key]) || '';
+    if (model === 'reexport' && FLAT_DECIMALS[key] && value !== '' && Number.isFinite(+value))
+      value = Number(value).toFixed(FLAT_DECIMALS[key]);
     const maxLength = FLAT_MAX[model + '.' + key];
     fields[+index] = maxLength ? value.slice(0, maxLength) : value;
   }

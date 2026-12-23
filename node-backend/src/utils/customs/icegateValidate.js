@@ -1165,22 +1165,22 @@ function validateSB(json, opts = {}) {
     );
 
   const G = 'Packages';
-  // Air jobs are filed with packages and weights still empty (they are known at carting), so there it is only a
-  // warning. A minus figure is wrong everywhere, and every sea job seen carries them.
+  // iCAFFE files jobs whose packages and weights are still empty (most air jobs, a few sea ones) and customs gives
+  // them an SB number, so an empty box is a warning. A minus figure is wrong.
   for (const [label, value] of [
     ['Total Packages', sb.totalNumberOfPackages],
     ['Gross Weight', sb.grossWeight],
     ['Net Weight', sb.netWeight],
   ]) {
     if (num(value) > 0) continue;
-    if (mode === 'A' && num(value) === 0) c.warn(G, label + ' is empty (air shipment)');
+    if (num(value) === 0) c.warn(G, label + ' is empty');
     else c.err(G, label + ' must be more than 0');
   }
   if (num(sb.netWeight) > num(sb.grossWeight) && num(sb.grossWeight) > 0)
     c.err(G, 'Net Weight cannot be more than Gross Weight');
   // without a weight there is nothing for the unit to measure
-  if (mode === 'A' && !str(sb.unitOfMeasurement) && !(num(sb.grossWeight) > 0) && !(num(sb.netWeight) > 0))
-    c.warn(G, 'Weight Unit is empty (air shipment)');
+  if (!str(sb.unitOfMeasurement) && !(num(sb.grossWeight) > 0) && !(num(sb.netWeight) > 0))
+    c.warn(G, 'Weight Unit is empty');
   else c.req(G, sb.unitOfMeasurement, 'Weight Unit', 3);
   c.len(G, sb.marksNumbers, 'Marks & Numbers', 300);
   if (str(sb.sealType) && !['A', 'W', 'S'].includes(str(sb.sealType))) c.err(G, 'Seal Type must be A, W or S');
@@ -1190,8 +1190,15 @@ function validateSB(json, opts = {}) {
   else if (!['C', 'CP', 'P', 'LB', 'DB'].includes(noc))
     c.err(G, 'Nature of Cargo must be C, CP, P, LB or DB (now "' + noc + '")');
   else if (mode === 'A' && noc !== 'P') c.err(G, 'Air shipment: Nature of Cargo must be P (packaged)');
+  // at an ICD the container is often not known yet: such jobs are filed and get their SB number
   if (['C', 'CP'].includes(noc) && !(m.containerModel || []).length)
-    c.err(G, 'Nature of Cargo ' + noc + ' (containerised): add the containers (SB Header > Containers)');
+    c.warn(G, 'Nature of Cargo ' + noc + ' (containerised) but no container is given (SB Header > Containers)');
+  if ((m.containerModel || []).length && num(opts.containersTyped) > 0)
+    if (num(opts.containersTyped) !== m.containerModel.length)
+      c.warn(
+        G,
+        `No Of Containers says ${num(opts.containersTyped)} but ${m.containerModel.length} are listed: the list is sent`,
+      );
   if (mode === 'A' && !str(sb.mawbnumber)) c.warn(G, 'MAWB No is empty (air shipment)');
   if (!str(sb.marksNumbers)) c.warn(G, 'Marks & Numbers are empty');
   for (const [i, ct] of (m.containerModel || []).entries()) {
@@ -1295,8 +1302,9 @@ function validateSB(json, opts = {}) {
           str(inv.periodOfPayment) +
           ' days is more than 9 months - check the export realisation period allowed by RBI',
       );
-    if (str(inv.thirdPartyName) && (!str(inv.thirdPartyAddress1) || !CC2.test(str(inv.thirdPartCountryCode))))
-      c.err(w, 'Third party: Address 1 and country code are mandatory');
+    if (str(inv.thirdPartyName) && !str(inv.thirdPartyAddress1)) c.err(w, 'Third party: Address 1 is mandatory');
+    // iCAFFE sends no country with it; a wrong code is refused above
+    if (str(inv.thirdPartyName) && !str(inv.thirdPartCountryCode)) c.warn(w, 'Third party: country code is empty');
     if (str(inv.freightCurrency) && !CUR3.test(str(inv.freightCurrency)))
       c.err(w, 'Freight currency must be a 3-letter code');
     const nonStd =
@@ -1473,8 +1481,8 @@ function validateSB(json, opts = {}) {
     c.req(w, l.itemSerialNoInPartC, 'Item Sr in Part C', 10);
     if (!(num(l.quantity) > 0)) c.err(w, 'Qty must be more than 0');
     if (!(num(l.exportQuantity) > 0)) c.err(w, 'Export Qty must be more than 0');
-    if (!['M', 'I'].includes(str(l.whetherIndigenousImported)))
-      c.err(w, 'Ind/Imp must be M (imported) or I (indigenous)');
+    if (!['M', 'N'].includes(str(l.whetherIndigenousImported)))
+      c.err(w, 'Ind/Imp must be M (imported) or N (indigenous) in the file');
   }
   // drawback with suffix A / C needs the DBK declaration statement (DB001 / DB002 / DB003).
   if (

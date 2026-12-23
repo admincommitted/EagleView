@@ -254,6 +254,8 @@ export function buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMas
     net: fieldOf('autoField_19') ? `${fieldOf('autoField_19')} ${weightUnit}` : '',
     pkgs: fieldOf('autoField_14', 'totalPackages') ? `${fieldOf('autoField_14', 'totalPackages')} ${fieldOf('pkgsUnit') || 'PKG'}` : '',
     loose: fieldOf('autoField_17') || '0',
+    // typed in No Of Containers when the containers themselves are not known yet (a road job counts trucks there)
+    containersTyped: /^LAND$/i.test(fieldOf('shipmentMode')) ? '' : fieldOf('autoField_20'),
     natureCargo: NATURE_OF_CARGO[fieldOf('natureOfCargo').toUpperCase()] || fieldOf('natureOfCargo'),
     mawb: joinFilled([fieldOf('autoField_22', 'mawbNo'), checklistDate(fieldOf('autoField_23', 'mawbDate'))], ' / '),
     hawb: joinFilled([fieldOf('autoField_24', 'hawbNo'), checklistDate(fieldOf('autoField_25', 'hawbDate'))], ' / '),

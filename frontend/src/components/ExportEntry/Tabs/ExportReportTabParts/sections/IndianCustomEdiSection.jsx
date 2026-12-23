@@ -148,7 +148,7 @@ export default function IndianCustomEdiSection({ ctx }) {
           ['Discharge Country', checklist.discCountry, 'Discharge Port', checklist.discPort],
           ['Gross Wt.', checklist.gross, 'Net Wt.', checklist.net],
           ['Total Pkgs.', checklist.pkgs, 'Loose Pkgs', checklist.loose],
-          ['Nature Cargo.', checklist.natureCargo, 'No. Of Ctns.', (job.Containers || []).length || containers?.length || 0],
+          ['Nature Cargo.', checklist.natureCargo, 'No. Of Ctns.', (job.Containers || []).length || containers?.length || checklist.containersTyped || 0],
           [isSea ? 'Master BL No.' : 'Master AWB No.', checklist.mawb, isSea ? 'House BL No.' : 'House AWB No.', checklist.hawb],
           ['DBK Bank A/C No', job.drawbackAcNo || '', 'Forex Bank A/C No.', job.forexCode || ''],
           ['Service Tax Refund(Y/N)', job.serviceTaxRefund || 'N', 'Ad Code', job.adCode || ''],

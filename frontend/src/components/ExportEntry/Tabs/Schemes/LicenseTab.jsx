@@ -9,6 +9,7 @@ import { SchemeGrid, StatusText } from './SchemeParts';
 import LicenceSearchWindow from './LicenceSearchWindow';
 import {
   earlierLicenceLine, licenceBalanceWarning, licenceLinePatch, masterLicenceOf, masterLicencePatch, nextLicenceRow, pickedLicencePatch, qtyAtRate,
+  indImpOf,
 } from './licenceLines';
 
 // Scheme > License (ICEGATE SB "LICENCE" table: registration no / date, item Sr in Part E and Part C, quantity,
@@ -20,10 +21,6 @@ const LICENCE_TYPES = ['DEEC', 'EPCG', 'DFIA'];
 const WARN_ROW = 'tw:bg-warning/10 tw:even:bg-warning/10';
 const MISSING_DATE = 'tw:[&_input]:border-destructive';
 
-const indImpOf = (value) => {
-  const text = String(value || '').toUpperCase();
-  return text === 'I' || text.startsWith('IND') ? 'I' : 'M';
-};
 
 let sequence = 0;
 const newRowId = (itemId) => `L${itemId}-${Date.now().toString(36)}${(sequence++).toString(36)}`;

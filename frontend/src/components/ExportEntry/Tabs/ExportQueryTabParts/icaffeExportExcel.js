@@ -4,6 +4,7 @@
 //                                    EOU_Details, SB_2, Packing, Container, ESanchit
 //   iCaffe_EXCEL_FOR_EXPORT(.._DBK)  the items of a job on Sheet1
 import { contractFromTerms, DEFAULT_PMV_PERCENT } from '@/utils/exportFob';
+import { indImpOf } from '../Schemes/licenceLines';
 import { toIsoDate } from '../Schemes/schemeUtils';
 
 export const ICAFFE_JOB_SHEETS = [
@@ -354,7 +355,7 @@ export const licencesFromRows = (rows) => rows.map(rowReader)
   .map((get) => ({
     invNo: text(get('INV_SRNO')) || '1', itemNo: text(get('ITM_NO')) || '1', expQty: numberText(get('EXP_QTY')), regNo: upper(get('REGN_NO')), regDate: dateOf(get('REGN_DT')),
     snE: text(get('SLNO_E')), snC: text(get('SLNO_C')), qty: numberText(get('QTY')), uqc: upper(get('UQC')), itemDesc: upper(get('ITEM_DESC')), techChar: upper(get('TECH_CHAR')),
-    indImp: upper(get('IND_IMP')) || 'M', licNo: upper(get('LIC_NO')), licDt: dateOf(get('LIC_DATE')), licType: upper(get('LIC_TYPE')),
+    indImp: indImpOf(get('IND_IMP')), licNo: upper(get('LIC_NO')), licDt: dateOf(get('LIC_DATE')), licType: upper(get('LIC_TYPE')),
   }))
   .filter((row) => row.regNo || row.licNo);
 

@@ -23,6 +23,8 @@ const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const MAX_MASTER_OPTIONS = 80;
 const JOB_LIST_LIMIT = 2000;
 const IRN_PATTERN = /^\d{16}$/;
+// one PDF may be attached twice when it is two documents (invoice and packing list in one)
+const isSameDoc = (a, b) => a.irn === b.irn && String(a.docCode || '').toUpperCase() === String(b.docCode || '').toUpperCase();
 const BOX = 'tw:grid tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:bg-card tw:p-2.5';
 
 const newDocId = (index = '') => `doc-${Date.now()}-${index}${Math.random().toString(36).slice(2, 6)}`;
@@ -190,8 +192,8 @@ export default function ESanchitDocsModal({
       toast.error(`Missing / wrong: ${missing.join(', ')}`);
       return;
     }
-    if (doc.irn && rows.some((row) => row.irn === doc.irn && row.id !== editId)) {
-      toast.error(`IRN ${doc.irn} is already in the list`);
+    if (doc.irn && rows.some((row) => isSameDoc(row, doc) && row.id !== editId)) {
+      toast.error(`IRN ${doc.irn} with document code ${doc.docCode} is already in the list`);
       return;
     }
     const before = editId ? rows.find((row) => row.id === editId) : null;
@@ -262,8 +264,8 @@ export default function ESanchitDocsModal({
       const docs = [
         ...asList(job.eSanchitList).map((doc) => ({ ...normDoc(doc), docFor: 'SB' })),
         ...(job.invoices || []).flatMap((invoice) => (invoice.items || []).flatMap((item) => asList(item.eSanchitList).map((doc) => normDoc(doc)))),
-      ].filter((doc) => doc.irn && !rows.some((row) => row.irn === doc.irn));
-      const unique = docs.filter((doc, index) => docs.findIndex((other) => other.irn === doc.irn) === index).map((doc, index) => ({ ...doc, id: `doc-${Date.now()}-${index}` }));
+      ].filter((doc) => doc.irn && !rows.some((row) => isSameDoc(row, doc)));
+      const unique = docs.filter((doc, index) => docs.findIndex((other) => isSameDoc(other, doc)) === index).map((doc, index) => ({ ...doc, id: `doc-${Date.now()}-${index}` }));
       if (!unique.length) {
         toast(`No new document with an IRN in job ${jobNo}`, { icon: 'ℹ️' });
         return;
@@ -288,7 +290,7 @@ export default function ESanchitDocsModal({
     if (!(await askConfirm({ title: 'Copy to all items', message: `Copy ${ownWithIrn.length} document(s) to all ${items.length} item(s) of the job?`, okLabel: 'Copy', cancelLabel: 'Do not copy' }))) return;
     setItems(items.map((item) => {
       const have = asList(item.eSanchitList).map(normDoc);
-      const added = ownWithIrn.filter((row) => !have.some((doc) => doc.irn === row.irn)).map((row) => ({ ...row, id: newDocId(), file: undefined }));
+      const added = ownWithIrn.filter((row) => !have.some((doc) => isSameDoc(doc, row))).map((row) => ({ ...row, id: newDocId(), file: undefined }));
       return added.length ? { ...item, eSanchitList: [...have, ...added], suppDocs: 'Y' } : item;
     }));
     toast.success('Documents copied to the items');

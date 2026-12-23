@@ -11,6 +11,7 @@ import {
 } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
 import { ExportReportHeader, EmptyRow } from './ExportSimpleReports';
 import { marksOf, packageUnitOf } from '../checklistData';
+import { indImpOf } from '../../Schemes/licenceLines';
 
 const typed = (value) => String(value ?? '').trim();
 const formatAmount = (value, decimals = 2) => num(value).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
@@ -62,7 +63,7 @@ function GridSheet({ title, d, children }) {
   );
 }
 
-const indigenousOrImported = (value) => (/^I/i.test(typed(value)) && !/^IMP/i.test(typed(value)) ? 'Indigenous' : 'Imported');
+const indigenousOrImported = (value) => (indImpOf(value) === 'I' ? 'Indigenous' : 'Imported');
 
 /** iCAFFE "Third Party Exports": the items exported for another exporter (Items > Third Party window). */
 export function ThirdPartyExportsReport({ d, items }) {

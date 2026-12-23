@@ -47,6 +47,7 @@ export const SB2_NUMBERS = {
   autoField_17: 'Total Loose Pkgs',
   autoField_18: 'Gross Wt.',
   autoField_19: 'Net Wt.',
+  autoField_20: 'No Of Containers / ULDs / Trucks',
 };
 const INV_NUMS = [
   'value',

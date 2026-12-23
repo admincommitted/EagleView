@@ -78,7 +78,7 @@ export function checklistSheetRows({ exportData, containers, licenseItems, check
     ['DISCHARGE COUNTRY', checklist.discCountry, 'DISCHARGE PORT', checklist.discPort],
     ['GROSS WT.', checklist.gross, 'NET WT.', checklist.net],
     ['TOTAL PKGS.', checklist.pkgs, 'LOOSE PKGS', checklist.loose],
-    ['NATURE CARGO.', checklist.natureCargo, 'NO. OF CTNS.', (job.Containers || []).length || containers?.length || 0],
+    ['NATURE CARGO.', checklist.natureCargo, 'NO. OF CTNS.', (job.Containers || []).length || containers?.length || checklist.containersTyped || 0],
     ['MASTER AWB / BL', checklist.mawb, 'HOUSE AWB / BL', checklist.hawb],
     ['DBK BANK A/C NO', job.drawbackAcNo || '', 'FOREX BANK A/C NO.', job.forexCode || ''],
     ['SERVICE TAX REFUND(Y/N)', job.serviceTaxRefund || 'N', 'AD CODE', job.adCode || ''],

@@ -37,7 +37,7 @@ const fieldsFor = (text) => [
   { name: 'autoField_19', label: 'Net Wt.', decimals: 3 },
   { name: 'grWtUnit', special: 'uqc' },
   { name: 'sealType', special: 'sealType' },
-  { name: 'autoField_20', label: text.units },
+  { name: 'autoField_20', label: text.units, decimals: 0 },
   { name: 'autoField_21', label: text.unitPkgs },
   { name: 'transshipperCode', label: 'TransShipper Cd', placeholder: 'TRANSSHIPPER CODE' },
   { name: 'gatewayPort', special: 'gatewayPort' },

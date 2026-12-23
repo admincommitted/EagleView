@@ -2473,7 +2473,10 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           totalNumberOfPackages: typedNumber(d.autoField_14 || d.totalPackages || d.totalPkgs),
           marksNumbers: s([d.autoField_15, d.autoField_16].filter(Boolean).join(' ') || d.marksNumbers || '', 300),
           numberOfLoosePackets: typedNumber(d.autoField_17 || d.loosePackets),
-          numberOfContainers: n(sbContainerRows(d).length),
+          // the containers listed count first; without a list the number typed in No Of Containers goes. For a road job
+          // the same box is No Of Trucks and is not sent.
+          numberOfContainers:
+            sbContainerRows(d).length || (/^LAND$/i.test(typed(d.shipmentMode)) ? 0 : typedNumber(d.autoField_20)),
           mawbnumber: s(d.autoField_22 || d.mawbNo || d.mawbnumber || '', 15),
           hawbnumber: s(d.autoField_24 || d.hawbNo || d.hawbnumber || '', 15),
           // 3-letter type (GSN = GSTIN, PAN ...) as in the schema.
@@ -2518,8 +2521,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           itemSerialNoInPartC: s(l.snC || '', 10),
           quantity: n(l.qty),
           exportQuantity: n(l.expQty !== undefined && l.expQty !== '' ? l.expQty : l.qty),
-          whetherIndigenousImported:
-            /^I(ND)?$/i.test(String(l.indImp || '').trim()) || /^INDIG/i.test(String(l.indImp || '')) ? 'I' : 'M',
+          // the file knows indigenous as N (iCAFFE's .sb and JSON both), the screen keeps it as I
+          whetherIndigenousImported: /^(I|N|IND|INDIG.*)$/i.test(typed(l.indImp)) ? 'N' : 'M',
         })),
       // both container shapes: header screen (ContainerNumber ...) and saved rows (containerNo, size, sealNo ...).
       containerModel: sbContainerRows(d).map((c) => ({
@@ -2942,6 +2945,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
             row.invoiceSerialNumber,
             row.itemSerialNumber,
             row.imageReferenceNumber || row.documentReferenceNo,
+            // one PDF can be the invoice and the packing list: two rows with the same IRN and different codes
+            row.documentTypeCode,
           ].join('|');
           if (seen.has(k)) return;
           seen.add(k);
@@ -3122,6 +3127,13 @@ const SB_NUM = {
   dbkModel: { drawbackQuantity: [3] },
   licenceModel: { quantity: [3], exportQuantity: [3] },
   infoType: { infoMeasure: [6] },
+  reexport: {
+    beQuantityUtilised: [3],
+    beQty: [3],
+    beAssessedValue: [2],
+    beDutyPaid: [2],
+    beAssessableValueClaimed: [2],
+  },
   exchangeModel: { rate: [4], unitInRs: [2] },
   sbModel: { grossWeight: [3, 1], netWeight: [3, 1], totalNumberOfPackages: [0, 1], numberOfContainers: [0, 1] },
   invoiceModel: {

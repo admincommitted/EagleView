@@ -8,6 +8,10 @@
 // Exp Qty (to 5 places, as iCAFFE does); without the licence in the master, the same rate of the last use of that line.
 
 const text = (value) => String(value ?? '').trim();
+
+/** I (indigenous) or M (imported). iCAFFE's Excel and the SB file write indigenous as N, a sheet may say IND. */
+export const indImpOf = (value) => (/^(I|N|IND|INDIG.*)$/i.test(text(value)) ? 'I' : 'M');
+
 const number = (value) => {
   const parsed = parseFloat(String(value ?? '').replace(/,/g, ''));
   return Number.isFinite(parsed) ? parsed : 0;
@@ -104,7 +108,7 @@ export function licenceLinePatch(row, line, { expUnit } = {}) {
   if (qty && (!text(row.qty) || row.qtyAuto)) Object.assign(patch, { qty, qtyRate: rate, qtyAuto: true });
   if (text(line.impDesc)) patch.impDesc = text(line.impDesc);
   if (text(line.uqc)) patch.uqc = text(line.uqc).toUpperCase();
-  if (text(line.indImp)) patch.indImp = text(line.indImp).toUpperCase().startsWith('I') ? 'I' : 'M';
+  if (text(line.indImp)) patch.indImp = indImpOf(line.indImp);
   if (text(line.licType)) patch.licType = text(line.licType).toUpperCase();
   if (!text(row.regDate) && text(line.regDate)) patch.regDate = text(line.regDate);
   if (!text(row.licNo) && text(line.licNo)) patch.licNo = text(line.licNo);

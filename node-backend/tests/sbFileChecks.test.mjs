@@ -150,13 +150,23 @@ check(
   ),
   true,
 );
-check(
-  'sea, no packages',
-  validateIcegateJson('SB', { headerField: {}, master: { sbModel: [{}] } }, { mode: 'Sea' }).errors.some((text) =>
-    text.includes('Total Packages must be more than 0'),
-  ),
-  true,
-);
+hasNot('sea, no packages', said({}, { mode: 'Sea' }), 'Total Packages');
+has('sea, no packages', said({}, { mode: 'Sea' }, 'warnings'), 'Total Packages is empty');
+const sea = (master, opts, kind) => said(master, { mode: 'Sea', ...opts }, kind);
+const cargoC = { sbModel: [{ natureOfCargo: 'C' }] };
+hasNot('cargo C', sea(cargoC), 'containerised');
+has('cargo C', sea(cargoC, {}, 'warnings'), 'no container is given');
+const oneBox = { ...cargoC, containerModel: [{ containerNumber: 'CSQU3054383' }] };
+has('count differs', sea(oneBox, { containersTyped: '3' }, 'warnings'), 'says 3 but 1 are listed');
+hasNot('count agrees', sea(oneBox, { containersTyped: '1' }, 'warnings'), 'are listed');
+const buyerThird = (more) => ({ invoiceModel: [{ thirdPartyName: 'ABB', thirdPartyAddress1: 'DOCK 73', ...more }] });
+hasNot('invoice third party', said(buyerThird()), 'Third party');
+has('invoice third party', said(buyerThird(), {}, 'warnings'), 'country code is empty');
+has('invoice third party', said(buyerThird({ thirdPartyAddress1: '' })), 'Address 1 is mandatory');
+has('invoice third party', said(buyerThird({ thirdPartCountryCode: 'USA' })), 'must be a 2-letter code');
+hasNot('indigenous', said({ licenceModel: [{ whetherIndigenousImported: 'N' }] }), 'Ind/Imp must');
+has('indigenous', said({ licenceModel: [{ whetherIndigenousImported: 'I' }] }), 'Ind/Imp must');
+
 for (const code of ['0288049', '02403W3', '02902XB'])
   hasNot(code, said({ sbModel: [{ authorizedDealerCode: code }] }), 'AD Code must');
 for (const code of ['HDFC001', '02403', '02403W34'])
@@ -173,7 +183,7 @@ const fullFile = writeFlat(
   {
     headerField: { senderID: 'X', receiverID: 'INDEL4', jobNumber: 7, jobDate: '20261222' },
     master: {
-      sbModel: [{}],
+      sbModel: [{ impExpPin: '0', numberOfContainers: 2 }],
       invoiceModel: [{ invoiceSerialNumber: 1 }],
       itemModel: [
         { ...at, schemeCode: '60', rewardItem: 'Y', thirdParty: 'Y', descOfGoods1: line1, descOfGoods2: line2.trim() },
@@ -190,7 +200,17 @@ const fullFile = writeFlat(
       constituentFinal: [{ ...swAt, constituentSerialNo: 1, constituentElementName: 'ZINC' }],
       production: [{ ...swAt, productionSerialNo: 1, productionBatchIdentifier: 'B1' }],
       controlType: [{ ...swAt, controlSerialNo: 1, controlTypeCode: 'T1' }],
-      reexport: [{ ...swAt, serialNo: 1, beSite: 'INDEL4', beNo: '9876543', beDate: '20260101', modvaAvailed: 'N' }],
+      reexport: [
+        {
+          ...swAt,
+          serialNo: 1,
+          beAssessedValue: '1000.50',
+          beSite: 'INDEL4',
+          beNo: '9876543',
+          beDate: '20260101',
+          modvaAvailed: 'N',
+        },
+      ],
     },
   },
   {},
@@ -225,6 +245,8 @@ check(
 );
 check('job work read', [read.exportData.jobWorkRows[0].beNo, read.exportData.jobWorkRows[0].port], ['123', 'INDEL4']);
 check('packing read', read.exportData.PackingDetails[0].PackingCode, 'BOX');
+check('0 is no PIN', read.exportData.shipperPin, undefined);
+check('container count read', read.exportData.autoField_20, '2');
 check('rotation read', [read.exportData.rotationNo, read.exportData.rotationDate], ['55', '2026-12-20']);
 
 console.log(`sbFileChecks: ${passed} checks passed`);

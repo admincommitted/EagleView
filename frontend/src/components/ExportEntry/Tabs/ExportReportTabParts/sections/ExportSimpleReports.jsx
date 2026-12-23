@@ -6,6 +6,7 @@ import { claimsRodtep, num, itemFobInr, rodtepAmount, dbkAmount, CAP_NEEDS_QTY, 
 import { cellSpecOf } from '../../../../JobEntry/Tabs/ReportTabParts/sections/reportFormat';
 import { marksOf, packageUnitOf } from '../checklistData';
 import { eouRowProblem, eouRowsFor, isEouRowTyped } from '../../../../../utils/exportSchemeParts';
+import { indImpOf } from '../../Schemes/licenceLines';
 import {
   ReportBody, ReportCell, ReportFootnote, ReportHeadCell, ReportLabelCell, ReportPage, ReportRow, ReportTable, ReportTableHeader, ReportTitle,
 } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
@@ -212,7 +213,7 @@ export function DrawbackReport({ d, items, dbkItems }) {
   );
 }
 
-const indigenousOrImported = (value) => (/^I/i.test(String(value || '')) && !/^IMP/i.test(String(value)) ? 'Indigenous' : 'Imported');
+const indigenousOrImported = (value) => (indImpOf(value) === 'I' ? 'Indigenous' : 'Imported');
 
 export function LicenceReport({ d, licenseItems }) {
   return (
