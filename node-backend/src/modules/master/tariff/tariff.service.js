@@ -336,7 +336,7 @@ export async function ftaConcessions(cth, originText) {
 async function antiDumpingRowsOf(cth) {
   try {
     return await sequelize.query(
-      `SELECT notifNo, notifDate, endDate, serialNo, cthSlNo, cth, specSeries, originCountry, exportCountry, flag, rate, amount, uqc, currency, factor
+      `SELECT notifNo, notifDate, endDate, serialNo, cthSlNo, cth, specSeries, originCountry, exportCountry, flag, rate, amount, uqc, currency, factor, memorandum
                  FROM AddDutyRates WHERE isActive = 1 AND ? LIKE cth + '%' ORDER BY notifDate DESC, notifNo DESC, TRY_CAST(serialNo AS INT), TRY_CAST(cthSlNo AS INT)`,
       { replacements: [cth], type: QueryTypes.SELECT },
     );
