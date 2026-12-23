@@ -51,7 +51,7 @@ const ITEM_POPUP_ROWS = [
   {
     field: 'swCtrlData',
     sources: ['_ctrlModel', '_ctrlmodel'],
-    toRow: (row) => ({ typeCode: row.controlTypeCode || '', location: row.controlLocation || '', startDate: row.controlStartDate || '', endDate: row.controlEndDate || '', resultCode: row.controlResultCode || '', resultText: row.controlResultText || '', msr: row.controlMsr || '', uqc: row.controlUqc || '' }),
+    toRow: (row) => ({ typeCode: row.controlTypeCode || '', location: row.controlLocation || '', startDate: row.controlStartDate || '', endDate: row.controlEndDate || '', resultCode: row.controlResultCode || '', resultText: row.controlResultText || '', msr: row.controlMsr || '', uqc: row.controlUqc || '', slNo: row.controlSlNo || '' }),
   },
   {
     field: 'swStmtData',

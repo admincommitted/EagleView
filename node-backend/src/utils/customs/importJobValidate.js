@@ -212,7 +212,7 @@ function syncJobShadows(p) {
 }
 
 function checkJobHeader(p, report) {
-  const { err } = report;
+  const { err, warn } = report;
   const J = 'Job';
   syncJobShadows(p);
   report.fixDates(p, DATE_KEYS_JOB, J);
@@ -244,7 +244,8 @@ function checkJobHeader(p, report) {
   const igm = ymd(p.igmDate || p.autoField_14),
     inward = ymd(p.inwardDate || p.autoField_17),
     be = ymd(p.beDate);
-  if (igm && inward && inward < igm) err(J, `Inward date ${inward} is before the IGM date ${igm}`);
+  // filed by iCAFFE like this (job 4154), so it is pointed out and not refused
+  if (igm && inward && inward < igm) warn(J, `Inward date ${inward} is before the IGM date ${igm}`);
   if (be && ymd(p.assessmentDate) && ymd(p.assessmentDate) < be) err(J, `Assessment date is before the BE date ${be}`);
   if (be && ymd(p.dutyPaidDate) && ymd(p.dutyPaidDate) < be) err(J, `Duty paid date is before the BE date ${be}`);
   if (be && ymd(p.oocDate) && ymd(p.oocDate) < be) err(J, `Out of charge date is before the BE date ${be}`);
@@ -271,7 +272,7 @@ function checkIgmRows(p, report) {
       report.fixNums(row, ['totalPkg', 'grossWt'], where);
       const igm = ymd(row.igmDate),
         inward = ymd(row.inwardDate);
-      if (igm && inward && inward < igm) report.err(where, `Inward date ${inward} is before the IGM date ${igm}`);
+      if (igm && inward && inward < igm) report.warn(where, `Inward date ${inward} is before the IGM date ${igm}`);
     });
   }
   if (Array.isArray(rows) && typeof p._igmRows === 'string') p._igmRows = JSON.stringify(rows);
@@ -453,13 +454,15 @@ function checkInvoice(inv, i, p, invoices, seenItemKeys, report) {
   }
 }
 
-function checkContainers(p, { err }) {
+// Cargo that reaches the ICD by road has the truck number in this box: iCAFFE files it (55 of 535 sea BEs), so a number
+// that is not in the container format is only pointed out.
+function checkContainers(p, { warn }) {
   const containers = Array.isArray(p.containers) ? p.containers : [];
   containers.forEach((c, i) => {
     if (!c || typeof c !== 'object') return;
     const no = str(c.containerNo || c.contNo || c.ContainerNumber || c.contNumber).toUpperCase();
     if (no && !/^[A-Z]{4}\d{7}$/.test(no))
-      err(`Container ${i + 1}`, `Container no "${no}" must be 4 letters + 7 digits`);
+      warn(`Container ${i + 1}`, `Container no "${no}" is not 4 letters + 7 digits - fine only for a truck number`);
   });
 }
 

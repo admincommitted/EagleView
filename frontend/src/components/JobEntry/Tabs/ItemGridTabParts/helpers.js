@@ -103,7 +103,9 @@ export function itemAssessableINR({ itemValue, invSrNo, invNo, reimportData }, i
   const freightIncluded = FREIGHT_INCLUDED_TERMS.includes(terms);
   let freight = freightIncluded ? 0 : charge(invoice.freightValue, invoice.freightCurrency, invoice.freightRate);
   if (!freightIncluded && !toNumber(invoice.freightValue) && !toNumber(invoice.freightRate)) { freight = fobInr * 0.20; notional.freight = true; }
-  if (isAir && !freightIncluded && freight > fobInr * 0.20) { freight = fobInr * 0.20; notional.freightCapped = true; }
+  // goods back from repair carry their whole freight: iCAFFE does not cap it (jobs 9087, 9519)
+  const reimport = asObject(reimportData);
+  if (isAir && !freightIncluded && !isBackFromRepair(reimport) && freight > fobInr * 0.20) { freight = fobInr * 0.20; notional.freightCapped = true; }
   const insuranceIncluded = INSURANCE_INCLUDED_TERMS.includes(terms);
   let insurance = insuranceIncluded ? 0 : charge(invoice.insuranceValue, invoice.insuranceCurrency, invoice.insuranceRate);
   if (!insuranceIncluded && !toNumber(invoice.insuranceValue) && !toNumber(invoice.insuranceRate)) { insurance = fobInr * 0.01125; notional.insurance = true; }
@@ -124,7 +126,6 @@ export function itemAssessableINR({ itemValue, invSrNo, invNo, reimportData }, i
   const hss = hssRate ? cif * hssRate / 100 : (hssAmount ? itemShare * hssAmount : 0);
   const svbPercent = toNumber(invoice.svbLoadAssessableValue);
   const svb = svbPercent ? (cif + hss) * svbPercent / 100 : 0;
-  const reimport = asObject(reimportData);
   const exportCharges = /^N/i.test(String(reimport.type || '')) ? 0 : toNumber(reimport.exportFreight) + toNumber(reimport.exportInsurance);
   const assessableValue = cif + hss + svb + exportCharges;
 
@@ -149,22 +150,31 @@ const listOf = (value) => {
   return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
 };
 
+const SCRIP = /RODTEP|ROSCTL/i;
+
 // What a licence / scrip exempts, from the "Scheme exemption" rows of the item (a file) or the Exemption Notn of its
 // Licence window: a RoDTEP / RoSCTL scrip pays the BCD only; a duty exemption notification (021/2023 Advance, 026/2023
-// EPCG, 052/2003 EOU) covers every customs duty. A licence without an exemption (restricted goods) exempts nothing.
+// EPCG, 052/2003 EOU) covers every customs duty. iCAFFE gives the scrip its BCD relief also when the row says exemption
+// "N" (jobs 8965, 7596, 8839, 7230); for a notification "N" means no exemption. A licence without an exemption (restricted goods) exempts nothing.
 const exemptionOf = (item) => {
   const notifications = [
-    ...listOf(item.depbData).filter((row) => !/^N/i.test(String(row.whetherExemption || 'Y'))).map((row) => row.bcdNotification),
+    ...listOf(item.depbData).filter((row) => SCRIP.test(String(row.bcdNotification || '')) || !/^N/i.test(String(row.whetherExemption || 'Y'))).map((row) => row.bcdNotification),
     ...listOf(item.licenceData).map((row) => row.exemptionNotn),
   ].map((notification) => String(notification || '').trim().toUpperCase()).filter(Boolean);
   if (!notifications.length) return '';
-  return notifications.every((notification) => /RODTEP|ROSCTL/.test(notification)) ? 'BCD' : 'ALL';
+  return notifications.every((notification) => SCRIP.test(notification)) ? 'BCD' : 'ALL';
 };
 
 // Goods imported on lease / for re-export under 072/2017 pay the Aggregate rate (5 %) of the BCD, not the whole of it
 const PART_DUTY_NOTIFICATION = /^0?72\/2017/;
 // Re-import of exported goods: the duty is what was availed at the export (drawback, IGST refund), not the tariff duty
 const REIMPORT_NOTIFICATION = /^0?45\/2017/;
+const isUnderReimportNotification = (reimport) =>
+  REIMPORT_NOTIFICATION.test(String(reimport.notificationNo || '').trim()) && !/^N/i.test(String(reimport.type || ''));
+// S.No 1 (1A, 1C, 1D ...) and 5 pay only what was availed, so nothing when nothing was; goods back from repair (S.No 2)
+// pay the tariff duty on the cost of the repair with the freight and insurance of both ways (iCAFFE 9998, 8751, 9006)
+const PAYS_ONLY_AVAILED = /^0?[15](?!\d)/;
+const isBackFromRepair = (reimport) => isUnderReimportNotification(reimport) && /^0?2(?!\d)/.test(String(reimport.notificationSrNo || '').trim());
 
 // Duty estimate for one item (checklist only; ICEGATE computes the real duty), added up the way ICES does:
 //   BCD = AV x rate; Health cess = AV x rate
@@ -237,10 +247,12 @@ export function computeItemDuty(item, invoices = [], jobData = {}) {
   // every duty line is rounded to the paisa before it is added up or used as the IGST base, as ICES does
   const toPaisa = (amount) => Math.round((Number(amount) || 0) * 100 + (amount >= 0 ? 1e-7 : -1e-7)) / 100;
   const reimport = asObject(item.reimportData);
-  const reimportDuty = REIMPORT_NOTIFICATION.test(String(reimport.notificationNo || '').trim()) && !/^N/i.test(String(reimport.type || ''))
+  const underReimportNotification = isUnderReimportNotification(reimport);
+  const reimportDuty = underReimportNotification
     ? { customs: toNumber(reimport.customsDuty), igst: toNumber(reimport.exciseDuty) } : { customs: 0, igst: 0 };
-  // no amount typed: the tariff duty applies
-  const paysReimportDuty = reimportDuty.customs + reimportDuty.igst > 0;
+  // no amount typed: nil under S.No 1 and 5, else the tariff duty applies
+  const paysReimportDuty = reimportDuty.customs + reimportDuty.igst > 0
+    || (underReimportNotification && PAYS_ONLY_AVAILED.test(String(reimport.notificationSrNo || '').trim()));
 
   const otherDuty = asObject(item.otherDutyData);
   const partDutyNotification = String(otherDuty.Aggregate_notnNo || item.aggregateDutyNotn || '').trim();

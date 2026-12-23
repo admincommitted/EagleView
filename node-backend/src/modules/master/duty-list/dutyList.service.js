@@ -143,13 +143,23 @@ const failed = (ErrorClass, message) => new ErrorClass(message, { body: { error:
 
 let tablesReady = null;
 
+/**
+ * An index only makes the search quicker. A table that was copied from SQLite has its text columns without a length
+ * and MS SQL cannot index those: the list must open all the same, so the refusal is logged and nothing more.
+ */
+async function createIndexOrCarryOn(table, column) {
+  try {
+    await createIndexIfMissing(`${table.toLowerCase()}_${column.toLowerCase()}`, table, column);
+  } catch (error) {
+    console.warn(`[duty lists] no index on ${table}.${column}:`, error.original?.message || error.message);
+  }
+}
+
 async function createTables() {
   for (const kind of Object.values(KINDS)) {
     if (!kind.ddl) continue;
     await sequelize.query(kind.ddl);
-    for (const indexColumn of kind.idx || []) {
-      await createIndexIfMissing(`${kind.table.toLowerCase()}_${indexColumn.toLowerCase()}`, kind.table, indexColumn);
-    }
+    for (const indexColumn of kind.idx || []) await createIndexOrCarryOn(kind.table, indexColumn);
   }
 }
 

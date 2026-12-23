@@ -15,6 +15,9 @@ const joinDesc = (first, second) => {
   return (part1.length >= DESCRIPTION_SPLIT_LENGTH ? part1 + part2 : part1 + ' ' + part2).trim();
 };
 
+// "0" or "000000" in a PIN box means it was left empty
+const isRealPin = (pin) => /[1-9]/.test(String(pin ?? ''));
+
 const randomRowId = (index) => Date.now() + Math.floor(Math.random() * RANDOM_ID_SPREAD) + index;
 
 // ─── HEURISTIC JSON → BE jobData MAPPING ──────────────────────────────────────
@@ -255,7 +258,7 @@ function mapBeModel(be, jobData) {
     jobData.autoField_9 = be.state;
     jobData.autoField_11 = be.state;
   }
-  if (be.pin) jobData.autoField_10 = be.pin;
+  if (isRealPin(be.pin)) jobData.autoField_10 = be.pin;
   if (be.beType) jobData.autoField_51 = be.beType;
   if (be.modeOfTransport) {
     jobData.autoField_52 = be.modeOfTransport;
@@ -484,6 +487,13 @@ const cachiExchangeRate = (rate) => ({
   rate: parseFloat(rate.rate) || 0,
   unitInRs: parseFloat(rate.unitInRs) || 1,
   effectiveDate: fmtDate(rate.effectiveDate) || '',
+  // a currency CBIC does not notify comes with the bank that gave the rate and its certificate
+  ...(/^N/i.test(rate.standardCurrency || '') && {
+    standardCurrency: 'N',
+    bankName: rate.banknamefornonstandardcurrency || '',
+    certificateNo: rate.certificateNumber || '',
+    certificateDate: fmtDate(rate.certificateDate) || '',
+  }),
 });
 
 const lclFclOf = (container) => {
@@ -783,7 +793,7 @@ function readLegacyBeRow(parts, jobData) {
   jobData.autoField_7 = flatField(parts, 11); // Address 2
   jobData.autoField_8 = flatField(parts, 12); // City
   jobData.autoField_9 = flatField(parts, 13); // State
-  jobData.autoField_10 = flatField(parts, 14); // Pin
+  jobData.autoField_10 = isRealPin(flatField(parts, 14)) ? flatField(parts, 14) : ''; // Pin
   jobData.autoField_52 = BE_MODE_BY_CODE[flatField(parts, 16)] || flatField(parts, 16);
   jobData.autoField_3 = flatField(parts, 21); // CHA Code
   jobData.autoField_20 = flatField(parts, 22); // Country of Origin

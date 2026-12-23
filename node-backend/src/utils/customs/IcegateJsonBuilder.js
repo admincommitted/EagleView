@@ -316,6 +316,13 @@ function s(v, max) {
   return max ? str.substring(0, max) : str;
 }
 
+// the two halves of a BE item's description as typed, spaces at the 60th character included
+const BE_DESCRIPTION_LINE = 60;
+function rawDescriptionsOf(item) {
+  const text = String(item.desc || item.description || '').toUpperCase();
+  return [text.slice(0, BE_DESCRIPTION_LINE), text.slice(BE_DESCRIPTION_LINE, 2 * BE_DESCRIPTION_LINE)];
+}
+
 // A short copy the file makes on purpose - the first 40 characters of the description on an RSP row, a country name
 // from the master: cut like s(), but nothing the operator typed is lost, so it is not noted as a cut.
 const shortCopy = (v, max) =>
@@ -769,8 +776,9 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     quantity: fx(item.qty || item.quantity || 0, 6),
     unitQuantityCode: s(item.unit || item.unitQuantityCode || ''),
     ritcCode: s(item.ritc || item.hsnCode || item.ritcCode || '', 8),
-    // split at 60 raw characters, then trimmed - exactly as the other ERP's JSON of two filed W BEs (its .be keeps the
-    // spaces; ICES does not mind either way).
+    // split at 60 raw characters, then trimmed - exactly as iCAFFE's JSON. Its .be keeps the spaces at the split, so
+    // the two raw halves go along for the flat file (rawDescriptions).
+    rawDescriptions: rawDescriptionsOf(item),
     itemDescription1: s(String(item.desc || item.description || '').substring(0, 60)),
     itemDescription2: s(String(item.desc || item.description || '').substring(60, 120)),
     itemCategory: s(item.itemCategory || ''),
@@ -860,20 +868,10 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     transitCountry: s(item.transitCountry || ''),
     accessoryStatus: s(item.accessoryStatus || '0'),
   }));
-  // a filed ex-bond (X) BE leaves the item descriptions, manufacturer, brand, model and end use empty
-  // (they are on the warehouse BE) and sends N for "load provisional on duty"
+  // a filed ex-bond (X) BE sends N for "load provisional on duty". Its JSON names the goods like any other BE; only
+  // the flat file leaves them empty (beFlatFile.js)
   if (beType === 'X')
     itemsModel.forEach((it) => {
-      for (const k of [
-        'itemDescription1',
-        'itemDescription2',
-        'genericDescriptionOfTheItem',
-        'manufacturerName',
-        'brandName',
-        'model',
-        'endUseOfItem',
-      ])
-        it[k] = '';
       if (!it.whetherLoadProvisionalOnDuty) it.whetherLoadProvisionalOnDuty = 'N';
     });
 
@@ -1494,7 +1492,7 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     );
     // an ex-bond control row carries the quantity released and its unit (filed X BE); the window has no
     // box for them, so they come from the item
-    asList(item.swCtrlData).forEach((r, k) =>
+    asList(item.swCtrlData).forEach((r) =>
       ctrlModel.push({
         invoiceSerialNumber: invSr,
         itemSerialNumber: itmSr,
@@ -1506,7 +1504,8 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
         controlResultText: s(r.resultText || '', 4000),
         controlMsr: fx(r.msr || r.qty || (beType === 'X' ? item.qty || item.quantity : ''), 6),
         controlUqc: s(r.uqc || (beType === 'X' ? item.unit || item.uqc || '' : ''), 3),
-        controlSlNo: String(r.slNo || r.controlSlNo || k + 1), // the ex-bond's own control serial (2, 3 ...) when known
+        // the serial runs through the whole BE, as iCAFFE numbers it; one that came with a file is kept
+        controlSlNo: String(r.slNo || r.controlSlNo || ctrlModel.length + 1),
       }),
     );
     // e-Sanchit docs: production files send declarationType "E", the importer as beneficiary, fileType PDF.
@@ -1815,7 +1814,7 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
             beNumber: '',
             beDate: '',
             permissionCode: s(String(x.permissionCode).toUpperCase(), 3),
-            reasonsForRequest: s(x.reasonsForRequest || '', 120),
+            reasonsForRequest: s(x.reasonsForRequest || '', 2000),
           }));
       })(),
       invoiceModel: invoiceModel,
@@ -2117,9 +2116,9 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
   if (!cachi01.digSign) delete cachi01.digSign;
 
   // Every text of the BE goes in capitals, as iCAFFE files it (8870 and 7342: no small letters anywhere
-  // but a permission's reason).
+  // but a permission's reason and the serial number of a notification, where "5D(a)" is not "5D(A)").
   // Header and the reason for a permission request are left as they are.
-  const KEEP_CASE = new Set(['reasonsForRequest']);
+  const KEEP_CASE = /^reasonsForRequest$|(SrNo|Slno|SlNo|SerialNumber)$/;
   const upAll = (o) => {
     if (Array.isArray(o)) {
       o.forEach(upAll);
@@ -2129,7 +2128,7 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     for (const k of Object.keys(o)) {
       const v = o[k];
       if (typeof v === 'string') {
-        if (!KEEP_CASE.has(k) && /[a-z]/.test(v)) o[k] = v.toUpperCase();
+        if (!KEEP_CASE.test(k) && /[a-z]/.test(v)) o[k] = v.toUpperCase();
       } else if (v && typeof v === 'object') upAll(v);
     }
   };
@@ -3300,6 +3299,8 @@ function conformBE(json, opts = {}) {
       keys.forEach((k) => {
         out[k] = txt(r[k]);
       });
+      // for the flat file only: hidden, so it never gets into the JSON that is signed and sent
+      if (r.rawDescriptions) Object.defineProperty(out, 'rawDescriptions', { value: r.rawDescriptions });
       return out;
     });
   }

@@ -301,10 +301,12 @@ function validateBE(json, opts = {}) {
   c.req(W, be.nameOfImporter, 'Importer Name', 50);
   c.req(W, be.address1, 'Importer Address 1', 35);
   c.len(W, be.address2, 'Importer Address 2', 35);
-  c.req(W, be.city, 'City', 35);
+  // iCAFFE files a BE without the importer's city or PIN and it gets its BE number
+  if (!str(be.city)) c.warn(W, 'City is empty');
+  else c.len(W, be.city, 'City', 35);
   c.len(W, be.state, 'State', 25);
   if (str(be.pin) && !PIN6.test(str(be.pin))) c.err(W, 'PIN must be 6 digits');
-  if (!str(be.pin)) c.err(W, 'PIN is mandatory');
+  if (!str(be.pin)) c.warn(W, 'PIN is empty');
   c.req(W, be.chaCode, 'CHA Code', 15);
   if (!CC2.test(str(be.countryOfOrigin))) c.err(W, 'Country of Origin must be a 2-letter code (e.g. CN)');
   if (!CC2.test(str(be.countryOfConsignment))) c.err(W, 'Country of Consignment must be a 2-letter code');
@@ -481,11 +483,13 @@ function validateBE(json, opts = {}) {
     c.date(w, inv.invoiceDate, 'Invoice Date', true, true);
     if (!CUR3.test(str(inv.invoiceCurrency))) c.err(w, 'Currency must be a 3-letter code (e.g. USD)');
     if (!(num(inv.invoiceValue) > 0)) c.err(w, 'Invoice Value must be more than 0');
-    // an invoice dated after the BE / job date is a keying mistake
+    // the job is often opened before the invoice comes (iCAFFE filed 3540, 7422 so): only pointed out; a date after
+    // today is refused above
     {
       const id = /^\d{8}$/.test(str(inv.invoiceDate)) ? str(inv.invoiceDate) : '';
       const jd = /^\d{8}$/.test(str(h.jobDate)) ? str(h.jobDate) : '';
-      if (id && jd && id > jd) c.err(w, 'Invoice date (' + id + ') is after the job date (' + jd + ')');
+      if (id && jd && id > jd && !future(id))
+        c.warn(w, 'Invoice date (' + id + ') is after the job date (' + jd + ') - check the date');
     }
     if (!['CIF', 'FOB', 'CF', 'CI'].includes(str(inv.termsOfInvoice).toUpperCase()))
       c.err(w, 'Terms must be CIF, FOB, CF or CI');
@@ -604,7 +608,8 @@ function validateBE(json, opts = {}) {
       c.len(w, it.model, 'Model', 35);
       c.len(w, it.endUseOfItem, 'End use', 10);
       c.len(w, it.manufacturerName || it.manufacturer, 'Manufacturer', 70);
-      // the manufacturer's address (Items > Manufacturer Address): once begun, the street, city and country
+      // the manufacturer's address (Items > Manufacturer Address): once begun, the street, city and country should be
+      // there - BEs are filed without them, so only a wrong country code stops the BE
       const makerAddress = [
         'itemManufacturerAddress1',
         'itemManufacturerAddress2',
@@ -615,9 +620,10 @@ function validateBE(json, opts = {}) {
       ];
       if (makerAddress.some((k) => str(it[k]))) {
         if (!str(it.itemManufacturerAddress1))
-          c.err(w, 'Manufacturer address 1 is empty (Items > Manufacturer Address)');
-        if (!str(it.itemManufacturerCity)) c.err(w, 'Manufacturer city is empty (Items > Manufacturer Address)');
-        if (!CC2.test(str(it.itemManufacturerCntry)))
+          c.warn(w, 'Manufacturer address 1 is empty (Items > Manufacturer Address)');
+        if (!str(it.itemManufacturerCity)) c.warn(w, 'Manufacturer city is empty (Items > Manufacturer Address)');
+        if (!str(it.itemManufacturerCntry)) c.warn(w, 'Manufacturer country is empty (Items > Manufacturer Address)');
+        else if (!CC2.test(str(it.itemManufacturerCntry)))
           c.err(w, 'Manufacturer country must be a 2-letter code (e.g. CN)');
       }
       c.len(w, it.descOfGoods1 || it.itemDescription, 'Description', 60);
@@ -834,14 +840,15 @@ function validateBE(json, opts = {}) {
     if (!str(g.igmNumber) && str(be.whetherPriorBE) !== 'Y') c.warn(w, 'IGM No is empty (fine only for a prior BE)');
     c.date(w, g.igmDate, 'IGM Date', false, true);
     c.date(w, g.inwardDate, 'Inward Date', false, true);
-    // the order of the dates - ICES refuses an inward date before the IGM, or a MAWB / BL dated after it
+    // the order of the dates - a MAWB / BL dated after the IGM is refused; an inward date before the IGM has been
+    // filed by iCAFFE (job 4154), so it is only pointed out
     {
       const d8 = (v) => (/^\d{8}$/.test(str(v)) ? str(v) : '');
       const ig = d8(g.igmDate),
         iw = d8(g.inwardDate),
         mw = d8(g.mawbDate),
         hw = d8(g.hawbDate);
-      if (ig && iw && iw < ig) c.err(w, 'Inward date (' + iw + ') is before the IGM date (' + ig + ')');
+      if (ig && iw && iw < ig) c.warn(w, 'Inward date (' + iw + ') is before the IGM date (' + ig + ')');
       if (ig && mw && mw > ig) c.err(w, 'MAWB / BL date (' + mw + ') is after the IGM date (' + ig + ')');
       if (mw && hw && hw < mw) c.warn(w, 'HAWB / HBL date (' + hw + ') is before the MAWB / BL date (' + mw + ')');
       if (
@@ -916,7 +923,7 @@ function validateBE(json, opts = {}) {
     const no = str(ct.contNumber || ct.containerNo);
     if (!no) c.err(w, 'Container No is mandatory');
     else if (!/^[A-Z]{4}[0-9]{7}$/.test(no.toUpperCase()))
-      c.warn(w, 'Container No usually is 4 letters + 7 digits (e.g. ABCU1234567)');
+      c.warn(w, 'Container No usually is 4 letters + 7 digits (e.g. ABCU1234567) - fine for a truck number');
     else if (!isoCheck(no.toUpperCase()))
       c.warn(w, 'Container No ' + no + ': the check digit does not match (ISO 6346)');
     c.len(w, ct.sealNumber || ct.sealNo, 'Seal No', 10);

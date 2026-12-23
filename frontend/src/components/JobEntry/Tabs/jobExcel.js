@@ -7,6 +7,7 @@
 import * as XLSX from 'xlsx';
 import { jobEntryApi } from '@/components/JobEntry/jobEntryApi';
 import { computeItemDuty } from './ItemGridTabParts/helpers';
+import { healthCessFromTariff, igstFromTariff, swsExemptionFromTariff } from './tariffRates';
 
 const normalizeHeader = (header) => String(header || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // Excel dates arrive 1 ms before local midnight: round to the minute, then take the local date
@@ -785,11 +786,16 @@ export async function fillRatesFromTariff(items, tariffLookup = jobEntryApi.tari
       changed = true;
     }
     const igst = igstOf(updated);
-    if (tariff.igstRate != null && isBlank((igst || {}).rate)) {
-      updated.igstData = { notnNo: '', srNo: '', flag: 'A', amount: '', ...(igst || {}), rate: String(tariff.igstRate) };
+    const tariffIgst = isBlank((igst || {}).rate) ? igstFromTariff(tariff, igst) : null;
+    if (tariffIgst) {
+      updated.igstData = { flag: 'A', amount: '', ...(igst || {}), ...tariffIgst };
       updated.igstDutyFlag = 'Y';
       changed = true;
     }
+    const healthCess = healthCessFromTariff(tariff, updated);
+    if (healthCess) { updated.healthCessRate = healthCess; changed = true; }
+    const swsExemption = swsExemptionFromTariff(tariff, updated);
+    if (swsExemption) { updated.swsNotificationNo = swsExemption.notnNo; updated.swsSrNo = swsExemption.srNo; changed = true; }
     if (isBlank(updated.unit || updated.uqc || '') && tariff.uqc) { updated.unit = tariff.uqc; updated.uqc = tariff.uqc; changed = true; }
     if (changed) filled++;
     return updated;

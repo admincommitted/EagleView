@@ -3,6 +3,7 @@
 // what goes to ICEGATE; duty figures are our estimate (computeItemDuty).
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { computeItemDuty } from '../../ItemGridTabParts/helpers';
+import { igstFromTariff } from '../../tariffRates';
 import { jobEntryApi } from '@/components/JobEntry/jobEntryApi';
 import { errorMessage } from '@/services/axiosInstance';
 import { cn } from '@/lib/utils';
@@ -345,9 +346,10 @@ export default function ImportChecklistEAnnex({ jobData, items, esanchitDocs, ma
       } else rateNotes.push(`${tag}: BCD rate missing${nearNote}`);
     }
     if (!has(igst.rate)) {
-      if (exactLine && exactLine.igstRate != null) {
-        out.igstData = { ...igst, rate: String(exactLine.igstRate) };
-        rateNotes.push(`${tag}: IGST ${exactLine.igstRate}% from Tariff master`);
+      const tariffIgst = igstFromTariff(exactLine, igst);
+      if (tariffIgst) {
+        out.igstData = { ...igst, rate: tariffIgst.rate };
+        rateNotes.push(`${tag}: IGST ${tariffIgst.rate}% from Tariff master`);
       } else rateNotes.push(`${tag}: IGST rate missing${nearNote}`);
     }
     // a specific (per-unit) rate of the master ("x% or Rs y per kg, whichever is higher"); a master line with Rs 0 is no specific rate

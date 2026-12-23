@@ -117,6 +117,7 @@ const ITEM_POPUP_ROWS = [
       resultText: row.controlResultText || '',
       msr: row.controlMsr || '',
       uqc: row.controlUqc || '',
+      slNo: row.controlSlNo || '',
     }),
   },
   {
