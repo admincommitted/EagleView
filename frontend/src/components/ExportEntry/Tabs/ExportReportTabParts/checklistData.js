@@ -280,3 +280,9 @@ export function buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMas
 
 // insurance is not part of a CF / FOB / EXW invoice
 export const hidesInsurance = (contract) => ['CF', 'FOB', 'EXW'].includes(contract);
+
+/** Marks & Numbers as they go to Customs - the "Marks No" box of SB2 Details, joined the same way as in the SB file. */
+export const marksOf = (job) => [job?.autoField_15, job?.autoField_16].filter(Boolean).join(' ');
+
+/** The unit picked beside Total Packages (BOX, CTN ...). */
+export const packageUnitOf = (job) => job?.pkgsUnit || job?.packageUnit || '';

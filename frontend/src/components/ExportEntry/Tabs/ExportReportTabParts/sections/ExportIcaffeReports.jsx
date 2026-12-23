@@ -10,6 +10,7 @@ import {
   ReportBody, ReportCell, ReportFootnote, ReportHeadCell, ReportLabelCell, ReportPage, ReportRow, ReportTable, ReportTableHeader, ReportTitle,
 } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
 import { ExportReportHeader, EmptyRow } from './ExportSimpleReports';
+import { marksOf, packageUnitOf } from '../checklistData';
 
 const typed = (value) => String(value ?? '').trim();
 const formatAmount = (value, decimals = 2) => num(value).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
@@ -230,14 +231,14 @@ export function AnnexureCAirReport({ d, items }) {
         ['', 'Shipping Bill No. and Date', joinText([sbNoOf(job), sbDateOf(job)], ' dt ')],
         ['', 'Job No. / Exporter Name / Invoice No.', joinText([job.jobNo, job.shipperName, invoiceListOf(job)], ' / ')],
         ['1.A.', 'Airway bill particulars', null],
-        ['(i)', 'Master Airway Bill Number', job.mawbNo || job.autoField_22 || ''],
+        ['(i)', 'Master Airway Bill Number', job.autoField_22 || job.mawbNo || ''],
         ['(ii)', 'Total No. of Pkgs. against MAWB (for consol cargo)', ''],
-        ['(iii)', 'House Airway Bill Number', job.hawbNo || job.autoField_24 || ''],
-        ['2.', 'Total No. of Packages in S/B', job.totalPackages || job.autoField_14 || ''],
-        ['3.', 'Types of Packages (Boxes / Cartons / Bags etc.)', job.packageUnit || job.autoField_16 || ''],
-        ['4.', 'Numbers marked on the Packages (1-25 etc.)', job.autoField_15 || ''],
-        ['5.', 'Gross Weight (in Kgs.)', job.grossWeight || job.autoField_18 || '0'],
-        ['6.', 'Net Weight (in Kgs.)', job.netWeight || job.autoField_19 || '0'],
+        ['(iii)', 'House Airway Bill Number', job.autoField_24 || job.hawbNo || ''],
+        ['2.', 'Total No. of Packages in S/B', job.autoField_14 || job.totalPackages || ''],
+        ['3.', 'Types of Packages (Boxes / Cartons / Bags etc.)', packageUnitOf(job)],
+        ['4.', 'Numbers marked on the Packages (1-25 etc.)', marksOf(job)],
+        ['5.', 'Gross Weight (in Kgs.)', job.autoField_18 || job.grossWeight || '0'],
+        ['6.', 'Net Weight (in Kgs.)', job.autoField_19 || job.netWeight || '0'],
         ['7.', 'Freight charges', sumOf('freightAmount') ? formatAmount(sumOf('freightAmount')) : ''],
         ['8.', 'Insurance charges', sumOf('insuranceAmount') ? formatAmount(sumOf('insuranceAmount')) : ''],
         ['9.', 'Details of AR4 if any', null],
@@ -277,12 +278,12 @@ export function AnnexureCSeaReport({ d, containers }) {
         ['(a)', 'Factory Stuffed (Y/N)', yesOrNo(job.factoryStuffed)],
         ['(b)', 'Sample Accompanied (Y/N)', yesOrNo(job.sampleAccompanied)],
         ['(c)', 'Nature of Cargo', job.natureOfCargo || job.autoField_13 || ''],
-        ['(d)', 'Marks & Numbers', job.autoField_15 || ''],
-        ['(e)', 'Total No. of Packages', job.totalPackages || job.autoField_14 || '0'],
-        ['(f)', 'No. of Loose Packets', job.loosePackets || job.autoField_17 || '0'],
+        ['(d)', 'Marks & Numbers', marksOf(job)],
+        ['(e)', 'Total No. of Packages', job.autoField_14 || job.totalPackages || '0'],
+        ['(f)', 'No. of Loose Packets', job.autoField_17 || job.loosePackets || '0'],
         ['(g)', 'No. of Containers', shipmentContainers.length],
-        ['(h)', 'Gross Weight', job.grossWeight || job.autoField_18 || '0'],
-        ['(i)', 'Net Weight', job.netWeight || job.autoField_19 || '0'],
+        ['(h)', 'Gross Weight', job.autoField_18 || job.grossWeight || '0'],
+        ['(i)', 'Net Weight', job.autoField_19 || job.netWeight || '0'],
         ['(j)', 'Unit of Measurement', job.grWtUnit || 'KGS'],
         ['(k)', 'Container details (valid if factory stuffed)', null],
       ]} />
@@ -374,16 +375,16 @@ export function CartingSlipReport({ d, items }) {
         ['', 'Exporter Name / Address', joinText([job.shipperName, exporterAddressOf(job)], ' - ')],
         ['', 'Consignee Name / Address', joinText([job.consigneeName, consigneeAddressOf(job)], ' - ')],
         ['', 'Invoice No. / Date', invoiceListOf(job)],
-        ['', 'Marks & Nos', job.autoField_15 || ''],
+        ['', 'Marks & Nos', marksOf(job)],
         ['', 'RITC No', firstItem.ritc || ''],
-        ['', 'Total Packages', joinText([job.totalPackages || job.autoField_14, job.packageUnit || job.autoField_16], ' ')],
+        ['', 'Total Packages', joinText([job.autoField_14 || job.totalPackages, packageUnitOf(job)], ' ')],
         ['', 'Description of Cargo', firstItem.desc || firstItem.description || ''],
-        ['', 'Net Wt / Gross Wt', joinText([weightOf(job.netWeight || job.autoField_19, job.grWtUnit), weightOf(job.grossWeight || job.autoField_18, job.grWtUnit)], ' / ')],
+        ['', 'Net Wt / Gross Wt', joinText([weightOf(job.autoField_19 || job.netWeight, job.grWtUnit), weightOf(job.autoField_18 || job.grossWeight, job.grWtUnit)], ' / ')],
         ['', 'Country of Destination', job.destCountryName || job.destCountryCode || ''],
         ['', 'Port of Discharge', job.discPortName || job.discPortCode || ''],
         ['', 'Shipping Line / Airline', job.carrierName || ''],
         ['', 'FOB Value (INR)', fobInr ? formatAmount(fobInr) : '0'],
-        ['', 'Consignment No (MAWB / HAWB)', joinText([job.mawbNo || job.autoField_22, job.hawbNo || job.autoField_24], ' / ')],
+        ['', 'Consignment No (MAWB / HAWB)', joinText([job.autoField_22 || job.mawbNo, job.autoField_24 || job.hawbNo], ' / ')],
         ['', 'Job No / Job Date', joinText([job.jobNo, toSlashDate(job.jobDate)], ' / ')],
         ['', 'Initials', ''],
       ]} />
@@ -429,12 +430,12 @@ export function PackingListReport({ d, items }) {
         <ReportBody>
           {list.map((item, index) => (
             <ReportRow key={index}>
-              <ReportCell>{index === 0 ? job.autoField_15 || '' : ''}</ReportCell>
-              <ReportCell>{index === 0 ? joinText([job.totalPackages || job.autoField_14, job.packageUnit || job.autoField_16], ' ') : ''}</ReportCell>
+              <ReportCell>{index === 0 ? marksOf(job) : ''}</ReportCell>
+              <ReportCell>{index === 0 ? joinText([job.autoField_14 || job.totalPackages, packageUnitOf(job)], ' ') : ''}</ReportCell>
               <ReportCell>{item.desc || item.description}</ReportCell>
               <ReportCell align="right">{joinText([formatAmount(item.qty, 3), item.unit || item.uqc], ' ')}</ReportCell>
-              <ReportCell align="right">{index === 0 ? weightOf(job.netWeight || job.autoField_19, job.grWtUnit) : ''}</ReportCell>
-              <ReportCell align="right">{index === 0 ? weightOf(job.grossWeight || job.autoField_18, job.grWtUnit) : ''}</ReportCell>
+              <ReportCell align="right">{index === 0 ? weightOf(job.autoField_19 || job.netWeight, job.grWtUnit) : ''}</ReportCell>
+              <ReportCell align="right">{index === 0 ? weightOf(job.autoField_18 || job.grossWeight, job.grWtUnit) : ''}</ReportCell>
             </ReportRow>
           ))}
           {list.length === 0 && <EmptyRow colSpan={6} text="No item in this job" />}
@@ -460,8 +461,8 @@ export function CertificateOfOriginReport({ d, items }) {
         <ReportBody>
           {list.map((item, index) => (
             <ReportRow key={index}>
-              <ReportCell>{index === 0 ? job.autoField_15 || '' : ''}</ReportCell>
-              <ReportCell>{index === 0 ? joinText([job.totalPackages || job.autoField_14, job.packageUnit || job.autoField_16], ' ') : ''}</ReportCell>
+              <ReportCell>{index === 0 ? marksOf(job) : ''}</ReportCell>
+              <ReportCell>{index === 0 ? joinText([job.autoField_14 || job.totalPackages, packageUnitOf(job)], ' ') : ''}</ReportCell>
               <ReportCell>{item.desc || item.description}</ReportCell>
               <ReportCell align="right">{joinText([formatAmount(item.qty, 3), item.unit || item.uqc], ' ')}</ReportCell>
               <ReportCell align="right">{formatAmount(item.totalFc || item.total)}</ReportCell>

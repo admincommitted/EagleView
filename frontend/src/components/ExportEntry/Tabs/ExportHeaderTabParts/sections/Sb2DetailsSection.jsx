@@ -152,7 +152,7 @@ function MarksRow({ exportData, handleChange, setIsMarksNoModalOpen }) {
         <Button variant="default" onClick={() => setIsMarksNoModalOpen(true)}>Show Marks No</Button>
       </Field>
       <Input name="thisDisplayOnlyInChecklistNotInCustomFlatFile" className="tw:flex-1 tw:text-muted-foreground" title="Shown only on the checklist, not sent to Customs"
-        placeholder="THIS DISPLAY ONLY IN CHECKLIST NOT IN CUSTOM FLAT FILE." value={exportData.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''} onChange={handleChange} />
+        placeholder="Extra marks / note - checklist only, not sent to Customs" value={exportData.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''} onChange={handleChange} />
     </div>
   );
 }
