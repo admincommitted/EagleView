@@ -14,6 +14,9 @@ const EMPTY = {
   tariffValues: [],
   igstHeaders: [],
   igstLines: [],
+  customHeaders: [],
+  customLines: [],
+  airlines: [],
 };
 const changesOf = (masters) =>
   planAll({ ...EMPTY, ...masters }, data).flatMap((section) => section.groups.flatMap((group) => group.changes));
@@ -122,4 +125,128 @@ test('what it adds is found on the next run', () => {
 test('a master that is not in the database is left out, the rest goes on', () => {
   const plan = planAll({ ...EMPTY, tariffValues: null }, data);
   assert.ok(plan.find((section) => section.title.startsWith('Tariff values')).skipped);
+});
+
+test('serials missing in the customs notifications are added once, headings and "any chapter" alike', () => {
+  const customHeaders = [
+    { id: 7, notifNo: '011/2018' },
+    { id: 8, notifNo: '057/2017' },
+  ];
+  const serialsIn = (masters) => changesOf(masters).filter((change) => change.table === 'DutyNotifDetails');
+  const first = serialsIn({ customHeaders, customLines: [{ headerId: 7, serialNo: '56C', tariffHead: '9018' }] });
+  assert.deepEqual(
+    first.map(({ values }) => [values.headerId, values.serialNo, values.tariffHead, values.dutyRate]),
+    [
+      [7, '56C', '9019', 0],
+      [7, '56C', '9020', 0],
+      [7, '56C', '9021', 0],
+      [7, '56C', '9022', 0],
+      [8, '5D(a)', null, 10],
+      [8, '6D', null, 10],
+    ],
+  );
+  const lines = [{ headerId: 7, serialNo: '56C', tariffHead: '9018' }, ...first.map(({ values }) => values)];
+  assert.deepEqual(serialsIn({ customHeaders, customLines: lines }), []);
+});
+
+test('a drawback code or an airline that is there twice keeps one row; rows that differ are left alone', () => {
+  const dbk = (id, schemeCode, drawbackRate, more) => ({
+    id,
+    schemeCode,
+    drawbackRate,
+    drawbackRateSpec: 0,
+    drawbackCap: 0,
+    isActive: true,
+    ...more,
+  });
+  const masters = {
+    drawback: [
+      dbk(1, '999901B', 1.5),
+      dbk(2, '999901B', 1.5, { uqc: 'KGS' }),
+      dbk(3, '999902B', 1.5),
+      dbk(4, '999902B', 2),
+      dbk(5, '999903B', 1),
+      dbk(6, '999903B', 1, { isActive: false }),
+    ],
+    airlines: [
+      { id: 1, prefix: '139', name: 'AEROMEXICO', status: 'ACTIVE' },
+      { id: 2, prefix: '139', name: 'AEROMEXICO', status: 'ACTIVE', city: 'DELHI' },
+      { id: 3, prefix: '098', name: 'AIR INDIA', status: 'ACTIVE' },
+      { id: 4, prefix: '176', name: 'EMIRATES', status: 'ACTIVE' },
+    ],
+  };
+  const changes = updatesOf(masters);
+  assert.deepEqual(
+    changes.map((change) => [change.table, change.id, change.values]),
+    [
+      ['Drawbacks', 1, { isActive: 0 }],
+      ['Airlines', 1, { status: 'INACTIVE' }],
+    ],
+  );
+  // a second run finds nothing
+  for (const change of changes) {
+    const table = change.table === 'Airlines' ? masters.airlines : masters.drawback;
+    Object.assign(
+      table.find((row) => row.id === change.id),
+      change.values,
+    );
+  }
+  assert.equal(updatesOf(masters).length, 0);
+});
+
+test('serials without a heading are added to the notification that is there, and to one that is made in the same run', () => {
+  const notifications = {
+    source: 'test',
+    notificationLines: [
+      {
+        type: 'CUSTOM',
+        notifNo: '011/2018',
+        date: '2018-02-02',
+        lines: [
+          ['56B', '2022-05-01', 0, ''],
+          ['1', '2022-01-01', 5, '7107 7108'],
+        ],
+      },
+      { type: 'CUSTOM', notifNo: '026/2023', date: '2023-04-01', lines: [['1', '2023-04-01', null, '']] },
+    ],
+    antiDumpingHeaders: [['031/2026', '2026-12-01']],
+    rsp: [
+      ['24031190', '21', 55],
+      ['17019990', '1', 35],
+    ],
+  };
+  const masters = {
+    ...EMPTY,
+    allHeaders: [{ id: 7, type: 'CUSTOM', notifNo: '011/2018' }],
+    allLines: [{ headerId: 7, serialNo: '1', tariffHead: '7107' }],
+    rsp: [
+      { id: 1, cethCode: '24031190', abatementRate: 55, notificationNo: null },
+      // another rate: not touched
+      { id: 2, cethCode: '17019990', abatementRate: 40, notificationNo: null },
+    ],
+  };
+  const changes = planAll(masters, data, notifications).flatMap((one) => one.groups.flatMap((group) => group.changes));
+  assert.deepEqual(
+    changes.filter((change) => change.table === 'DutyNotifHeaders').map((change) => change.values.notifNo),
+    ['026/2023', '031/2026'],
+  );
+  assert.deepEqual(
+    changes
+      .filter((change) => change.table === 'DutyNotifDetails')
+      .map((change) => [
+        change.values.serialNo,
+        change.values.tariffHead,
+        change.values.headerId,
+        change.header?.notifNo,
+      ]),
+    [
+      ['56B', null, 7, undefined],
+      ['1', '7108', 7, undefined],
+      ['1', null, null, '026/2023'],
+    ],
+  );
+  assert.deepEqual(
+    changes.filter((change) => change.table === 'RspAbatements').map((change) => [change.id, change.values]),
+    [[1, { notificationNo: '049/2008', serialNo: '21' }]],
+  );
 });

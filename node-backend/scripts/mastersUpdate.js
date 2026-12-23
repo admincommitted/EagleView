@@ -3,7 +3,9 @@
 //   node scripts/mastersUpdate.js           what is old, missing or wrong in the masters - reads only
 //   node scripts/mastersUpdate.js --apply   shows the same list, asks for YES, and makes the changes
 //
-// What it looks at: anti-dumping duty, drawback, RoDTEP, the unit of each tariff line, tariff values and two IGST lines.
+// What it looks at: anti-dumping duty, drawback, RoDTEP, the unit of each tariff line, tariff values, two IGST lines,
+// the serials missing in three customs exemption notifications, drawback codes / airlines that are there twice,
+// and the notifications, serials and RSP details iCAFFE has and the masters do not (scripts/data/notificationLines.json).
 // Nothing is ever deleted: a line that has ended is marked "not active", so old jobs keep what they have. All changes go
 // in together - if one is refused, none is kept. Running it again is safe: it only does what is still left to do.
 // The database is the one of node-backend\.env (DB_NAME) - take a backup first (BACKUP_EDI_DB.bat).
@@ -17,6 +19,7 @@ import { sequelize } from '../src/config/database.js';
 import { planAll } from './mastersUpdatePlan.js';
 
 const DATA_FILE = path.join(BACKEND_ROOT, 'scripts', 'data', 'mastersUpdate.json');
+const NOTIFICATIONS_FILE = path.join(BACKEND_ROOT, 'scripts', 'data', 'notificationLines.json');
 const database = `${(env.database && env.database.name) || 'the database'} on ${(env.database && env.database.host) || 'this server'}`;
 const IDS_PER_STATEMENT = 500;
 const SAMPLES_SHOWN = 6;
@@ -25,10 +28,10 @@ const say = (line = '') => console.log(line);
 const select = (sql, replacements) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
 
 /** The rows the plan needs, table by table. A table the database does not have yet comes back as null and is left out. */
-async function readMasters() {
-  const read = async (sql) => {
+async function readMasters(notifications) {
+  const read = async (sql, replacements) => {
     try {
-      return await select(sql);
+      return await select(sql, replacements);
     } catch (error) {
       if (/invalid object name|no such table/i.test(`${error.message} ${error.original?.message || ''}`)) return null;
       throw error;
@@ -36,6 +39,13 @@ async function readMasters() {
   };
   return {
     antiDumping: await read('SELECT * FROM AddDutyRates'),
+    allHeaders: await read('SELECT id, type, notifNo FROM DutyNotifHeaders'),
+    // the master has 200,000+ serial lines: only those of the serials in question are read
+    allLines: await read('SELECT headerId, serialNo, tariffHead FROM DutyNotifDetails WHERE serialNo IN (?)', [
+      [...new Set(notifications.notificationLines.flatMap((one) => one.lines.map(([serialNo]) => serialNo)))],
+    ]),
+    rsp: await read('SELECT id, cethCode, notificationNo, serialNo, abatementRate FROM RspAbatements'),
+    airlines: await read('SELECT * FROM Airlines'),
     drawback: await read('SELECT * FROM Drawbacks'),
     rodtep: await read('SELECT * FROM Rodteps'),
     tariffHeaders: await read('SELECT id, hsnCode, uqc FROM TariffHeaders'),
@@ -44,6 +54,12 @@ async function readMasters() {
     igstHeaders: await read("SELECT id, notifNo FROM DutyNotifHeaders WHERE type = 'IGST'"),
     igstLines: await read(
       "SELECT d.id, d.headerId, d.serialNo, d.tariffHead FROM DutyNotifDetails d JOIN DutyNotifHeaders h ON h.id = d.headerId WHERE h.type = 'IGST' AND d.tariffHead IN ('40121990', '12119013')",
+    ),
+    customHeaders: await read(
+      "SELECT id, notifNo FROM DutyNotifHeaders WHERE type = 'CUSTOM' AND notifNo IN ('011/2018', '025/2002', '057/2017')",
+    ),
+    customLines: await read(
+      "SELECT d.id, d.headerId, d.serialNo, d.tariffHead FROM DutyNotifDetails d JOIN DutyNotifHeaders h ON h.id = d.headerId WHERE h.type = 'CUSTOM' AND h.notifNo IN ('011/2018', '025/2002', '057/2017')",
     ),
   };
 }
@@ -99,7 +115,16 @@ export async function applyPlan(plan) {
         );
       }
     }
-    for (const { table, values } of changes.filter((one) => !one.id)) {
+    // headers come before their lines in the plan, so a line of a new notification finds its header here
+    for (const { table, values, header } of changes.filter((one) => !one.id)) {
+      if (header) {
+        const [made] = await sequelize.query('SELECT id FROM DutyNotifHeaders WHERE type = ? AND notifNo = ?', {
+          replacements: [header.type, header.notifNo],
+          type: QueryTypes.SELECT,
+          transaction,
+        });
+        values.headerId = made.id;
+      }
       const row = { ...values, createdAt: stamp, updatedAt: stamp };
       await sequelize.query(
         `INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row)
@@ -137,10 +162,11 @@ async function main() {
   };
   try {
     const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    const notifications = JSON.parse(fs.readFileSync(NOTIFICATIONS_FILE, 'utf8'));
     await sequelize.authenticate();
     say(`Customs masters of ${database}, held against the lists of ${data.asOn}`);
     say();
-    const plan = planAll(await readMasters(), data);
+    const plan = planAll(await readMasters(notifications), data, notifications);
     result.plan = plan;
     sayPlan(plan);
     const total = countOf(plan);
@@ -154,7 +180,7 @@ async function main() {
       result.note = 'not confirmed';
     } else {
       result.applied = await applyPlan(plan);
-      const left = planAll(await readMasters(), data);
+      const left = planAll(await readMasters(notifications), data, notifications);
       say(`DONE: ${result.applied} change(s) made. Still to do: ${countOf(left)}.`);
       say('Restart the backend, then open the masters again to see them.');
     }

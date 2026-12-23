@@ -1,5 +1,6 @@
 {
   "asOn": "2026-12-23",
+  "airlines": { "repeatedPrefixes": ["139", "176"] },
   "antiDumping": {
     "add": [
       {
@@ -591,5 +592,53 @@
   "igst": [
     ["009/2025", "I272A", "40121990", "2026-11-01", 5, "Retreaded tractor tyres", "2/2026-Integrated Tax (Rate)"],
     ["010/2025", "87A", "12119013", "2026-11-01", 0, "Psyllium seeds (Isobgol)", "3/2026-Integrated Tax (Rate)"]
+  ],
+  "customSerials": [
+    {
+      "notifNo": "011/2018",
+      "serialNo": "56C",
+      "heads": [
+        "9018",
+        "9019",
+        "9020",
+        "9021",
+        "9022"
+      ],
+      "effectiveDate": "2025-02-02",
+      "dutyRate": 0,
+      "conditionNo": "",
+      "description": "SWS exempt: goods of 9018 to 9022, other than goods exempted under 8/2020",
+      "source": "07/2025-Customs"
+    },
+    {
+      "notifNo": "057/2017",
+      "serialNo": "5D(a)",
+      "heads": [],
+      "effectiveDate": "2020-10-01",
+      "dutyRate": 10,
+      "conditionNo": "1",
+      "description": "Display assembly for manufacture of cellular mobile phones",
+      "source": "02/2020-Customs"
+    },
+    {
+      "notifNo": "057/2017",
+      "serialNo": "6D",
+      "heads": [],
+      "effectiveDate": "2024-01-30",
+      "dutyRate": 10,
+      "conditionNo": "1",
+      "description": "Covers, lens, antenna, gaskets, SIM socket, screws and other mechanical items for manufacture of cellular mobile phones",
+      "source": "09/2024-Customs, 10/2025-Customs"
+    },
+    {
+      "notifNo": "025/2002",
+      "serialNo": "2",
+      "heads": [],
+      "effectiveDate": "2002-03-01",
+      "dutyRate": 0,
+      "conditionNo": "",
+      "description": "Capital goods for manufacture of crystals, oscillators, capacitors, EMI/RFI filters, LED lamps; IGCR procedure, up to 31-Mar-2029",
+      "source": "025/2002-Customs"
+    }
   ]
 }

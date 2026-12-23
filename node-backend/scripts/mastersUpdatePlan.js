@@ -41,8 +41,13 @@ const groupBy = (rows, keyOf) => {
   return groups;
 };
 
+/** The rows to switch off when only the best one (highest worth, then the oldest) is to stay. */
+const keepOne = (rows, worthOf) =>
+  [...rows].sort((a, b) => worthOf(b) - worthOf(a) || Number(a.id) - Number(b.id)).slice(1);
+
 /* ---------------------------------------------------------------- anti-dumping duty */
 
+const RSP_NOTIFICATION = '049/2008';
 const ADD_TABLE = 'AddDutyRates';
 const ADD_COLUMNS = ['serialNo', 'cthSlNo', 'cth', 'originCountry', 'exportCountry', 'amount', 'uqc', 'memorandum'];
 const addKey = (row) =>
@@ -149,10 +154,24 @@ function drawbackGroups(rows, data) {
   const switchedOff = data.switchOff.flatMap((code) =>
     (byCode.get(code) || []).filter(isOn).map((row) => changeOf('Drawbacks', row, { isActive: 0 }, code)),
   );
+  // A code loaded twice is offered twice on the job. Rows that say exactly the same (after the changes above) keep one:
+  // the one with a unit, else the oldest. Rows that differ are left for a person to decide.
+  const newRates = new Map(data.change.map(([code, rate, specific, cap]) => [code, [rate, specific, cap]]));
+  const ended = new Set(data.switchOff);
+  const repeated = [...byCode].flatMap(([code, list]) => {
+    if (!code || ended.has(code)) return [];
+    const sameRates = groupBy(list.filter(isOn), (row) =>
+      (newRates.get(code) || [row.drawbackRate, row.drawbackRateSpec, row.drawbackCap]).map(number).join('~'),
+    );
+    return [...sameRates.values()].flatMap((rows) =>
+      keepOne(rows, (row) => (text(row.uqc) ? 1 : 0)).map((row) => changeOf('Drawbacks', row, { isActive: 0 }, code)),
+    );
+  });
   return [
     ['codes with an old rate or cap', changed],
     ['codes missing', missing],
     ['codes Customs has split into new ones, to switch off', switchedOff],
+    ['codes that are there twice with the same rate, the second to switch off', repeated],
   ];
 }
 
@@ -271,10 +290,128 @@ function igstGroups(headers, lines, data) {
   return [['serials missing', missing]];
 }
 
+/* ---------------------------------------------------------------- serials of the customs exemption notifications */
+
+const lineKey = (headerId, serialNo, tariffHead) =>
+  [headerId, text(serialNo).toUpperCase(), text(tariffHead).replace(/\s/g, '')].join('~');
+
+/** Serials that BEs are filed under and the Notification master does not have; nothing that is there is touched. */
+function customSerialGroups(headers, lines, data) {
+  const have = new Set(lines.map((line) => lineKey(line.headerId, line.serialNo, line.tariffHead)));
+  const missing = data.flatMap(
+    ({ notifNo, serialNo, heads, effectiveDate, dutyRate, conditionNo, description, source }) => {
+      const header = headers.find((one) => text(one.notifNo) === notifNo);
+      if (!header) return [];
+      // no heading = "any chapter", as the master keeps it
+      return (heads.length ? heads : [null])
+        .filter((head) => !have.has(lineKey(header.id, serialNo, head)))
+        .map((tariffHead) =>
+          added(
+            'DutyNotifDetails',
+            {
+              serialNo,
+              tariffHead,
+              effectiveDate,
+              headerId: header.id,
+              dutyRate,
+              conditionNo,
+              itemDescription: description,
+            },
+            `${notifNo} S.No. ${serialNo} ${tariffHead ? `CTH ${tariffHead}` : 'any chapter'} ${dutyRate}% ${description} (${source})`,
+          ),
+        );
+    },
+  );
+  return [['serials missing', missing]];
+}
+
+/**
+ * Notifications and serials that iCAFFE has and the Notification master does not. The first loading left out every
+ * serial that has no tariff heading ("any chapter"), so they could not be picked on a BE. Only missing ones are added.
+ */
+function notificationLineGroups(headers, lines, data) {
+  const headerOf = (type, notifNo) => headers.find((one) => text(one.type) === type && text(one.notifNo) === notifNo);
+  const have = new Set(lines.map((line) => lineKey(line.headerId, line.serialNo, line.tariffHead)));
+  const newHeaders = [];
+  const missing = [];
+  const wanted = [
+    ...data.notificationLines,
+    ...data.antiDumpingHeaders.map(([notifNo, date]) => ({ type: 'ADD', notifNo, date, lines: [] })),
+  ];
+  for (const { type, notifNo, date, lines: serials } of wanted) {
+    const header = headerOf(type, notifNo);
+    if (!header)
+      newHeaders.push(
+        added('DutyNotifHeaders', { type, notifNo, effectiveDate: date, isActive: 1 }, `${type} ${notifNo}`),
+      );
+    for (const [serialNo, effectiveDate, dutyRate, heads] of serials) {
+      for (const tariffHead of heads ? words(heads) : [null]) {
+        if (header && have.has(lineKey(header.id, serialNo, tariffHead))) continue;
+        const values = {
+          serialNo,
+          tariffHead,
+          effectiveDate,
+          headerId: header ? header.id : null,
+          dutyRate,
+          conditionNo: '',
+          itemDescription: '',
+        };
+        const shown = `${type} ${notifNo} S.No. ${serialNo} ${tariffHead ? `CTH ${tariffHead}` : 'any chapter'}`;
+        const rateText = dutyRate === null ? 'rate not given' : `${dutyRate}%`;
+        missing.push({
+          ...added('DutyNotifDetails', values, `${shown} ${rateText}`),
+          // the header is made in the same run: its id is looked up when the line is written
+          ...(header ? {} : { header: { type, notifNo } }),
+        });
+      }
+    }
+  }
+  return [
+    ['notifications missing', newHeaders],
+    ['serials missing', missing],
+  ];
+}
+
+/** RSP lines with the right rate but without the notification and serial the BE asks for. */
+function rspGroups(rows, data) {
+  const byCode = groupBy(rows, (row) => text(row.cethCode));
+  const blank = data.rsp.flatMap(([code, serialNo, rate]) =>
+    (byCode.get(code) || [])
+      .filter((row) => !text(row.notificationNo) && sameValue(row.abatementRate, rate))
+      .map((row) => changeOf('RspAbatements', row, { notificationNo: RSP_NOTIFICATION, serialNo }, code)),
+  );
+  return [['lines without their notification and serial', blank]];
+}
+
+const AIRLINE_DETAILS = [
+  'commRate',
+  'commType',
+  'accountNo',
+  'pan',
+  'contact',
+  'city',
+  'state',
+  'country',
+  'trackingUrl',
+];
+
+/** An airline that is there twice (same prefix): the one with fewer details is marked INACTIVE. */
+function airlineGroups(rows, data) {
+  const isActive = (row) => text(row.status).toUpperCase() !== 'INACTIVE';
+  const byPrefix = groupBy(rows.filter(isActive), (row) => text(row.prefix));
+  const repeated = data.repeatedPrefixes.flatMap((prefix) =>
+    keepOne(byPrefix.get(prefix) || [], (row) => AIRLINE_DETAILS.filter((name) => text(row[name])).length).map((row) =>
+      changeOf('Airlines', row, { status: 'INACTIVE' }, `${prefix} ${text(row.name)}`),
+    ),
+  );
+  return [['airlines that are there twice, the second to switch off', repeated]];
+}
+
 /** Everything there is to change, section by section. */
-export function planAll(masters, data) {
+export function planAll(masters, data, notifications) {
   const { antiDumping, drawback, rodtep, tariffHeaders, exportPolicies, tariffValues, igstHeaders, igstLines } =
     masters;
+  const { customHeaders, customLines, airlines, allHeaders, allLines, rsp } = masters;
   return [
     sectionOf('Anti-dumping duty', [antiDumping], () => antiDumpingGroups(antiDumping, data.antiDumping)),
     sectionOf(`Drawback - ${data.drawback.notification}`, [drawback], () => drawbackGroups(drawback, data.drawback)),
@@ -289,5 +426,17 @@ export function planAll(masters, data) {
       tariffValueGroups(tariffValues, data.tariffValues),
     ),
     sectionOf('IGST', [igstHeaders, igstLines], () => igstGroups(igstHeaders, igstLines, data.igst)),
+    sectionOf('Customs exemption notifications', [customHeaders, customLines], () =>
+      customSerialGroups(customHeaders, customLines, data.customSerials),
+    ),
+    ...(notifications
+      ? [
+          sectionOf(`Notification master - ${notifications.source}`, [allHeaders, allLines], () =>
+            notificationLineGroups(allHeaders, allLines, notifications),
+          ),
+          sectionOf('RSP', [rsp], () => rspGroups(rsp, notifications)),
+        ]
+      : []),
+    sectionOf('Airlines', [airlines], () => airlineGroups(airlines, data.airlines)),
   ];
 }
