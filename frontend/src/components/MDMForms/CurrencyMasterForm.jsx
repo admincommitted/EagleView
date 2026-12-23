@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Coins, Download, RefreshCw } from 'lucide-react';
+import { Coins, Download, History, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { downloadCsv } from '@/lib/download';
@@ -10,6 +10,7 @@ import { MasterPage } from './masterKit/MasterPage';
 import { mastersFormApi, masterRecordsApi } from './masterKit/masterRecordsApi';
 import { useMasterRecords } from './masterKit/useMasterRecords';
 import { LogoUploadButton } from './masterFormExtras';
+import RateHistoryModal from './CurrencyMasterParts/RateHistoryModal';
 
 // Dates as the calendar day in India: the database returns 18-Nov midnight IST as "2026-11-17T18:30:00.000Z", so
 // cutting at 'T' would show (and re-save) 17-Nov.
@@ -58,12 +59,20 @@ function CurrencyFlag({ currency, className }) {
 
 const nextNotification = (next) => (next ? `\nNext: ${next.number} from ${next.effective} (applied on its own).` : '');
 
+// "in force today" is worked out from what was last read from ICEGATE, so an old reading is said first of all
+const oldReadNote = (read) => {
+  if (!read?.tooOld) return '';
+  const since = read.okAt ? `since ${new Date(read.okAt).toLocaleDateString('en-GB')}` : 'yet';
+  return `. ICEGATE was not read ${since}${read.error ? ` (${read.error})` : ''} - a newer notification can be in force: press the CBIC sync.`;
+};
+
 const cbicStatusLine = (cbic) => {
   if (!cbic) return '';
   const next = cbic.next ? ` Next: CBIC ${cbic.next.number} from ${cbic.next.effective} (applied on its own).` : '';
   if (cbic.last) {
-    const today = cbic.current && !cbic.upToDate ? ` - in force today: ${cbic.current.number}, not yet applied` : cbic.upToDate ? ' - in force today' : '';
-    return `Master has CBIC ${cbic.last.number} (effective ${cbic.last.effective || '-'})${today}${next}`;
+    const applied = cbic.current && cbic.current.number === cbic.last.number;
+    const today = cbic.current && !applied ? ` - in force today: ${cbic.current.number}, not yet applied` : applied && cbic.upToDate ? ' - in force today' : '';
+    return `Master has CBIC ${cbic.last.number} (effective ${cbic.last.effective || '-'})${today}${next}${oldReadNote(cbic.read)}`;
   }
   if (cbic.current) return `Master has no CBIC rates yet - ICEGATE has ${cbic.current.number}`;
   return cbic.error ? `ICEGATE not reachable: ${cbic.error}` : '';
@@ -87,8 +96,9 @@ export default function CurrencyMasterForm() {
   const [cbic, setCbic] = useState(null);
   const [cbicBusy, setCbicBusy] = useState(false);
   const [liveSyncing, setLiveSyncing] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
-  // CBIC customs rates from ICEGATE (notified 1st / 3rd Thursday); the server also checks every 6 hours on its own
+  // CBIC customs rates from ICEGATE (notified 1st / 3rd Thursday); the server also reads them every day (Settings > Exchange Rates)
   const loadCbicStatus = async () => {
     try {
       setCbic(await mastersFormApi.currencyCbicStatus());
@@ -228,12 +238,14 @@ export default function CurrencyMasterForm() {
       <Button size="lg" disabled={liveSyncing} onClick={syncLive}>
         <RefreshCw className={cn(liveSyncing && 'tw:animate-spin')} /> {liveSyncing ? 'Syncing...' : 'Sync Live Rates'}
       </Button>
+      <Button size="lg" onClick={() => setShowHistory(true)} title="Old CBIC rates, and who changed a rate here"><History /> Rate History</Button>
       <Button variant="success" size="lg" onClick={exportCsv}><Download /> Export CSV</Button>
     </>
   );
 
   return (
     <MasterPage master={master} list={LIST} icon={Coins} formTitle="Update Exchange Rate" columns={columns} actions={actions}>
+      {showHistory && <RateHistoryModal currencies={records.records} startCode={form.id ? form.currencyCode : ''} onClose={() => setShowHistory(false)} />}
       <div className="tw:flex tw:flex-col tw:gap-4">
         <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-3 tw:sm:grid-cols-2 tw:xl:grid-cols-[1fr_2fr_1fr_1fr_0.8fr_1.25fr_1.4fr_1fr]">
           <Field label="Currency Code" layout="col">
@@ -268,7 +280,7 @@ export default function CurrencyMasterForm() {
         {cbic && statusLine && (
           <div className={cn('tw:flex tw:flex-col tw:gap-2 tw:text-[11px] tw:md:flex-row tw:md:items-center', cbic.upToDate ? 'tw:text-success' : 'tw:text-warning')}>
             <span>{statusLine}</span>
-            <Label className="tw:cursor-pointer tw:gap-1 tw:text-[11px] tw:text-muted-foreground tw:md:ml-auto" title="The server checks ICEGATE every 6 hours and applies a new notification on its own">
+            <Label className="tw:cursor-pointer tw:gap-1 tw:text-[11px] tw:text-muted-foreground tw:md:ml-auto" title="The server reads ICEGATE every day at the times of Settings > Exchange Rates and applies a new notification on its own">
               <Checkbox checked={Boolean(cbic.auto)} onCheckedChange={toggleCbicAuto} /> Auto-update from ICEGATE
             </Label>
           </div>

@@ -30,8 +30,11 @@ import {
   Vessel,
   Warehouse,
 } from '../../../models/index.js';
+import { sequelize } from '../../../config/database.js';
+import { rateChangesReady, rateSnapshot, recordRateChange } from '../../../utils/customs/currencyRateChanges.js';
 import { ensureColumns } from '../../../utils/db/ensureColumns.js';
 import { cleanBody } from '../shared/cleanBody.js';
+import { checkMasterNotInUse } from '../shared/masterInUse.js';
 import { partyIncludes, replacePartyChildren } from '../party/party.service.js';
 import {
   licenceIncludes,
@@ -225,12 +228,24 @@ function checkPartyIec(category, body) {
   if (!iec || iec.length !== IEC_LENGTH || !IEC_PATTERN.test(iec)) throw failed(BadRequestError, IEC_MESSAGE);
 }
 
-export async function createCategoryItem(category, body) {
+// a rate of the Currency master is never changed without its record (who, when, old and new rate): both are saved in one
+// transaction
+const CURRENCIES = 'currencies';
+
+export async function createCategoryItem(category, body, user) {
   const Model = await modelOfCategory(category);
   checkPartyIec(category, body);
   checkLicenceItems(category, body);
   const payload = cleanBody(Model, body);
   if (PARTY_ROLE_FLAGS[category]) payload[PARTY_ROLE_FLAGS[category]] = true;
+  if (category === CURRENCIES) {
+    await rateChangesReady();
+    return sequelize.transaction(async (transaction) => {
+      const currency = await Model.create(payload, { transaction });
+      await recordRateChange({ before: null, after: rateSnapshot(currency), action: 'ADD', by: user }, transaction);
+      return currency;
+    });
+  }
   const created = await Model.create(payload);
   if (category !== 'licenses') return created;
   await replaceLicenceItems(created.id, body);
@@ -238,16 +253,26 @@ export async function createCategoryItem(category, body) {
 }
 
 /** A party's address / AD code / drawback lists sent with the edit replace the saved ones. */
-export async function updateCategoryItem(category, id, body) {
+export async function updateCategoryItem(category, id, body, user) {
   const Model = await modelOfCategory(category);
   checkPartyIec(category, body);
   checkLicenceItems(category, body);
   const primaryKey = Model.primaryKeyAttribute || 'id';
   const changes = cleanBody(Model, body, { keepPk: false });
   if (category === 'parties') for (const field of KYC_FIELDS) delete changes[field];
-  const [updatedCount] = await Model.update(changes, { where: { [primaryKey]: id } });
-  if (updatedCount === 0) throw failed(NotFoundError, 'Item not found');
-  if (category === 'parties') await replacePartyChildren(id, body);
+  // the party and its addresses / AD codes / drawback accounts change together: when one of them is refused the party
+  // keeps all it had (its old addresses used to be gone by then)
+  if (category === CURRENCIES) await rateChangesReady();
+  await sequelize.transaction(async (transaction) => {
+    const before = category === CURRENCIES ? rateSnapshot(await Model.findByPk(id, { transaction })) : null;
+    const [updatedCount] = await Model.update(changes, { where: { [primaryKey]: id }, transaction });
+    if (updatedCount === 0) throw failed(NotFoundError, 'Item not found');
+    if (category === 'parties') await replacePartyChildren(id, body, transaction);
+    if (before) {
+      const after = rateSnapshot(await Model.findByPk(id, { transaction }));
+      await recordRateChange({ before, after, action: 'EDIT', by: user }, transaction);
+    }
+  });
   if (category === 'licenses') {
     await replaceLicenceItems(id, body);
     return licenceWithItems(id);
@@ -255,77 +280,16 @@ export async function updateCategoryItem(category, id, body) {
   return Model.findByPk(id, { include: category === 'parties' ? partyIncludes() : undefined });
 }
 
-export async function deleteCategoryItem(category, id) {
+export async function deleteCategoryItem(category, id, user) {
   const Model = await modelOfCategory(category);
   const primaryKey = Model.primaryKeyAttribute || 'id';
-  const deletedCount = await Model.destroy({ where: { [primaryKey]: id } });
-  if (!deletedCount) throw failed(NotFoundError, 'Item not found');
-}
-
-/** POST /seed: a few demo rows for a test database. */
-export async function seedMasters() {
-  await AeoMaster.bulkCreate(
-    [
-      { aeoCode: 'AEOIN12345678', aeoRole: 'EX', countryCode: 'IN', countryName: 'INDIA' },
-      { aeoCode: 'AEOUS99999999', aeoRole: 'IM', countryCode: 'US', countryName: 'UNITED STATES' },
-      { aeoCode: 'AEOGB11111111', aeoRole: 'CH', countryCode: 'GB', countryName: 'UNITED KINGDOM' },
-    ],
-    {},
-  );
-  await Airport.bulkCreate(
-    [
-      { code: 'DEL', name: 'Indira Gandhi International Airport', countryCode: 'IN' },
-      { code: 'JFK', name: 'John F. Kennedy International Airport', countryCode: 'US' },
-      { code: 'BOM', name: 'Chhatrapati Shivaji Maharaj', countryCode: 'IN' },
-    ],
-    {},
-  );
-  await Airline.bulkCreate(
-    [
-      { code: 'AM', name: 'AEROMEXICO', prefix: '139' },
-      { code: 'EK', name: 'EMIRATES', prefix: '176' },
-    ],
-    {},
-  );
-  await Currency.bulkCreate(
-    [
-      { code: 'INR', name: 'Indian Rupee' },
-      { code: 'USD', name: 'US Dollar' },
-    ],
-    {},
-  );
-  await Country.bulkCreate(
-    [
-      { code: 'IN', name: 'India' },
-      { code: 'US', name: 'United States' },
-    ],
-    {},
-  );
-  await Party.bulkCreate(
-    [
-      {
-        partyType: 'SHIPPER',
-        code: 'SHP001',
-        name: 'COMMITTED EXPORTS',
-        street: 'Phase 1',
-        city: 'Delhi',
-        state: 'DL',
-        country: 'IN',
-        zip: '110020',
-      },
-      {
-        partyType: 'CONSIGNEE',
-        code: 'CON001',
-        name: 'GLOBAL IMPORTS INC',
-        street: '5th Ave',
-        city: 'New York',
-        state: 'NY',
-        country: 'US',
-        zip: '10001',
-      },
-      { partyType: 'AGENT', code: 'AGT001', name: 'IATA FREIGHT AGENT', city: 'Delhi', country: 'IN' },
-    ],
-    {},
-  );
-  return { message: 'All dedicated Master data seeded successfully!' };
+  const row = await Model.findByPk(id);
+  await checkMasterNotInUse(category, row);
+  if (category === CURRENCIES) await rateChangesReady();
+  await sequelize.transaction(async (transaction) => {
+    const deletedCount = await Model.destroy({ where: { [primaryKey]: id }, transaction });
+    if (!deletedCount) throw failed(NotFoundError, 'Item not found');
+    if (category === CURRENCIES)
+      await recordRateChange({ before: rateSnapshot(row), after: null, action: 'DELETE', by: user }, transaction);
+  });
 }

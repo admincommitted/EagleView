@@ -6,7 +6,7 @@ const userNameOf = (user) => (user && (user.username || user.name)) || 'Admin';
 const enabledFlagOf = (body) => !(body && (body.enabled === false || body.enabled === 0 || body.enabled === '0'));
 
 export async function syncLiveRates(req, res) {
-  res.json(await currencyService.syncLiveRates());
+  res.json(await currencyService.syncLiveRates(userNameOf(req.user)));
 }
 
 export async function cbicStatus(req, res) {
@@ -19,6 +19,14 @@ export async function ratesInForce(req, res) {
 
 export async function rateHistory(req, res) {
   res.json(await currencyService.rateHistory(req.query.code));
+}
+
+export async function cbicRateHistory(req, res) {
+  res.json(await currencyService.cbicRateHistory(req.query));
+}
+
+export async function rateChanges(req, res) {
+  res.json(await currencyService.rateChanges(req.query));
 }
 
 export async function syncCbicRates(req, res) {

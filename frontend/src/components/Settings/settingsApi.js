@@ -55,6 +55,10 @@ export const settingsApi = {
   testCbicWatch: (body) => postData('/settings/cbic-watch/test', body),
   checkCbicWatch: () => postData('/settings/cbic-watch/check'),
 
+  exchangeRateSync: () => getData('/settings/exchange-rates'),
+  saveExchangeRateSync: (schedule) => putData('/settings/exchange-rates', schedule),
+  runExchangeRateSync: () => postData('/settings/exchange-rates/run'),
+
   validityAlerts: () => getData('/settings/validity-alerts'),
   validityRecipients: () => getData('/settings/validity-alerts/recipients'),
   addValidityAlert: (line) => postData('/settings/validity-alerts', line),

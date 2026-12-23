@@ -3,6 +3,7 @@ import * as coreMastersService from './coreMasters.service.js';
 
 const GZIP_ACCEPTED = /\bgzip\b/;
 
+const userNameOf = (req) => (req.user && (req.user.username || req.user.name)) || '';
 const categoryOf = (req) => req.params.category.toLowerCase();
 
 /** The cached full party list, gzip-compressed when the browser accepts it; ?compact=1 is the slim copy. */
@@ -27,19 +28,15 @@ export async function listCategory(req, res) {
   return res.json(await coreMastersService.findCategoryRows(category, Model, req.query));
 }
 
-export async function seedMasters(req, res) {
-  res.json(await coreMastersService.seedMasters());
-}
-
 export async function createCategoryItem(req, res) {
-  res.status(201).json(await coreMastersService.createCategoryItem(categoryOf(req), req.body));
+  res.status(201).json(await coreMastersService.createCategoryItem(categoryOf(req), req.body, userNameOf(req)));
 }
 
 export async function updateCategoryItem(req, res) {
-  res.json(await coreMastersService.updateCategoryItem(categoryOf(req), req.params.id, req.body));
+  res.json(await coreMastersService.updateCategoryItem(categoryOf(req), req.params.id, req.body, userNameOf(req)));
 }
 
 export async function deleteCategoryItem(req, res) {
-  await coreMastersService.deleteCategoryItem(categoryOf(req), req.params.id);
+  await coreMastersService.deleteCategoryItem(categoryOf(req), req.params.id, userNameOf(req));
   res.json({ message: 'Deleted successfully' });
 }

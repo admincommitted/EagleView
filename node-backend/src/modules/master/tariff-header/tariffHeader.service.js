@@ -3,6 +3,7 @@ import { sequelize } from '../../../config/database.js';
 import { BadRequestError, NotFoundError } from '../../../core/http/index.js';
 import { TariffComponent, TariffHeader } from '../../../models/index.js';
 import { cleanBody } from '../shared/cleanBody.js';
+import { checkMasterNotInUse } from '../shared/masterInUse.js';
 
 const DEFAULT_LIST_LIMIT = 5000;
 const MAX_LIST_LIMIT = 20000;
@@ -52,8 +53,9 @@ export async function updateTariffHeader(id, body) {
   return header;
 }
 
-/** A tariff line goes with its duty lines. */
+/** A tariff line goes with its duty lines; one that jobs use stays. */
 export async function deleteTariffHeader(id) {
+  await checkMasterNotInUse('tariffheaders', await TariffHeader.findByPk(id));
   await sequelize.transaction(async (transaction) => {
     await TariffComponent.destroy({ where: { tariffHeaderId: id }, transaction });
     await TariffHeader.destroy({ where: { id }, transaction });

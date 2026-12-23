@@ -36,6 +36,14 @@ async function checkExchangeRates(validation, jobData, file) {
     return validation;
   }
   if (!inForce || !inForce.rates.length) return validation; // no history yet
+  // today's rates are compared with what was last read from ICEGATE: say so when that is old
+  const read = beDay ? null : await cbic.lastRead().catch(() => null);
+  if (read && read.tooOld) {
+    const when = read.okAt ? 'since ' + dmy(String(read.okAt).slice(0, 10)) : 'yet';
+    validation.warnings.push(
+      `Exchange rate: the CBIC rates were not read from ICEGATE ${when} - a newer notification can be in force. Open Currency Master and press the CBIC sync before filing`,
+    );
+  }
   const cbicRateByCode = new Map(inForce.rates.map((r) => [String(r.currencyCode).toUpperCase(), r]));
   for (const row of rows) {
     const code = String(row.currencyCode).toUpperCase();

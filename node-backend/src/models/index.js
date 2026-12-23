@@ -123,6 +123,7 @@ import Bond from './Bond.js';
 import ChatMessage from './ChatMessage.js';
 import { CustomerContract, ContractFreightRate, ContractCharge, ContractTransportRate } from './Contract.js';
 import CurrencyRateHistory from './CurrencyRateHistory.js';
+import CurrencyRateChange from './CurrencyRateChange.js';
 import Department from './Department.js';
 import DocumentSeries from './DocumentSeries.js';
 import Drawback from './Drawback.js';
@@ -499,6 +500,7 @@ export {
   ContractCharge,
   ContractTransportRate,
   CurrencyRateHistory,
+  CurrencyRateChange,
   Department,
   DocumentSeries,
   Drawback,
