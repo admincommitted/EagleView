@@ -1,20 +1,20 @@
 import { useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { perUnit } from '@/utils/cbicExchange';
-import { igstBasisOf, paysIgst } from '@/utils/exportFob';
+import { igstBasisOf, itemFobFromInvoice, itemPmvFor, paysIgst } from '@/utils/exportFob';
 
 const roundTo2 = (value) => parseFloat(value.toFixed(2));
 const NOTICE_MS = 9000;
 
 /**
  * Total FC, item FOB (INR), PMV and IGST of the item in the form, and its drawback amount.
- * Item FOB follows qty x rate; for a CIF / CF / CI invoice the item gets its share of the invoice FOB (freight and
- * insurance taken out in the same proportion). PMV % works on the INR FOB.
+ * Item FOB follows qty x rate: the item gets its share of the invoice FOB (all charges in the same proportion). PMV %
+ * works on that FOB without the packing (utils/exportFob.js, as iCAFFE does).
  * IGST (only for "Export Against Payment (P)"): the taxable value follows "IGST Based On" of the invoice - CIF is the
  * item's value as invoiced, FOB its FOB - and is worked out again whenever the quantity, the rate or the invoice
  * changes. With MANUAL the typed value stays.
  */
-export default function useItemCalculations({ formData, setFormData, exportData, drawbacksMaster, selectedRowId }) {
+export default function useItemCalculations({ formData, setFormData, exportData, drawbacksMaster, currencies, selectedRowId }) {
   // the item the last run worked on: a taxable value that changes on the first run after an item is opened was a
   // saved one, and the operator is told it was worked out again
   const lastRow = useRef(null);
@@ -31,24 +31,16 @@ export default function useItemCalculations({ formData, setFormData, exportData,
     const invoice = exportData?.invoices?.[(parseInt(formData.invSr) || 1) - 1] || {};
     const rupeesPerUnit = perUnit(invoice.currency, invoice.exchRate || invoice.exchangeRate, invoice.unitInRs)
       || perUnit(invoice.currency || formData.currency, formData.exchRate, formData.unitInRs) || 1;
-    const invoiceValue = parseFloat(invoice.value || invoice.invoiceValue) || 0;
-    const invoiceFob = parseFloat(invoice.invFobInr) || 0;
-    const fobShare = invoiceValue > 0 && invoiceFob > 0 ? invoiceFob / (invoiceValue * rupeesPerUnit) : 1;
-    const fobInr = totalFc * rupeesPerUnit * (fobShare > 0 && fobShare <= 1 ? fobShare : 1);
+    const line = { ...formData, totalFc: '', total: '' }; // the value of the line as typed now: qty x rate / per
+    const fobInr = parseFloat(itemFobFromInvoice(line, invoice)) || totalFc * rupeesPerUnit;
 
     const updates = {};
     if (totalFc > 0 && parseFloat(formData.totalFc) !== roundTo2(totalFc)) updates.totalFc = totalFc.toFixed(2);
     if (fobInr > 0 && parseFloat(formData.itemFob) !== roundTo2(fobInr)) updates.itemFob = fobInr.toFixed(2);
 
     if (formData.pmvOption === 'Percentage') {
-      const pmvPercent = parseFloat(formData.pmvPer) || 0;
-      if (pmvPercent > 0 && fobInr > 0) {
-        const totalPmv = roundTo2((fobInr * pmvPercent) / 100);
-        if (parseFloat(formData.totalPmv) !== totalPmv) {
-          updates.totalPmv = totalPmv;
-          updates.pmv = roundTo2(totalPmv / (qty || 1));
-        }
-      }
+      const worked = itemPmvFor(line, invoice, currencies);
+      if (worked && (parseFloat(formData.totalPmv) !== worked.totalPmv || parseFloat(formData.pmv) !== worked.pmv)) Object.assign(updates, worked);
     }
 
     const payingIgst = paysIgst(formData.igstPayStatus);
@@ -78,7 +70,7 @@ export default function useItemCalculations({ formData, setFormData, exportData,
     }
 
     if (Object.keys(updates).length) setFormData((previous) => ({ ...previous, ...updates }));
-  }, [formData.itemFob, formData.qty, formData.rate, formData.per, formData.unitInRs, formData.pmvOption, formData.pmvPer, formData.igstPayStatus, formData.igstRate, formData.taxableValue, formData.invSr, exportData?.invoices, selectedRowId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [formData.itemFob, formData.qty, formData.rate, formData.per, formData.unitInRs, formData.pmvOption, formData.pmvPer, formData.igstPayStatus, formData.igstRate, formData.taxableValue, formData.invSr, exportData?.invoices, currencies, selectedRowId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // drawback: rate % of the item FOB, capped at the cap per unit x qty
   useEffect(() => {

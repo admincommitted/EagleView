@@ -37,6 +37,13 @@ export async function markRead(req, res) {
   res.json(await notificationsService.markRead(req.params.id, userIdOf(req)));
 }
 
+/** GET /api/notifications/:id/pdf */
+export async function notificationPdf(req, res) {
+  const pdf = await notificationsService.pdfOfNotification(req.params.id, userIdOf(req));
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' });
+  res.send(pdf);
+}
+
 export async function removeNotification(req, res) {
   res.json(await notificationsService.removeNotification(req.params.id, userIdOf(req)));
 }

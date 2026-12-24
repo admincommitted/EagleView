@@ -1,12 +1,13 @@
 // The unit quantity codes (UQC) that Customs and GST take, to hold the UQC master (Masters > UQC, table Uqcs)
 // against. Two lists, because the master serves both sides of EagleView:
 //
-//   CUSTOMS_UNITS - the 36 units a Bill of Entry or a Shipping Bill may carry. Since 20.08.2020 Customs takes no
+//   CUSTOMS_UNITS - the 37 units a Bill of Entry or a Shipping Bill may carry. Since 20.08.2020 Customs takes no
 //     other ("Streamlining of UQCs in Bills of Entry and Shipping Bills", e.g. Public Notice 47/2020 of ICD
 //     Patparganj dated 26.08.2020; DGFT moved its authorisations to the same 36 by Trade Notice 27/2020-21).
+//     The 37th, MBT, came later: ICES Advisory 09/2021 (Public Notice 17/2021 of Bengaluru Customs, 06.04.2021).
 //   GST_UNITS - the units of the GST lists (e-invoice, e-way bill, GSTR-1), for invoices and e-way bills.
 //
-// Read on 14-Dec-2026. When Customs or GSTN changes a list, change it here: scripts/uqcMaster.js then shows what the
+// Read on 14-Dec-2026, MBT added on 22-Dec-2026. When Customs or GSTN changes a list, change it here: scripts/uqcMaster.js then shows what the
 // master lacks, and adds it when asked.
 
 export const CUSTOMS_UNITS = [
@@ -28,6 +29,7 @@ export const CUSTOMS_UNITS = [
   ['KWH', 'KILOWATT HOUR'],
   ['LBS', 'POUNDS'],
   ['LTR', 'LITERS'],
+  ['MBT', 'METRIC MILLION BRITISH THERMAL UNIT'],
   ['MGS', 'MILLIGRAMS'],
   ['MTR', 'METERS'],
   ['MTS', 'METRIC TON'],

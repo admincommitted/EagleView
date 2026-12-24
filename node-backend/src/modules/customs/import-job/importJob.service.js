@@ -1,6 +1,6 @@
 import { Op, QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../../core/http/index.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../core/http/index.js';
 import { ImportContainer, ImportInvoice, ImportItem, ImportJob, JobTimeline, Party } from '../../../models/index.js';
 import { ensureFieldColumns } from '../../../utils/db/dynamicColumns.js';
 import * as formFieldColumns from '../../../utils/db/formFieldColumns.js';
@@ -267,13 +267,30 @@ export async function getImportJobLogs(jobId) {
   return logs;
 }
 
+// what the DSR follows up after the BE is filed; none of it is on the BE
+const DSR_AFTER_FILING = ['status', 'doDate', 'clearanceDate', 'latestRemark'];
+
+function checkDsrFieldIsOpen(job, field) {
+  if (!isFiledStatus(job.icegateStatus) || job.amendUnlockedAt || DSR_AFTER_FILING.includes(field)) return;
+  const message =
+    `The BE of job ${job.jobNo} was ${job.icegateStatus} on ICEGATE and is locked.` +
+    ' Open the job and use "Unlock for amendment" to change it.';
+  throw new ConflictError(message, messageBody(message));
+}
+
 /** Inline edit in the DSR grid: only a known form field or an existing column, a date field only with a date. */
 export async function updateDsrField(jobId, { field, value }, user) {
   const job = await ImportJob.findByPk(jobId);
   if (!job) throw new NotFoundError('Job not found', messageBody('Job not found'));
-  if (!ImportJob.rawAttributes[field] && !(formFieldColumns.ImportJob || []).includes(field)) {
+  // the follow-up boxes of the grid are on no other screen: their column is made by the first value typed
+  const isJobField =
+    ImportJob.rawAttributes[field] ||
+    (formFieldColumns.ImportJob || []).includes(field) ||
+    DSR_AFTER_FILING.includes(field);
+  if (!isJobField) {
     throw new BadRequestError(`"${field}" is not a job field`, messageBody(`"${field}" is not a job field`));
   }
+  checkDsrFieldIsOpen(job, field);
   if (/Date$/.test(field) && String(value || '').trim() && validDateOrNull(value) === null) {
     throw new BadRequestError(`"${value}" is not a date`, messageBody(`"${value}" is not a date`));
   }

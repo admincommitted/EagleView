@@ -19,11 +19,13 @@ import * as esanchitArchive from '../../../utils/customs/esanchitArchive.js';
 import * as jobSequence from '../../../utils/common/jobSequence.js';
 import { readBackSavedJob, rollbackQuietly } from '../../../utils/customs/afterJobSave.js';
 import { rank as stageRank } from '../../../utils/customs/exportStage.js';
+import { checkFiledSbIsUnlocked, recordSbUnlock, takeUnlockRequest } from './exportFiledLock.js';
 import { exportJobWithChildren, reviveItemLists, toScreenExportJob } from './exportJobRecord.js';
 
 const SHOWN_PROBLEMS = 3;
 const ESANCHIT_LIST = 'eSanchitList';
 const INDIA_TIME_ZONE = 'Asia/Kolkata';
+const ITEM_INSERT_BATCH = 50;
 // filing details written by ICEGATE / SB Track are never cleared by a save from an older screen
 const FILING_DETAIL_KEYS = ['icegateStatus', 'icegateUniqueId', 'sbNo', 'sbDate'];
 const SERVER_SET_ICEGATE_KEYS = ['icegateStatus', 'icegateUniqueId'];
@@ -260,11 +262,15 @@ async function writeInvoices(job, invoices, transaction) {
     normaliseInvoice(invoice);
     const invoiceRow = await ExportInvoice.create(packExtra(ExportInvoice, invoice, 'additionalData'), { transaction });
     if (!invoice.items || !Array.isArray(invoice.items)) continue;
-    for (const item of invoice.items) {
+    const itemRows = invoice.items.map((item) => {
       item.exportInvoiceId = invoiceRow.id;
       delete item.id;
       normaliseItem(item);
-      await ExportItem.create(packExtra(ExportItem, item, 'additionalData'), { transaction });
+      return packExtra(ExportItem, item, 'additionalData');
+    });
+    // one INSERT per batch of items, as on the import side: one statement per item made a large SB slow to save
+    for (let start = 0; start < itemRows.length; start += ITEM_INSERT_BATCH) {
+      await ExportItem.bulkCreate(itemRows.slice(start, start + ITEM_INSERT_BATCH), { transaction });
     }
   }
 }
@@ -326,7 +332,7 @@ function checkScreenIsCurrent(existingJob, payload, loadedStamp, user) {
   payload[SAVE_STAMP_BY] = (user && (user.username || user.name)) || '';
 }
 
-async function writeJob(payload, user, transaction, { loadedStamp, series }) {
+async function writeJob(payload, user, transaction, { loadedStamp, series, unlockRequest }) {
   // who made the job (job list "Entered By"), kept in additionalData
   if (!payload.id && !payload.enteredBy && user) payload.enteredBy = user.username || user.name || '';
   await giveJobNumber(payload, series, transaction);
@@ -339,6 +345,8 @@ async function writeJob(payload, user, transaction, { loadedStamp, series }) {
     ? await ExportJob.findByPk(payload.id, { transaction, tableHint: TableHints.UPDLOCK })
     : null;
   checkScreenIsCurrent(existingJob, payload, loadedStamp, user);
+  if (checkFiledSbIsUnlocked(existingJob, unlockRequest))
+    await recordSbUnlock(existingJob, payload, unlockRequest, user, transaction);
   keepLaterStage(existingJob, payload);
   fillJobDate(existingJob, payload);
   const job = await writeJobRow(existingJob, payload, transaction);
@@ -361,6 +369,8 @@ async function writeJob(payload, user, transaction, { loadedStamp, series }) {
  * transaction and answers the job as the screen reads it.
  */
 export async function saveExportJob(payload, user) {
+  // taken out first: the checks below look at every key of the job
+  const unlockRequest = takeUnlockRequest(payload);
   await checkBeforeSave(payload);
   // the stamps are taken out before the column check: they live in additionalData, never as columns
   const loadedStamp = payload ? payload[SAVE_STAMP] : '';
@@ -374,7 +384,7 @@ export async function saveExportJob(payload, user) {
   const transaction = await sequelize.transaction();
   let job;
   try {
-    job = await writeJob(payload, user, transaction, { loadedStamp, series });
+    job = await writeJob(payload, user, transaction, { loadedStamp, series, unlockRequest });
     await transaction.commit();
   } catch (error) {
     await rollbackQuietly(transaction);

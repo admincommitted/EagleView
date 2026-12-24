@@ -8,7 +8,7 @@ import useInvoiceActions from './hooks/useInvoiceActions';
 export default function useExportInvoiceTab() {
   const { exportData, setExportData, items, setItems, registerPendingEdits, remapItemRows } = useExportContext();
   const masters = useInvoiceMasters();
-  const invoiceList = useInvoiceList({ exportData, setExportData, items, setItems, remapItemRows });
+  const invoiceList = useInvoiceList({ exportData, setExportData, items, setItems, remapItemRows, currencies: masters.currencies });
   const invoiceForm = useInvoiceForm({ exportData, registerPendingEdits });
   const charges = useInvoiceCharges({ ...invoiceForm, currencies: masters.currencies });
   const ctx = { exportData, ...masters, ...invoiceList, ...invoiceForm, ...charges };

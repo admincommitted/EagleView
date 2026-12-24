@@ -185,14 +185,15 @@ export const rodtepQtyOf = (item, infoRows, scheduleUqc) => {
   return { qty: 0, unit: scheduleUnit, from: 'NONE' };
 };
 
-// PMV in INR: ICEGATE's presentMarketValue is per unit; the Items form keeps unitPmv / pmv (per unit) and totalPmv.
-// A job read from a file has only the per-unit value, so the total is per-unit x qty.
+// PMV in INR: ICEGATE's presentMarketValue is per unit of the rate (per 100 when the rate is per 100, as iCAFFE files); the Items form keeps unitPmv / pmv (per unit) and totalPmv.
+// A job read from a file has only the per-unit value, so the total is per-unit x qty / per.
+const perOf = (item) => num(item && item.per) || 1;
 export const itemUnitPmv = (item) => num(item && (item.unitPmv || item.pmv || item.presentMarketValue));
 export const itemTotalPmv = (item) => {
   const total = num(item && item.totalPmv);
   if (total > 0) return total;
   const unitPmv = itemUnitPmv(item), quantity = num(item && (item.qty || item.quantity));
-  return unitPmv > 0 && quantity > 0 ? round2(unitPmv * quantity) : 0;
+  return unitPmv > 0 && quantity > 0 ? round2(unitPmv * quantity / perOf(item)) : 0;
 };
 // the PMV the Shipping Bill files (CACHE01 presentMarketValue): the item's own per-unit PMV, else its FOB per unit,
 // worked out as the server's builder does - the checklist shows what is sent
@@ -201,13 +202,13 @@ export const filedUnitPmv = (item) => {
   if (own > 0) return own;
   const fob = num(item && (item.itemFob || item.fobValue || item.value));
   const quantity = num(item && (item.qty || item.quantity));
-  return quantity > 0 ? round2(fob / quantity) : fob;
+  return quantity > 0 ? round2(fob * perOf(item) / quantity) : fob;
 };
 export const filedTotalPmv = (item) => {
   const total = itemTotalPmv(item);
   if (total > 0) return total;
   const quantity = num(item && (item.qty || item.quantity));
-  return round2(filedUnitPmv(item) * (quantity || 1));
+  return quantity > 0 ? round2(filedUnitPmv(item) * quantity / perOf(item)) : filedUnitPmv(item);
 };
 export const RDT_QTY_NEEDED = 'Quantity in the RoDTEP schedule unit is needed (SW info DTY / RDT, e.g. KGS for an item in NOS)';
 

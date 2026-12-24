@@ -1,13 +1,16 @@
 import { useEffect } from 'react';
 import toast from 'react-hot-toast';
 import askConfirm from '@/components/common/askConfirm';
-import { isDbkItem } from '../Schemes/schemeUtils';
+import { isDbkItem, schemeCodeOf } from '../Schemes/schemeUtils';
 import { useExportContext } from '../../ExportContext';
 import useExportMasters from './hooks/useExportMasters';
 import useCitySearch from './hooks/useCitySearch';
 import useExporterParty from './hooks/useExporterParty';
 import useSbWindows from './hooks/useSbWindows';
+import useStateOfOrigin from './hooks/useStateOfOrigin';
 import { modeOfLocationIn } from '@/utils/portMode';
+import { asNfeiItem } from '@/utils/exportSchemeParts';
+import { countryByCode } from '@/utils/nameAndCode';
 
 // Clear empties the SB Header only: the job itself (id, job no, branch, filing details) and the SB-level rows that
 // are not header fields (SW statements / info, exchange rows, e-Sanchit of a job read from a file) stay
@@ -25,7 +28,7 @@ function clearedHeader(previous) {
 }
 
 export default function useExportHeaderTab() {
-  const { exportData, setExportData, items, dbkItems } = useExportContext();
+  const { exportData, setExportData, items, setItems, dbkItems } = useExportContext();
   const shipmentMode = exportData.shipmentMode || 'AIR';
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -56,6 +59,18 @@ export default function useExportHeaderTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a name the user empties is not filled again
   }, [exportData.stateOriginCode, states, setExportData]);
 
+  useStateOfOrigin(states);
+
+  // a consignee country kept as its code only (jobs saved before the name was filled in) shows the country's name
+  const { countries } = masters;
+  useEffect(() => {
+    const code = String(exportData.consigneeCountryCode || '').trim().toUpperCase();
+    const name = String(exportData.consigneeCountry || '').trim().toUpperCase();
+    if (!code || (name && name !== code)) return;
+    const country = countryByCode(countries, code);
+    if (country && country.name) setExportData((prev) => ({ ...prev, consigneeCountry: country.name }));
+  }, [exportData.consigneeCountryCode, exportData.consigneeCountry, countries, setExportData]);
+
   // the mode always follows the customs location; a job opened with another mode is put right on screen (and the
   // server does the same when it is saved)
   const { customsPorts } = masters;
@@ -64,6 +79,29 @@ export default function useExportHeaderTab() {
     if (!locationMode) return;
     setExportData((prev) => ((prev.shipmentMode || 'AIR') === locationMode ? prev : { ...prev, shipmentMode: locationMode }));
   }, [locationMode, exportData.id, setExportData]);
+
+  // NFEI and scheme 99 go together, as in iCAFFE: Yes puts 99 on every item, No takes it off (the scheme is then
+  // chosen again) and empties the NFEI category, which would still be filed
+  const changeNfei = async (value) => {
+    const list = items || [];
+    const others = list.filter((item) => schemeCodeOf(item) && schemeCodeOf(item) !== '99').length;
+    if (value === 'Yes') {
+      if (others && !(await askConfirm({
+        title: 'Set NFEI to Yes?',
+        message: `${others} item(s) have another scheme code. An NFEI job carries scheme 99 on every item: their scheme changes to 99 and drawback / RoDTEP is no longer claimed.`,
+        okLabel: 'Set NFEI to Yes', cancelLabel: 'Keep No', tone: 'warn',
+      }))) return;
+      if (list.length) setItems((previous) => previous.map(asNfeiItem));
+      setExportData((prev) => ({ ...prev, nfeiFlag: 'Yes' }));
+      return;
+    }
+    const cleared = list.filter((item) => schemeCodeOf(item) === '99').length;
+    if (cleared) {
+      setItems((previous) => previous.map((item) => (schemeCodeOf(item) === '99' ? { ...item, scheme: '', schemeCode: '' } : item)));
+      toast(`Scheme 99 taken off ${cleared} item(s) - choose their scheme code on the Items tab`, { icon: 'ℹ️', duration: 7000 });
+    }
+    setExportData((prev) => ({ ...prev, nfeiFlag: 'No', nfeiCategory: '', nfeiCategoryCode: '' }));
+  };
 
   const hasDrawback = (items || []).some(isDbkItem) || (dbkItems || []).some((row) => row.dbkNo);
   const totalsFromItems = (items || []).length > 0;
@@ -93,7 +131,7 @@ export default function useExportHeaderTab() {
   };
 
   return {
-    exportData, setExportData, shipmentMode, locationMode, handleChange, setField, hasDrawback, totalsFromItems,
+    exportData, setExportData, items, shipmentMode, locationMode, changeNfei, handleChange, setField, hasDrawback, totalsFromItems,
     saveNewJob, saveChanges, clearHeader,
     ...masters, ...cityEntry, ...exporterEntry, ...windows,
   };

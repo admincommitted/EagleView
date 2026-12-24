@@ -1,5 +1,5 @@
 // a copy is a new, unfiled job
-const FILING_FIELDS = ['sbNo', 'sbNumber', 'sbDate', 'icegateStatus', 'icegateUniqueId', 'uniqueId', 'isAmended', 'leoDate', 'leoNo'];
+const FILING_FIELDS = ['sbNo', 'sbNumber', 'sbDate', 'icegateStatus', 'icegateUniqueId', 'uniqueId', 'isAmended', 'leoDate', 'leoNo', '_amend', '_amendMode', '_amendReason', 'amendUnlockedAt', 'amendUnlockedBy'];
 // the copy is made by whoever duplicates it, today - not the docket / iCAFFE record of the original
 const ORIGINAL_RECORD_FIELDS = ['enteredBy', 'createdAt', 'updatedAt', 'docketNo', 'icaffeRowId', 'icaffeShipmentId', 'icaffeEnteredBy', 'icaffeFile', 'egmNo', 'egmDate'];
 const CHILD_ROW_KEYS = [

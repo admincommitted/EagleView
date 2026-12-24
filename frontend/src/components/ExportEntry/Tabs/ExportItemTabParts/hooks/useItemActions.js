@@ -2,7 +2,10 @@ import toast from 'react-hot-toast';
 import askConfirm, { askText } from '@/components/common/askConfirm';
 import { asList } from '@/utils/asList';
 import { validateIcegateRules } from '@/utils/IcegateValidators';
-import { rodtepItemProblem } from '@/utils/exportSchemeParts';
+import { nfeiSchemeProblem, rodtepItemProblem } from '@/utils/exportSchemeParts';
+import { addInMiddleProblem } from '@/utils/exportItemForm';
+import { isLicenceItem } from '../../Schemes/schemeUtils';
+import { copiedLicenceRows, licenceRowsOfItem } from '../../Schemes/licenceLines';
 import { buildItemRow, clearedItemForm, invoiceSerialOf, missingItemFields, newItemForm, renumberItems } from '../itemForm';
 import { readItemsSheet } from '../itemSheet';
 
@@ -12,7 +15,7 @@ const OPEN_ITEM_FIRST = 'Open an item first (pencil icon in the list)';
 export default function useItemActions(ctx) {
   const {
     items, setItems, exportData, formData, setFormData, selectedRowId, setSelectedRowId, nextItemSr, putItems, clearFormEdits, leaveFormOk,
-    setValidationErrors, setValidationSuccess,
+    setValidationErrors, setValidationSuccess, licenseItems, setLicenseItems, keepAsTemplate,
   } = ctx;
   const editing = selectedRowId != null && items.some((item) => item.id === selectedRowId);
 
@@ -22,10 +25,47 @@ export default function useItemActions(ctx) {
       toast.error(`Fill: ${missing.join(', ')}`);
       return false;
     }
-    // iCAFFE's RoDTEP / Ex-Bond scheme code rule
-    const rodtepProblem = rodtepItemProblem(formData, exportData);
-    if (rodtepProblem) toast.error(rodtepProblem);
-    return !rodtepProblem;
+    // iCAFFE's NFEI and RoDTEP / Ex-Bond scheme code rules
+    const schemeProblem = nfeiSchemeProblem(formData, exportData) || rodtepItemProblem(formData, exportData);
+    if (schemeProblem) {
+      toast.error(schemeProblem);
+      return false;
+    }
+    const invSr = invoiceSerialOf(formData);
+    const others = items.filter((item) => invoiceSerialOf(item) === invSr && item.id !== selectedRowId);
+    const opened = editing && items.find((item) => item.id === selectedRowId);
+    const itemSr = parseInt(formData.itemSr, 10) || 0;
+    let problem = '';
+    if (opened && invoiceSerialOf(opened) === invSr && itemSr < 1) problem = 'Give the Item Sr';
+    else if (opened && invoiceSerialOf(opened) === invSr && others.some((item) => parseInt(item.itemSr, 10) === itemSr)) problem = `Item Sr ${itemSr} is already used in invoice ${invSr}`;
+    else if (!editing) problem = addInMiddleProblem(formData.addInMiddle, others.map((item) => item.itemSr));
+    problem = problem || licenceCopyProblem(others);
+    if (problem) toast.error(problem);
+    return !problem;
+  };
+
+  // Copy Licence: the item of the same invoice whose licence rows this item gets
+  const licenceSourceIn = (others) => others.find((item) => parseInt(item.itemSr, 10) === parseInt(formData.copyLicence, 10));
+  const licenceCopyProblem = (others) => {
+    if (!String(formData.copyLicence || '').trim()) return '';
+    if (!isLicenceItem(formData)) return 'Copy Licence: the scheme of this item takes no licence';
+    const source = licenceSourceIn(others);
+    if (!source) return `Copy Licence: this invoice has no other item ${formData.copyLicence}`;
+    const hasLicence = licenceRowsOfItem(licenseItems, source, items).some((row) => String(row.regNo || row.licNo || '').trim());
+    return hasLicence ? '' : `Copy Licence: item ${formData.copyLicence} has no licence yet (Scheme / DBK > License)`;
+  };
+
+  // the item is in the list (with its final serial): its licence rows and its template follow
+  const afterKept = (row, list) => {
+    if (String(formData.copyLicence || '').trim()) {
+      const source = licenceSourceIn(items.filter((item) => invoiceSerialOf(item) === invoiceSerialOf(row) && item.id !== row.id));
+      const kept = list.find((item) => item.id === row.id);
+      const copies = copiedLicenceRows(licenceRowsOfItem(licenseItems, source, items), source, kept);
+      setLicenseItems((previous) => [...previous.filter((line) => !licenceRowsOfItem(previous, kept, list).includes(line)), ...copies]);
+      const withoutQty = copies.filter((line) => !line.qty).length;
+      toast.success(`${copies.length} licence row(s) copied from item ${formData.copyLicence}${withoutQty ? ' - fill their Qty in Scheme / DBK > License' : ''}`, { duration: 6000 });
+    }
+    if (formData.addInTemplate) keepAsTemplate(row);
   };
 
   const clearForm = (invSr) => {
@@ -50,6 +90,7 @@ export default function useItemActions(ctx) {
       : item));
     if (moved) list = renumberItems(list);
     putItems(list);
+    afterKept(list.find((item) => item.id === selectedRowId), list);
     toast.success(`Item updated${moved ? ` and moved to invoice ${invSr}` : ''}`);
     clearForm(invSr);
     return true;
@@ -72,6 +113,7 @@ export default function useItemActions(ctx) {
       if (position >= 0) list = renumberItems([...items.slice(0, position), row, ...items.slice(position)]);
     }
     putItems(list);
+    afterKept(row, list);
     toast.success(`Item added to invoice ${invSr}${before > 0 ? ` before item ${before}` : ''}`);
     clearForm(invSr);
   };
@@ -151,7 +193,7 @@ export default function useItemActions(ctx) {
     if (!(await leaveFormOk('a blank form opens for a new item'))) return;
     clearFormEdits();
     setSelectedRowId(null);
-    setFormData(newItemForm(formData.invSr || 1, nextItemSr(formData.invSr || 1)));
+    setFormData(newItemForm(formData.invSr || 1, nextItemSr(formData.invSr || 1), formData));
     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
   };
 

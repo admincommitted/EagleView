@@ -26,10 +26,10 @@ export const DETAIL_WINDOWS = {
       { key: 'tpExpIec', label: 'IEC *', max: 10, required: true, upper: true, pattern: /^[A-Z0-9]{10}$/ },
       { key: 'tpExpBranch', label: 'Branch Sr No *', max: 3, required: true, digits: true },
       { key: 'tpExpName', label: 'Exporter name *', max: 50, required: true, upper: true, span: 2 },
-      { key: 'tpExpAddress1', label: 'Address 1 *', max: 50, required: true, upper: true, span: 2 },
+      { key: 'tpExpAddress1', label: 'Address 1 *', max: 35, required: true, upper: true, span: 2 },
       { key: 'tpExpAddress2', label: 'Address 2', max: 35, upper: true, span: 2 },
       { key: 'tpExpCity', label: 'City *', max: 35, required: true, upper: true },
-      { key: 'tpExpPin', label: 'PIN *', max: 6, required: true, digits: true, pattern: /^[1-9][0-9]{5}$/ },
+      { key: 'tpExpPin', label: 'PIN', max: 6, digits: true, pattern: /^[1-9][0-9]{5}$/ },
       {
         key: 'tpExpGstnType', label: 'GSTN type *', required: true,
         options: [['GSN', 'GSN - GSTIN'], ['GSG', 'GSG - GST Govt'], ['GSD', 'GSD - GST Diplomat'], ['PAN', 'PAN'], ['TAN', 'TAN'], ['PSP', 'PSP - Passport'], ['ADH', 'ADH - Aadhaar']],
@@ -45,6 +45,18 @@ export const DETAIL_WINDOWS = {
       { key: 'accessoryStatus', label: 'Accessory status *', required: true, options: [['1', '1 - Included in the item price'], ['2', '2 - Invoiced separately']] },
       { key: 'accessoryValue', label: 'Accessories have value (Y/N)', yesNo: true },
       { key: 'accessoryDesc', label: 'Description of accessories *', max: 500, required: true, span: 4, area: true },
+    ],
+  },
+  ar4: {
+    title: 'AR4 Details', flag: 'ar4', kind: 'form', columns: 4,
+    hint: 'Central excise AR4 of this item (ICEGATE AR4 table); the same boxes as Scheme / DBK > AR4.',
+    fields: [
+      { key: 'ar4No', label: 'AR4 No *', max: 17, required: true },
+      { key: 'ar4Date', label: 'AR4 Date *', date: true, required: true },
+      { key: 'commissionerate', label: 'Commissionerate *', max: 20, required: true },
+      { key: 'division', label: 'Division *', max: 20, required: true },
+      { key: 'ar4Range', label: 'Range *', max: 20, required: true },
+      { key: 'ar4Remarks', label: 'Remarks', max: 250, span: 2 },
     ],
   },
   cess: {
@@ -85,8 +97,8 @@ export const DETAIL_WINDOWS = {
     fields: [
       { key: 'typeCode', label: 'Control type code *', max: 17, required: true, upper: true, width: 140 },
       { key: 'location', label: 'Location', max: 17, upper: true, width: 120 },
-      { key: 'startDate', label: 'Start date', date: true, width: 130 },
-      { key: 'endDate', label: 'End date', date: true, width: 130 },
+      { key: 'startDate', label: 'Start date *', date: true, required: true, width: 130 },
+      { key: 'endDate', label: 'End date *', date: true, required: true, width: 130 },
       { key: 'resultCode', label: 'Result code', max: 17, upper: true, width: 110 },
       { key: 'remarks', label: 'Remarks', max: 4000, width: 220 },
     ],

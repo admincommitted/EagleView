@@ -4,7 +4,9 @@ import { asList } from '../../../../../utils/asList';
 import { rateText } from '../../../../../utils/cbicExchange';
 import { claimsRodtep, num, itemFobInr, rodtepAmount, dbkAmount, CAP_NEEDS_QTY, rodtepRowOf, rodtepRateOf, rodtepQtyOf, filedTotalPmv } from '../../Schemes/schemeUtils';
 import { cellSpecOf } from '../../../../JobEntry/Tabs/ReportTabParts/sections/reportFormat';
+import { marksOf, packageUnitOf } from '../checklistData';
 import { eouRowProblem, eouRowsFor, isEouRowTyped } from '../../../../../utils/exportSchemeParts';
+import { indImpOf } from '../../Schemes/licenceLines';
 import {
   ReportBody, ReportCell, ReportFootnote, ReportHeadCell, ReportLabelCell, ReportPage, ReportRow, ReportTable, ReportTableHeader, ReportTitle,
 } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
@@ -88,7 +90,7 @@ export function ExportReportHeader({ title, d }) {
           ['Job No', job.jobNo && job.jobNo !== 'DRAFT' ? job.jobNo : 'DRAFT', 'Job Date', toSlashDate(job.jobDate)],
           ['Exporter', job.shipperName || job.exporterName || '', 'IEC', job.shipperIec || job.ieCode || ''],
           ['S/B No', job.sbNo || job.sbNumber || '', 'S/B Date', toSlashDate(job.sbDate || job.autoField_26)],
-          ['MAWB No', job.mawbNo || job.autoField_22 || '', 'HAWB No', job.hawbNo || job.autoField_24 || ''],
+          ['MAWB No', job.autoField_22 || job.mawbNo || '', 'HAWB No', job.autoField_24 || job.hawbNo || ''],
           ['Port of Loading', job.loadingPortCode || job.customsPortCode || job.customsPortName || '', 'Destination',
             [job.destPortName || job.destPortCode, job.destCountryName || job.destCountryCode].filter(Boolean).join(', ')],
         ]}
@@ -211,7 +213,7 @@ export function DrawbackReport({ d, items, dbkItems }) {
   );
 }
 
-const indigenousOrImported = (value) => (/^I/i.test(String(value || '')) && !/^IMP/i.test(String(value)) ? 'Indigenous' : 'Imported');
+const indigenousOrImported = (value) => (indImpOf(value) === 'I' ? 'Indigenous' : 'Imported');
 
 export function LicenceReport({ d, licenseItems }) {
   return (
@@ -344,9 +346,9 @@ export function ShipmentReport({ d, containers }) {
   const shipmentContainers = containersOf(job, containers);
   const facts = [
     ['Mode', job.shipmentMode, 'Nature of Cargo', job.natureOfCargo || job.autoField_13],
-    ['Gross Wt', weightText(job.grossWeight || job.autoField_18, job.grWtUnit), 'Net Wt', weightText(job.netWeight || job.autoField_19, job.grWtUnit)],
-    ['Total Packages', job.totalPackages || job.autoField_14, 'Loose Packets', job.loosePackets || job.autoField_17],
-    ['Marks & Nos', [job.autoField_15, job.autoField_16].filter(Boolean).join(' '), 'Containers', shipmentContainers.length],
+    ['Gross Wt', weightText(job.autoField_18 || job.grossWeight, job.grWtUnit), 'Net Wt', weightText(job.autoField_19 || job.netWeight, job.grWtUnit)],
+    ['Total Packages', job.autoField_14 || job.totalPackages, 'Loose Packets', job.autoField_17 || job.loosePackets],
+    ['Marks & Nos', marksOf(job), 'Containers', shipmentContainers.length],
     ['Consignee', job.consigneeName, 'Country', job.consigneeCountry || job.consigneeCountryCode],
     ['Discharge Port', job.discPortName || job.discPortCode, 'Flight / Vessel', job.flightNo || job.vesselName || ''],
   ].map(([leftLabel, leftValue, rightLabel, rightValue]) => [leftLabel, leftValue || '', rightLabel, rightValue ?? '']);
@@ -490,13 +492,13 @@ export function ContainerAnnexureReport({ d, containers }) {
   const job = d || {};
   const shipmentContainers = containersOf(job, containers);
   const stuffedTotal = shipmentContainers.reduce((sum, container) => sum + num(container.NoOfPktsStuffed || container.stuffedPkgs), 0);
-  const totalPackages = job.totalPackages || job.autoField_14;
+  const totalPackages = job.autoField_14 || job.totalPackages;
   const isFactoryStuffed = /^Y/i.test(String(job.factoryStuffed || ''));
   const facts = [
     ['Stuffing', isFactoryStuffed ? 'Factory stuffed (self-sealed)' : 'Dock / CFS stuffed', 'Invoice No(s)', (job.invoices || []).map(invoiceNoOf).filter(Boolean).join(', ')],
-    ['Factory / stuffing address', job.factoryAddress || '', 'Total Packages', [totalPackages, job.packageUnit || job.autoField_16].filter(Boolean).join(' ')],
+    ['Factory / stuffing address', job.factoryAddress || '', 'Total Packages', [totalPackages, packageUnitOf(job)].filter(Boolean).join(' ')],
     ['Gross Wt', weightText(job.autoField_18 || job.grossWeight, job.grWtUnit), 'Net Wt', weightText(job.autoField_19 || job.netWeight, job.grWtUnit)],
-    ['Marks & Nos', job.autoField_15 || '', 'Port of Discharge / Destination', [job.discPortCode || job.discPortName, job.destPortCode || job.destPortName].filter(Boolean).join(' / ')],
+    ['Marks & Nos', marksOf(job), 'Port of Discharge / Destination', [job.discPortCode || job.discPortName, job.destPortCode || job.destPortName].filter(Boolean).join(' / ')],
   ];
   const signatureCell = 'tw:w-1/2 tw:border-t tw:border-solid tw:border-black tw:pt-[30px] tw:text-center';
   return (

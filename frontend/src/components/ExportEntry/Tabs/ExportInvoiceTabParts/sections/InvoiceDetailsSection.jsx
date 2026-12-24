@@ -6,6 +6,7 @@ import SegmentedChoice from './SegmentedChoice';
 import { ADD_FLAG_OF_CONTRACT } from '../invoiceRules';
 import { SB_INVOICE_LIMITS, sbLimit } from '../../../sbTextLimits';
 import { exportEntryApi } from '../../../exportEntryApi';
+import { currencyByCode } from '@/utils/nameAndCode';
 
 const LABEL_WIDTH = '92px';
 const STANDARD_RATE_OPTIONS = [{ value: 'N', label: 'Std' }, { value: 'Y', label: 'Non-std' }];
@@ -67,9 +68,20 @@ export default function InvoiceDetailsSection({ ctx }) {
     const notation = toNotation(master.currencyCode, master.exportRate);
     setFormData((previous) => ({ ...previous, currency: master.currencyCode, exchRate: notation.rate, unitInRs: notation.unitInRs, nonStandardCurr: 'N' }));
   };
+  // a code typed in full is taken as picked. Any other text is another currency than the rate in the box was for, so
+  // the rate goes: the rupee figures must never be worked out with the rate of the currency chosen before
   const typeCurrency = (typed) => {
     const code = String(typed || '').toUpperCase();
-    setFormData((previous) => ({ ...previous, currency: code, unitInRs: unitsOf(code) }));
+    const master = currencyByCode(currencies, code);
+    if (master) {
+      pickCurrency(master);
+      return;
+    }
+    setFormData((previous) => (String(previous.currency || '').toUpperCase() === code ? previous : { ...previous, currency: code, exchRate: '', unitInRs: unitsOf(code) }));
+  };
+  const checkCurrency = () => {
+    if (!currency || !currencies.length || currencyByCode(currencies, currency) || formData.exchRate) return;
+    toast.error(`${currency} is not in the Currency master - pick the currency from the list (or set Non-std to type its rate)`);
   };
 
   return (
@@ -92,7 +104,7 @@ export default function InvoiceDetailsSection({ ctx }) {
           <ComboInput upper required placeholder="Curr" className="tw:w-[70px] tw:flex-none" listClassName="tw:min-w-56"
             options={currencies} getValue={(master) => master.currencyCode} getLabel={(master) => master.currencyName}
             filter={currencyMatches} renderOption={currencyOption}
-            value={formData.currency} onValueChange={typeCurrency} onSelect={pickCurrency} />
+            value={formData.currency} onValueChange={typeCurrency} onSelect={pickCurrency} onBlur={checkCurrency} />
           <NumberInput align="right" placeholder="Rate" readOnly={!manualRate} tabIndex={manualRate ? 0 : -1}
             title={(manualRate ? 'Manual entry enabled. ' : 'Rate of the currency master (CBIC). Set Non-std = Y to type it. ') + rateReading}
             value={formData.exchRate || ''} onValueChange={(rate) => setField('exchRate', rate)} />
@@ -128,7 +140,7 @@ export default function InvoiceDetailsSection({ ctx }) {
         <Field label={titled('Add F/I/N/B', 'Unit price includes: Freight / Insurance / None / Both (ICEGATE: CIF = B, CI = I, CF = F, FOB = N)')} labelWidth={LABEL_WIDTH}>
           <SelectBox className="tw:w-[120px] tw:flex-none" options={ADD_FLAG_OPTIONS} value={addFreightInsurance} onValueChange={setAddFreightInsurance} />
           {addFreightInsurance !== usualAddFlag && (
-            <span className="tw:whitespace-nowrap tw:text-[10px] tw:text-warning" title="ICEGATE advisory: CIF-B, CI-I, CF-F, FOB-N">âš  usually {usualAddFlag}</span>
+            <span className="tw:whitespace-nowrap tw:text-[10px] tw:text-warning" title="ICEGATE advisory: CIF-B, CI-I, CF-F, FOB-N">⚠ usually {usualAddFlag}</span>
           )}
         </Field>
         <Field label="Inv FOB ₹" labelWidth={LABEL_WIDTH}>

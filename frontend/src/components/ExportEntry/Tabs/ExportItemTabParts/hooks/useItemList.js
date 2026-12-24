@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import askConfirm from '@/components/common/askConfirm';
-import { itemFobFromInvoice, withItemIgst } from '@/utils/exportFob';
+import { itemFobFromInvoice, withItemIgst, withItemPmv } from '@/utils/exportFob';
 import { perUnit } from '@/utils/cbicExchange';
-import { formFromItem, invoiceSerialOf, renumberItems } from '../itemForm';
+import { clearedItemForm, formFromItem, invoiceSerialOf, renumberItems } from '../itemForm';
 
 // the item list of the job: grid edits, drag to reorder, open / delete an item
 export default function useItemList({
-  items, setItems, exportData, remapItemRows, states, setFormData, selectedRowId, setSelectedRowId, formEdited, clearFormEdits, leaveFormOk,
+  items, setItems, exportData, currencies, remapItemRows, states, setFormData, selectedRowId, setSelectedRowId, formEdited, clearFormEdits, leaveFormOk,
 }) {
   const gridContainerRef = useRef(null);
   const [draggedRowIndex, setDraggedRowIndex] = useState(null);
@@ -16,10 +16,11 @@ export default function useItemList({
     if (gridContainerRef.current) gridContainerRef.current.scrollTop = gridContainerRef.current.scrollHeight;
   }, [items.length]);
 
-  // item serial inside its invoice (each invoice counts from 1)
-  const nextItemSr = (invSr, list = items, excludeId) => (
-    list.filter((item) => invoiceSerialOf(item) === (parseInt(invSr, 10) || 1) && item.id !== excludeId).length + 1
-  );
+  // item serial inside its invoice (each invoice counts from 1); after a gap (1, 3) the next one is 4, not a second 3
+  const nextItemSr = (invSr, list = items, excludeId) => {
+    const others = list.filter((item) => invoiceSerialOf(item) === (parseInt(invSr, 10) || 1) && item.id !== excludeId);
+    return Math.max(others.length, ...others.map((item) => parseInt(item.itemSr, 10) || 0)) + 1;
+  };
 
   // SW info / RoDTEP / statement rows of the job follow their items when items are deleted, moved or renumbered
   const putItems = (list) => {
@@ -71,7 +72,8 @@ export default function useItemList({
         if (fobShare) next.itemFob = fobShare;
         else if (rupeesPerUnit && total) next.itemFob = (total * rupeesPerUnit).toFixed(2);
         // the IGST of an item that pays it follows the new quantity / price (it used to stay on the old value)
-        return invoice ? withItemIgst(next, invoice) : next;
+        // and so does its PMV %
+        return invoice ? withItemIgst(withItemPmv(next, invoice, currencies), invoice) : next;
       }
       return next;
     }));
@@ -94,8 +96,14 @@ export default function useItemList({
       okLabel: 'Delete', cancelLabel: 'Keep', tone: 'danger',
     });
     if (!goAhead) return;
-    putItems(renumberItems(items.filter((other) => other.id !== item.id)));
-    if (selectedRowId === item.id) setSelectedRowId(null);
+    const list = renumberItems(items.filter((other) => other.id !== item.id));
+    putItems(list);
+    if (selectedRowId !== item.id) return;
+    // the deleted item goes from the form too, or Save would add it again
+    const invSr = invoiceSerialOf(item);
+    clearFormEdits();
+    setSelectedRowId(null);
+    setFormData((form) => clearedItemForm(invSr, nextItemSr(invSr, list), form));
   };
 
   return {

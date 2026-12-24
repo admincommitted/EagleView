@@ -35,6 +35,9 @@ export async function saveWatchSettings(values) {
   if (values.on !== undefined) settings[keys.on] = values.on;
   if (values.off !== undefined) settings[keys.off] = values.off;
   if (values.pages !== undefined) settings[keys.pages] = values.pages;
+  if (values.bell !== undefined) settings[keys.bell] = values.bell;
+  if (values.bellTo !== undefined) settings[keys.bellTo] = values.bellTo;
+  if (values.words !== undefined) settings[keys.words] = values.words;
   await settingsStore.setMany(settings);
   return { success: true, ...(await customsWatch.status()) };
 }

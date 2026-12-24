@@ -79,13 +79,13 @@ function termsWorking({ form, term, jobData, previewRateFor }) {
 // one line of the working: how the charge was arrived at, in words
 function chargeNote({ included, assumed, assumedPercent, amount, amountCurrency, rate, term, capped }) {
   if (included) return `Included in the invoice value (terms ${term})`;
-  if (assumed) return `Not given - taken as ${assumedPercent}% of the invoice value`;
-  const given = numberOf(amount) ? `${plainAmount(amount)} ${amountCurrency}` : `${plainAmount(rate)}% of the invoice value (and its misc charges)`;
-  return capped ? `${given} - by air only 20% of the invoice value is taken` : given;
+  if (assumed) return `Not given - taken as ${assumedPercent}% of the invoice value (with its misc charges, less its discount)`;
+  const given = numberOf(amount) ? `${plainAmount(amount)} ${amountCurrency}` : `${plainAmount(rate)}% of the invoice value (with its misc charges, less its discount)`;
+  return capped ? `${given} - by air only 20% of the invoice value + misc charges - discount is taken` : given;
 }
 
 // "How it is worked out" (11-Dec-2026): the popup used to take freight and insurance without a word on what a blank
-// box means - 20% and 1.125% of the invoice value were assumed silently and only showed on the Items tab.
+// box means - 20% and 1.125% of the invoice value + misc charges were assumed silently and only showed on the Items tab.
 function TermsWorking({ form, term, jobData, previewRateFor }) {
   const working = termsWorking({ form, term, jobData, previewRateFor });
   const freightIncluded = term === 'CIF' || term === 'CF';

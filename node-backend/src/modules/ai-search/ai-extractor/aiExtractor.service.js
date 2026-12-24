@@ -43,6 +43,10 @@ Return ONLY a valid JSON object matching this structure:
   "invoiceDate": "YYYY-MM-DD",
   "buyerName": "Name of the Buyer/Consignee",
   "currency": "3-letter Currency Code (e.g., USD, EUR, INR)",
+  "incoterm": "Terms of delivery / Incoterm (e.g., FOB, CIF, CFR, EXW, DAP), empty if not printed",
+  "totalValue": 5000.00,
+  "freight": "Freight charge if printed (number), else 0",
+  "insurance": "Insurance charge if printed (number), else 0",
   "items": [
     {
       "desc": "Detailed Item Description",

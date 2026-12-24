@@ -48,6 +48,10 @@ export const exportEntryApi = {
   licenceHistory: (params) => getData('/export-jobs/licence-history', { params }),
   // the exporter's other jobs of this financial year with the same invoice no (iCAFFE warns about them)
   invoiceNoCheck: (params) => getData('/export-jobs/invoice-no-check', { params }),
+  // Masters > Item Template (jobType SB = Shipping Bill)
+  itemTemplates: () => getData('/masters/itemtemplates'),
+  addItemTemplate: (template) => postData('/masters/itemtemplates', template),
+  updateItemTemplate: (id, template) => putData(`/masters/itemtemplates/${id}`, template),
 };
 
 export { getData, postData, putData, deleteData };

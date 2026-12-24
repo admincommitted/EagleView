@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { jobEntryApi } from '@/components/JobEntry/jobEntryApi';
 import { refreshItemDutyBoxes } from '../helpers';
+import { healthCessFromTariff, igstFromTariff, swsExemptionFromTariff } from '../../tariffRates';
 import { getItemForm, itemFieldText, itemFieldValue, setItemField } from './itemForm';
 import { asObjectOrNull, patchItem } from './popupValues';
 import responseBody from './responseBody';
@@ -13,13 +14,29 @@ const HISTORY_PARTICULARS = [['brandName', 'brand'], ['model', 'model'], ['endUs
 const digitsOnly = (value) => String(value || '').replace(/\D/g, '');
 const hasValue = (value) => value !== null && value !== undefined && String(value).trim() !== '';
 const igstLabel = (igst) => 'IGST ' + igst.rate + '%' + (igst.srNo ? ' (' + igst.notnNo + ' Sl ' + igst.srNo + ')' : '');
-const tariffIgstLabel = (tariff) => 'IGST ' + tariff.igstRate + '%' + (tariff.igstSrNo ? ' (' + tariff.igstNotnNo + ' Sl ' + tariff.igstSrNo + ')' : '');
+const SWS_BOXES = ['swsNotificationNo', 'swsRate', 'healthCessRate', 'healthCessNotificationNo'];
+
+// Health cess and the SWS exemption of the RITC, written into the form where nothing was typed. Returns what was filled.
+const fillCessBoxes = (tariff, form) => {
+  const typed = Object.fromEntries(SWS_BOXES.map((name) => [name, itemFieldText(name, form)]));
+  const changes = {};
+  const labels = [];
+  const healthCess = healthCessFromTariff(tariff, typed);
+  if (healthCess) { changes.healthCessRate = healthCess; labels.push('Health Cess ' + healthCess + '%'); }
+  const exemption = swsExemptionFromTariff(tariff, typed, { usualRateIsBlank: true });
+  if (exemption) {
+    Object.assign(changes, { swsNotificationNo: exemption.notnNo, swsSrNo: exemption.srNo, swsRate: '' });
+    labels.push('SWS exempt (' + exemption.notnNo + ' Sl ' + exemption.srNo + ')');
+  }
+  Object.entries(changes).forEach(([name, value]) => setItemField(name, value));
+  return { changes, labels };
+};
 
 // one CTH, several IGST serials with different rates: the rate depends on the description / value - say so
 const warnIgstVaries = (ritc, tariff) => {
   if (!tariff.igstRateVaries || !Array.isArray(tariff.igstOptions)) return;
   const options = tariff.igstOptions.slice(0, 6).map((option) => option.notnNo + ' Sl ' + option.srNo + ' = ' + option.rate + '%').join(', ');
-  toast(`IGST for ${ritc} depends on the goods description / value - ${tariff.igstOptions.length} serials apply: ${options}${tariff.igstOptions.length > 6 ? ', ...' : ''}. ${tariff.igstRate}% (Sl ${tariff.igstSrNo}) was used - check it.`, { icon: '⚠️', duration: 12000 });
+  toast(`IGST for ${ritc} depends on the goods description / value - ${tariff.igstOptions.length} serials apply: ${options}${tariff.igstOptions.length > 6 ? ', ...' : ''}. ${tariff.igstRate}% (Sl ${tariff.igstSrNo}), the highest, is the default - check it.`, { icon: '⚠️', duration: 12000 });
 };
 
 // agencies (FSSAI, PQIS, AQCS, CDSCO ...) that clear this CTH - from iCAFFE's Agencywise CTH master
@@ -56,8 +73,10 @@ export default function useTariffLookup(grid) {
   const autoTariffSeen = useRef('');
   const pendingTariff = useRef(null);
   const historySeen = useRef('');
+  const filledCess = useRef(null); // what fillCessBoxes wrote for a RITC, so a new RITC does not keep it
 
   useEffect(() => {
+    filledCess.current = null;
     setItemHistory(null);
     setBcdExemptions(null);
     historySeen.current = '';
@@ -72,6 +91,22 @@ export default function useTariffLookup(grid) {
     } catch {
       // estimate only
     }
+  };
+
+  // the RITC was changed: boxes that still hold what the master gave for the earlier RITC are emptied again
+  const dropCessOf = (ritc, form) => {
+    const earlier = filledCess.current;
+    if (!earlier || earlier.ritc === ritc) return;
+    filledCess.current = null;
+    const isUntouched = Object.entries(earlier.changes).every(([name, value]) => itemFieldText(name, form) === value);
+    if (!isUntouched) return;
+    Object.keys(earlier.changes).forEach((name) => setItemField(name, name === 'swsRate' ? '10' : ''));
+  };
+
+  const fillCess = (ritc, tariff, form) => {
+    const { changes, labels } = fillCessBoxes(tariff, form);
+    if (labels.length) filledCess.current = { ritc, changes };
+    return { changes, labels };
   };
 
   const pendingIgstFor = (ritc, rowId) => {
@@ -144,7 +179,7 @@ export default function useTariffLookup(grid) {
     setBcdExemptions(null);
     toast.success(`BCD ${hasRate ? exemption.rate + '%' : '(type the rate)'} under ${exemption.notifNo}${exemption.serialNo ? ' Sl ' + exemption.serialNo : ''} - check that the goods meet the notification${exemption.conditionNo ? ' (condition ' + exemption.conditionNo + ')' : ''}, then ${savedRowId ? 'MODIFY' : 'SAVE'}`, { duration: 8000 });
     if (Array.isArray(exemption.countries) && exemption.countries.length) {
-      toast(`${exemption.notifNo} is a country notification (${exemption.countries.slice(0, 8).join(', ')}${exemption.countries.length > 8 ? ' ...' : ''}) - it needs a valid certificate of origin.`, { icon: '🌐', duration: 10000 });
+      toast(`${exemption.notifNo} is a country notification (${exemption.countries.slice(0, 8).join(', ')}${exemption.countries.length > 8 ? ' ...' : ''}) - it needs a valid certificate of origin.${hasValue(itemFieldText('healthCessRate', form)) ? ' Its goods are usually free of health cess too (008/2020) - fill that notification and clear the rate.' : ''}`, { icon: '🌐', duration: 10000 });
     }
   };
 
@@ -250,6 +285,7 @@ export default function useTariffLookup(grid) {
     if (autoTariffSeen.current === ritc) return;
     const form = getItemForm();
     if (!form) return;
+    dropCessOf(ritc, form);
     const savedIgst = rowId ? asObjectOrNull(selectedItem.igstData) : null;
     const needIgst = !(savedIgst && String(savedIgst.rate || '').trim()) && !pendingIgstFor(ritc, rowId);
     if (itemFieldText('bcdRate', form) && itemFieldText('desc', form) && itemFieldText('uqc', form) && !needIgst) return; // nothing blank to fill
@@ -269,14 +305,14 @@ export default function useTariffLookup(grid) {
       if (!itemFieldText('uqc', form) && tariff.uqc) { setItemField('uqc', tariff.uqc); filled.push('UQC ' + tariff.uqc); }
       if (!itemFieldText('cth', form)) setItemField('cth', ritc);
       let liveItem = rowId ? selectedItem : {};
-      if (needIgst && tariff.igstRate != null) {
-        const igstData = { ...EMPTY_PENDING_IGST, ...(savedIgst || {}), rate: String(tariff.igstRate) };
-        if (!igstData.notnNo && tariff.igstNotnNo) igstData.notnNo = tariff.igstNotnNo;
-        if (!igstData.srNo && tariff.igstSrNo) igstData.srNo = tariff.igstSrNo;
+      const tariffIgst = needIgst ? igstFromTariff(tariff, savedIgst) : null;
+      if (tariffIgst) {
+        const igstData = { ...EMPTY_PENDING_IGST, ...(savedIgst || {}), ...tariffIgst };
         pendingTariff.current = { ritc, rowId, igstData };
         liveItem = { ...liveItem, igstData };
-        filled.push(tariffIgstLabel(tariff));
+        filled.push(igstLabel(igstData));
       }
+      filled.push(...fillCess(ritc, tariff, form).labels);
       if (!filled.length) return;
       refreshDutyEstimate(liveItem);
       toast.success('From the Tariff master: ' + filled.join(', ') + ' - check, then ' + (rowId ? 'MODIFY' : 'SAVE'), { duration: 6000 });
@@ -335,11 +371,15 @@ export default function useTariffLookup(grid) {
       if (!current('cth')) { update.cth = ritc; setItemField('cth', ritc); }
       const savedIgst = asObjectOrNull(selectedItem.igstData);
       // the IGST notification / serial come with the rate (iCAFFE 009/2025): a blank one is filled, a typed one is kept
-      if (exact && tariff.igstRate != null && !(savedIgst && savedIgst.rate)) {
-        update.igstData = { ...EMPTY_PENDING_IGST, ...(savedIgst || {}), rate: String(tariff.igstRate) };
-        if (!update.igstData.notnNo && tariff.igstNotnNo) update.igstData.notnNo = tariff.igstNotnNo;
-        if (!update.igstData.srNo && tariff.igstSrNo) update.igstData.srNo = tariff.igstSrNo;
-        filled.push(tariffIgstLabel(tariff));
+      const tariffIgst = exact && !(savedIgst && savedIgst.rate) ? igstFromTariff(tariff, savedIgst) : null;
+      if (tariffIgst) {
+        update.igstData = { ...EMPTY_PENDING_IGST, ...(savedIgst || {}), ...tariffIgst };
+        filled.push(igstLabel(update.igstData));
+      }
+      if (exact && form) {
+        const cess = fillCess(ritc, tariff, form);
+        Object.assign(update, cess.changes);
+        filled.push(...cess.labels);
       }
       if (exact) {
         warnIgstVaries(ritc, tariff);

@@ -16,6 +16,10 @@ const MS_PER_YEAR = 365.25 * 864e5;
 const ANTI_DUMPING_YEARS = 5;
 const ITEM_HISTORY_COLUMNS = ['ritc', 'bcdNotificationNo', 'bcdSrNo', 'bcdRate'];
 const NOTIFICATION_NO = /^0*(\d+)\s*\/\s*(\d{4})$/;
+// Social Welfare Surcharge exemptions that go by the heading alone. The other serials of 011/2018 depend on another
+// notification or on the use of the goods, so they stay with the operator.
+const SWS_NOTIFICATION = '011/2018';
+const SWS_SERIALS_BY_HEADING = ['1', '56C'];
 
 /*
  * Lookup files read from iCAFFE into _tariff_load/, each read on first use:
@@ -41,6 +45,14 @@ function lookupFile(name, fileName) {
 
 const igstOptionsOf = (cth) =>
   (lookupFile('igstOptions', 'igst_options.json')[cth] || []).map(([notnNo, srNo, rate]) => ({ notnNo, srNo, rate }));
+
+/**
+ * Several IGST serials can cover one CTH (39269099: I265 = 5 %, II127 = 18 %), and only the goods tell which. The
+ * highest rate is the one to start from: of 435 such items filed, it was right for 376 and the first serial of the
+ * list for 161 - and a wrong start then never leaves duty short.
+ */
+const usualIgstOption = (options) =>
+  options.reduce((usual, option) => (!usual || option.rate > usual.rate ? option : usual), null);
 
 const agenciesOf = (cth) => lookupFile('agencyCth', 'agency_cth.json')[cth] || [];
 
@@ -336,7 +348,7 @@ export async function ftaConcessions(cth, originText) {
 async function antiDumpingRowsOf(cth) {
   try {
     return await sequelize.query(
-      `SELECT notifNo, notifDate, endDate, serialNo, cthSlNo, cth, specSeries, originCountry, exportCountry, flag, rate, amount, uqc, currency, factor
+      `SELECT notifNo, notifDate, endDate, serialNo, cthSlNo, cth, specSeries, originCountry, exportCountry, flag, rate, amount, uqc, currency, factor, memorandum
                  FROM AddDutyRates WHERE isActive = 1 AND ? LIKE cth + '%' ORDER BY notifDate DESC, notifNo DESC, TRY_CAST(serialNo AS INT), TRY_CAST(cthSlNo AS INT)`,
       { replacements: [cth], type: QueryTypes.SELECT },
     );
@@ -385,6 +397,23 @@ async function tariffLineFor(ritc) {
   });
 }
 
+/** The serial of 011/2018 that takes the Social Welfare Surcharge off this RITC, the most exact heading first. */
+async function swsExemptionOf(ritc) {
+  try {
+    const rows = await sequelize.query(
+      `SELECT d.serialNo, d.tariffHead FROM DutyNotifDetails d JOIN DutyNotifHeaders h ON h.id = d.headerId
+        WHERE upper(h.type) = 'CUSTOM' AND h.isActive = 1 AND h.notifNo = ? AND d.serialNo IN (?)
+          AND LEN(replace(d.tariffHead, ' ', '')) >= 4 AND ? LIKE replace(d.tariffHead, ' ', '') + '%'`,
+      { replacements: [SWS_NOTIFICATION, SWS_SERIALS_BY_HEADING, ritc], type: QueryTypes.SELECT },
+    );
+    const [row] = rows.sort((a, b) => String(b.tariffHead).length - String(a.tariffHead).length);
+    return row ? { notnNo: SWS_NOTIFICATION, srNo: String(row.serialNo).trim() } : null;
+  } catch {
+    // the rates still answer
+    return null;
+  }
+}
+
 /** GET /:ritc - description and duty rates of a RITC from the Tariff masters. */
 export async function tariffLookup(ritc) {
   const header = await tariffLineFor(ritc);
@@ -400,6 +429,7 @@ export async function tariffLookup(ritc) {
   const matchedCode = header ? header.hsnCode : ritc;
   const exact = String(matchedCode) === ritc;
   const igstOptions = exact ? igstOptionsOf(matchedCode) : [];
+  const usualIgst = usualIgstOption(igstOptions);
   return {
     success: true,
     data: {
@@ -409,15 +439,16 @@ export async function tariffLookup(ritc) {
       exact,
       description: header ? header.description : null,
       bcdRate: rateOf(components, DUTY_CATEGORIES.bcd),
-      igstRate: rateOf(components, DUTY_CATEGORIES.igst),
+      igstRate: usualIgst ? usualIgst.rate : rateOf(components, DUTY_CATEGORIES.igst),
       bcd: dutyOf(components, DUTY_CATEGORIES.bcd),
       igst: dutyOf(components, DUTY_CATEGORIES.igst),
       sws: dutyOf(components, DUTY_CATEGORIES.sws),
       aidc: dutyOf(components, DUTY_CATEGORIES.aidc),
       healthCess: dutyOf(components, DUTY_CATEGORIES.healthCess),
-      // IGST notification + serial of the loaded rate, and every serial that applies to this CTH
-      igstNotnNo: igstOptions[0] ? igstOptions[0].notnNo : null,
-      igstSrNo: igstOptions[0] ? igstOptions[0].srNo : null,
+      swsExemption: exact ? await swsExemptionOf(matchedCode) : null,
+      // notification + serial of the IGST rate above, and every serial that applies to this CTH
+      igstNotnNo: usualIgst ? usualIgst.notnNo : null,
+      igstSrNo: usualIgst ? usualIgst.srNo : null,
       igstOptions,
       igstRateVaries: new Set(igstOptions.map((option) => option.rate)).size > 1,
       pgaAgencies: exact ? agenciesOf(matchedCode) : [],

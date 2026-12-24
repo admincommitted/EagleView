@@ -412,7 +412,41 @@ const ymd = (value) => {
   const match = text.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
   return match ? `${match[3]}-${match[2]}-${match[1]}` : text;
 };
+// "0" or "000000" in a PIN box means it was left empty
+const pinOf = (value) => (/^0*$/.test(cleanText(value)) ? '' : cleanText(value));
 const badRequest = (message) => Object.assign(new Error(message), { status: 400 });
+
+// RoSCTL schemes: the reward flag of such an item is its RoSCTL claim, never a RoDTEP one
+const ROSCTL_SCHEMES = ['60', '61', '64', '65'];
+
+// The description is cut into three lines of 40 characters and each line is trimmed, so a line of 38 or 39 lost the
+// space(s) at its end. Putting back exactly those keeps every later line where it was; a full line needs none.
+const DESCRIPTION_LINE = 40;
+function joinDescription(lines) {
+  let text = '';
+  let previous = '';
+  for (const line of lines.filter(Boolean)) {
+    const lost = DESCRIPTION_LINE - previous.length;
+    if (text) text += lost >= 0 && lost <= 3 ? ' '.repeat(lost) : ' ';
+    text += line;
+    previous = line;
+  }
+  return text;
+}
+
+// Supporting documents: the flat file (not the JSON) has a filler where the party code or PIN is empty, as iCAFFE
+// writes it. Reading such a file gives the empty box back.
+const FLAT_BLANK_FILLERS = {
+  documentIssuingPartyCode: '00',
+  documentIssuingPartyNamePin: '000000',
+  documentBeneficiaryPartyCode: '00',
+  documentBeneficiaryPartyNamePin: '000000',
+};
+const withoutBlankFillers = (doc) => {
+  const row = { ...doc };
+  for (const [key, filler] of Object.entries(FLAT_BLANK_FILLERS)) if (cleanText(row[key]) === filler) row[key] = '';
+  return row;
+};
 
 // ---- 1. read the file into ICEGATE rows ----
 const headerFromHrec = (fields) => ({
@@ -501,10 +535,10 @@ const GST_TYPE = {
   GSN: 'GSTIN',
   GSG: 'GST GOVERNMENT',
   GSD: 'GST DIPLOMAT',
-  PAN: 'INCOME TAX PAN',
+  PAN: 'PAN',
   TAN: 'TAN',
   PSP: 'PASSPORT',
-  ADH: 'AADHAR',
+  ADH: 'AADHAAR',
 };
 const IGST_LABEL = {
   LUT: 'Export Under Bond (LUT)',
@@ -552,7 +586,7 @@ function toExportScreen(doc) {
     shipperAddress2: cleanText(sb.impExpAddress2),
     shipperCity: cleanText(sb.impExpCity),
     shipperState: cleanText(sb.impExpState),
-    shipperPin: cleanText(sb.impExpPin),
+    shipperPin: pinOf(sb.impExpPin),
     mercManuf: /^F/i.test(cleanText(sb.typeOfExporter)) ? 'F' : cleanText(sb.typeOfExporter) ? 'M' : '',
     shipperClass: cleanText(sb.exporterClass),
     stateOriginCode: cleanText(sb.stateOfOriginExporter),
@@ -580,6 +614,7 @@ function toExportScreen(doc) {
     autoField_14: cleanText(sb.totalNumberOfPackages),
     autoField_16: cleanText(sb.marksNumbers),
     autoField_17: cleanText(sb.numberOfLoosePackets),
+    autoField_20: num(sb.numberOfContainers) > 0 ? cleanText(sb.numberOfContainers) : '',
     autoField_22: cleanText(sb.mawbnumber),
     autoField_24: cleanText(sb.hawbnumber),
     shipperGstinType: GST_TYPE[cleanText(sb.gstnType).toUpperCase()] || cleanText(sb.gstnType),
@@ -620,7 +655,7 @@ function toExportScreen(doc) {
   // _icegate: the whole row from the file, sent again as it is (issuer, beneficiary, dates, invoice level)
   const docRow = (d) => ({
     _icegate: {
-      ...d,
+      ...withoutBlankFillers(d),
       chaLicenseNumber: cleanText(d.chaLicenseNumber) || cleanText(sb.chaLicenseNumber),
       iec: cleanText(d.iec) || cleanText(sb.importerExporterCode),
     },
@@ -651,7 +686,7 @@ function toExportScreen(doc) {
       itm = +cleanText(r.itemSerialNumberInvoice) || i + 1;
     const qty = num(r.quantity),
       rate = num(r.unitPrice);
-    const desc = [r.descOfGoods1, r.descOfGoods2, r.descOfGoods3].map(cleanText).filter(Boolean).join(' ');
+    const desc = joinDescription([r.descOfGoods1, r.descOfGoods2, r.descOfGoods3].map(cleanText));
     const dbk = (m.dbkModel || []).find(
       (d) => (+cleanText(d.invoiceSerialNumber) || 1) === inv && (+cleanText(d.itemSerialNumberInvoice) || 0) === itm,
     );
@@ -687,7 +722,7 @@ function toExportScreen(doc) {
       totalPkgs: cleanText(r.totalPackage),
       thirdParty: /^Y/i.test(cleanText(r.thirdParty)) ? 'Y' : 'N',
       reward,
-      rodtep: reward,
+      rodtep: ROSCTL_SCHEMES.includes(cleanText(r.schemeCode)) ? 'N' : reward,
       accessory: cleanText(r.accessoryStatus),
       transitCountry: cleanText(r.transitCountry),
       jobWorkNotificationNo: cleanText(r.jobWorkNotificationNo),
@@ -698,7 +733,7 @@ function toExportScreen(doc) {
       mfgAddress2: cleanText(r.itemManufacturerProducerGrowerAddress2),
       mfgCity: cleanText(r.itemManufacturerProducerGrowerCity),
       mfgState: cleanText(r.itemManufacturerProducerGrowerCountrySubdivision),
-      mfgPin: cleanText(r.itemManufacturerProducerGrowerPin),
+      mfgPin: pinOf(r.itemManufacturerProducerGrowerPin),
       mfgCountry: cleanText(r.itemManufacturerCountry),
       // the Items tab > Manufacturer window reads manfProd*
       manfProdCdType: cleanText(r.itemManufacturerProducerCodeType),
@@ -707,7 +742,7 @@ function toExportScreen(doc) {
       manfProdAddress2: cleanText(r.itemManufacturerProducerGrowerAddress2),
       manfProdCity: cleanText(r.itemManufacturerProducerGrowerCity),
       manfProdSubDiv: cleanText(r.itemManufacturerProducerGrowerCountrySubdivision),
-      manfProdPin: cleanText(r.itemManufacturerProducerGrowerPin),
+      manfProdPin: pinOf(r.itemManufacturerProducerGrowerPin),
       manfProdCountry: cleanText(r.itemManufacturerCountry),
       dbkNo: dbk ? cleanText(dbk.dbkScheduleNumber) : '',
       dbkQty: dbk ? cleanText(dbk.drawbackQuantity) : '',
@@ -738,6 +773,7 @@ function toExportScreen(doc) {
       totalPackage: num(r.totalPackage),
       igstPaymentStatus: igst,
       igstAmount: num(r.igstAmount),
+      ...itemWindowsOf(m, inv, itm),
     };
   });
 
@@ -797,7 +833,7 @@ function toExportScreen(doc) {
       tpCntryDiv: cleanText(r.thirdPartyCountrySubdivision),
       tpCntry: cleanText(r.thirdPartCountryCode),
       tpCntr2: cleanText(r.thirdPartCountryCode),
-      tpPin: cleanText(r.thirdPartyPin),
+      tpPin: pinOf(r.thirdPartyPin),
       thirdParty: cleanText(r.thirdPartyName) ? 'Y' : 'N',
       aeoCode: cleanText(r.authorizedEconomicOperatorCode),
       aeoCountry: cleanText(r.authorizedEconomicOperatorCountry),
@@ -831,6 +867,7 @@ function toExportScreen(doc) {
     })
     .sort((a, b) => a.invSr - b.invSr || a.itemSr - b.itemSr);
   exportData.dbkItems = dbkItems;
+  Object.assign(exportData, jobWindowsOf(m, items));
   // licence rows (Scheme > License) of an Advance Licence SB
   const licenseItems = (m.licenceModel || [])
     .map((l, k) => {
@@ -915,6 +952,171 @@ function toExportScreen(doc) {
   };
 }
 
+/** The rows of one table that belong to this item, in the order of the file. */
+const rowsOfItem = (rows, inv, itm) =>
+  (rows || []).filter(
+    (r) =>
+      (+cleanText(r.invoiceSerialNumber) || 1) === inv &&
+      +cleanText(r.itemSerialNumberInvoice ?? r.itemSerialNumber) === itm,
+  );
+
+/** Detail windows of an item (Third Party, Accessory, AR4, Cess, SW rows, Re-Export), with the names the screen uses. */
+function itemWindowsOf(m, inv, itm) {
+  const own = (model) => rowsOfItem(m[model], inv, itm);
+  const windows = {};
+  const grid = (flag, key, model, toRow) => {
+    const rows = own(model).map(toRow);
+    if (rows.length) Object.assign(windows, { [flag]: 'Y', [key]: rows });
+  };
+
+  const [party] = own('thirdPartyModel');
+  if (party) {
+    Object.assign(windows, {
+      thirdParty: 'Y',
+      tpExpIec: cleanText(party.iec),
+      tpExpBranch: cleanText(party.branchSerialNo),
+      tpExpName: cleanText(party.exporterName),
+      tpExpAddress1: cleanText(party.exporterAddress1),
+      tpExpAddress2: cleanText(party.exporterAddress2),
+      tpExpCity: cleanText(party.city),
+      tpExpPin: pinOf(party.pin),
+      tpExpGstnType: cleanText(party.gstnType),
+      tpExpGstnId: cleanText(party.gstnId),
+      tpExpValue: cleanText(party.itemThirdPartyValue),
+    });
+  }
+  const [accessory] = own('itemAccessModel');
+  if (accessory) {
+    Object.assign(windows, {
+      accessory: 'Y',
+      accessoryDesc: cleanText(accessory.descriptionOfAccessories),
+      accessoryValue: cleanText(accessory.itemAccessoriesValue),
+    });
+  }
+  const [ar4] = own('ar4Model');
+  if (ar4) {
+    Object.assign(windows, {
+      ar4: 'Y',
+      ar4No: cleanText(ar4.ar4Number),
+      ar4Date: ymd(ar4.ar4Date),
+      commissionerate: cleanText(ar4.commissionerate),
+      division: cleanText(ar4.division),
+      ar4Range: cleanText(ar4.range),
+      ar4Remarks: cleanText(ar4.remarks),
+    });
+  }
+  grid('cess', 'cessRows', 'cessModel', (r) => ({
+    cessActCode: cleanText(r.cessActCode),
+    quantity: cleanText(r.quantity),
+    itemCessValue: cleanText(r.itemCessValue),
+  }));
+  grid('swConst', 'constRows', 'constituentFinal', (r) => ({
+    name: cleanText(r.constituentElementName),
+    code: cleanText(r.constituentElementCode),
+    pct: cleanText(r.constituentPercentage),
+    yieldPct: cleanText(r.constituentYieldPercentage),
+    active: cleanText(r.activeIngredient),
+  }));
+  grid('swProd', 'prodRows', 'production', (r) => ({
+    batch: cleanText(r.productionBatchIdentifier),
+    qty: cleanText(r.productionBatchQuantity),
+    uqc: cleanText(r.unitQuantityCode),
+    mfgDate: ymd(r.dateOfManufacturing),
+    expDate: ymd(r.dateOfExpiry),
+    bestBefore: ymd(r.bestBefore),
+  }));
+  grid('swCtrl', 'ctrlRows', 'controlType', (r) => ({
+    typeCode: cleanText(r.controlTypeCode),
+    location: cleanText(r.controlLocation),
+    startDate: ymd(r.controlStartDate),
+    endDate: ymd(r.controlEndDate),
+    resultCode: cleanText(r.controlResultCode),
+    remarks: cleanText(r.controlResultRemarks),
+  }));
+  // the boxes of the Re-Export window are numbered, 2 to 22 in the order of the window
+  grid('reExport', 'reExports', 'reexport', (r) => ({
+    reExpField2: cleanText(r.beSite),
+    reExpField3: cleanText(r.beNo),
+    reExpField4: ymd(r.beDate),
+    reExpField5: cleanText(r.beInvoiceNo),
+    reExpField6: cleanText(r.beItem),
+    reExpField7: cleanText(r.manualBe),
+    reExpField8: cleanText(r.beQuantityUtilised),
+    reExpField9: cleanText(r.beItemDescription),
+    reExpField10: cleanText(r.beQty),
+    reExpField11: cleanText(r.beUqc),
+    reExpField12: cleanText(r.beAssessedValue),
+    reExpField13: cleanText(r.beDutyPaid),
+    reExpField14: ymd(r.beDutyPaymentDate),
+    reExpField15: cleanText(r.beOtherIdentifiableParameter),
+    reExpField16: cleanText(r.beAssessableValueClaimed),
+    reExpField17: cleanText(r.beItemUsed),
+    reExpField18: cleanText(r.commisionerPermission),
+    reExpField19: cleanText(r.inputCredit),
+    reExpField20: cleanText(r.personalUse),
+    reExpField21: cleanText(r.modvaAvailed),
+    reExpField22: cleanText(r.modvatRepaid),
+  }));
+  return windows;
+}
+
+/** Job level windows: EOU Detail, Job Work, Packing and Rotation. A table the file does not have adds nothing. */
+function jobWindowsOf(m, items) {
+  const windows = {};
+  // the file does not say which item an EOU row is for: the first row goes to the first item, and so on
+  const eouRows = (m.eouModel || []).map((r, index) => ({
+    invSr: items[index]?.invSr || 1,
+    itemSr: items[index]?.itemSr || index + 1,
+    iecCode: cleanText(r.ieCodeOfTheEOU),
+    branchSrNo: cleanText(r.branchSrNumberOfIE),
+    examDate: ymd(r.examinationDate),
+    examinerName: cleanText(r.examiningOfficerName),
+    examinerDesig: cleanText(r.examiningOfficerDesignation),
+    supervisorName: cleanText(r.supervisingOfficerName),
+    supervisorDesig: cleanText(r.supervisingOfficerDesignation),
+    commissionerate: cleanText(r.commissionerate),
+    division: cleanText(r.division),
+    range: cleanText(r.range),
+    sealNo: cleanText(r.sealNo),
+    itemValueVerified: cleanText(r.itemValuesVerifiedByExaminingOfficer) || 'N',
+    sample: cleanText(r.sampleForwarded) || 'N',
+  }));
+  if (eouRows.length) windows.eouRows = eouRows;
+
+  const jobWorkRows = (m.jobWorkModel || []).map((r) => {
+    const invSr = +cleanText(r.invoiceSerialNumber) || 1;
+    const itemSr = +cleanText(r.itemSerialNumberInvoice) || 1;
+    return {
+      invSr,
+      itemSr,
+      notificationNo: items.find((it) => it.invSr === invSr && it.itemSr === itemSr)?.jobWorkNotificationNo || '',
+      beNo: cleanText(r.beNumber),
+      beDate: ymd(r.beDate),
+      beInvSr: cleanText(r.beInvoiceSerialNo),
+      actualInvoice: cleanText(r.beInvoiceNumber),
+      itemSrInInv: cleanText(r.beItemNumber),
+      port: cleanText(r.bePortCode),
+      qty: cleanText(r.beQtyUsed),
+      unit: cleanText(r.qtyUnits),
+    };
+  });
+  if (jobWorkRows.length) windows.jobWorkRows = jobWorkRows;
+
+  const packing = (m.packingListModel || []).map((r) => ({
+    PackingNumberFrom: cleanText(r.packingNumberFrom),
+    PackingNumberTo: cleanText(r.packingNumberTo),
+    PackingCode: cleanText(r.packingCode),
+  }));
+  if (packing.length) Object.assign(windows, { PackingDetails: packing, packingFlag: 'Y' });
+
+  const [rotation] = m.rotationModel || [];
+  if (rotation) {
+    windows.rotationNo = cleanText(rotation.rotationNumber);
+    windows.rotationDate = ymd(rotation.rotationDate);
+  }
+  return windows;
+}
+
 function readShippingBill(input, hint) {
   const text = typeof input === 'string' ? input : JSON.stringify(input);
   const trimmed = text.replace(BYTE_ORDER_MARK, '').trim();
@@ -953,8 +1155,10 @@ const FLAT_MAX = {
   'supportingDocs.icegateId': 15,
   'supportingDocs.documentReferenceNo': 17,
 };
+// amounts of the Re-Export table go with six decimals in the flat file (two in the JSON)
+const FLAT_DECIMALS = { beAssessedValue: 6, beDutyPaid: 6, beAssessableValueClaimed: 6 };
 const cleanFlatField = (value) =>
-  (value === undefined || value === null ? '' : String(value)).replace(/[\x1d\r\n]+/g, ' ').trim();
+  (value === undefined || value === null ? '' : String(value)).replace(/[\x1d\r\n\t]+/g, ' ').trim();
 const isYes = (value) => /^Y/i.test(cleanFlatField(value));
 
 function flatRecord(row, { model, cols, rowLength, lead }, prefix, opts) {
@@ -966,7 +1170,9 @@ function flatRecord(row, { model, cols, rowLength, lead }, prefix, opts) {
   }
   for (const [index, key] of Object.entries(cols)) {
     if (+index >= rowLength) continue;
-    const value = cleanFlatField(row[key]);
+    let value = cleanFlatField(row[key]) || (model === 'supportingDocs' && FLAT_BLANK_FILLERS[key]) || '';
+    if (model === 'reexport' && FLAT_DECIMALS[key] && value !== '' && Number.isFinite(+value))
+      value = Number(value).toFixed(FLAT_DECIMALS[key]);
     const maxLength = FLAT_MAX[model + '.' + key];
     fields[+index] = maxLength ? value.slice(0, maxLength) : value;
   }

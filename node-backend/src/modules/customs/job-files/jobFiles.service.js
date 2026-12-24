@@ -5,8 +5,7 @@ import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../core/http/index.js';
 import { JobTimeline } from '../../../models/index.js';
-import { loadPerms } from '../../../middlewares/permissions.middleware.js';
-import { effective } from '../../../utils/common/moduleCatalog.js';
+import { jobRightsOf } from '../shared/jobRights.js';
 import * as esanchitArchive from '../../../utils/customs/esanchitArchive.js';
 
 const MODULE_NAMES = { import: 'Import', export: 'Export' };
@@ -71,21 +70,6 @@ const md5Of = (file) => {
 // one name for the PDF as attached and all its signed copies
 const stemOf = (fileName) => String(fileName).replace(/(_signed)*\.pdf$/i, '');
 
-async function rightsOf(user, moduleName) {
-  const currentUser = user || {};
-  if (String(currentUser.role || '').toLowerCase() === 'admin') return { view: true, edit: true };
-  let permissions = null;
-  try {
-    permissions = await loadPerms(currentUser.id);
-  } catch {
-    permissions = {};
-  }
-  // no rights saved yet = unrestricted, as everywhere in EagleView
-  if (!permissions) return { view: true, edit: true };
-  const right = effective(permissions, RIGHT_NAMES[moduleName]) || {};
-  return { view: !!right.canView, edit: !!(right.canEdit || right.canCreate) };
-}
-
 const findJobRow = async (moduleName, jobId) =>
   moduleName === 'Import'
     ? (await select('SELECT id, jobNo, extendedData AS list FROM ImportJobs WHERE id = ?', [jobId]))[0]
@@ -94,7 +78,7 @@ const findJobRow = async (moduleName, jobId) =>
 /** The job and its folder in the e-Sanchit archive, after the view / edit right of the user is checked. */
 export async function openJobFolder(moduleParam, jobId, user, need) {
   const moduleName = MODULE_NAMES[String(moduleParam || '').toLowerCase()];
-  const rights = await rightsOf(user, moduleName);
+  const rights = await jobRightsOf(user, moduleName);
   if (!rights.view || (need === 'edit' && !rights.edit)) {
     throw new ForbiddenError(
       `No ${need === 'edit' ? 'edit' : 'view'} right for ${RIGHT_NAMES[moduleName]} - ask the admin (User Management)`,

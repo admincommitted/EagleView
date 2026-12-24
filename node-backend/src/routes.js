@@ -14,7 +14,9 @@ import icaffePartyRoutes from './modules/master/icaffe-party/icaffeParty.routes.
 import gstInvoiceRoutes from './modules/account/gst-invoice/gstInvoice.routes.js';
 import accountsHubRoutes from './modules/account/hub/hub.routes.js';
 import portRoutes from './modules/master/port/port.routes.js';
+import exchangeRateSyncRoutes from './modules/settings/exchange-rate-sync/exchangeRateSync.routes.js';
 import cbicWatchRoutes from './modules/settings/cbic-watch/cbicWatch.routes.js';
+import validityAlertsRoutes from './modules/settings/validity-alerts/validityAlerts.routes.js';
 import settingsRoutes from './modules/settings/core/core.routes.js';
 import whatsappRoutes from './modules/communication/whatsapp/whatsapp.routes.js';
 import emailRoutes from './modules/communication/email/email.routes.js';
@@ -81,7 +83,9 @@ const PROTECTED_ROUTES = [
   ['/accounts-hub/gst-invoice', gstInvoiceRoutes],
   ['/accounts-hub', accountsHubRoutes],
   ['/masters/ports', portRoutes],
+  ['/settings/exchange-rates', exchangeRateSyncRoutes],
   ['/settings/cbic-watch', cbicWatchRoutes],
+  ['/settings/validity-alerts', validityAlertsRoutes],
   ['/settings', settingsRoutes],
   ['/whatsapp', whatsappRoutes],
   ['/email', emailRoutes],

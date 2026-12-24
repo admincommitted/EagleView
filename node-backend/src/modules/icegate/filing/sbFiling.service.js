@@ -9,12 +9,15 @@ import {
 } from '../../../core/http/index.js';
 import { buildSB_CACHE01 } from '../../../utils/customs/IcegateJsonBuilder.js';
 import { validateIcegateJson } from '../../../utils/customs/icegateValidate.js';
+import { SB2_NUMBERS } from '../../../utils/customs/exportJobValidate.js';
 import { unitCodesOf } from '../../../utils/customs/sbSchemeParts.js';
 import { checkJobNo } from '../../../utils/customs/icegateJobNo.js';
 import { writeFlat } from '../../../utils/customs/sbFileReader.js';
 import { checkSbAck } from '../../../utils/customs/icegateAck.js';
 import { logIcegate } from '../../../utils/customs/icegateLog.js';
+import { closeSbUnlock } from '../../customs/export-job/exportFiledLock.js';
 import { loadExportJob } from '../../customs/export-job/exportJob.service.js';
+import { validityWarningsOf } from '../../settings/validity-alerts/validityAlerts.service.js';
 import { savedSbRequest } from './savedSbRequest.service.js';
 import { attachDigSign } from './dscSigner.service.js';
 import {
@@ -109,7 +112,9 @@ async function checkJobCanBeSent({ exportData, amendment, resendOk }) {
 const screenChecks = (exportData, invoices) => ({
   mode: exportData.shipmentMode,
   epzTyped: exportData.autoField_11,
+  containersTyped: /^LAND$/i.test(exportData.shipmentMode || '') ? 0 : exportData.autoField_20,
   invoices: invoices || [],
+  typedNumbers: Object.fromEntries(Object.entries(SB2_NUMBERS).map(([key, label]) => [label, exportData[key]])),
 });
 
 /**
@@ -136,6 +141,13 @@ const amendmentChecks = ({ exportData, amendReason, amendmentType }) => ({
   sbDate: exportData.sbDate,
 });
 
+// RoDTEP / RoSCTL (and any scheme put in Settings > Validity Alerts) near or past its last day: a warning only. An
+// amendment counts for the day of the filed SB, everything else for today.
+async function addValidityWarnings(validation, cache01, amendedJob) {
+  const sbDay = amendedJob ? /^(\d{4})-?(\d{2})-?(\d{2})/.exec(String(amendedJob.sbDate || '')) : null;
+  validation.warnings.unshift(...(await validityWarningsOf(cache01, sbDay ? sbDay.slice(1).join('-') : '')));
+}
+
 function failValidation(validation) {
   const message = 'Validation failed: fix ' + validation.errors.length + ' error(s) before sending';
   throw new ApiError(422, message, { body: { success: false, error: message, validation } });
@@ -148,6 +160,7 @@ async function rememberSenderId(jobId, loginId) {
   const extra = parseAdditionalData(job.additionalData);
   extra.icegateSenderId = loginId;
   delete extra.icegateAck;
+  closeSbUnlock(extra);
   await ExportJob.update({ additionalData: JSON.stringify(extra) }, { where: { id: jobId } });
 }
 
@@ -430,6 +443,7 @@ export async function signShippingBillFile(screenRequest, author) {
     ...(await schemePartChecks(exportData, items)),
   });
   if (!amendment) await checkJobNo('SB', validation, exportData, cache01Json);
+  await addValidityWarnings(validation, cache01Json, amendment ? exportData : null);
   const jsonText = JSON.stringify(cache01Json, null, 2);
   const signature = await signForChecking(jsonText, pin);
   const signedFile = attachDigSign(jsonText, signature);
@@ -461,7 +475,7 @@ export async function signShippingBillFile(screenRequest, author) {
 }
 
 /** The fresh-filing CACHE01 JSON of the screen's job and its checks (profileId = the ICEGATE ID of the file). */
-async function buildFreshShippingBill({ exportData, items, invoices, profileId }) {
+async function buildFreshShippingBill({ exportData, items, invoices, profileId, amendment }) {
   const cache01 = await buildSB_CACHE01(exportData, items || [], invoices || [], {
     indicator: FRESH_SB_INDICATOR,
     profileId,
@@ -471,6 +485,7 @@ async function buildFreshShippingBill({ exportData, items, invoices, profileId }
     ...(await schemePartChecks(exportData, items)),
   });
   await checkJobNo('SB', validation, exportData, cache01);
+  await addValidityWarnings(validation, cache01, amendment ? exportData : null);
   return { cache01, validation };
 }
 
@@ -554,6 +569,7 @@ export async function makeSbAmendment({ jobId, amendmentType, amendReason, indic
     ...(await schemePartChecks(exportData, items)),
     ...amendmentChecks({ exportData, amendReason, amendmentType }),
   });
+  await addValidityWarnings(validation, cache01, exportData);
   return {
     success: true,
     cache01,

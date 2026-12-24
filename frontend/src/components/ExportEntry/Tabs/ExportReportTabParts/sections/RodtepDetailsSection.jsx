@@ -1,5 +1,6 @@
 // S/B checklist, last part: RoDTEP claims, the totals, the declarations and "Prepared By".
 import { ReportBody, ReportRow } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
+import { sampleAccompanied } from '../checklistExtras';
 import { CheckCell, CheckListSection, CheckRule, CheckTable, KEEP_TOGETHER } from '../checklistParts';
 
 const amountText = (value) => (parseFloat(value) || 0).toFixed(2);
@@ -30,6 +31,7 @@ export default function RodtepDetailsSection({ ctx }) {
   const claimedSchemes = [checklist.hasRodtep && 'RoDTEP', checklist.hasRosctl && 'RoSCTL'].filter(Boolean);
   const totalLines = [
     ['Factory Stuffed', /^Y/i.test(String(exportData?.factoryStuffed || '')) ? 'YES' : 'NO'],
+    ['Sample Accompanied', sampleAccompanied(exportData)],
     ['Total Inv. Value (FC)', checklist.invTotal],
     ['Total FOB (INR)', checklist.fobTotal],
     ['Total DBK(INR)', amountText(checklist.dbkTotal)],

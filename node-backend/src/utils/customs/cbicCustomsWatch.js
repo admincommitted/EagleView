@@ -1,4 +1,4 @@
-// New customs / trade updates by e-mail, with the PDF. Sources, each switchable in Settings > Email > Customs and
+// New customs / trade updates in the bell and by e-mail, with the PDF. Sources, each switchable in Settings > Email > Customs and
 // trade updates:
 //   cbic            CBIC portal, Customs latest updates (notifications, circulars, instructions) - every 10 minutes
 //                   GET /api/cbic-notification-msts/fetchUpdatesByTaxId/1000002 -> newest 4
@@ -13,11 +13,16 @@
 //                   or a new version of one is mailed; the PDF is taken from the advisory's page (pdf.js viewer "file=").
 //   icegate_news    the "Latest Updates" ticker on the ICEGATE home page - every hour (a PDF is attached when the item links one)
 //   dgft            www.dgft.gov.in/CP/?opt=notification | public-notice | trade-notice | circular - every hour
+//   textiles        www.texmin.gov.in, the "What's New" list of the Ministry of Textiles (RoSCTL is extended there) - every
+//                   hour; only the entries about exports and customs, not its recruitment notices
+//                   GET /cms/wp-json/post-page/whats_new -> { posts: [{ ID, post_date, post_title, acf_data.file.pdf.url }] }
 //   page:<id>       pages added by the user (e.g. a Custom House public notice page): every PDF link that appears on the
 //                   page is mailed - every hour
 // Rules for every source:
 //   * the first time a source (or one page of it) is read, what is there is only noted - no mail flood;
 //   * an entry is marked as seen only after its mail went out, so a failed mail is tried again at the next check;
+//   * the bell rings once for an entry (claimAlert), even when its mail has to be tried again; an entry with one of the
+//     important words (RoDTEP, RoSCTL ...) also runs in the Live Alerts strip;
 //   * when one page suddenly shows more than DIGEST_OVER new entries (site changed its layout), one summary mail with
 //     the links is sent instead of one mail each;
 //   * the PDFs are also kept in uploads/cbic_customs (CBIC) and uploads/trade_updates/<source> (the others).
@@ -29,6 +34,7 @@ import path from 'node:path';
 import tls from 'node:tls';
 import { UPLOADS_DIR } from '../../config/env.js';
 import { CurrencyRateHistory } from '../../models/index.js';
+import { audienceOf, claimAlert, ringBell } from '../common/alertAudience.js';
 import * as settingsStore from '../common/settingsStore.js';
 import { sendMail } from '../integrations/mailer.js';
 import * as exchangeRates from './cbicExchangeRates.js';
@@ -36,6 +42,9 @@ import * as exchangeRates from './cbicExchangeRates.js';
 const BASE = process.env.CBIC_TAXINFO_URL || 'https://taxinformation.cbic.gov.in';
 const ICEGATE = (process.env.ICEGATE_WWW_URL || 'https://www.icegate.gov.in').replace(/\/+$/, '');
 const DGFT = process.env.DGFT_WATCH_URL || 'https://www.dgft.gov.in/CP/';
+const TEXTILES = (process.env.TEXTILES_WWW_URL || 'https://www.texmin.gov.in').replace(/\/+$/, '');
+// what of the Ministry of Textiles page matters to a customs broker
+const TEXTILES_TOPICS = /ro-?sctl|ro-?dtep|taxes and levies|\bexport(s|ers?|ed)?\b|\bimport(s|ers?|ed)?\b|customs|quality control|\bqco\b|\bdut(y|ies)\b|tariff/i;
 const CUSTOMS = 1000002;
 const TIMEOUT = 30000;
 const TLS_PROBE_TIMEOUT_MS = 15000;
@@ -56,6 +65,7 @@ const MAX_SUBJECT_LENGTH = 240;
 const IST_OFFSET_MS = 330 * 60000;
 const KEEP_DIR = path.join(UPLOADS_DIR, 'cbic_customs');
 const KEEP_OTHER = path.join(UPLOADS_DIR, 'trade_updates');
+const KEEP_BY_LINK = path.join(KEEP_OTHER, 'by_link'); // the PDFs the bell and the Live Alerts strip open
 const DEFAULT_TO = 'admin@committedcargo.com, impops@committedcargo.com';
 const K = {
   to: 'CBIC_WATCH_TO',
@@ -66,7 +76,13 @@ const K = {
   seeded: 'WATCH_SEEDED',
   state: 'WATCH_STATE',
   pages: 'WATCH_PAGES',
+  bell: 'WATCH_BELL_ON',
+  bellTo: 'WATCH_BELL_TO',
+  words: 'WATCH_WORDS',
 };
+const DEFAULT_BELL_TO = 'EXPORT,IMPORT,ADMIN';
+const DEFAULT_WORDS = 'RoDTEP, RoSCTL, Drawback, UQC, Unit Quantity Code, Scheme Code, Shipping Bill';
+const BELL_LINK_MAX = 250; // the notification's link column
 const ICEGATE_CATS = [
   'electronic-filing',
   'e-payment',
@@ -664,6 +680,34 @@ async function srcPage(page) {
   return [{ id: page.id, label: page.name, items, emptyOk: true }];
 }
 
+// the page itself is drawn in the browser, so its own data list is read
+function parseTextiles(json) {
+  const posts = json && Array.isArray(json.posts) ? json.posts : [];
+  if (!posts.length) throw new Error('the Ministry of Textiles gave an empty list');
+  return posts
+    .filter((post) => post && post.ID && TEXTILES_TOPICS.test(post.post_title || '') && !/\bin hindi\s*$/i.test(post.post_title))
+    .map((post) => {
+      const file = (post.acf_data && post.acf_data.file) || {};
+      const pdfUrl = absUrl((file.pdf && file.pdf.url) || '', TEXTILES + '/');
+      const isPdfFile = !!pdfUrl && isPdfLink(pdfUrl);
+      return {
+        key: String(post.ID),
+        number: '',
+        title: text(post.post_title).slice(0, 400),
+        type: docType(post.post_title),
+        category: '',
+        date: niceDate(String(post.post_date || '').slice(0, 10)),
+        view: isPdfFile ? pdfUrl : TEXTILES + '/whats-new',
+        ...(isPdfFile ? { pdfUrl, file: `Ministry-of-Textiles-${post.ID}.pdf` } : {}),
+      };
+    });
+}
+
+async function srcTextiles() {
+  const list = JSON.parse(await getHtml(TEXTILES + '/cms/wp-json/post-page/whats_new'));
+  return [{ id: 'textiles', label: 'Ministry of Textiles', items: parseTextiles(list), emptyOk: true }];
+}
+
 // ---- CBIC customs exchange rates ----
 // The two newest notifications on ICEGATE (list + rates, cbicExchangeRates.js). The key is the number plus a hash of
 // the rates, so a notification whose rates are changed later (revised) is mailed again.
@@ -864,6 +908,15 @@ function sourceList(s) {
       every: HOURLY_MS,
       run: srcDgft,
     },
+    {
+      id: 'textiles',
+      label: 'Ministry of Textiles - RoSCTL and export notifications',
+      site: TEXTILES + '/whats-new',
+      prefix: 'Ministry of Textiles',
+      group: 'textiles',
+      every: HOURLY_MS,
+      run: srcTextiles,
+    },
   ];
   for (const page of parsePagesSetting(s.pages)) {
     list.push({
@@ -891,8 +944,14 @@ const parse = (v, fallback) => {
   }
 };
 
+const splitList = (value) =>
+  String(value || '')
+    .split(/[,;\n]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
 async function settings() {
-  const s = await settingsStore.getMany([K.to, K.on, K.seen, K.last, K.off, K.seeded, K.state, K.pages]);
+  const s = await settingsStore.getMany([K.to, K.on, K.seen, K.last, K.off, K.seeded, K.state, K.pages, K.bell, K.bellTo, K.words]);
   const seen = parse(s[K.seen], null);
   return {
     to: s[K.to] != null && String(s[K.to]).trim() !== '' ? String(s[K.to]) : DEFAULT_TO,
@@ -903,6 +962,9 @@ async function settings() {
     seeded: parse(s[K.seeded], []),
     state: parse(s[K.state], {}),
     pages: String(s[K.pages] || ''),
+    bell: String(s[K.bell] == null ? '1' : s[K.bell]) !== '0',
+    bellTo: splitList(s[K.bellTo] || DEFAULT_BELL_TO),
+    words: splitList(s[K.words] == null ? DEFAULT_WORDS : s[K.words]),
   };
 }
 
@@ -951,6 +1013,72 @@ function keepPdfCopy(pdf, src, fileName) {
   }
 }
 
+// ---- the PDF behind a bell alert ----
+// The alert only holds a link; the PDF is kept under a name made from that link. A long link does not fit the
+// notification, so the page of the source is given instead, marked with the entry it stands for.
+const hasPdf = (item, src) => !!(item.pdf || item.pdfUrl || (item.id && src.group === 'cbic'));
+const alertLink = (item, src) => {
+  if (item.view && item.view.length <= BELL_LINK_MAX) return item.view;
+  return hasPdf(item, src) ? `${src.site.split('#')[0]}#pdf-${hash(item.view || item.key)}` : src.site;
+};
+const linkFile = (link) => path.join(KEEP_BY_LINK, hash(link, 40) + '.pdf');
+
+function keepPdfOfLink(link, pdf) {
+  try {
+    fs.mkdirSync(KEEP_BY_LINK, { recursive: true });
+    fs.writeFileSync(linkFile(link), pdf);
+  } catch (e) {
+    console.warn('[Trade updates] PDF not kept:', e.message);
+  }
+}
+
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+};
+
+// only government sites and the pages of the Settings card are read for an alert, never an address inside the office
+async function isKnownSite(host) {
+  if (/\.(gov|nic)\.in$/.test(host) || [BASE, ICEGATE, DGFT, TEXTILES].some((site) => hostOf(site) === host)) return true;
+  const { pages } = await settings();
+  return parsePagesSetting(pages).some((page) => hostOf(page.url) === host);
+}
+
+async function downloadPdfOfLink(link) {
+  if (/#pdf-/.test(link)) throw new Error('the PDF is not kept on this server');
+  const host = hostOf(link);
+  if (!host || !(await isKnownSite(host))) throw new Error('this page is not one of the customs sites');
+  const cbic = /\/view-pdf\/(\d+)\/[A-Z]+\/([A-Za-z]+)/.exec(link);
+  if (cbic && host === hostOf(BASE)) return pdfOf({ id: Number(cbic[1]), type: cbic[2] });
+  if (host === hostOf(ICEGATE) && !isPdfLink(link)) return icegateAdvisoryPdf(link);
+  return getPdf(link);
+}
+
+const downloading = new Map(); // link -> promise: many users opening one alert download it once
+
+/** The PDF an alert's link stands for (Buffer): the kept copy, else from the site, and then kept. */
+async function pdfOfLink(link) {
+  try {
+    const kept = await fs.promises.readFile(linkFile(link));
+    if (isPdf(kept)) return kept;
+  } catch {
+    /* not kept yet */
+  }
+  if (!downloading.has(link)) {
+    const download = downloadPdfOfLink(link)
+      .then((pdf) => {
+        keepPdfOfLink(link, pdf);
+        return pdf;
+      })
+      .finally(() => downloading.delete(link));
+    downloading.set(link, download);
+  }
+  return downloading.get(link);
+}
+
 function pdfSentence(item, src, pdf, attach, pdfError) {
   if (attach) return 'The PDF is attached.';
   if (pdf) return `The PDF is ${(pdf.length / 1048576).toFixed(1)} MB, too big to attach - open it from the link.`;
@@ -967,7 +1095,10 @@ async function mailOne(item, to, { test = false, src = null, seen = null } = {})
     safeName((item.number || item.title || 'document').slice(0, 60)) ||
     'document';
   if (!/\.pdf$/i.test(name)) name += '.pdf';
-  if (pdf) keepPdfCopy(pdf, src, name);
+  if (pdf) {
+    keepPdfCopy(pdf, src, name);
+    keepPdfOfLink(alertLink(item, src), pdf);
+  }
   const attach = pdf && pdf.length <= ATTACH_MAX;
   const row = (k, v) =>
     v
@@ -1040,10 +1171,64 @@ const dayMs = (d) => {
   return m ? new Date(`${m[2]} ${m[1]}, ${m[3]}`).getTime() || 0 : 0;
 };
 
-// mails the new entries of one page of a source; `run` collects what was sent / failed for the check result
-async function mailNewEntries(src, part, seen, to, run) {
+// ---- the bell ----
+let bellApp = null; // the express app (its sockets), given at start and by the Check now button
+
+const escapeWord = (word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+/** Does the entry speak of one of the important words? Whole words, in small or capital letters. */
+function isImportant(item, words) {
+  if (!words.length) return false;
+  const pattern = new RegExp(`(^|[^A-Za-z0-9])(${words.map(escapeWord).join('|')})(?![A-Za-z0-9])`, 'i');
+  return pattern.test(`${item.number || ''} ${item.title || ''} ${item.category || ''}`);
+}
+
+function bellText(src, part, items, words) {
+  if (items.length > DIGEST_OVER) {
+    return { key: items.map((i) => i.key).join('|'), title: `${src.prefix}: ${items.length} new entries`, message: `${part.label} - open the page to see them.`, link: src.site, important: false };
+  }
+  const [item] = items;
+  const important = isImportant(item, words);
+  return {
+    key: item.key,
+    title: `${important ? 'Important - ' : ''}${src.prefix} ${item.type}${item.number ? ` ${item.number}` : ''}`,
+    message: `${item.title}${item.date && !item.dateLabel ? ` (${item.date})` : ''}`,
+    link: alertLink(item, src),
+    important,
+  };
+}
+
+// One bell alert for each new entry (one for all when many came at once). The bell never holds up the mail: a problem
+// here is only noted.
+async function ringNewEntries(src, part, fresh, bell, run) {
+  const groups = fresh.length > DIGEST_OVER ? [fresh] : fresh.map((item) => [item]);
+  for (const items of groups) {
+    const { key, title, message, link, important } = bellText(src, part, items, bell.words);
+    try {
+      bell.users = bell.users || (await audienceOf({ groups: bell.to }));
+      if (!bell.users.length || !(await claimAlert(`news:${src.group}:${hash(key, 24)}`))) continue;
+      // a named sender puts it in the Live Alerts strip as well; SYSTEM alerts stay under the bell
+      await ringBell(bellApp, bell.users, { title, message, type: important ? 'warning' : 'info', sentBy: important ? 'Customs Updates' : 'SYSTEM', linkOf: () => link });
+      run.rung.push(title);
+    } catch (e) {
+      run.errors.push({ source: part.label, error: 'bell: ' + e.message });
+    }
+  }
+}
+
+// tells the new entries of one page of a source; `run` collects what was sent / failed for the check result
+async function tellNewEntries(src, part, seen, { to, mail, bell }, run) {
   const fresh = part.items.filter((i) => !seen.has(i.key)).reverse(); // oldest first
   if (!fresh.length) return;
+  if (bell) await ringNewEntries(src, part, fresh, bell, run);
+  if (!mail) {
+    fresh.forEach((i) => seen.add(i.key));
+    // the mail would have downloaded the PDFs; without it they are fetched here, ready for a click on the alert
+    for (const item of fresh.length > DIGEST_OVER ? [] : fresh) {
+      const { pdf } = await downloadItemPdf(item, src);
+      if (pdf) keepPdfOfLink(alertLink(item, src), pdf);
+    }
+    return;
+  }
   if (!to.length) {
     run.errors.push({ source: part.label, error: 'no e-mail id in Settings > Email > Customs and trade updates' });
     return;
@@ -1118,7 +1303,8 @@ async function checkNow({ by = 'Auto', auto = false } = {}) {
       }
       return seenByGroup[group];
     };
-    const run = { sent: [], failed: [], errors: [] };
+    const run = { sent: [], failed: [], errors: [], rung: [] };
+    const ways = { to, mail: s.on || !s.bell, bell: s.bell ? { to: s.bellTo, words: s.words } : null };
     const seededNow = [];
     let cbicItems = [],
       first = false,
@@ -1158,7 +1344,7 @@ async function checkNow({ by = 'Auto', auto = false } = {}) {
           if (part.id === 'cbic') first = true;
           continue;
         }
-        await mailNewEntries(src, part, seen, to, run);
+        await tellNewEntries(src, part, seen, ways, run);
       }
       finishSourceState(sourceState, parts.length);
       state[src.id] = sourceState;
@@ -1177,6 +1363,7 @@ async function checkNow({ by = 'Auto', auto = false } = {}) {
       sent: run.sent,
       failed: run.failed,
       errors: run.errors,
+      rung: run.rung,
     };
     save[K.last] = JSON.stringify(last);
     await settingsStore.setMany(save);
@@ -1234,14 +1421,19 @@ async function status() {
     source: BASE,
     sources,
     pages: s.pages,
+    bell: s.bell,
+    bellTo: s.bellTo,
+    words: s.words.join(', '),
   };
 }
 
 let timer = null;
-function start() {
+function start(app) {
+  bellApp = app || bellApp;
   const run = async () => {
     try {
-      if ((await settings()).on) await checkNow({ auto: true });
+      const { on, bell } = await settings();
+      if (on || bell) await checkNow({ auto: true });
     } catch (e) {
       console.warn('[Trade updates]', e.message);
     }
@@ -1267,6 +1459,11 @@ const _test = {
   parseIcegateNews,
   parseDgft,
   parsePdfLinks,
+  parseTextiles,
+  isImportant,
+  bellText,
+  alertLink,
+  tellNewEntries,
   niceDate,
   resetRuns: () => {
     for (const k of Object.keys(lastRun)) delete lastRun[k];
@@ -1276,4 +1473,4 @@ const _test = {
   },
 };
 
-export { latest, checkNow, sendTest, status, start, settings, recipients, K };
+export { latest, checkNow, sendTest, status, start, settings, recipients, pdfOfLink, K, _test };

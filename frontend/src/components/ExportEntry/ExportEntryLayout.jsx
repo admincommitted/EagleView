@@ -27,6 +27,7 @@ import { toHeaderContainers } from './ExportEntryLayoutParts/exportContainers';
 import { confirmClearScreen } from './ExportEntryLayoutParts/clearScreen';
 import { useUnsavedEditsCheck } from './ExportEntryLayoutParts/useUnsavedEditsCheck';
 import { useExportSave } from './ExportEntryLayoutParts/useExportSave';
+import { unlockSb } from './ExportEntryLayoutParts/exportFiledLock';
 import { useSbFiling } from './ExportEntryLayoutParts/useSbFiling';
 import { useSbFiles } from './ExportEntryLayoutParts/useSbFiles';
 import { useAiPdfExtract } from './ExportEntryLayoutParts/useAiPdfExtract';
@@ -109,6 +110,11 @@ function ExportEntryScreen() {
     toast.success('New job ready');
   };
 
+  const unlockJob = async () => {
+    const opened = await unlockSb(exportData);
+    if (opened) setExportData((job) => ({ ...job, ...opened }));
+  };
+
   const askIcegateIdAfterCheck = async (what, buildWhat) => {
     if (await stopForUnsavedEdits(buildWhat)) return;
     sbFiles.askIcegateId(what);
@@ -185,7 +191,7 @@ function ExportEntryScreen() {
         actionItems={actionItems}
         onNewJob={confirmNewJob}
         onShowHelp={() => changeTab('help')}
-        stripProps={{ exportData, predictedJobNo, icegateResult: icegateState.result, onShowReply: () => setShowReply(true) }}
+        stripProps={{ exportData, predictedJobNo, icegateResult: icegateState.result, onShowReply: () => setShowReply(true), onUnlock: unlockJob }}
       />
 
       {icegateState.result && (

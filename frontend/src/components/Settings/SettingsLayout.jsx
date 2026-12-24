@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { Building, Calendar, Cpu, Globe, Hash, Mail, MessageCircle, Network, Settings, Shield } from 'lucide-react';
+import { Building, Calendar, CalendarClock, Coins, Cpu, Globe, Hash, Mail, MessageCircle, Network, Settings, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui';
 import { usePermissions } from '../../utils/permissions';
@@ -16,6 +16,8 @@ import AiSettingsTab from './Tabs/AiSettingsTab';
 import UlipSettingsTab from './Tabs/UlipSettingsTab';
 import SecuritySettingsTab from './Tabs/SecuritySettingsTab';
 import NumberSeriesTab from './Tabs/NumberSeriesTab';
+import ValidityAlertsTab from './Tabs/ValidityAlertsTab';
+import ExchangeRateSyncTab from './Tabs/ExchangeRateSyncTab';
 import IcegateProfileSettings from './IcegateProfileSettings';
 
 const ACTIVE_TONES = {
@@ -39,6 +41,7 @@ const TAB_GROUPS = [
       { id: 'fy', label: 'Financial Year', icon: Calendar, tone: 'sky', Screen: FinancialYearTab },
       { id: 'sequence', label: 'Sequence Config', icon: Hash, tone: 'sky', Screen: SequenceConfigTab },
       { id: 'numseries', label: 'Number Series (iCAFFE)', icon: Hash, tone: 'sky', Screen: NumberSeriesTab },
+      { id: 'validity', label: 'Validity Alerts', icon: CalendarClock, tone: 'sky', Screen: ValidityAlertsTab },
     ],
   },
   {
@@ -46,6 +49,7 @@ const TAB_GROUPS = [
     tabs: [
       { id: 'network', label: 'Network / SFTP', icon: Network, tone: 'violet', Screen: NetworkSettingsTab },
       { id: 'icegate', label: 'ICEGATE Profiles', icon: Shield, tone: 'blue', Screen: IcegateProfileSettings },
+      { id: 'exchangerate', label: 'Exchange Rates', icon: Coins, tone: 'blue', Screen: ExchangeRateSyncTab },
       { id: 'ulip', label: 'ULIP Integration', icon: Globe, tone: 'amber', Screen: UlipSettingsTab },
       { id: 'ai', label: 'AI Configuration', icon: Cpu, tone: 'rose', Screen: AiSettingsTab },
       { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, tone: 'green', Screen: WhatsappSettingsTab },

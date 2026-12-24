@@ -2,7 +2,7 @@ import askConfirm from '@/components/common/askConfirm';
 import { countItemsOfInvoice, headerTotals, itemsAfterInvoiceDelete, repricedItems } from '../invoiceRules';
 
 // the invoices of the job; the SB Header's FOB and invoice value follow them, and so do the items
-export default function useInvoiceList({ exportData, setExportData, items, setItems, remapItemRows }) {
+export default function useInvoiceList({ exportData, setExportData, items, setItems, remapItemRows, currencies }) {
   const invoices = exportData.invoices || [];
 
   const setInvoices = (nextInvoices) => {
@@ -14,7 +14,7 @@ export default function useInvoiceList({ exportData, setExportData, items, setIt
 
   const repriceItems = (invoiceList) => {
     if (!setItems) return;
-    setItems((previous) => repricedItems(previous, invoiceList));
+    setItems((previous) => repricedItems(previous, invoiceList, currencies));
   };
 
   const removeInvoices = (ids, deleteItems) => {

@@ -10,6 +10,7 @@ import { startOfflineAgentAlertJob } from './offlineAgents.job.js';
 import { startWhatsappSchedulerJob } from './whatsappScheduler.job.js';
 import { startAssetWarrantyMailJob } from './assetWarrantyMail.job.js';
 import { startLowStockMailJob } from './lowStockMail.job.js';
+import { startValidityAlertsJob } from './validityAlerts.job.js';
 
 export { prepareDatabase } from './prepareDatabase.js';
 export { restartEmailListeners, runEmailListener } from './emailListener.job.js';
@@ -26,13 +27,24 @@ export function startBackgroundJobs({ app }) {
     console.log('[Jobs] off (DISABLE_JOBS=1)');
     return;
   }
-  startOfflineAgentAlertJob(app);
-  startFsuPollingJob();
-  runEmailListener();
-  startWhatsappSchedulerJob();
-  startExchangeRateSyncJob();
-  startCustomsWatchJob();
-  startIcegateAckJob();
-  startAssetWarrantyMailJob();
-  startLowStockMailJob();
+  // each on its own: a job that cannot start must not keep the ones after it from starting
+  const jobs = [
+    ['offline agents', () => startOfflineAgentAlertJob(app)],
+    ['airline status', startFsuPollingJob],
+    ['e-mail listener', runEmailListener],
+    ['WhatsApp', startWhatsappSchedulerJob],
+    ['exchange rates', () => startExchangeRateSyncJob(app)],
+    ['customs updates', () => startCustomsWatchJob(app)],
+    ['ICEGATE replies', startIcegateAckJob],
+    ['asset warranty mail', startAssetWarrantyMailJob],
+    ['low stock mail', startLowStockMailJob],
+    ['validity alerts', () => startValidityAlertsJob(app)],
+  ];
+  for (const [name, start] of jobs) {
+    try {
+      start();
+    } catch (error) {
+      console.error(`[Jobs] ${name} did not start:`, error.message);
+    }
+  }
 }

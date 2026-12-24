@@ -1,0 +1,100 @@
+import { ctxCode } from '../components/JobEntry/Tabs/JobHeaderTabParts/ctxCodes.js';
+
+// How a branch of a party reads in the lists of the job screens. Nearly every branch of the Party Master is named
+// DEFAULT (that is how they came from iCAFFE), so the name alone does not tell one branch from another: the address does.
+
+// one space, one comma: many old addresses have "PHASE-2 ,," in them
+const cleaned = (value) => String(value ?? '').replace(/\s+/g, ' ').replace(/ ?,[ ,]*/g, ', ').replace(/^[\s,]+|[\s,]+$/g, '');
+const wordsOf = (text) => ` ${text.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim()} `;
+
+/** Street, city, state and PIN in one line; a city, state or PIN already written in the street is not repeated. */
+export function branchAddressText(branch) {
+  const parts = [branch?.address1, branch?.address2].map(cleaned).filter(Boolean);
+  for (const value of [branch?.city, branch?.state, branch?.pinCode].map(cleaned)) {
+    if (value && !wordsOf(parts.join(' ')).includes(wordsOf(value))) parts.push(value);
+  }
+  return parts.join(', ');
+}
+
+/** "2 - PUNE: PLOT NO. 54, SECTOR 18, GURUGRAM (06AAA...)"; the name is left out when it is only DEFAULT. */
+export function branchLabel(branch) {
+  const name = cleaned(branch?.branchName);
+  const realName = name.toUpperCase() === 'DEFAULT' ? '' : name;
+  const place = [realName, branchAddressText(branch)].filter(Boolean).join(': ') || 'no address in Party Master';
+  const registrationNo = cleaned(branch?.gstin || branch?.regNo);
+  return `${branch?.branchSrNo ?? ''} - ${place}${registrationNo ? ` (${registrationNo})` : ''}`;
+}
+
+/**
+ * The options of a "Branch Sr. No" box, in the order of the Sr No. A Sr No kept on the job that the party no longer
+ * has stays in the list, so opening an old job does not empty the box.
+ */
+export function branchSelectOptions(branches, currentSrNo) {
+  const options = (branches || [])
+    .map((branch) => ({ value: String(branch.branchSrNo), label: branchLabel(branch) }))
+    .sort((one, other) => one.value.localeCompare(other.value, 'en', { numeric: true }));
+  const current = String(currentSrNo ?? '').trim();
+  if (current && !options.some((option) => option.value === current)) options.push({ value: current, label: `${current} (on this job)` });
+  return options;
+}
+
+const PAN_FORM = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+const GSTIN_FORM = /^[0-9]{2}[A-Z0-9]{13}$/;
+const registrationText = (value) => String(value ?? '').toUpperCase().replace(/\s/g, '');
+
+/**
+ * The tax registration of a branch: { number, code }, code being ICEGATE's letter (G GSTIN, P PAN, A Aadhaar ...).
+ * The master holds the type of only a few branches, so the number itself tells GSTIN and PAN apart. A branch without a
+ * number goes with the PAN of its party (the IEC is the PAN too, except the old ones made of digits). The code is empty
+ * when nothing tells the type: that is for the user to choose, not to guess.
+ */
+export function branchRegistration(branch, party) {
+  const own = registrationText(branch?.gstin) || registrationText(branch?.regNo);
+  if (!own) {
+    const pan = [party?.panNumber, party?.taxId].map(registrationText).find((value) => PAN_FORM.test(value)) || '';
+    return { number: pan, code: pan ? 'P' : '' };
+  }
+  const masterCode = ctxCode(branch?.ctxType);
+  // the UIN of a government office or an embassy looks like a GSTIN: only the master can tell
+  if (GSTIN_FORM.test(own)) return { number: own, code: ['O', 'D'].includes(masterCode) ? masterCode : 'G' };
+  if (PAN_FORM.test(own)) return { number: own, code: 'P' };
+  return { number: own, code: ['G', 'P', 'N'].includes(masterCode) ? '' : masterCode };
+}
+
+/** The state a GSTIN belongs to (its first two digits) from the State master; undefined when it is no GSTIN. */
+export const stateOfGstin = (states, number) => (GSTIN_FORM.test(registrationText(number))
+  ? (states || []).find((state) => state.taxCode && Number(state.taxCode) === Number(registrationText(number).slice(0, 2)))
+  : undefined);
+
+// only the Indian states have a GST number ("-" stands for the others, whose short codes repeat ours)
+const GST_STATE_CODE = /^[0-9]{1,2}$/;
+
+/**
+ * The state an exporter's goods come from unless the user says otherwise: the State box of the exporter (code or name),
+ * else the state of its GSTIN - many old addresses have a city or a wrong spelling in the State box.
+ */
+export function stateOfExporter(states, stateText, gstin) {
+  const gstStates = (states || []).filter((state) => GST_STATE_CODE.test(String(state.taxCode ?? '').trim()));
+  const typed = cleaned(stateText).toUpperCase();
+  const byText = typed && gstStates.find((state) => [state.stateCode, state.stateName].some((name) => cleaned(name).toUpperCase() === typed));
+  return byText || stateOfGstin(gstStates, gstin);
+}
+
+/**
+ * The job with its state of origin put right after the exporter's state changed from lastTaxCode to state. An empty box
+ * is filled and one that showed the exporter's state moves along (to blank when the new state is not known: a box to
+ * fill is better than the state of the exporter before). Any other state was chosen by hand - the goods may come from a
+ * factory elsewhere - and stays.
+ */
+export function withStateOfOrigin(job, lastTaxCode, state) {
+  const isEmpty = !job.stateOriginCode && !job.stateOriginName;
+  const wasFollowing = Boolean(lastTaxCode && job.stateOriginCode) && Number(job.stateOriginCode) === Number(lastTaxCode);
+  if (!isEmpty && !wasFollowing) return job;
+  const stateOriginCode = state?.taxCode || '';
+  const stateOriginName = state?.stateName || '';
+  if ((job.stateOriginCode || '') === stateOriginCode && (job.stateOriginName || '') === stateOriginName) return job;
+  return { ...job, stateOriginCode, stateOriginName };
+}
+
+// a long address goes on to a second line instead of making the list wider than the screen
+export const BRANCH_LIST_CLASS = 'tw:max-w-[min(92vw,640px)]';

@@ -70,6 +70,16 @@ const CONFIRMED_TABLES = new Set([
 // Ex-bond (BE type X), from a filed X BE: HREC field 8 is "X" (empty otherwise) and INVOICE has 75 fields - the schema
 // order up to otherRelevantInform; termsPlace ... whetherBuyerAndSellerAreRelated are not in the record.
 const EXBOND_INVOICE_LEN = 75;
+// The goods are named on the warehouse BE: these columns are empty in every item row of a filed X file (its JSON has them).
+const EXBOND_EMPTY_COLUMNS = new Set([
+  'itemDescription1',
+  'itemDescription2',
+  'genericDescriptionOfTheItem',
+  'manufacturerName',
+  'brandName',
+  'model',
+  'endUseOfItem',
+]);
 const SHORT_PREFIX = new Set(['STATEMENT']); // no BE no / BE date in front
 const SHORT_LEAD_LENGTH = 4;
 const FULL_LEAD_LENGTH = 6;
@@ -103,6 +113,16 @@ const twoDigits = (n) => String(n).padStart(2, '0');
 const fileDateOf = (now) => `${now.getFullYear()}${twoDigits(now.getMonth() + 1)}${twoDigits(now.getDate())}`;
 const fileTimeOf = (now) => twoDigits(now.getHours()) + twoDigits(now.getMinutes());
 const rowsOfModel = (master, model) => (Array.isArray(master[model]) ? master[model] : []);
+
+// what goes into one column of the file: the JSON value, but for the item texts named above
+function flatValueOf(row, key, tag, isExBond) {
+  if (tag !== 'ITEMS') return clean(row[key]);
+  if (isExBond && EXBOND_EMPTY_COLUMNS.has(key)) return '';
+  const half = ['itemDescription1', 'itemDescription2'].indexOf(key);
+  const raw = half >= 0 && row.rawDescriptions ? clean(row.rawDescriptions[half]) : '';
+  // a description changed after the BE was built goes as it is now
+  return raw && raw.trim() === clean(row[key]).trim() ? raw : clean(row[key]);
+}
 
 function writeBeFlat(cachi, opts = {}) {
   const header = (cachi && cachi.headerField) || {};
@@ -146,7 +166,7 @@ function writeBeFlat(cachi, opts = {}) {
       const lead = SHORT_PREFIX.has(tag)
         ? [clean(row.messageType) || messageType, port, jobNo, jobDate]
         : [clean(row.messageType) || messageType, port, jobNo, jobDate, beNo, beDate];
-      let record = lead.concat(columns.map((key) => clean(row[key])));
+      let record = lead.concat(columns.map((key) => flatValueOf(row, key, tag, isExBond)));
       if (isExBond && tag === 'INVOICE') record = record.slice(0, EXBOND_INVOICE_LEN);
       lines.push(record.join(GS));
     }

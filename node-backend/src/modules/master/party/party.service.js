@@ -172,9 +172,7 @@ async function buildPartyJson() {
   const childFilter = searchOnly ? ' WHERE partyId IN (SELECT id FROM Parties WHERE coalesce(searchOnly, 0) = 0)' : '';
   const selectAll = (table) => `SELECT * FROM ${table}${table === 'Parties' ? partyFilter : childFilter}`;
 
-  const [parties, branches, adCodes, drawbackAccounts] = await readTables(
-    Object.keys(PARTY_TABLES).map(selectAll),
-  );
+  const [parties, branches, adCodes, drawbackAccounts] = await readTables(Object.keys(PARTY_TABLES).map(selectAll));
   const branchesByParty = groupByParty(branches, rowFixerFor(PartyBranch));
   const adCodesByParty = groupByParty(adCodes, rowFixerFor(PartyADCode));
   const drawbackAccountsByParty = groupByParty(drawbackAccounts, rowFixerFor(PartyDrawbackAccount));
@@ -318,12 +316,12 @@ const defaultBranchOf = (party) => ({
 
 const hasRows = (list) => Boolean(list && Array.isArray(list) && list.length > 0);
 
-async function addBranchesOfNewParty(party, branches) {
+async function addBranchesOfNewParty(party, branches, transaction) {
   if (hasRows(branches)) {
-    await PartyBranch.bulkCreate(branches.map(newPartyBranchRow(party.id)));
+    await PartyBranch.bulkCreate(branches.map(newPartyBranchRow(party.id)), { transaction });
     return;
   }
-  await PartyBranch.create(defaultBranchOf(party));
+  await PartyBranch.create(defaultBranchOf(party), { transaction });
 }
 
 /**
@@ -340,14 +338,20 @@ export async function createParty(partyData, { branches, adCodes, drawbackAccoun
     });
   }
 
-  const newParty = await Party.create(partyData);
-  await addBranchesOfNewParty(newParty, branches);
-  if (hasRows(adCodes)) {
-    await PartyADCode.bulkCreate(adCodes.map((adCode) => ({ ...adCode, partyId: newParty.id })));
-  }
-  if (hasRows(drawbackAccounts)) {
-    await PartyDrawbackAccount.bulkCreate(drawbackAccounts.map((account) => ({ ...account, partyId: newParty.id })));
-  }
+  // all or nothing: a refused address must not leave a party without one (its name would then be "already there")
+  const newParty = await sequelize.transaction(async (transaction) => {
+    const party = await Party.create(partyData, { transaction });
+    await addBranchesOfNewParty(party, branches, transaction);
+    if (hasRows(adCodes)) {
+      const rows = adCodes.map((adCode) => ({ ...adCode, partyId: party.id }));
+      await PartyADCode.bulkCreate(rows, { transaction });
+    }
+    if (hasRows(drawbackAccounts)) {
+      const rows = drawbackAccounts.map((account) => ({ ...account, partyId: party.id }));
+      await PartyDrawbackAccount.bulkCreate(rows, { transaction });
+    }
+    return party;
+  });
   return Party.findByPk(newParty.id, { include: partyIncludes() });
 }
 
@@ -371,17 +375,23 @@ const editedPartyBranchRow =
   });
 
 /** The address / AD code / drawback lists sent with an edited party replace the saved ones (each only when sent). */
-export async function replacePartyChildren(partyId, { branches, adCodes, drawbackAccounts }) {
+export async function replacePartyChildren(partyId, { branches, adCodes, drawbackAccounts }, transaction) {
   if (branches && Array.isArray(branches)) {
-    await PartyBranch.destroy({ where: { partyId } });
-    await PartyBranch.bulkCreate(branches.map(editedPartyBranchRow(partyId)));
+    await PartyBranch.destroy({ where: { partyId }, transaction });
+    await PartyBranch.bulkCreate(branches.map(editedPartyBranchRow(partyId)), { transaction });
   }
   if (adCodes && Array.isArray(adCodes)) {
-    await PartyADCode.destroy({ where: { partyId } });
-    await PartyADCode.bulkCreate(adCodes.map((adCode) => ({ ...adCode, partyId })));
+    await PartyADCode.destroy({ where: { partyId }, transaction });
+    await PartyADCode.bulkCreate(
+      adCodes.map((adCode) => ({ ...adCode, partyId })),
+      { transaction },
+    );
   }
   if (drawbackAccounts && Array.isArray(drawbackAccounts)) {
-    await PartyDrawbackAccount.destroy({ where: { partyId } });
-    await PartyDrawbackAccount.bulkCreate(drawbackAccounts.map((account) => ({ ...account, partyId })));
+    await PartyDrawbackAccount.destroy({ where: { partyId }, transaction });
+    await PartyDrawbackAccount.bulkCreate(
+      drawbackAccounts.map((account) => ({ ...account, partyId })),
+      { transaction },
+    );
   }
 }

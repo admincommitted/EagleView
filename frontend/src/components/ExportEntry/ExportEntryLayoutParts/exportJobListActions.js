@@ -36,7 +36,8 @@ export function exportJobListActionHandler(screen) {
       }
       // Amend: the job opens marked for amendment; "Send to ICEGATE" sends it as an amendment
       if (action === 'amend') job._amend = { amendmentType: row?.amendmentType || 'General', amendReason: row?.amendReason || '' };
-      else delete job._amend;
+      // a job unlocked earlier stays open for the same amendment until it is filed
+      else if (!job.amendUnlockedAt) delete job._amend;
       screen.setExportData(job);
       if (action === 'amend') toast(`Job ${job.jobNo} opened for amendment - make the change, Save, then Send to ICEGATE`, { icon: '✏️', duration: 6000 });
       screen.setItems(itemsOfJob(job));

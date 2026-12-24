@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import { cutsOf } from './textCuts.js';
 import { schemePartProblems } from './sbSchemeParts.js';
+import { fieldProblemsOf } from './sbFieldRules.js';
 
 const IEC = /^[A-Z0-9]{10}$/;
 const GSTIN = /^[0-9]{2}[A-Z0-9]{10}[0-9A-Z][Z1-9A-Z][0-9A-Z]$/;
@@ -300,10 +301,12 @@ function validateBE(json, opts = {}) {
   c.req(W, be.nameOfImporter, 'Importer Name', 50);
   c.req(W, be.address1, 'Importer Address 1', 35);
   c.len(W, be.address2, 'Importer Address 2', 35);
-  c.req(W, be.city, 'City', 35);
+  // iCAFFE files a BE without the importer's city or PIN and it gets its BE number
+  if (!str(be.city)) c.warn(W, 'City is empty');
+  else c.len(W, be.city, 'City', 35);
   c.len(W, be.state, 'State', 25);
   if (str(be.pin) && !PIN6.test(str(be.pin))) c.err(W, 'PIN must be 6 digits');
-  if (!str(be.pin)) c.err(W, 'PIN is mandatory');
+  if (!str(be.pin)) c.warn(W, 'PIN is empty');
   c.req(W, be.chaCode, 'CHA Code', 15);
   if (!CC2.test(str(be.countryOfOrigin))) c.err(W, 'Country of Origin must be a 2-letter code (e.g. CN)');
   if (!CC2.test(str(be.countryOfConsignment))) c.err(W, 'Country of Consignment must be a 2-letter code');
@@ -352,7 +355,8 @@ function validateBE(json, opts = {}) {
   (m.exchangeModel || []).forEach((e) => {
     if (str(e.standardCurrency).toUpperCase() !== 'N') return;
     const where = 'Exchange Rate ' + str(e.currencyCode);
-    if (!str(e.banknamefornonstandardcurrency)) c.err(where, 'Non-standard currency: bank name is missing - use "Update Exchange Rate"');
+    if (!str(e.banknamefornonstandardcurrency))
+      c.err(where, 'Non-standard currency: bank name is missing - use "Update Exchange Rate"');
     if (!str(e.certificateNumber)) c.err(where, 'Non-standard currency: bank certificate no is missing');
     if (!str(e.certificateDate)) c.err(where, 'Non-standard currency: bank certificate date is missing');
   });
@@ -479,11 +483,13 @@ function validateBE(json, opts = {}) {
     c.date(w, inv.invoiceDate, 'Invoice Date', true, true);
     if (!CUR3.test(str(inv.invoiceCurrency))) c.err(w, 'Currency must be a 3-letter code (e.g. USD)');
     if (!(num(inv.invoiceValue) > 0)) c.err(w, 'Invoice Value must be more than 0');
-    // an invoice dated after the BE / job date is a keying mistake
+    // the job is often opened before the invoice comes (iCAFFE filed 3540, 7422 so): only pointed out; a date after
+    // today is refused above
     {
       const id = /^\d{8}$/.test(str(inv.invoiceDate)) ? str(inv.invoiceDate) : '';
       const jd = /^\d{8}$/.test(str(h.jobDate)) ? str(h.jobDate) : '';
-      if (id && jd && id > jd) c.err(w, 'Invoice date (' + id + ') is after the job date (' + jd + ')');
+      if (id && jd && id > jd && !future(id))
+        c.warn(w, 'Invoice date (' + id + ') is after the job date (' + jd + ') - check the date');
     }
     if (!['CIF', 'FOB', 'CF', 'CI'].includes(str(inv.termsOfInvoice).toUpperCase()))
       c.err(w, 'Terms must be CIF, FOB, CF or CI');
@@ -602,12 +608,23 @@ function validateBE(json, opts = {}) {
       c.len(w, it.model, 'Model', 35);
       c.len(w, it.endUseOfItem, 'End use', 10);
       c.len(w, it.manufacturerName || it.manufacturer, 'Manufacturer', 70);
-      // the manufacturer's address (Items > Manufacturer Address): once begun, the street, city and country
-      const makerAddress = ['itemManufacturerAddress1', 'itemManufacturerAddress2', 'itemManufacturerCity', 'itemManufacturerSubdivision', 'itemManufacturerPin', 'itemManufacturerCntry'];
+      // the manufacturer's address (Items > Manufacturer Address): once begun, the street, city and country should be
+      // there - BEs are filed without them, so only a wrong country code stops the BE
+      const makerAddress = [
+        'itemManufacturerAddress1',
+        'itemManufacturerAddress2',
+        'itemManufacturerCity',
+        'itemManufacturerSubdivision',
+        'itemManufacturerPin',
+        'itemManufacturerCntry',
+      ];
       if (makerAddress.some((k) => str(it[k]))) {
-        if (!str(it.itemManufacturerAddress1)) c.err(w, 'Manufacturer address 1 is empty (Items > Manufacturer Address)');
-        if (!str(it.itemManufacturerCity)) c.err(w, 'Manufacturer city is empty (Items > Manufacturer Address)');
-        if (!CC2.test(str(it.itemManufacturerCntry))) c.err(w, 'Manufacturer country must be a 2-letter code (e.g. CN)');
+        if (!str(it.itemManufacturerAddress1))
+          c.warn(w, 'Manufacturer address 1 is empty (Items > Manufacturer Address)');
+        if (!str(it.itemManufacturerCity)) c.warn(w, 'Manufacturer city is empty (Items > Manufacturer Address)');
+        if (!str(it.itemManufacturerCntry)) c.warn(w, 'Manufacturer country is empty (Items > Manufacturer Address)');
+        else if (!CC2.test(str(it.itemManufacturerCntry)))
+          c.err(w, 'Manufacturer country must be a 2-letter code (e.g. CN)');
       }
       c.len(w, it.descOfGoods1 || it.itemDescription, 'Description', 60);
       if (str(it.preferentialStandard) && !['P', 'S'].includes(str(it.preferentialStandard)))
@@ -631,7 +648,8 @@ function validateBE(json, opts = {}) {
         const igstFlag = str(r.customsNotnExemptingIgstFlag).toUpperCase();
         if (str(r.exmpNotificationNo) && !igstFlag)
           c.err(w, 'Exemption notification ' + str(r.exmpNotificationNo) + ': select the IGST Flag (C/G)');
-        else if (igstFlag && !['C', 'G'].includes(igstFlag)) c.err(w, 'IGST Flag must be C or G (now "' + igstFlag + '")');
+        else if (igstFlag && !['C', 'G'].includes(igstFlag))
+          c.err(w, 'IGST Flag must be C or G (now "' + igstFlag + '")');
       }
       if (
         !(m.infoTypeModel || []).some(
@@ -822,14 +840,15 @@ function validateBE(json, opts = {}) {
     if (!str(g.igmNumber) && str(be.whetherPriorBE) !== 'Y') c.warn(w, 'IGM No is empty (fine only for a prior BE)');
     c.date(w, g.igmDate, 'IGM Date', false, true);
     c.date(w, g.inwardDate, 'Inward Date', false, true);
-    // the order of the dates - ICES refuses an inward date before the IGM, or a MAWB / BL dated after it
+    // the order of the dates - a MAWB / BL dated after the IGM is refused; an inward date before the IGM has been
+    // filed by iCAFFE (job 4154), so it is only pointed out
     {
       const d8 = (v) => (/^\d{8}$/.test(str(v)) ? str(v) : '');
       const ig = d8(g.igmDate),
         iw = d8(g.inwardDate),
         mw = d8(g.mawbDate),
         hw = d8(g.hawbDate);
-      if (ig && iw && iw < ig) c.err(w, 'Inward date (' + iw + ') is before the IGM date (' + ig + ')');
+      if (ig && iw && iw < ig) c.warn(w, 'Inward date (' + iw + ') is before the IGM date (' + ig + ')');
       if (ig && mw && mw > ig) c.err(w, 'MAWB / BL date (' + mw + ') is after the IGM date (' + ig + ')');
       if (mw && hw && hw < mw) c.warn(w, 'HAWB / HBL date (' + hw + ') is before the MAWB / BL date (' + mw + ')');
       if (
@@ -904,7 +923,7 @@ function validateBE(json, opts = {}) {
     const no = str(ct.contNumber || ct.containerNo);
     if (!no) c.err(w, 'Container No is mandatory');
     else if (!/^[A-Z]{4}[0-9]{7}$/.test(no.toUpperCase()))
-      c.warn(w, 'Container No usually is 4 letters + 7 digits (e.g. ABCU1234567)');
+      c.warn(w, 'Container No usually is 4 letters + 7 digits (e.g. ABCU1234567) - fine for a truck number');
     else if (!isoCheck(no.toUpperCase()))
       c.warn(w, 'Container No ' + no + ': the check digit does not match (ISO 6346)');
     c.len(w, ct.sealNumber || ct.sealNo, 'Seal No', 10);
@@ -975,9 +994,43 @@ function validateBE(json, opts = {}) {
 }
 
 // iCAFFE's scheme codes that claim drawback (19, 40-49, 60-65, 71-76, 79-81) and RoSCTL (60, 61, 64, 65)
-const DBK_SCHEMES = ['19', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '60', '61', '62', '63', '64', '65',
-  '71', '72', '73', '74', '75', '76', '79', '80', '81'];
+const DBK_SCHEMES = [
+  '19',
+  '40',
+  '41',
+  '42',
+  '43',
+  '44',
+  '45',
+  '46',
+  '47',
+  '48',
+  '49',
+  '60',
+  '61',
+  '62',
+  '63',
+  '64',
+  '65',
+  '71',
+  '72',
+  '73',
+  '74',
+  '75',
+  '76',
+  '79',
+  '80',
+  '81',
+];
 const ROSCTL_SCHEMES = ['60', '61', '64', '65'];
+const RE_EXPORT_DECLARATIONS = [
+  ['beItemUsed', 'BE item used'],
+  ['commisionerPermission', 'Commissioner permission'],
+  ['inputCredit', 'Input credit availed'],
+  ['personalUse', 'Personal use'],
+  ['modvaAvailed', 'Modvat availed'],
+  ['modvatRepaid', 'Modvat repaid'],
+];
 
 function validateSB(json, opts = {}) {
   const c = makeCollector();
@@ -1035,7 +1088,9 @@ function validateSB(json, opts = {}) {
   if (!str(sb.impExpPin)) c.warn(W, 'Exporter PIN is empty');
   else if (!PIN6.test(str(sb.impExpPin))) c.err(W, 'PIN must be 6 digits');
   if (!['R', 'F'].includes(str(sb.typeOfExporter))) c.warn(W, 'Type of Exporter should be R or F');
-  if (!['P', 'G'].includes(str(sb.exporterClass))) c.warn(W, 'Exporter Class should be P or G');
+  if (['U', 'O'].includes(str(sb.exporterClass)))
+    c.err(W, 'Class Undertaking / Others is not allowed for an exporter - pick Private or Government');
+  else if (!['P', 'G', 'W'].includes(str(sb.exporterClass))) c.warn(W, 'Exporter Class should be P, G or W');
   if (str(sb.stateOfOriginExporter) && str(sb.stateOfOriginExporter).length > 2)
     c.err(W, 'State of Origin must be a 2-character code');
   if (!str(sb.authorizedDealerCode))
@@ -1046,10 +1101,10 @@ function validateSB(json, opts = {}) {
       W,
       `EPZ/ICD "${str(opts.epzTyped)}" is not sent - the SB takes a 1-character EPZ code (leave the box empty when there is none)`,
     );
-  // the authorised dealer code of the bank is always 7 digits
-  if (str(sb.authorizedDealerCode) && !/^\d{7}$/.test(str(sb.authorizedDealerCode)))
-    c.err(W, `AD Code must be 7 digits ("${str(sb.authorizedDealerCode)}" is not)`);
-  if (str(sb.gstnType).toUpperCase().startsWith('GST') && str(sb.gstnId) && !GSTIN.test(str(sb.gstnId).toUpperCase()))
+  // the authorised dealer code of the bank: 7 digits, or 5 digits and 2 letters / digits (02403W3, 02902XB)
+  if (str(sb.authorizedDealerCode) && !/^\d{5}[0-9A-Z]{2}$/i.test(str(sb.authorizedDealerCode)))
+    c.err(W, `AD Code must be 7 characters, the first 5 digits ("${str(sb.authorizedDealerCode)}" is not)`);
+  if (str(sb.gstnType).toUpperCase() === 'GSN' && str(sb.gstnId) && !GSTIN.test(str(sb.gstnId).toUpperCase()))
     c.err(W, 'GSTIN format is wrong (15 characters)');
   if (!str(sb.gstnId)) c.warn(W, 'GSTIN is empty');
   // SB message format v3.5 / ICEGATE notes
@@ -1117,12 +1172,23 @@ function validateSB(json, opts = {}) {
     );
 
   const G = 'Packages';
-  if (!(num(sb.totalNumberOfPackages) > 0)) c.err(G, 'Total Packages must be more than 0');
-  if (!(num(sb.grossWeight) > 0)) c.err(G, 'Gross Weight must be more than 0');
-  if (!(num(sb.netWeight) > 0)) c.err(G, 'Net Weight must be more than 0');
+  // iCAFFE files jobs whose packages and weights are still empty (most air jobs, a few sea ones) and customs gives
+  // them an SB number, so an empty box is a warning. A minus figure is wrong.
+  for (const [label, value] of [
+    ['Total Packages', sb.totalNumberOfPackages],
+    ['Gross Weight', sb.grossWeight],
+    ['Net Weight', sb.netWeight],
+  ]) {
+    if (num(value) > 0) continue;
+    if (num(value) === 0) c.warn(G, label + ' is empty');
+    else c.err(G, label + ' must be more than 0');
+  }
   if (num(sb.netWeight) > num(sb.grossWeight) && num(sb.grossWeight) > 0)
     c.err(G, 'Net Weight cannot be more than Gross Weight');
-  c.req(G, sb.unitOfMeasurement, 'Weight Unit', 3);
+  // without a weight there is nothing for the unit to measure
+  if (!str(sb.unitOfMeasurement) && !(num(sb.grossWeight) > 0) && !(num(sb.netWeight) > 0))
+    c.warn(G, 'Weight Unit is empty');
+  else c.req(G, sb.unitOfMeasurement, 'Weight Unit', 3);
   c.len(G, sb.marksNumbers, 'Marks & Numbers', 300);
   if (str(sb.sealType) && !['A', 'W', 'S'].includes(str(sb.sealType))) c.err(G, 'Seal Type must be A, W or S');
   const noc = str(sb.natureOfCargo);
@@ -1131,8 +1197,15 @@ function validateSB(json, opts = {}) {
   else if (!['C', 'CP', 'P', 'LB', 'DB'].includes(noc))
     c.err(G, 'Nature of Cargo must be C, CP, P, LB or DB (now "' + noc + '")');
   else if (mode === 'A' && noc !== 'P') c.err(G, 'Air shipment: Nature of Cargo must be P (packaged)');
+  // at an ICD the container is often not known yet: such jobs are filed and get their SB number
   if (['C', 'CP'].includes(noc) && !(m.containerModel || []).length)
-    c.err(G, 'Nature of Cargo ' + noc + ' (containerised): add the containers (SB Header > Containers)');
+    c.warn(G, 'Nature of Cargo ' + noc + ' (containerised) but no container is given (SB Header > Containers)');
+  if ((m.containerModel || []).length && num(opts.containersTyped) > 0)
+    if (num(opts.containersTyped) !== m.containerModel.length)
+      c.warn(
+        G,
+        `No Of Containers says ${num(opts.containersTyped)} but ${m.containerModel.length} are listed: the list is sent`,
+      );
   if (mode === 'A' && !str(sb.mawbnumber)) c.warn(G, 'MAWB No is empty (air shipment)');
   if (!str(sb.marksNumbers)) c.warn(G, 'Marks & Numbers are empty');
   for (const [i, ct] of (m.containerModel || []).entries()) {
@@ -1140,6 +1213,13 @@ function validateSB(json, opts = {}) {
     if (!str(ct.containerNumber)) c.err(w, 'Container No is mandatory');
     else if (!/^[A-Z]{4}[0-9]{7}$/.test(str(ct.containerNumber).toUpperCase()))
       c.warn(w, 'Container No ' + str(ct.containerNumber) + ' is not in the ISO format (4 letters + 7 digits)');
+    // iCAFFE does not take a container without its size and seal type
+    if (!str(ct.containerSize)) c.err(w, 'Container Size is mandatory (20 / 40 / 45)');
+    if (!str(ct.sealTypeIndicator)) c.err(w, 'Seal Type is mandatory (BTSL, ESEAL or RFID)');
+    else if (!['BTSL', 'ESEAL', 'RFID'].includes(str(ct.sealTypeIndicator).toUpperCase()))
+      c.err(w, 'Seal Type must be BTSL, ESEAL or RFID (now "' + str(ct.sealTypeIndicator) + '")');
+    if (!str(ct.sealDate)) c.warn(w, 'Seal Date is empty');
+    if (!str(ct.eqmntType)) c.warn(w, 'Equipment Type is empty (CN / BB)');
     if (str(ct.containerSize) && !/^(20|40|45)/.test(str(ct.containerSize)))
       c.warn(w, 'Container size should be 20 / 40 / 45');
     if (str(ct.sealDate) && !validDate(ct.sealDate)) c.err(w, 'Seal Date is not a valid date');
@@ -1161,6 +1241,13 @@ function validateSB(json, opts = {}) {
       ) !== i
     )
       c.err(w, 'Container No ' + str(ct.containerNumber) + ' is given twice');
+  }
+  for (const [i, pack] of (m.packingListModel || []).entries()) {
+    const w = `Packing row ${i + 1}`;
+    if (!(num(pack.packingNumberFrom) > 0)) c.err(w, 'Package No From is mandatory');
+    if (!(num(pack.packingNumberTo) > 0)) c.warn(w, 'Package No To is empty');
+    else if (num(pack.packingNumberTo) < num(pack.packingNumberFrom)) c.err(w, 'Package No To is below From');
+    if (!/^[A-Z0-9]{3}$/i.test(str(pack.packingCode))) c.err(w, 'Type of packages must be the 3-letter package code');
   }
   c.len(G, sb.mawbnumber, 'MAWB No', 15);
   c.len(G, sb.hawbnumber, 'HAWB No', 15);
@@ -1222,8 +1309,9 @@ function validateSB(json, opts = {}) {
           str(inv.periodOfPayment) +
           ' days is more than 9 months - check the export realisation period allowed by RBI',
       );
-    if (str(inv.thirdPartyName) && (!str(inv.thirdPartyAddress1) || !CC2.test(str(inv.thirdPartCountryCode))))
-      c.err(w, 'Third party: Address 1 and country code are mandatory');
+    if (str(inv.thirdPartyName) && !str(inv.thirdPartyAddress1)) c.err(w, 'Third party: Address 1 is mandatory');
+    // iCAFFE sends no country with it; a wrong code is refused above
+    if (str(inv.thirdPartyName) && !str(inv.thirdPartCountryCode)) c.warn(w, 'Third party: country code is empty');
     if (str(inv.freightCurrency) && !CUR3.test(str(inv.freightCurrency)))
       c.err(w, 'Freight currency must be a 3-letter code');
     const nonStd =
@@ -1321,8 +1409,8 @@ function validateSB(json, opts = {}) {
     if (!(num(it.noOfUnit) > 0)) c.err(w, 'Per (no. of units) must be more than 0');
     if (!['Y', 'N'].includes(str(it.rewardItem))) c.err(w, 'Reward item must be Y or N');
     const rdt = infoOf(it).find((r) => str(r.infoType) === 'DTY' && str(r.infoQualifier) === 'RDT');
-    // production files: scheme 19 items carry DTY/RDT (RODTEPY + statement RD001, or RODTEPN); scheme 60 (RoSCTL) reward
-    // items have no RDT row but statement RS001; reward item N with RODTEPY also occurs.
+    // production files: every item carries DTY/RDT (RODTEPY + statement RD001, or RODTEPN), whatever its scheme; only
+    // scheme 60 (RoSCTL) reward items have no RDT row but statement RS001; reward item N with RODTEPY also occurs.
     const stmtOf = (code) =>
       (m.statement || []).some(
         (s) =>
@@ -1335,12 +1423,17 @@ function validateSB(json, opts = {}) {
     if (str(it.rewardItem) === 'Y' && !rosctlScheme && !rodtepY)
       c.err(w, 'RoDTEP claimed: SW Info DTY / RDT / RODTEPY is missing (Scheme > RoDTEP or SW Info)');
     if (rosctlScheme && str(it.rewardItem) === 'Y' && !rodtepY && !stmtOf('RS001'))
-      c.warn(w, 'Scheme ' + str(it.schemeCode) + ' reward item: RoSCTL declaration statement RS001 is missing (Items > SW Statement)');
+      c.warn(
+        w,
+        'Scheme ' +
+          str(it.schemeCode) +
+          ' reward item: RoSCTL declaration statement RS001 is missing (Items > SW Statement)',
+      );
     if (rodtepY && !stmtOf('RD001'))
       c.warn(w, 'RODTEPY: RoDTEP declaration statement RD001 is missing (Items > SW Statement)');
     if (rdt && !['RODTEPY', 'RODTEPN'].includes(str(rdt.infoCode)))
       c.err(w, 'SW Info DTY / RDT code must be RODTEPY or RODTEPN');
-    if (str(it.schemeCode) === '19' && !rdt) c.warn(w, 'Scheme 19: SW Info DTY / RDT (RODTEPY or RODTEPN) is missing');
+    if (!rosctlScheme && !rdt) c.warn(w, 'SW Info DTY / RDT (RODTEPY or RODTEPN: is RoDTEP claimed or not) is missing');
     const has = (t, q) => infoOf(it).some((r) => str(r.infoType) === t && str(r.infoQualifier) === q);
     if (!has('CHR', 'SQC')) c.warn(w, 'SW Info CHR / SQC (statistical quantity) is missing');
     // an item whose unit is not the unit of the tariff / RoDTEP schedule gets its SQC row in the schedule unit
@@ -1395,8 +1488,8 @@ function validateSB(json, opts = {}) {
     c.req(w, l.itemSerialNoInPartC, 'Item Sr in Part C', 10);
     if (!(num(l.quantity) > 0)) c.err(w, 'Qty must be more than 0');
     if (!(num(l.exportQuantity) > 0)) c.err(w, 'Export Qty must be more than 0');
-    if (!['M', 'I'].includes(str(l.whetherIndigenousImported)))
-      c.err(w, 'Ind/Imp must be M (imported) or I (indigenous)');
+    if (!['M', 'N'].includes(str(l.whetherIndigenousImported)))
+      c.err(w, 'Ind/Imp must be M (imported) or N (indigenous) in the file');
   }
   // drawback with suffix A / C needs the DBK declaration statement (DB001 / DB002 / DB003).
   if (
@@ -1420,6 +1513,9 @@ function validateSB(json, opts = {}) {
     if (!validDate(sd.documentIssueDate)) c.err(w, 'Issue date is mandatory');
     c.req(w, sd.documentBeneficiaryPartyName, 'Beneficiary name', 70);
     c.req(w, sd.fileType, 'File type', 5);
+    c.req(w, sd.documentReferenceNo, 'Document reference no', 17);
+    c.req(w, sd.documentIssuingPartyNameAddress1, 'Issuing party address 1', 70);
+    c.req(w, sd.documentBeneficiaryPartyNameAddress1, 'Beneficiary address 1', 70);
   }
   for (const [i, a] of (m.ar4Model || []).entries()) {
     const w = `AR4 ${i + 1} (inv ${num(a.invoiceSerialNumber) || 1} item ${num(a.itemSerialNumberInvoice)})`;
@@ -1485,7 +1581,9 @@ function validateSB(json, opts = {}) {
     c.req(w, t.exporterName, 'Exporter name', 50);
     c.req(w, t.exporterAddress1, 'Address 1', 50);
     c.req(w, t.city, 'City', 35);
-    if (!PIN6.test(str(t.pin))) c.err(w, 'PIN must be 6 digits');
+    // iCAFFE files a third party without its PIN, so only a wrong one stops the job
+    if (!(num(t.pin) > 0) && !/[^0]/.test(str(t.pin))) c.warn(w, 'PIN is empty');
+    else if (!PIN6.test(str(t.pin))) c.err(w, 'PIN must be 6 digits');
     if (!['GSN', 'GSG', 'GSD', 'PAN', 'TAN', 'PSP', 'ADH'].includes(str(t.gstnType)))
       c.err(w, 'GSTN type must be GSN, GSG, GSD, PAN, TAN, PSP or ADH');
     c.req(w, t.gstnId, 'GSTN id', 20);
@@ -1515,6 +1613,8 @@ function validateSB(json, opts = {}) {
     own(w, r);
     if (!str(r.controlTypeCode) || /\s/.test(str(r.controlTypeCode)))
       c.err(w, 'Control type code is empty or has spaces');
+    if (!str(r.controlStartDate)) c.err(w, 'Start date is mandatory');
+    if (!str(r.controlEndDate)) c.err(w, 'End date is mandatory');
     if (
       /^\d{8}$/.test(str(r.controlStartDate)) &&
       /^\d{8}$/.test(str(r.controlEndDate)) &&
@@ -1522,12 +1622,42 @@ function validateSB(json, opts = {}) {
     )
       c.err(w, 'End date is before the start date');
   }
+  // Re-export: the import BE of the goods. The declarations are not asked for goods under a DIR row (MOOWR ...), and
+  // the BE figures only for a manual BE, which ICEGATE cannot look up itself - the same rules as iCAFFE's window.
+  for (const [k, r] of (m.reexport || []).entries()) {
+    const w = tag('Re-Export', r, k);
+    own(w, r);
+    if (!/^[A-Z0-9]{6}$/.test(str(r.beSite))) c.err(w, 'BE Site must be the 6-character customs code');
+    if (!(num(r.beNo) > 0)) c.err(w, 'BE No is mandatory');
+    if (!str(r.beDate)) c.err(w, 'BE Date is mandatory');
+    if (!(num(r.beQuantityUtilised) > 0)) c.err(w, 'Qty Utilised must be more than 0');
+    const underDirectory = (m.infoType || []).some(
+      (info) => itemNo(info) === itemNo(r) && str(info.infoType) === 'DIR',
+    );
+    if (underDirectory) continue;
+    if (str(r.manualBe) === 'Y') {
+      c.req(w, r.beItemDescription, 'Description', 120);
+      c.req(w, r.beUqc, 'BE UQC', 3);
+      if (!(num(r.beAssessedValue) > 0)) c.err(w, 'BE Assessed Value is mandatory for a manual BE');
+      if (!(num(r.beDutyPaid) > 0)) c.err(w, 'BE Duty Paid is mandatory for a manual BE');
+      if (!str(r.beDutyPaymentDate)) c.err(w, 'Duty Payment Date is mandatory for a manual BE');
+    }
+    for (const [key, label] of RE_EXPORT_DECLARATIONS)
+      if (!['Y', 'N'].includes(str(r[key]))) c.err(w, `${label}: say Y or N`);
+  }
+  // SB2 Details figures as they were typed: text there would go into the file as 0
+  for (const [label, typed] of Object.entries(opts.typedNumbers || {}))
+    if (str(typed) && !Number.isFinite(Number(str(typed).replace(/,/g, ''))))
+      c.err('Packages', `${label} "${str(typed)}" is not a number`);
+  for (const { model, key, row, index, problem } of fieldProblemsOf(m, validDate))
+    c.err(placeOfRow('SB', model, row, index), `${LABELS.SB[key] || wordsOf(key)} ${problem}`);
   // Rotation, EOU Detail and Job Work are checked on the job itself, as the screen checks them (opts.schemeParts =
   // { job, items, unitCodes }): the file cannot show a Rotation No typed without its date, nor a typed row of an
   // item that is gone. Each problem comes with its place already said.
   if (opts.schemeParts) c.errors.push(...schemePartProblems(opts.schemeParts.job, opts.schemeParts));
 
   textCutCheck(json, c, 'SB');
+  schemaLengthCheck('SB', json, c);
   return c;
 }
 
@@ -1697,6 +1827,9 @@ function textCutCheck(json, c, kind) {
 }
 
 // ---- text longer than the ICEGATE schema allows ----
+// SW Info quantities are left out: they go with six decimals ("1205.000000"), longer than the schema says, and the
+// Shipping Bills of iCAFFE carry them the same way.
+const LONGER_AS_FILED = new Set(['infoType.infoMeasure']);
 // Many fields of the Bill of Entry go into the file exactly as typed. One that is longer than its length in the
 // ICEGATE schema (icegateSchema.json) is shown as a warning: ICEGATE may refuse the file for it. Fields that have a
 // check of their own above are not repeated.
@@ -1726,6 +1859,7 @@ function schemaLengthCheck(kind, json, c) {
       for (const [key, value] of Object.entries(row || {})) {
         const [type, max] = fields[key] || [];
         if (type !== 's' || !(max > 0) || typeof value !== 'string' || value.length <= max) continue;
+        if (kind === 'SB' && LONGER_AS_FILED.has(`${model}.${key}`)) continue;
         const where = placeOfRow(kind, model, row, index);
         if (alreadySaid.has(`${where}|${value.length}`)) continue;
         const label = LABELS[kind][key] || wordsOf(key);

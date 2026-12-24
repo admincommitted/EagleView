@@ -379,6 +379,8 @@ const GROUPS = [
             '/settings?tab=docseries',
             '/settings/document-series',
           ]),
+          F('Validity Alerts', 'Validity Alerts (RoDTEP, RoSCTL, DSC, LUT ... dates)', ['/settings?tab=validity']),
+          F('Exchange Rate Sync', 'Exchange Rates (daily CBIC rates from ICEGATE)', ['/settings?tab=exchangerate']),
           F('Network / SFTP', 'Network / SFTP', ['/settings?tab=network', '/settings/sftp']),
           F('ICEGATE Profiles', 'ICEGATE Profiles', ['/settings?tab=icegate']),
           F('ULIP Integration', 'ULIP Integration', ['/settings?tab=ulip']),
@@ -445,6 +447,8 @@ const moduleForApi = (path) => matchPrefix(API_INDEX, path, (entry) => entry.pre
 // Accounts screen (vouchers, ledgers, month closing, GST invoices ...). Reading stays open, as other screens use the
 // lookups; a CHANGE (POST / PUT / PATCH / DELETE) needs that right on at least one module or form of the group.
 const ANY_GROUP = 'any module';
+const IMPORT_JOBS = 'Bill of Entry (Import)';
+const EXPORT_JOBS = 'Shipping Bill (Export)';
 const GROUP_WRITE_API = [
   { prefix: '/api/accounts-hub', group: 'Accounts' },
   { prefix: '/api/credit-control', group: 'Accounts' },
@@ -454,6 +458,11 @@ const GROUP_WRITE_API = [
   // a user whose rights are all view-only
   { prefix: '/api/shipments', group: ANY_GROUP },
   { prefix: '/api/freight/events', group: ANY_GROUP },
+  // used from the screens of the modules named here and from nowhere else
+  { prefix: '/api/icaffe-parties', group: 'Party Master', modules: ['Core Masters'] },
+  { prefix: '/api/dgft', group: 'Party Master', modules: ['Core Masters'] },
+  { prefix: '/api/icegate-enquiry', group: 'Import Job Entry', modules: [IMPORT_JOBS] },
+  { prefix: '/api/ai-extractor', group: 'Job Entry', modules: [IMPORT_JOBS, EXPORT_JOBS, 'System Settings'] },
 ];
 // POST calls of those APIs that only read or work something out (nothing is saved), so they stay open like a GET
 const GROUP_READ_ONLY_POST = [
@@ -474,7 +483,8 @@ function groupForWriteApi(path) {
   const hit = matchPrefix(GROUP_WRITE_API, path, (entry) => entry.prefix);
   if (!hit) return null;
   const modules =
-    hit.group === ANY_GROUP ? Object.values(MODULE_KEYS_OF_GROUP).flat() : MODULE_KEYS_OF_GROUP[hit.group];
+    hit.modules ||
+    (hit.group === ANY_GROUP ? Object.values(MODULE_KEYS_OF_GROUP).flat() : MODULE_KEYS_OF_GROUP[hit.group]);
   return { ...hit, modules: modules || [], anyModule: hit.group === ANY_GROUP };
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
-import { isExBondJob, rodtepFlagFor, schemeCodeOf } from '@/utils/exportSchemeParts';
+import { asNfeiItem, isExBondJob, isNfeiJob, rodtepFlagFor, schemeCodeOf } from '@/utils/exportSchemeParts';
 
 const GENERATED_KEYS = ['CHR/SQC', 'ORC/STO', 'ORC/DOO', 'DTY/RDT', 'ORC/EPT', 'DTY/GCESS'];
 const MOOWR_KEY = 'DIR/MOOWR';
@@ -14,11 +14,18 @@ const signature = (rows) => JSON.stringify(rows.map((row) => [row.swInfoField1, 
 
 /**
  * SW info rows that every item of the production SB files carries: ORC/STO (state code), ORC/DOO (district code),
- * ORC/EPT NCPTI, DTY/GCESS 0 INR, CHR/SQC, and DTY/RDT RODTEPY / RODTEPN for scheme 19 or a RoDTEP claim; DIR/MOOWR
+ * ORC/EPT NCPTI, DTY/GCESS 0 INR, CHR/SQC, and DTY/RDT RODTEPY / RODTEPN - every item says whether it claims RoDTEP,
+ * and the file leaves out the RODTEPN of an item that claims RoSCTL (its claim is statement RS001); DIR/MOOWR
  * MOOWRY when the SB Header says MOOWR = Yes (ICES Exports message format 3.3 / 3.7). Codes the user changed and rows
  * of other types typed in the SW Info window are kept.
  */
 export default function useSwInfoRows({ formData, setFormData, selectedRowId, exportData, rodtepsMaster }) {
+  // an NFEI job has scheme 99 on every item: the form takes it by itself, as iCAFFE's does
+  const nfei = isNfeiJob(exportData);
+  useEffect(() => {
+    if (nfei && schemeCodeOf(formData.scheme) !== '99') setFormData((form) => asNfeiItem(form));
+  }, [nfei, formData.scheme, setFormData]);
+
   // RoDTEP is set the way iCAFFE sets it, only when the RITC or the scheme of the same item is changed (an item just
   // opened keeps its flag, and so does a flag typed by hand until the RITC or scheme changes again): N for scheme 60,
   // 61, 64, 65, 98, 99 and on an Ex-Bond job, else Y / N by the RoDTEP schedule. Without the schedule, a change to a
@@ -31,6 +38,12 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
     lastPick.current = { row: selectedRowId, scheme, ritc };
     if (previous.scheme === undefined || previous.row !== selectedRowId) return;
     if (previous.scheme === scheme && previous.ritc === ritc) return;
+    // and 99 typed on any other job is taken out again
+    if (!nfei && schemeCodeOf(scheme) === '99' && schemeCodeOf(previous.scheme) !== '99') {
+      setFormData((form) => ({ ...form, scheme: '' }));
+      toast.error('Scheme 99 is only for an NFEI job - set NFEI to Yes on the SB Header first');
+      return;
+    }
     let flag = rodtepFlagFor(formData, exportData, rodtepsMaster);
     if (!flag && previous.scheme !== scheme && isScheme19(scheme) && !isScheme19(previous.scheme)) flag = 'Y';
     if (!flag || flag === formData.rodtep) return;
@@ -80,9 +93,8 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
     const rdtMeasure = sameUnit ? qty : (keptMeasure('DTY', 'RDT') || sqcMeasure);
     const measureUnit = sameUnit ? uqc : scheduleUnit;
     generated.push({ type: 'CHR', qual: 'SQC', code: '', msr: sqcMeasure, uqc: measureUnit });
-    if (isScheme19(formData.scheme) || formData.rodtep === 'Y') {
-      generated.push({ type: 'DTY', qual: 'RDT', code: formData.rodtep === 'Y' ? 'RODTEPY' : 'RODTEPN', msr: rdtMeasure, uqc: measureUnit });
-    }
+    // shown from the start and under every scheme, as on iCAFFE's screen
+    generated.push({ type: 'DTY', qual: 'RDT', code: formData.rodtep === 'Y' ? 'RODTEPY' : 'RODTEPN', msr: rdtMeasure, uqc: measureUnit });
 
     const moowr = /^Y/i.test(String(exportData?.autoField_31 || ''));
     if (moowr) {

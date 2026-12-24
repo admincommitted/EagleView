@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../../core/http/index.js';
+import { requireAdmin } from '../../../middlewares/auth.middleware.js';
 import { validate } from '../../../middlewares/validate.middleware.js';
 import * as filing from './filing.controller.js';
 import {
@@ -19,7 +20,8 @@ const failure = { errorBody: filing.failureBody };
 const loggedFailure = (label, options) => ({ errorBody: filing.loggedFailureBody(label, options) });
 
 router.post('/test-auth', asyncHandler(filing.testAuthentication));
-router.post('/file-submit', asyncHandler(filing.submitJsonFile));
+// sends a ready-made JSON file as it is, past every check of the BE / SB screens: admin only
+router.post('/file-submit', requireAdmin, asyncHandler(filing.submitJsonFile));
 router.post('/get-ack', asyncHandler(filing.getAcknowledgement));
 
 router.post('/submit-be', checkBody(billOfEntrySchema), asyncHandler(filing.submitBillOfEntry));

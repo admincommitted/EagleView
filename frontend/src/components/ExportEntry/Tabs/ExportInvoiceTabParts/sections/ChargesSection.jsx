@@ -1,6 +1,7 @@
 import { ComboInput, Field, Input, NumberInput } from '@/components/ui';
 import FormPanel from './FormPanel';
 import SegmentedChoice from './SegmentedChoice';
+import { SB_INVOICE_LIMITS, sbLimit } from '../../../sbTextLimits';
 import { FREIGHT_CONTRACTS, INSURANCE_CONTRACTS } from '../invoiceRules';
 
 const THIRD_PARTY_LABEL_WIDTH = '62px';
@@ -84,7 +85,7 @@ function ThirdPartyPanel({ ctx }) {
     }));
   };
   const textBox = (name, extra) => (
-    <Input name={name} data-allow-text="" value={formData[name] || ''} onChange={(event) => setField(name, event.target.value)} {...extra} />
+    <Input name={name} data-allow-text="" {...sbLimit(SB_INVOICE_LIMITS[name], formData[name] || '')} value={formData[name] || ''} onChange={(event) => setField(name, event.target.value)} {...extra} />
   );
 
   return (
@@ -99,7 +100,7 @@ function ThirdPartyPanel({ ctx }) {
       {hasThirdParty && (
         <div className="tw:grid tw:grid-cols-1 tw:gap-x-3 tw:gap-y-1.5 tw:md:grid-cols-2">
           <Field label="Name" labelWidth={THIRD_PARTY_LABEL_WIDTH} className="tw:md:col-span-2">
-            <ComboInput placeholder="THIRD PARTY NAME" options={parties} getValue={(party) => party.name} filter={nameMatches('name')} renderOption={partyOption}
+            <ComboInput placeholder="THIRD PARTY NAME" {...sbLimit(SB_INVOICE_LIMITS.tpName, formData.tpName || '')} options={parties} getValue={(party) => party.name} filter={nameMatches('name')} renderOption={partyOption}
               value={formData.tpName} onValueChange={(name) => setField('tpName', name)} onSelect={pickParty} />
           </Field>
           <Field label="Address 1" labelWidth={THIRD_PARTY_LABEL_WIDTH}>{textBox('tpAddress1')}</Field>

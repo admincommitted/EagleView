@@ -127,7 +127,7 @@ export default function Part3Section({ ctx }) {
     ['Total CVD', ctx.totalCVD],
     ['Total Adl CVD', ctx.totalAdlCVD],
     ['Total Health Cess', ctx.totalHealthCess],
-    ['Total SAPTA', ctx.totalSAPTA],
+    ['Total SAPTA concession (already taken off)', ctx.totalSAPTA],
     ...occasionalDutyLines(ctx).map(([label, amount]) => [`Total ${label}`, amount]),
   ].map(([label, amount]) => [label, fmt(amount)]);
   const igstNote = missingIgstNote(ctx.itemsWithoutIgst);

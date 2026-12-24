@@ -26,7 +26,7 @@ function EstimatedDuty({ ctx }) {
     ['CVD', ctx.totalCVD],
     ['Adl CVD', ctx.totalAdlCVD],
     ['Health Cess', ctx.totalHealthCess],
-    ['SAPTA', ctx.totalSAPTA],
+    ['SAPTA concession (already taken off above)', ctx.totalSAPTA],
     ...occasionalDutyLines(ctx),
   ];
   const igstNote = missingIgstNote(ctx.itemsWithoutIgst);

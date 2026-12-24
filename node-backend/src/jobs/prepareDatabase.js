@@ -34,7 +34,13 @@ const KNOWN_FORM_FIELD_COLUMNS = knownFormFieldColumns.default ?? { ...knownForm
 
 // Columns that keep a whole list as one JSON text: [model, columns]. The SB Header's container rows and packing rows
 // are saved this way, and a list does not fit a fixed length (a dozen container rows are already past 4000 characters).
-const LIST_TEXT_COLUMNS = [[ExportJob, ['Containers', 'PackingDetails']]];
+// The marks go up to 300 characters and the checklist note has no limit, so the usual 255 is too short for them too.
+const LIST_TEXT_COLUMNS = [
+  [
+    ExportJob,
+    ['Containers', 'PackingDetails', 'autoField_16', 'thisDisplayOnlyInChecklistNotInCustomFlatFile', 'factoryAddress'],
+  ],
+];
 
 // tables synced once more after the column pass, each with its own warning label
 const LATE_SYNC_TABLES = [

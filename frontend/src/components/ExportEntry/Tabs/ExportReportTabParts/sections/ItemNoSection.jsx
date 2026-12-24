@@ -1,7 +1,8 @@
 // S/B checklist, second part: the items, then RoSCTL, licence, single window rows and drawback.
 import { Fragment } from 'react';
 import { ReportBody, ReportRow, ReportTableHeader } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
-import { igstPayStatusOf, toDashDate } from '../checklistData';
+import { igstPayStatusOf } from '../checklistData';
+import { LICENCE_HEADINGS, licenceCells, licencesOf } from '../checklistExtras';
 import { CheckCell, CheckFactLine, CheckHeadCell, CheckListSection, CheckTable, DASHED_HEAD } from '../checklistParts';
 
 const amountText = (value) => (value === null || value === undefined || value === '' ? '' : (parseFloat(value) || 0).toFixed(2));
@@ -24,7 +25,7 @@ function ItemBlock({ row }) {
   const cells = [
     [row.itemSr, item.qty],
     ['', row.unit],
-    [item.ritc, row.rate],
+    [item.ritc, row.rate && row.ratePer ? `${row.rate} / ${row.ratePer}` : row.rate],
     ['', `${row.total} ${row.currency}`],
     [item.desc || item.description, `${row.fobFc}${row.fobFc ? ' (' + row.currency + ')' : ''}`, `${row.fobInr}${row.fobInr ? ' (INR)' : ''}`],
     ['', String(row.scheme).split(' - ')[0]],
@@ -42,6 +43,7 @@ function ItemBlock({ row }) {
       </ReportRow>
       <ReportRow>
         <CheckCell colSpan={7}>
+          {row.checklistDesc && <div className="tw:py-[2px]">{row.checklistDesc}</div>}
           <CheckFactLine facts={[['PMV IS RS.:', row.unitPmv], ['TOTAL PMV IS RS.:', row.totalPmv], ['STR(N)']]} />
           <CheckFactLine
             facts={[
@@ -50,8 +52,11 @@ function ItemBlock({ row }) {
             ]}
           />
           <CheckFactLine facts={[['MNF/PRO CODE TYPE:', row.mfgType], ['MNF/PRO/GRO CODE:', row.mfgCode], ['ACCESSORY STATUS:', row.accessory], ['TOTAL PKG:', row.totalPkg]]} />
+          {row.mfgName && <div className="tw:py-[2px]"><strong>MNF/PRO NAME:</strong> {row.mfgName}</div>}
           {row.mfgAddr && <div className="tw:py-[2px]"><strong>MNF/PRO ADDRESS:</strong> {row.mfgAddr}</div>}
           <CheckFactLine facts={[['SOURCE STATE:', row.sourceState], ['TRANSIT COUNTRY:', row.transitCountry], ['HAWB NO:', row.hawb]]} />
+          {row.accessoryDesc && <div className="tw:py-[2px]"><strong>ACCESSORIES:</strong> {row.accessoryDesc}</div>}
+          {row.jobWorkNo && <div className="tw:py-[2px]"><strong>JOB WORK NOTN. NO:</strong> {row.jobWorkNo}</div>}
         </CheckCell>
       </ReportRow>
       <ReportRow>
@@ -97,11 +102,6 @@ const rosctlCells = (row) => [
   row.noRow ? '' : (row.amt === null ? 'QTY?' : amountText(row.amt)),
 ];
 
-const licenceCells = (licence) => [
-  licence.licType || '', licence.regNo || '', toDashDate(licence.regDate), licence.invNo || '', licence.itemNo || '', licence.snC || '', licence.snE || '',
-  licence.expDesc || '', licence.expQty || '', licence.impDesc || '', licence.qty || '', licence.uqc || '', licence.indImp || '',
-];
-
 const drawbackCells = (dbk) => {
   const amount = dbk.amt === null ? (String(dbk.dbkWhy || '').trim() ? 'QTY?' : '') : dbk.amt.toFixed(2);
   const cap = parseFloat(dbk.dbkCap || 0) ? 'CAP ' + parseFloat(dbk.dbkCap).toFixed(2) + '/UNIT' : '';
@@ -117,9 +117,8 @@ const drawbackCells = (dbk) => {
 };
 
 export default function ItemNoSection({ ctx }) {
-  const { checklist, singleWindow, exportData, licenseItems, infoCodeText, docTypeText } = ctx;
-  // the licence rows of the screen (the saved copy in exportData misses changes made since the last save)
-  const licences = licenseItems?.length ? licenseItems : (exportData?.licenseItems || []);
+  const { checklist, singleWindow, extraSections, exportData, licenseItems, infoCodeText, docTypeText } = ctx;
+  const licences = licencesOf(licenseItems, exportData);
 
   return (
     <>
@@ -136,7 +135,7 @@ export default function ItemNoSection({ ctx }) {
       {licences.length > 0 && (
         <CheckListSection
           title="Licence Details"
-          headings={['Lic Type', 'Reg No', 'Reg Dt', 'Inv Sno', 'Itm Sno', 'SlNo in C', 'SlNo in E', 'Export Item Details', 'Exp. Qty', 'Import Item Details', 'Qty', 'Unit', 'Imp/Ind']}
+          headings={LICENCE_HEADINGS}
           rows={licences.map(licenceCells)}
         />
       )}
@@ -183,6 +182,10 @@ export default function ItemNoSection({ ctx }) {
         emptyText="NO DRAWBACK DETAILS FOUND"
         totalText={`TOTAL DRAWBACK (INR): ${checklist.dbkTotal.toFixed(2)}`}
       />
+
+      {extraSections.map((section) => (
+        <CheckListSection key={section.title} title={section.title} headings={section.headings} headClassName={DASHED_HEAD} rows={section.rows} />
+      ))}
     </>
   );
 }

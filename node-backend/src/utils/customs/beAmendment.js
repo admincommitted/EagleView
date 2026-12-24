@@ -241,6 +241,7 @@ const swCtrlRow = (r) => ({
   resultText: r.controlResultText || '',
   msr: r.controlMsr || '',
   uqc: r.controlUqc || '',
+  slNo: r.controlSlNo || '',
   id: rowId(),
 });
 const swStmtRow = (r) => ({

@@ -1,5 +1,5 @@
 import { perUnit, rateText, unitsOf, PER_100_CURRENCIES } from '@/utils/cbicExchange';
-import { withItemIgst } from '@/utils/exportFob';
+import { itemFobFromInvoice, withItemIgst, withItemPmv } from '@/utils/exportFob';
 
 // ICEGATE pairing of the nature of contract with "unit price includes": CIF = B, CI = I, CF = F, FOB = N
 export const ADD_FLAG_OF_CONTRACT = { CIF: 'B', CI: 'I', CF: 'F', FOB: 'N' };
@@ -18,25 +18,13 @@ const invoiceSerialOf = (item) => parseInt(item.invSr, 10) || 1;
 
 export const invoiceNoOf = (invoice) => invoice.no || invoice.invoiceNo || '';
 
-// item FOB (INR): the item's share of the invoice FOB, with rupees per ONE unit (the invoice keeps the CBIC notation)
-export function itemFobFor(item, invoice) {
-  const rupeesPerUnit = perUnit(invoice.currency, invoice.exchRate || invoice.exchangeRate, invoice.unitInRs);
-  const itemTotal = parseFloat(item.totalFc || item.total)
-    || ((parseFloat(item.qty) || 0) * (parseFloat(item.rate ?? item.price) || 0) / (parseFloat(item.per) || 1));
-  if (!rupeesPerUnit || !itemTotal) return item.itemFob;
-  const invoiceValue = parseFloat(invoice.value || invoice.invoiceValue) || 0;
-  const invoiceFob = parseFloat(invoice.invFobInr) || 0;
-  const fobShare = invoiceValue > 0 && invoiceFob > 0 ? Math.min(1, invoiceFob / (invoiceValue * rupeesPerUnit)) : 1;
-  return (itemTotal * rupeesPerUnit * fobShare).toFixed(2);
-}
-
-export function repricedItems(items, invoices) {
+export function repricedItems(items, invoices, currencies) {
   return items.map((item) => {
     const invoice = invoices[invoiceSerialOf(item) - 1];
     if (!invoice) return item;
-    const itemFob = itemFobFor(item, invoice);
-    // a changed exchange rate, invoice value or "IGST Based On" moves the IGST of the items with it
-    return withItemIgst(itemFob === item.itemFob ? item : { ...item, itemFob }, invoice);
+    const itemFob = itemFobFromInvoice(item, invoice) ?? item.itemFob;
+    // a changed exchange rate, invoice value, charge or "IGST Based On" moves the PMV and the IGST of the items with it
+    return withItemIgst(withItemPmv(itemFob === item.itemFob ? item : { ...item, itemFob }, invoice, currencies), invoice);
   });
 }
 
@@ -89,6 +77,7 @@ export function checkInvoice({ formData, invoices, selectedId, natureOfContract,
   else if (PER_100_CURRENCIES.includes(text(formData.currency).toUpperCase())) {
     warnings.push(`${formData.currency} is in Schedule II of the CBIC notification - the rate is taken as ${rateText(formData.currency, formData.exchRate, formData.unitInRs)}, i.e. Rs ${perUnit(formData.currency, formData.exchRate, formData.unitInRs).toFixed(4)} for one ${formData.currency}`);
   }
+  if (!ADD_FLAG_OF_CONTRACT[natureOfContract]) errors.push('Nature of contract must be CIF, CF, CI or FOB');
   if (FREIGHT_CONTRACTS.includes(natureOfContract) && !(parseFloat(formData.freightAmount) > 0)) errors.push(`Freight is mandatory for ${natureOfContract}`);
   if (INSURANCE_CONTRACTS.includes(natureOfContract) && !(parseFloat(formData.insuranceAmount) > 0) && !(parseFloat(formData.insuranceRate) > 0)) errors.push(`Insurance (amount or rate) is mandatory for ${natureOfContract}`);
 
@@ -98,6 +87,14 @@ export function checkInvoice({ formData, invoices, selectedId, natureOfContract,
   // iCAFFE: 'Period of payment should be less than 365 days!!'
   if (text(formData.pymtPeriod) && !/^\d{1,3}$/.test(text(formData.pymtPeriod))) errors.push('Payment period must be in days (0 - 365)');
   else if (Number(text(formData.pymtPeriod)) > 365) errors.push('Period of payment should be less than 365 days');
+  // the SB file has no box for the packing currency: the figure is read in the invoice currency
+  const packingCurrency = text(formData.packingCurr).toUpperCase();
+  if (parseFloat(formData.packingAmount) > 0 && packingCurrency && packingCurrency !== text(formData.currency).toUpperCase()) {
+    errors.push(`Packing & Misc must be in the invoice currency (${formData.currency}) - the Shipping Bill has no packing currency`);
+  }
+  if (parseFloat(formData.value) > 0 && parseFloat(formData.exchRate) > 0 && !text(formData.invFobInr)) {
+    errors.push('FOB could not be worked out: a charge is in a currency that has no export rate in the Currency master');
+  }
   if (parseFloat(formData.invFobInr) < 0) errors.push('Charges are more than the invoice value (FOB below 0)');
 
   if (consigneeSame === 'N' && !text(buyerDetails.name || formData.buyer)) errors.push('Buyer name is needed when the buyer is not the consignee');

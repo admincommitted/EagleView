@@ -3,6 +3,8 @@ import { cn } from '@/lib/utils';
 import { Button, ComboInput, DateInput, Field, Input, Section, SelectBox } from '@/components/ui';
 import { CustomsPortSelect, PartySelect, TextField, WarningText } from '../helpers';
 import { FIELD_ROW, HALF_ROW, includesText, LEFT_LABEL, RIGHT_LABEL } from '../headerLists';
+import { isNfeiJob } from '@/utils/exportSchemeParts';
+import { BRANCH_LIST_CLASS, branchSelectOptions, stateOfExporter } from '@/utils/partyBranch';
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
 
 const YES_NO = ['Y', 'N'];
@@ -31,7 +33,13 @@ const EXPORTER_CLASSES = [
   { value: 'O', label: 'Others [O]' }, { value: 'W', label: 'Warehouse Shipping Bill [W]' },
 ];
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
-const AD_CODE_PATTERN = /^[0-9]{7}$/;
+// 7 digits, or 5 digits and 2 letters / digits as some branches have (02403W3)
+const AD_CODE_PATTERN = /^[0-9]{5}[0-9A-Z]{2}$/;
+// a bank name typed to search is not a code: the code starts with a digit
+const typedAdCode = (typed) => {
+  const code = typed.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return /^[0-9]/.test(code) ? code : '';
+};
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
 
 const chaFields = (cha) => ({
@@ -48,31 +56,27 @@ function chaOptions(chas, exportData) {
   return options;
 }
 
-function branchOptions(branches, branchSrNo) {
-  const options = branches.map((branch) => ({
-    value: String(branch.branchSrNo),
-    label: `${branch.branchSrNo} - ${branch.branchName || [branch.city, branch.state].filter(Boolean).join(', ') || branch.address1 || ''}${branch.gstin || branch.regNo ? ` (${branch.gstin || branch.regNo})` : ''}`,
-  }));
-  if (branchSrNo && !branches.some((branch) => String(branch.branchSrNo) === String(branchSrNo))) options.push({ value: String(branchSrNo), label: String(branchSrNo) });
-  return options;
-}
-
-// the number must fit the chosen type (GSTIN 15, PAN 10); the PAN inside a GSTIN must be the IEC's PAN
-function gstinCheck(exportData) {
+// The number must fit the chosen type (GSTIN 15, PAN 10; the others have no fixed form); the PAN inside a GSTIN must be
+// the IEC's PAN, and its first two digits are normally the exporter's state (iCAFFE asks when they differ)
+function gstinCheck(exportData, states) {
   const number = String(exportData.shipperGstin || '').toUpperCase();
   const type = exportData.shipperGstinType || 'GSTIN';
-  const isGst = /^GST/.test(type);
+  const isGst = type === 'GSTIN';
   const invalid = Boolean(number) && (isGst ? !GSTIN_PATTERN.test(number) : type === 'PAN' && !PAN_PATTERN.test(number));
   const iec = String(exportData.shipperIec || '').toUpperCase();
   const panMismatch = !invalid && type === 'GSTIN' && number.length === 15 && PAN_PATTERN.test(iec) && number.slice(2, 12) !== iec;
-  return { number, iec, isGst, invalid, panMismatch };
+  // only the Indian states: the short codes of the world list repeat (AR is Arunachal Pradesh and also Arizona)
+  const state = stateOfExporter(states, exportData.shipperState, '');
+  const stateMismatch = isGst && number.length === 15 && !invalid && Boolean(state?.taxCode) && Number(number.slice(0, 2)) !== Number(state.taxCode);
+  return { number, iec, isGst, invalid, panMismatch, stateMismatch, stateName: state?.stateName };
 }
 
-function GstinField({ exportData, setField }) {
-  const { number, iec, isGst, invalid, panMismatch } = gstinCheck(exportData);
+function GstinField({ exportData, setField, states }) {
+  const { number, iec, isGst, invalid, panMismatch, stateMismatch, stateName } = gstinCheck(exportData, states);
   let warning = null;
   if (invalid) warning = <WarningText>Not a valid {isGst ? 'GSTIN (15 characters)' : 'PAN (10 characters)'}</WarningText>;
   else if (panMismatch) warning = <WarningText>PAN in GSTIN ({number.slice(2, 12)}) is not the IEC ({iec}) - ICEGATE rejects this</WarningText>;
+  else if (stateMismatch) warning = <WarningText>GSTIN state {number.slice(0, 2)} is not {stateName} - check</WarningText>;
   return (
     <Field label="GSTIN No" required note={warning} className="tw:flex-1">
       <Input required maxLength={15} aria-invalid={invalid || panMismatch} value={exportData.shipperGstin || ''}
@@ -92,17 +96,17 @@ function IecField({ exportData, setField }) {
   );
 }
 
-// The AD code of the bank is 7 digits. What is typed in the box also searches the exporter's AD codes by bank name, so
-// letters may be typed; only the digits are kept as the code, and the box says so while they are not 7. A code picked
+// The AD code of the bank has 7 characters. What is typed in the box also searches the exporter's AD codes by bank name;
+// only what starts with a digit is kept as the code, and the box says so while it is not a full one. A code picked
 // from the Party Master is taken as it is kept there: a wrong one shows up here instead of hiding.
 function AdCodeField({ exportData, setField, shipperAdCodes }) {
   const adCode = String(exportData.adCode || '');
   const invalid = adCode.length > 0 && !AD_CODE_PATTERN.test(adCode);
   return (
-    <Field label="AD Code" className="tw:md:w-[220px]" note={invalid ? <WarningText>AD Code is 7 digits ({adCode.length} now)</WarningText> : null}>
+    <Field label="AD Code" className="tw:md:w-[220px]" note={invalid ? <WarningText>AD Code is 7 characters, first 5 digits ({adCode.length} now)</WarningText> : null}>
       <ComboInput placeholder="AD CODE" aria-invalid={invalid} options={shipperAdCodes} getValue={(row) => row.adCode} getLabel={(row) => row.bankName}
         filter={(row, query) => includesText(row.adCode, query) || includesText(row.bankName, query)}
-        value={adCode} onValueChange={(typed) => setField('adCode')(typed.replace(/\D/g, ''))} onSelect={(row) => setField('adCode')(row.adCode)} />
+        value={adCode} onValueChange={(typed) => setField('adCode')(typedAdCode(typed))} onSelect={(row) => setField('adCode')(row.adCode)} />
     </Field>
   );
 }
@@ -129,8 +133,9 @@ function NfeiFields({ exportData, setField, setIsCategoryModalOpen }) {
 export default function ExporterDetailsSection({ ctx }) {
   const {
     exportData, setExportData, setField, handleChange, chas, cities, searchCities, states, customsPorts, parties,
-    selectedShipper, shipperBranches, shipperAdCodes, selectShipperBranch, fromParty, setIsCategoryModalOpen,
+    selectedShipper, shipperBranches, shipperAdCodes, selectShipperBranch, fromParty, setIsCategoryModalOpen, changeNfei,
   } = ctx;
+  const nfei = isNfeiJob(exportData);
   // iCAFFE: 'Enter Correct Exporter State!!' - the state must be one of the State master (by code or name)
   const typedState = String(exportData.shipperState || '').trim().toUpperCase();
   const stateUnknown = Boolean(typedState) && states.length > 0
@@ -163,8 +168,8 @@ export default function ExporterDetailsSection({ ctx }) {
         <div className={HALF_ROW}>
           <IecField exportData={exportData} setField={setField} />
           <Field label="Branch Sr. No" className="tw:flex-1">
-            <SelectBox clearable clearLabel={branchPlaceholder} placeholder={branchPlaceholder} className="tw:w-full"
-              options={branchOptions(shipperBranches, exportData.shipperBranchSrNo)} value={exportData.shipperBranchSrNo || ''} onValueChange={selectShipperBranch} />
+            <SelectBox clearable clearLabel={branchPlaceholder} placeholder={branchPlaceholder} className="tw:w-full" contentClassName={BRANCH_LIST_CLASS}
+              options={branchSelectOptions(shipperBranches, exportData.shipperBranchSrNo)} value={exportData.shipperBranchSrNo || ''} onValueChange={selectShipperBranch} />
           </Field>
         </div>
       </div>
@@ -197,10 +202,11 @@ export default function ExporterDetailsSection({ ctx }) {
           <Field label="GSTN Type" labelWidth={LEFT_LABEL} className="tw:md:w-[290px]">
             <SelectBox className="tw:w-full" options={GSTN_TYPES} value={exportData.shipperGstinType || 'GSTIN'} onValueChange={setField('shipperGstinType')} />
           </Field>
-          <GstinField exportData={exportData} setField={setField} />
+          <GstinField exportData={exportData} setField={setField} states={states} />
         </div>
         <div className={HALF_ROW}>
-          <Field label="Class" labelWidth={RIGHT_LABEL} className="tw:flex-1">
+          <Field label="Class" labelWidth={RIGHT_LABEL} className="tw:flex-1"
+            note={['U', 'O'].includes(exportData.shipperClass) ? <WarningText>Not allowed for an exporter - pick Private or Government</WarningText> : null}>
             <SelectBox className="tw:w-full" options={EXPORTER_CLASSES} value={exportData.shipperClass || 'P'} onValueChange={setField('shipperClass')} />
           </Field>
           <Field label="Merchant / Manufacturer" className="tw:flex-1">
@@ -218,10 +224,10 @@ export default function ExporterDetailsSection({ ctx }) {
           <SelectBox className="tw:w-[72px]" options={NO_YES} value={exportData.autoField_31 || 'No'} onValueChange={changeMoowr} />
         </Field>
         <Field label="NFEI">
-          <SelectBox className="tw:w-[72px]" options={NO_YES} value={exportData.nfeiFlag || 'No'} onValueChange={setField('nfeiFlag')} />
+          <SelectBox className="tw:w-[72px]" options={NO_YES} value={nfei ? 'Yes' : 'No'} onValueChange={changeNfei} />
         </Field>
       </div>
-      {exportData.nfeiFlag === 'Yes' && <NfeiFields exportData={exportData} setField={setField} setIsCategoryModalOpen={setIsCategoryModalOpen} />}
+      {nfei && <NfeiFields exportData={exportData} setField={setField} setIsCategoryModalOpen={setIsCategoryModalOpen} />}
     </Section>
   );
 }

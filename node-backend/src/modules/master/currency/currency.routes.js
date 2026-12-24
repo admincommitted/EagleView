@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { adminOnly } from '../shared/adminOnly.middleware.js';
 import { answerWithStatus, routeHandler } from '../shared/errorAnswers.js';
 import {
+  cbicRateHistory,
   cbicStatus,
+  rateChanges,
   rateHistory,
   ratesInForce,
   setCbicAutoSync,
@@ -23,6 +25,8 @@ router.post('/currencies/sync-live', adminOnly(SYNC_ADMIN_MESSAGE), routeHandler
 router.get('/currencies/cbic-status', routeHandler(cbicStatus));
 router.get('/currencies/in-force', routeHandler(ratesInForce));
 router.get('/currencies/history', routeHandler(rateHistory));
+router.get('/currencies/rate-history', routeHandler(cbicRateHistory));
+router.get('/currencies/rate-changes', routeHandler(rateChanges));
 router.post('/currencies/sync-cbic', adminOnly(SYNC_ADMIN_MESSAGE), routeHandler(syncCbicRates, answerWithStatus(502)));
 router.post('/currencies/cbic-auto', adminOnly('Only an admin can change this'), routeHandler(setCbicAutoSync));
 

@@ -6,8 +6,8 @@ import { useEffect, useState } from 'react';
 import { useExportContext } from './ExportContext';
 import { getMaster } from '../../utils/masterCache';
 import { loadForeignPorts } from '../../utils/foreignPorts';
-import { invoiceFobInr, itemFobFromInvoice } from '../../utils/exportFob';
-import { num, isDbkItem, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, flagOn } from './Tabs/Schemes/schemeUtils';
+import { igstBasisFromItems, invoiceFobInr, itemFobFromInvoice, withItemPmv } from '../../utils/exportFob';
+import { num, schemeCodeOf, isDbkItem, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, flagOn } from './Tabs/Schemes/schemeUtils';
 
 const listOf = (reply) => (Array.isArray(reply) ? reply : (reply && Array.isArray(reply.data) ? reply.data : []));
 
@@ -149,7 +149,7 @@ export default function useExportCalc() {
     });
   }, [invoices, currencies, setExportData]);
 
-  // item FOB (INR) = its share of the invoice FOB
+  // item FOB (INR) = its share of the invoice FOB; the PMV % of the item follows it
   useEffect(() => {
     if (!(items || []).length || !(invoices || []).length) return;
     setItems((previous) => {
@@ -160,11 +160,33 @@ export default function useExportCalc() {
         const fob = itemFobFromInvoice(item, invoice);
         if (fob === null || num(item.itemFob).toFixed(2) === fob) return item;
         changed = true;
-        return { ...item, itemFob: fob };
+        return withItemPmv({ ...item, itemFob: fob }, invoice, currencies);
       });
       return changed ? next : previous;
     });
-  }, [items, invoices, setItems]);
+  }, [items, invoices, currencies, setItems]);
+
+  // a job read from a file does not say NFEI: it is one when every item carries scheme 99
+  useEffect(() => {
+    if (!isBlank(exportData.nfeiFlag) || !(items || []).length || !items.every((item) => schemeCodeOf(item) === '99')) return;
+    setExportData((previous) => (isBlank(previous.nfeiFlag) ? { ...previous, nfeiFlag: 'Yes' } : previous));
+  }, [items, exportData.nfeiFlag, setExportData]);
+
+  // an invoice that came without "IGST Based On" (a file, iCAFFE's Excel) gets the one its items were made with
+  useEffect(() => {
+    if (!(items || []).length || !(invoices || []).some((invoice) => isBlank(invoice.igstBasedOn))) return;
+    setExportData((previous) => {
+      let changed = false;
+      const next = (previous.invoices || []).map((invoice, index) => {
+        const igstBasedOn = isBlank(invoice.igstBasedOn)
+          ? igstBasisFromItems(invoice, items.filter((item) => (parseInt(item.invSr, 10) || 1) === index + 1)) : '';
+        if (!igstBasedOn) return invoice;
+        changed = true;
+        return { ...invoice, igstBasedOn };
+      });
+      return changed ? { ...previous, invoices: next } : previous;
+    });
+  }, [items, invoices, setExportData]);
 
   // a job being opened / a new job (no items yet): the drawback rows are not touched
   useEffect(() => {

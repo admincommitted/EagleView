@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Megaphone, X } from 'lucide-react';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import {
-  NOTIFICATIONS_REFRESH_MS, announceNotificationsChanged, isInAppLink, notificationsApi, onNotificationsChangedElsewhere,
+  NOTIFICATIONS_REFRESH_MS, announceNotificationsChanged, notificationsApi, onNotificationsChangedElsewhere, openAlertLink,
 } from '@/services/notificationsApi';
 import { Button } from '@/components/ui';
 
@@ -67,7 +67,7 @@ export default function NewsTicker() {
   };
   const openAlert = (alert) => {
     markRead([alert.id]);
-    if (isInAppLink(alert.link)) window.location.assign(alert.link);
+    openAlertLink(alert);
   };
 
   if (alerts.length === 0) return null;
@@ -85,7 +85,7 @@ export default function NewsTicker() {
           className="tw:inline-block tw:animate-ticker tw:will-change-transform tw:hover:[animation-play-state:paused] tw:motion-reduce:animate-none">
           {alerts.map((alert, index) => (
             <span key={alert.id || index} role="button" tabIndex={0} className="tw:mr-[60px] tw:cursor-pointer"
-              title={`${alert.sentBy && alert.sentBy !== 'SYSTEM' ? `From ${alert.sentBy} - ` : ''}click to mark as read`}
+              title={`${alert.sentBy && alert.sentBy !== 'SYSTEM' ? `From ${alert.sentBy} - ` : ''}click to open`}
               onClick={() => openAlert(alert)}
               onKeyDown={(event) => { if (event.key === 'Enter') openAlert(alert); }}>
               <span className={`tw:mr-1.5 ${TITLE_TONES[alert.type] || TITLE_TONES.info}`}>[{String(alert.title || 'Alert').toUpperCase()}]</span>

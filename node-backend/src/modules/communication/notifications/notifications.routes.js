@@ -17,6 +17,7 @@ router.get('/', handle(notificationsController.listNotifications));
 // registered before /:id so "read-all" / "clear-read" are not taken as an id
 router.put('/read-all', handle(notificationsController.markAllRead));
 router.delete('/clear-read', handle(notificationsController.clearRead));
+router.get('/:id/pdf', handle(notificationsController.notificationPdf));
 router.put('/:id/read', handle(notificationsController.markRead));
 router.delete('/:id', handle(notificationsController.removeNotification));
 

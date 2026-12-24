@@ -20,7 +20,15 @@ const ADD_FIELDS = [
 ];
 
 const EXPIRED_TITLE = 'More than 5 years old - check that it is still in force';
-const isSpecific = (row) => String(row.flag || '').toUpperCase() === 'S';
+const hasNoRate = (row) => !Number(row.rate);
+const hasNoAmount = (row) => !Number(row.amount);
+// some notifications are loaded with flag A though their duty is an amount per unit, so the flag alone does not decide it
+const isSpecific = (row) => String(row.flag || '').toUpperCase() === 'S' || (hasNoRate(row) && !hasNoAmount(row));
+
+const dutyText = (row) => {
+  if (hasNoRate(row) && hasNoAmount(row)) return 'Nil - check';
+  return isSpecific(row) ? `${row.amount} ${row.currency || ''}/${row.uqc || ''}` : `${row.rate}%`;
+};
 
 const masterColumns = (onUse) => [
   { key: 'notifNo', header: 'Notn', cell: (row) => <span title={row.maybeExpired ? EXPIRED_TITLE : undefined}>{row.notifNo}</span> },
@@ -31,7 +39,8 @@ const masterColumns = (onUse) => [
   { key: 'originCountry', header: 'Origin', cell: (row) => row.originCountry || 'ANY' },
   { key: 'exportCountry', header: 'Export', cell: (row) => row.exportCountry || 'ANY' },
   { key: 'flag', header: 'Flag' },
-  { key: 'rateOrAmount', header: 'Rate / Amt', cell: (row) => (isSpecific(row) ? `${row.amount} ${row.currency || ''}/${row.uqc || ''}` : `${row.rate}%`) },
+  { key: 'rateOrAmount', header: 'Rate / Amt', cell: dutyText },
+  { key: 'memorandum', header: 'Producer / Note', cell: (row) => <span title={row.memorandum || undefined} className="tw:inline-block tw:max-w-[260px] tw:truncate tw:align-bottom">{row.memorandum || ''}</span> },
   { key: 'use', header: '', cell: (row) => <Button variant="warning" size="sm" onClick={() => onUse(row)}>Use</Button> },
 ];
 
@@ -105,10 +114,11 @@ function AntiDumpingModal({ ctx }) {
     const specific = isSpecific(row);
     setTempAddData({
       ...tempAddData,
-      notnNo: row.notifNo, srNo: row.serialNo, cth: row.cthSlNo, flag: String(row.flag || '').toUpperCase(),
+      notnNo: row.notifNo, srNo: row.serialNo, cth: row.cthSlNo, flag: specific ? 'S' : String(row.flag || '').toUpperCase(),
       rate: specific ? '' : (row.rate ?? ''), amount: specific ? (row.amount ?? '') : '',
       uqc: row.uqc || tempAddData.uqc || '', currency: row.currency || tempAddData.currency || '',
-      ...(specific ? { type: 'Based On Quantity' } : {}),
+      // a percentage is not based on quantity: a type left from another row is cleared, one the user picked stays
+      type: specific ? 'Based On Quantity' : (tempAddData.type === 'Based On Quantity' ? '' : (tempAddData.type || '')),
     });
   };
 
@@ -133,7 +143,7 @@ function AntiDumpingModal({ ctx }) {
   };
 
   return (
-    <Modal open={showAntiDumpingModal} title="Antidumping Custom Duty" width={820} closeOnOutside={false}
+    <Modal open={showAntiDumpingModal} title="Antidumping Custom Duty" width={1080} closeOnOutside={false}
       onClose={() => setShowAntiDumpingModal(false)} onOk={saveAntiDumpingModal}>
       <AntiDumpingMasterLookup ritc={selectedItem?.ritc} origin={origin} onUse={useMasterRow} />
       <div className="tw:grid tw:grid-cols-1 tw:gap-x-6 tw:gap-y-3 tw:md:grid-cols-2 tw:rounded-sm tw:border tw:border-border tw:p-3">

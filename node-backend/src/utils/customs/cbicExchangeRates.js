@@ -11,8 +11,11 @@
 // with its effective date in CurrencyRateHistory, and the master gets only the one IN FORCE TODAY (India), switched by
 // a 10-minute check from the history (no network) - so the new rates come in at midnight. A BE takes the rate in force
 // on its job date (GET /api/masters/currencies/in-force?date=, used by the Invoices tab and the BE builder).
-import { Op } from '../../config/database.js';
+import { Op, sequelize } from '../../config/database.js';
 import { AppSetting, Currency, CurrencyRateHistory } from '../../models/index.js';
+import { audienceOf, claimAlert, ringBell } from '../common/alertAudience.js';
+import { rateChangesReady, rateSnapshot, recordRateChange } from './currencyRateChanges.js';
+import { DEFAULT_TIMES, cleanTimes, isDue, nextSlot } from './exchangeRateSchedule.js';
 
 const BASE = process.env.ICEGATE_FO_URL || 'https://foservices.icegate.gov.in';
 const HEADERS = {
@@ -28,7 +31,13 @@ const IST_OFFSET_MS = 330 * 60000;
 const RATE_EPSILON = 1e-9;
 const NOTIFICATION_SETTING_KEY = 'cbic_exrate_notn';
 const AUTO_SETTING_KEY = 'cbic_exrate_auto';
-const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+const READ_SETTING_KEY = 'cbic_exrate_read';
+// ICEGATE is read every day: two days without an answer means a new notification may have been missed
+const READ_TOO_OLD_MS = 2 * 24 * 60 * 60 * 1000;
+const TIMES_SETTING_KEY = 'cbic_exrate_times';
+const LOG_SETTING_KEY = 'cbic_exrate_log';
+const RUNS_KEPT = 30;
+const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const FIRST_SYNC_DELAY_MS = 60 * 1000;
 const HISTORY_NOTIFICATIONS_TO_READ = 8;
@@ -124,6 +133,7 @@ async function applyToMaster(notn, { createMissing = true, user = 'System' } = {
   let updated = 0,
     created = 0,
     unchanged = 0;
+  await rateChangesReady();
   for (const rate of notn.rates) {
     const importRate = perUnit(rate.importRate, rate.units),
       exportRate = perUnit(rate.exportRate, rate.units);
@@ -137,24 +147,37 @@ async function applyToMaster(notn, { createMissing = true, user = 'System' } = {
         unchanged++;
         continue;
       }
-      await row.update({
-        importRate,
-        exportRate,
-        standard: true,
-        effectiveDate,
-        notificationNo: label,
-        ...(row.currencyName ? {} : { currencyName: rate.name }),
+      const before = rateSnapshot(row);
+      await sequelize.transaction(async (transaction) => {
+        await row.update(
+          {
+            importRate,
+            exportRate,
+            standard: true,
+            effectiveDate,
+            notificationNo: label,
+            ...(row.currencyName ? {} : { currencyName: rate.name }),
+          },
+          { transaction },
+        );
+        await recordRateChange({ before, after: rateSnapshot(row), action: 'CBIC', by: user }, transaction);
       });
       updated++;
     } else if (createMissing) {
-      await Currency.create({
-        currencyCode: rate.code,
-        currencyName: rate.name || rate.code,
-        importRate,
-        exportRate,
-        standard: true,
-        effectiveDate,
-        notificationNo: label,
+      await sequelize.transaction(async (transaction) => {
+        const made = await Currency.create(
+          {
+            currencyCode: rate.code,
+            currencyName: rate.name || rate.code,
+            importRate,
+            exportRate,
+            standard: true,
+            effectiveDate,
+            notificationNo: label,
+          },
+          { transaction },
+        );
+        await recordRateChange({ before: null, after: rateSnapshot(made), action: 'CBIC', by: user }, transaction);
       });
       created++;
     }
@@ -245,8 +268,9 @@ async function refreshHistory({ latest = HISTORY_NOTIFICATIONS_TO_READ } = {}) {
   });
   const stored = new Set(storedRows.map((r) => r.notificationNo));
   const fetched = [];
-  for (const n of list.slice(0, latest)) {
-    if (stored.has(labelOf(n.number))) continue;
+  for (const [index, n] of list.slice(0, latest).entries()) {
+    // the newest one is read every time: CBIC can correct its rates under the same number
+    if (index > 0 && stored.has(labelOf(n.number))) continue;
     const notn = await getNotification(n.number);
     const result = await storeNotification(notn);
     if (result.added || result.changed) fetched.push(`${notn.number} (effective ${notn.effective})`);
@@ -334,6 +358,19 @@ async function historyOf(codes) {
   return byCode;
 }
 
+// every rate kept in the history, newest effective date first; code = one currency only
+async function allHistory(code) {
+  await ensureHist();
+  return CurrencyRateHistory.findAll({
+    where: code ? { currencyCode: code } : {},
+    order: [
+      ['effectiveDate', 'DESC'],
+      ['currencyCode', 'ASC'],
+    ],
+    raw: true,
+  });
+}
+
 // put the notification in force today into the master, when it is not the one there already (force: always).
 // No network: works from the history, so it can run often and switch the rates at midnight.
 async function promote({ force = false, user = 'Auto' } = {}) {
@@ -373,6 +410,92 @@ async function lastSync() {
   }
 }
 
+/** When ICEGATE last answered with its list of notifications, and why the last try failed ('' when it did not). */
+async function lastRead() {
+  const row = await AppSetting.findOne({ where: { key: READ_SETTING_KEY } }).catch(() => null);
+  let saved = {};
+  try {
+    saved = JSON.parse((row && row.value) || '{}') || {};
+  } catch {
+    /* unreadable: as if never read */
+  }
+  const okAt = saved.okAt || null;
+  return {
+    okAt,
+    triedAt: saved.triedAt || null,
+    error: saved.error || '',
+    // the rates "in force" come from what was read before: with an old read a newer notification can be missing
+    tooOld: !okAt || Date.now() - new Date(okAt).getTime() > READ_TOO_OLD_MS,
+  };
+}
+
+async function rememberRead(error) {
+  try {
+    const before = await lastRead();
+    const now = new Date().toISOString();
+    const [setting] = await AppSetting.findOrCreate({
+      where: { key: READ_SETTING_KEY },
+      defaults: {
+        key: READ_SETTING_KEY,
+        value: '',
+        group: 'icegate',
+        label: 'Last reading of the CBIC exchange rates from ICEGATE',
+      },
+    });
+    await setting.update({
+      value: JSON.stringify({ okAt: error ? before.okAt : now, triedAt: now, error: error || '' }),
+    });
+  } catch (problem) {
+    console.warn('[CBIC rates] last read not saved:', problem.message);
+  }
+}
+
+async function settingJson(key, fallback) {
+  const row = await AppSetting.findOne({ where: { key } }).catch(() => null);
+  try {
+    return JSON.parse((row && row.value) || 'null') ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function saveSettingJson(key, label, value) {
+  const [setting] = await AppSetting.findOrCreate({
+    where: { key },
+    defaults: { key, value: '', group: 'icegate', label },
+  });
+  await setting.update({ value: JSON.stringify(value) });
+}
+
+/** The times of the day ICEGATE is read, as ['07:00', '19:00']. */
+async function scheduleTimes() {
+  const saved = cleanTimes(await settingJson(TIMES_SETTING_KEY, []));
+  return saved.length ? saved : DEFAULT_TIMES;
+}
+const saveScheduleTimes = (times) =>
+  saveSettingJson(TIMES_SETTING_KEY, 'Times of the daily CBIC exchange-rate reading', cleanTimes(times));
+
+/** The last runs, newest first: { at, by, ok, error, notification, effective, fetched, updated, created }. */
+const syncRuns = () => settingJson(LOG_SETTING_KEY, []);
+
+async function noteRun(run) {
+  try {
+    const runs = await syncRuns();
+    await saveSettingJson(
+      LOG_SETTING_KEY,
+      'Last readings of the CBIC exchange rates',
+      [run, ...runs].slice(0, RUNS_KEPT),
+    );
+  } catch (problem) {
+    console.warn('[CBIC rates] run not noted:', problem.message);
+  }
+}
+
+/** The next moment ICEGATE is read, as ISO text. */
+async function nextRun() {
+  return new Date(nextSlot(await scheduleTimes(), Date.now())).toISOString();
+}
+
 async function autoEnabled() {
   const row = await AppSetting.findOne({ where: { key: AUTO_SETTING_KEY } }).catch(() => null);
   return !row || String(row.value) !== '0'; // on unless switched off
@@ -381,6 +504,27 @@ async function autoEnabled() {
 // read the new notifications from ICEGATE into the history, then put the one in force today into the master;
 // `force` re-applies it even when it is the one already in the master. ICEGATE not reachable: the history is used.
 async function syncNow({ force = false, user = 'System' } = {}) {
+  const run = { at: new Date().toISOString(), by: user };
+  try {
+    const result = await readAndApply({ force, user });
+    await noteRun({
+      ...run,
+      ok: !result.refreshError,
+      error: result.refreshError || '',
+      notification: result.notification,
+      effective: result.effective,
+      fetched: (result.refreshed && result.refreshed.fetched) || [],
+      updated: result.updated || 0,
+      created: result.created || 0,
+    });
+    return result;
+  } catch (error) {
+    await noteRun({ ...run, ok: false, error: error.message });
+    throw error;
+  }
+}
+
+async function readAndApply({ force, user }) {
   let refreshed = null,
     refreshError = null;
   try {
@@ -388,6 +532,7 @@ async function syncNow({ force = false, user = 'System' } = {}) {
   } catch (e) {
     refreshError = e.message;
   }
+  await rememberRead(refreshError);
   if (!(await historyNotifications()).length)
     throw new Error(refreshError || 'No CBIC exchange-rate notification found');
   const result = await promote({ force, user });
@@ -395,20 +540,41 @@ async function syncNow({ force = false, user = 'System' } = {}) {
   return { ...result, refreshed, refreshError, next };
 }
 
-async function runAutoSync() {
+async function runScheduledSync(app) {
   try {
     if (!(await autoEnabled())) return;
-    const r = await syncNow({ user: 'Auto' });
+    const [times, read] = await Promise.all([scheduleTimes(), lastRead()]);
+    if (!isDue({ times, now: Date.now(), okAt: read.okAt, triedAt: read.triedAt })) return;
+    // force: the rates in force are written again even when the notification is not new, so a CBIC currency that was
+    // put on the market rate or typed over is back on the notified rate every day
+    const r = await syncNow({ force: true, user: 'Auto' });
     if (r.refreshed && r.refreshed.fetched && r.refreshed.fetched.length)
       console.log(`[CBIC rates] history: ${r.refreshed.fetched.join(', ')}`);
-    if (!r.skipped)
+    if (r.updated || r.created)
       console.log(
         `[CBIC rates] Currency master updated to notification ${r.notification} (effective ${r.effective}): ${r.updated} updated, ${r.created} new`,
       );
     if (r.refreshError) console.warn('[CBIC rates] ICEGATE:', r.refreshError, '- the history was used');
   } catch (e) {
-    console.warn('[CBIC rates] auto-sync:', e.message);
+    console.warn('[CBIC rates] daily sync:', e.message);
   }
+  await tellAdminsWhenOld(app).catch((e) => console.warn('[CBIC rates] alert:', e.message));
+}
+
+// two days without a reading: the admins are told in the bell, once a day, till it goes through
+async function tellAdminsWhenOld(app) {
+  const read = await lastRead();
+  if (!read.tooOld || !read.triedAt) return;
+  const key = `cbic-rates-old:${todayIST()}`;
+  if (!(await claimAlert(key))) return;
+  const users = await audienceOf({ groups: ['ADMIN'] });
+  await ringBell(app, users, {
+    title: 'Exchange rates not read from ICEGATE',
+    message: `The CBIC exchange rates could not be read ${read.okAt ? `since ${read.okAt.slice(0, 10)}` : 'yet'}: ${read.error || 'no answer'}. A newer notification can be in force.`,
+    type: 'WARNING',
+    sentBy: 'SYSTEM',
+    linkOf: () => '/settings?tab=exchangerate',
+  });
 }
 
 async function runPromoteCheck() {
@@ -424,17 +590,24 @@ async function runPromoteCheck() {
   }
 }
 
-// ICEGATE every 6 hours (rates change on the 1st / 3rd Thursday evening), first 1 minute after start; the switch to a
-// notification that has come into force is checked every 10 minutes from the history (so it happens at midnight)
+// Read at the times of Settings > Exchange Rates. A tick every 5 minutes looks whether a reading is due, so a server that
+// was off at that time reads as soon as it is up, and a failed reading is tried again. The switch to a notification that
+// has come into force is checked every 10 minutes from the history (so it happens at midnight).
 let syncTimer = null,
-  promoteTimer = null;
-function startAutoSync(everyMs = SIX_HOURS_MS, promoteMs = TEN_MINUTES_MS) {
-  setTimeout(runAutoSync, FIRST_SYNC_DELAY_MS);
-  syncTimer = setInterval(runAutoSync, everyMs);
-  promoteTimer = setInterval(runPromoteCheck, promoteMs);
+  promoteTimer = null,
+  startedAt = null;
+function startAutoSync(app) {
+  startedAt = new Date().toISOString();
+  const tick = () => runScheduledSync(app);
+  setTimeout(tick, FIRST_SYNC_DELAY_MS);
+  syncTimer = setInterval(tick, FIVE_MINUTES_MS);
+  promoteTimer = setInterval(runPromoteCheck, TEN_MINUTES_MS);
   if (promoteTimer.unref) promoteTimer.unref();
   return syncTimer;
 }
+
+/** Since when the timers run in this backend; null when its background jobs are off (DISABLE_JOBS=1). */
+const autoSyncStartedAt = () => startedAt;
 
 export {
   listNotifications,
@@ -442,7 +615,13 @@ export {
   notificationFor,
   syncNow,
   lastSync,
+  lastRead,
   autoEnabled,
+  scheduleTimes,
+  saveScheduleTimes,
+  syncRuns,
+  nextRun,
+  autoSyncStartedAt,
   startAutoSync,
   BASE,
   todayIST,
@@ -452,5 +631,6 @@ export {
   nextNotification,
   ratesInForce,
   historyOf,
+  allHistory,
   promote,
 };

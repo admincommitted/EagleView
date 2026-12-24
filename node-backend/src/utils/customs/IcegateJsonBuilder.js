@@ -316,6 +316,13 @@ function s(v, max) {
   return max ? str.substring(0, max) : str;
 }
 
+// the two halves of a BE item's description as typed, spaces at the 60th character included
+const BE_DESCRIPTION_LINE = 60;
+function rawDescriptionsOf(item) {
+  const text = String(item.desc || item.description || '').toUpperCase();
+  return [text.slice(0, BE_DESCRIPTION_LINE), text.slice(BE_DESCRIPTION_LINE, 2 * BE_DESCRIPTION_LINE)];
+}
+
 // A short copy the file makes on purpose - the first 40 characters of the description on an RSP row, a country name
 // from the master: cut like s(), but nothing the operator typed is lost, so it is not noted as a cut.
 const shortCopy = (v, max) =>
@@ -342,6 +349,8 @@ function rowsOf(value) {
 function n(v) {
   return Number(v) || 0;
 }
+// a figure typed the way it is written on paper: "1,250" is 1250
+const typedNumber = (v) => n(String(v ?? '').replace(/,/g, ''));
 
 const yesNo = (value) => (/^y/i.test(String(value ?? '').trim()) ? 'Y' : 'N');
 const typed = (value) => String(value ?? '').trim();
@@ -767,8 +776,9 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     quantity: fx(item.qty || item.quantity || 0, 6),
     unitQuantityCode: s(item.unit || item.unitQuantityCode || ''),
     ritcCode: s(item.ritc || item.hsnCode || item.ritcCode || '', 8),
-    // split at 60 raw characters, then trimmed - exactly as the other ERP's JSON of two filed W BEs (its .be keeps the
-    // spaces; ICES does not mind either way).
+    // split at 60 raw characters, then trimmed - exactly as iCAFFE's JSON. Its .be keeps the spaces at the split, so
+    // the two raw halves go along for the flat file (rawDescriptions).
+    rawDescriptions: rawDescriptionsOf(item),
     itemDescription1: s(String(item.desc || item.description || '').substring(0, 60)),
     itemDescription2: s(String(item.desc || item.description || '').substring(60, 120)),
     itemCategory: s(item.itemCategory || ''),
@@ -858,20 +868,10 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     transitCountry: s(item.transitCountry || ''),
     accessoryStatus: s(item.accessoryStatus || '0'),
   }));
-  // a filed ex-bond (X) BE leaves the item descriptions, manufacturer, brand, model and end use empty
-  // (they are on the warehouse BE) and sends N for "load provisional on duty"
+  // a filed ex-bond (X) BE sends N for "load provisional on duty". Its JSON names the goods like any other BE; only
+  // the flat file leaves them empty (beFlatFile.js)
   if (beType === 'X')
     itemsModel.forEach((it) => {
-      for (const k of [
-        'itemDescription1',
-        'itemDescription2',
-        'genericDescriptionOfTheItem',
-        'manufacturerName',
-        'brandName',
-        'model',
-        'endUseOfItem',
-      ])
-        it[k] = '';
       if (!it.whetherLoadProvisionalOnDuty) it.whetherLoadProvisionalOnDuty = 'N';
     });
 
@@ -1146,7 +1146,10 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
       if (c) usedCur.add(c);
     }),
   );
-  const isNonStandard = (e) => String(e.standardCurrency || 'Y').trim().toUpperCase() === 'N';
+  const isNonStandard = (e) =>
+    String(e.standardCurrency || 'Y')
+      .trim()
+      .toUpperCase() === 'N';
   const exchangeModel = exIn
     .filter((e) => e && e.currencyCode && (!usedCur.size || usedCur.has(String(e.currencyCode).trim().toUpperCase())))
     .map((e) => ({
@@ -1412,9 +1415,15 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     // Hand Carriage = Y on the invoice: its passenger rows (Hand Carry Id / Warehouse) go on every item of that
     // invoice as SW info type HAC, as iCAFFE keeps them (Invoice > Hand Carriage details)
     const invoiceOfItem = (invoices || [])[(parseInt(invSr, 10) || 1) - 1] || {};
-    if (String(invoiceOfItem.handCarriage || '').trim().toUpperCase() === 'Y')
+    if (
+      String(invoiceOfItem.handCarriage || '')
+        .trim()
+        .toUpperCase() === 'Y'
+    )
       asList(invoiceOfItem.handCarriageRows).forEach((r) => {
-        const qualifier = String(r.qualifier || '').trim().toUpperCase();
+        const qualifier = String(r.qualifier || '')
+          .trim()
+          .toUpperCase();
         const text = String(r.text || '').trim();
         const already = infoTypeModel.some(
           (x) =>
@@ -1483,7 +1492,7 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     );
     // an ex-bond control row carries the quantity released and its unit (filed X BE); the window has no
     // box for them, so they come from the item
-    asList(item.swCtrlData).forEach((r, k) =>
+    asList(item.swCtrlData).forEach((r) =>
       ctrlModel.push({
         invoiceSerialNumber: invSr,
         itemSerialNumber: itmSr,
@@ -1495,7 +1504,8 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
         controlResultText: s(r.resultText || '', 4000),
         controlMsr: fx(r.msr || r.qty || (beType === 'X' ? item.qty || item.quantity : ''), 6),
         controlUqc: s(r.uqc || (beType === 'X' ? item.unit || item.uqc || '' : ''), 3),
-        controlSlNo: String(r.slNo || r.controlSlNo || k + 1), // the ex-bond's own control serial (2, 3 ...) when known
+        // the serial runs through the whole BE, as iCAFFE numbers it; one that came with a file is kept
+        controlSlNo: String(r.slNo || r.controlSlNo || ctrlModel.length + 1),
       }),
     );
     // e-Sanchit docs: production files send declarationType "E", the importer as beneficiary, fileType PDF.
@@ -1804,7 +1814,7 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
             beNumber: '',
             beDate: '',
             permissionCode: s(String(x.permissionCode).toUpperCase(), 3),
-            reasonsForRequest: s(x.reasonsForRequest || '', 120),
+            reasonsForRequest: s(x.reasonsForRequest || '', 2000),
           }));
       })(),
       invoiceModel: invoiceModel,
@@ -2106,9 +2116,9 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
   if (!cachi01.digSign) delete cachi01.digSign;
 
   // Every text of the BE goes in capitals, as iCAFFE files it (8870 and 7342: no small letters anywhere
-  // but a permission's reason).
+  // but a permission's reason and the serial number of a notification, where "5D(a)" is not "5D(A)").
   // Header and the reason for a permission request are left as they are.
-  const KEEP_CASE = new Set(['reasonsForRequest']);
+  const KEEP_CASE = /^reasonsForRequest$|(SrNo|Slno|SlNo|SerialNumber)$/;
   const upAll = (o) => {
     if (Array.isArray(o)) {
       o.forEach(upAll);
@@ -2118,7 +2128,7 @@ async function buildBillOfEntryJson(jobData, items = [], invoices = [], opts = {
     for (const k of Object.keys(o)) {
       const v = o[k];
       if (typeof v === 'string') {
-        if (!KEEP_CASE.has(k) && /[a-z]/.test(v)) o[k] = v.toUpperCase();
+        if (!KEEP_CASE.test(k) && /[a-z]/.test(v)) o[k] = v.toUpperCase();
       } else if (v && typeof v === 'object') upAll(v);
     }
   };
@@ -2262,7 +2272,7 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
     periodOfPayment: s(inv.pymtPeriod || inv.periodOfPayment || '0', 3),
     thirdPartyName: s(inv.tpName || '', 70),
     thirdPartyAddress1: s(inv.tpAddress1 || '', 70),
-    thirdPartyAddress2: s(inv.tpAddress2 || '', 70),
+    thirdPartyAddress2: s(inv.tpAddress2 || '', 50), // the JSON takes 70, the flat file 50
     thirdPartyCity: s(inv.tpCity || '', 35),
     // subdivision name, else the code box next to it (tpCntr1); tpState is a file's copy.
     thirdPartyCountrySubdivision: s(inv.tpCntryDiv || inv.tpCntr1 || inv.tpState || '', 35),
@@ -2302,7 +2312,11 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
     // What the Items tab shows (desc / qty / scheme) comes first: productDescription / quantity are copies made at
     // the first save and description / quantity / schemeCode come with a file, so a change on the screen must win.
     // chkDesc is "only printed on the checklist" - it is not sent.
-    const fullDesc = s(item.desc || item.description || item.productDescription || item.itemDescription || '');
+    // in capitals, as the screen shows it and as every filed Shipping Bill has it (an item typed in small letters was
+    // kept, and sent, in small letters)
+    const fullDesc = s(
+      item.desc || item.description || item.productDescription || item.itemDescription || '',
+    ).toUpperCase();
     // the file has three lines of 40: what comes after 120 characters would be lost, and the checks say so
     noteCut(fullDesc, 120, `Item ${i + 1}: Description`);
     const desc = fullDesc.substring(0, 120);
@@ -2322,14 +2336,14 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
       // rate unit and "Per" of the Items tab (a rate per 1000 PCS is filed per 1000).
       unitOfRate: s(item.rateUnit || item.unit || item.uqc || '', 3),
       noOfUnit: n(item.per) > 0 ? n(item.per) : 1,
-      // presentMarketValue is per unit (iCAFFE 19513: 85,509.60 per NOS for 11 NOS); an item without PMV
-      // sends its FOB per unit
+      // presentMarketValue is per unit of the rate (iCAFFE 19513: 85,509.60 per NOS for 11 NOS; 32349, rate per 100:
+      // PMV per 100); an item without PMV sends its FOB per unit
       presentMarketValue:
         n(item.pmv || item.unitPmv || 0) ||
         (() => {
           const f = n(item.itemFob || item.fobValue || item.value || 0),
             q = n(item.qty || item.quantity || 0);
-          return q > 0 ? Math.round((f / q) * 100) / 100 : f;
+          return q > 0 ? Math.round(((f * (n(item.per) || 1)) / q) * 100) / 100 : f;
         })(),
       jobWorkNotificationNo: s(item.jobWorkNotificationNo || '', 10),
       thirdParty: s(item.thirdParty || 'N', 1),
@@ -2373,7 +2387,7 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
         const v = String(item.igstPayStatus || item.igstPaymentStatus || item.igstStatus || '');
         if (v.includes('Bond') || v.includes('LUT') || v === 'N') return 'LUT';
         if (v.includes('Payment') || v === 'P') return 'P';
-        if (v.includes('Not') || v === 'NA') return 'NIL';
+        if (v.includes('Not') || v === 'NA' || v === 'NIL') return 'NA'; // as iCAFFE files it (JSON and flat file)
         if (/^select$/i.test(v.trim())) return ''; // nothing picked on the Items tab
         return s(v, 3);
       })(),
@@ -2441,7 +2455,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           consigneeAddress4: s(d.consigneeAddress4 || '', 35),
           consigneeCountry: s(d.consigneeCountryCode || d.consigneeCountry || '', 2),
           categoryForNEFISB: s(d.nfeiCategoryCode || '', 2),
-          rbiWaiverNo: s(d.rbiNo || d.RBIWaiver || d.rbiWaiverNo || '', 20),
+          // an NFEI job without an RBI waiver goes with 0, as iCAFFE files it
+          rbiWaiverNo: s(d.rbiNo || d.RBIWaiver || d.rbiWaiverNo || (d.nfeiCategoryCode ? '0' : ''), 20),
           rbiWaiverDate: fmtDate(d.rbiWaiverDate || d.RBIWaiverDate),
           // the Loading Port box first (an ICD job is filed at the ICD but loaded at the sea / air port); customs location only when it is empty.
           portOfLoading: s(d.loadingPortCode || d.customsPortCode || d.autoField_5 || d.loadingPort || portCode, 6),
@@ -2454,14 +2469,17 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           // SB2 Details screen keeps these in autoField_14..24 (Total Pkgs, Marks, Loose, Gross/Net Wt, MAWB/HAWB).
           // the SB2 Details boxes first; grossWeight / totalPackages / mawbNo ... (job columns, other imports) only
           // when the box is empty, so what the operator typed wins
-          grossWeight: n(d.autoField_18 || d.grossWeight) || 0,
-          netWeight: n(d.autoField_19 || d.netWeight) || 0,
+          grossWeight: typedNumber(d.autoField_18 || d.grossWeight),
+          netWeight: typedNumber(d.autoField_19 || d.netWeight),
           unitOfMeasurement: s(d.grWtUnit || d.uqc || '', 3),
           // no made-up 1 when Total Packages is empty (so the check "must be more than 0" can fire).
-          totalNumberOfPackages: n(d.autoField_14 || d.totalPackages || d.totalPkgs) || 0,
+          totalNumberOfPackages: typedNumber(d.autoField_14 || d.totalPackages || d.totalPkgs),
           marksNumbers: s([d.autoField_15, d.autoField_16].filter(Boolean).join(' ') || d.marksNumbers || '', 300),
-          numberOfLoosePackets: n(d.autoField_17 || d.loosePackets || 0),
-          numberOfContainers: n(sbContainerRows(d).length),
+          numberOfLoosePackets: typedNumber(d.autoField_17 || d.loosePackets),
+          // the containers listed count first; without a list the number typed in No Of Containers goes. For a road job
+          // the same box is No Of Trucks and is not sent.
+          numberOfContainers:
+            sbContainerRows(d).length || (/^LAND$/i.test(typed(d.shipmentMode)) ? 0 : typedNumber(d.autoField_20)),
           mawbnumber: s(d.autoField_22 || d.mawbNo || d.mawbnumber || '', 15),
           hawbnumber: s(d.autoField_24 || d.hawbNo || d.hawbnumber || '', 15),
           // 3-letter type (GSN = GSTIN, PAN ...) as in the schema.
@@ -2506,8 +2524,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           itemSerialNoInPartC: s(l.snC || '', 10),
           quantity: n(l.qty),
           exportQuantity: n(l.expQty !== undefined && l.expQty !== '' ? l.expQty : l.qty),
-          whetherIndigenousImported:
-            /^I(ND)?$/i.test(String(l.indImp || '').trim()) || /^INDIG/i.test(String(l.indImp || '')) ? 'I' : 'M',
+          // the file knows indigenous as N (iCAFFE's .sb and JSON both), the screen keeps it as I
+          whetherIndigenousImported: /^(I|N|IND|INDIG.*)$/i.test(typed(l.indImp)) ? 'N' : 'M',
         })),
       // both container shapes: header screen (ContainerNumber ...) and saved rows (containerNo, size, sealNo ...).
       containerModel: sbContainerRows(d).map((c) => ({
@@ -2717,7 +2735,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
                 infoMeasure: s(r.swInfoField5 || '', 16),
                 infouqc: s(r.swInfoField6 || '', 3),
               };
-            });
+            })
+            .filter((r) => !(r.infoQualifier === 'RDT' && r.infoCode === 'RODTEPN' && isRosctlClaim(item)));
           if (!has(inv, itm)) {
             const got = (t, q) => rows.some((r) => r.infoType === t && r.infoQualifier === q);
             const st = String(
@@ -2771,6 +2790,19 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
                 infoMeasure: String(item.qty || item.quantity || ''),
                 infouqc: s(item.unit || item.uqc || '', 3),
               });
+            // every item says whether it claims RoDTEP. An item saved before the screen made this row for all
+            // schemes gets its RODTEPN here, with the quantity of its CHR / SQC row; a claim is never made up.
+            if (!got('DTY', 'RDT') && isRodtepRefused(item)) {
+              const sqc = rows.find((r) => r.infoType === 'CHR' && r.infoQualifier === 'SQC');
+              rows.push({
+                infoType: 'DTY',
+                infoQualifier: 'RDT',
+                infoCode: 'RODTEPN',
+                infoText: '',
+                infoMeasure: sqc.infoMeasure,
+                infouqc: sqc.infouqc,
+              });
+            }
           }
           // SB Header "MOOWR [Y/N]" = Yes -> SW info DIR / MOOWR / MOOWRY on every item (ICES Exports message
           // format 3.3 / 3.7); a DIR / MOOWR row of the item or of the file is kept as it is
@@ -2930,6 +2962,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
             row.invoiceSerialNumber,
             row.itemSerialNumber,
             row.imageReferenceNumber || row.documentReferenceNo,
+            // one PDF can be the invoice and the packing list: two rows with the same IRN and different codes
+            row.documentTypeCode,
           ].join('|');
           if (seen.has(k)) return;
           seen.add(k);
@@ -2959,7 +2993,7 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
             // Doc. Ref. No. of the window when it is typed, else the e-Sanchit DRN: per the ICEGATE advisory on LPCOs,
             // "Document reference number" is the number of the document itself (licence / permit /
             // certificate no).
-            documentReferenceNo: s(doc.refNo || doc.drn || '', 35),
+            documentReferenceNo: s(doc.refNo || doc.drn || '', 17),
             placeOfIssue: s(doc.placeOfIssue || doc.issueLocation || '', 35),
             documentIssueDate: dt(doc.issueDate || doc.date),
             documentExpiryDate: dt(doc.expiryDate),
@@ -3003,10 +3037,10 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           iec: s(String(it.tpExpIec).toUpperCase(), 10),
           branchSerialNo: n(it.tpExpBranch),
           exporterName: s(it.tpExpName, 50),
-          exporterAddress1: s(it.tpExpAddress1, 50),
+          exporterAddress1: s(it.tpExpAddress1, 35), // the JSON takes 50, the flat file 35
           exporterAddress2: s(it.tpExpAddress2, 35),
           city: s(it.tpExpCity, 35),
-          pin: n(it.tpExpPin),
+          pin: n(it.tpExpPin) || '',
           gstnType: s(String(it.tpExpGstnType || '').toUpperCase(), 3),
           gstnId: s(String(it.tpExpGstnId || '').toUpperCase(), 20),
           itemThirdPartyValue: s(/^Y/i.test(String(it.tpExpValue || '')) ? 'Y' : 'N', 1),
@@ -3108,7 +3142,15 @@ const SB_NUM = {
     totalPackage: [0, 1],
   },
   dbkModel: { drawbackQuantity: [3] },
+  licenceModel: { quantity: [3], exportQuantity: [3] },
   infoType: { infoMeasure: [6] },
+  reexport: {
+    beQuantityUtilised: [3],
+    beQty: [3],
+    beAssessedValue: [2],
+    beDutyPaid: [2],
+    beAssessableValueClaimed: [2],
+  },
   exchangeModel: { rate: [4], unitInRs: [2] },
   sbModel: { grossWeight: [3, 1], netWeight: [3, 1], totalNumberOfPackages: [0, 1], numberOfContainers: [0, 1] },
   invoiceModel: {
@@ -3133,6 +3175,18 @@ const SB_CUR = {
   discountCurrency: ['discountAmount', 'discountOnFOB'],
   otherDeductionsCurrency: ['otherDeductionsAmount', 'otherDeductions'],
 };
+const ROSCTL_SCHEME_CODES = ['60', '61', '64', '65'];
+const schemeCodeOfItem = (item) =>
+  String(item.scheme || item.schemeCode || '')
+    .trim()
+    .split(/[\s-]/)[0];
+const claimsReward = (item) =>
+  [item.rodtep, item.reward, item.rewardItem].some((value) => /^Y/i.test(String(value || '').trim())) ||
+  n(item.rodtepAmount) > 0;
+/** An item with a scheme that claims neither RoDTEP nor RoSCTL. */
+const isRodtepRefused = (item) => /^\d{2}$/.test(schemeCodeOfItem(item)) && !claimsReward(item);
+/** The filed Shipping Bills carry no DTY / RDT row for an item that claims RoSCTL, only its statement RS001. */
+const isRosctlClaim = (item) => ROSCTL_SCHEME_CODES.includes(schemeCodeOfItem(item)) && claimsReward(item);
 function addClaimDeclarations(m) {
   const items = Array.isArray(m.itemModel) ? m.itemModel : [];
   if (!items.length) return;
@@ -3182,8 +3236,15 @@ function conformSB(json, opts = {}) {
   const order = ICEGATE_SCHEMA.SB && ICEGATE_SCHEMA.SB.keyOrder;
   if (!order || !json) return conformToSchema('SB', json, opts);
   const amend = !!(opts.isAmendment || opts.amendment);
+  // a line break or tab typed in a box (marks & numbers, remarks) becomes a space, as in the flat file
   const txt = (v) =>
-    v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v).trim();
+    v === undefined || v === null
+      ? ''
+      : typeof v === 'object'
+        ? JSON.stringify(v)
+        : String(v)
+            .replace(/[\r\n\t\x1d]+/g, ' ')
+            .trim();
   const fmt = (v, rule) => {
     const t = txt(v);
     if (!rule || t === '') return t;
@@ -3268,6 +3329,8 @@ function conformBE(json, opts = {}) {
       keys.forEach((k) => {
         out[k] = txt(r[k]);
       });
+      // for the flat file only: hidden, so it never gets into the JSON that is signed and sent
+      if (r.rawDescriptions) Object.defineProperty(out, 'rawDescriptions', { value: r.rawDescriptions });
       return out;
     });
   }

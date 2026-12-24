@@ -1,5 +1,7 @@
 ﻿import { Activity, Percent, ShieldAlert } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { Badge, Button, Section } from '@/components/ui';
+import { errorMessage } from '@/services/axiosInstance';
 import { askDelete } from './switchRow';
 import { MasterPage } from './masterKit/MasterPage';
 import { masterRecordsApi } from './masterKit/masterRecordsApi';
@@ -37,7 +39,7 @@ export default function DrawbackRodtepMasterForm() {
       await masterRecordsApi.remove('drawbacks', row.id);
       master.reload();
     } catch (error) {
-      console.error(error);
+      toast.error(errorMessage(error));
     }
   };
 

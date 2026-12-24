@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Bell, CheckCheck, RefreshCw, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { timeAgo } from '@/lib/dates';
-import { isInAppLink } from '@/services/notificationsApi';
+import { openAlertLink } from '@/services/notificationsApi';
 import { Button, Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
 import { useNotifications } from './useNotifications';
 
@@ -48,10 +48,7 @@ export function NotificationBell() {
   };
   const openNotification = (notification) => {
     if (!notification.isRead) markRead(notification.id);
-    if (isInAppLink(notification.link)) {
-      setOpen(false);
-      window.location.assign(notification.link);
-    }
+    if (openAlertLink(notification)) setOpen(false);
   };
 
   return (

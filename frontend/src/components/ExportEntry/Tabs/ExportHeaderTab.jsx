@@ -1,3 +1,4 @@
+import { capitalsWhileTyping } from '@/utils/capitalTyping';
 import useExportHeaderTab from './ExportHeaderTabParts/useExportHeaderTab';
 import ShipmentModeSection from './ExportHeaderTabParts/sections/ShipmentModeSection';
 import ExporterDetailsSection from './ExportHeaderTabParts/sections/ExporterDetailsSection';
@@ -19,7 +20,7 @@ const SECTIONS = [
 export default function ExportHeaderTab() {
   const ctx = useExportHeaderTab();
   return (
-    <div className="tw:flex tw:h-full tw:flex-col tw:gap-1.5 tw:overflow-y-auto tw:pr-2 tw:normal-case">
+    <div className="tw:flex tw:h-full tw:flex-col tw:gap-1.5 tw:overflow-y-auto tw:pr-2 tw:normal-case" onChangeCapture={capitalsWhileTyping}>
       <ShipmentModeSection ctx={ctx} />
       {SECTIONS.map((SectionComponent, position) => <SectionComponent key={position} ctx={ctx} />)}
     </div>

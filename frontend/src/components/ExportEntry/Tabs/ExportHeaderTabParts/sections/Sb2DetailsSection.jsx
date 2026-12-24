@@ -1,9 +1,11 @@
 import { Fragment } from 'react';
-import { Button, ComboInput, DateInput, Field, FlagInput, Input, Section, SelectBox } from '@/components/ui';
-import { TextField } from '../helpers';
+import { Button, ComboInput, DateInput, Field, FlagInput, Input, NumberInput, Section, SelectBox } from '@/components/ui';
+import { TextField, WarningText } from '../helpers';
+import MarksTextMenu, { claimsOf } from '../MarksTextMenu';
 import { FIELD_ROW, FIVE_COLUMNS, includesText, UQC_LIST } from '../headerLists';
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
 import { PACKAGE_OPTIONS } from '@/utils/packageCodes';
+import { marksProblem, plainMarks } from '@/utils/exportMarks';
 
 const LABEL_WIDTH = '120px';
 const NO_YES = ['No', 'Yes'];
@@ -32,12 +34,12 @@ const isoDay = (value) => {
 
 // in screen order, five to a row; `special` boxes are drawn by the section itself
 const fieldsFor = (text) => [
-  { name: 'autoField_17', label: 'Total Loose Pkgs' },
-  { name: 'autoField_18', label: 'Gross Wt.' },
-  { name: 'autoField_19', label: 'Net Wt.' },
+  { name: 'autoField_17', label: 'Total Loose Pkgs', decimals: 0 },
+  { name: 'autoField_18', label: 'Gross Wt.', decimals: 3 },
+  { name: 'autoField_19', label: 'Net Wt.', decimals: 3 },
   { name: 'grWtUnit', special: 'uqc' },
   { name: 'sealType', special: 'sealType' },
-  { name: 'autoField_20', label: text.units },
+  { name: 'autoField_20', label: text.units, decimals: 0 },
   { name: 'autoField_21', label: text.unitPkgs },
   { name: 'transshipperCode', label: 'TransShipper Cd', placeholder: 'TRANSSHIPPER CODE' },
   { name: 'gatewayPort', special: 'gatewayPort' },
@@ -67,6 +69,15 @@ function WindowSwitch({ label, flag, onFlagChange, onOpen, buttonText, title }) 
     <Field label={label} labelWidth={LABEL_WIDTH}>
       <SelectBox className="tw:w-[58px] tw:flex-none" options={YES_NO_SWITCH} value={flag === 'Y' ? 'Y' : 'N'} onValueChange={onFlagChange} />
       <Button size="sm" variant="secondary" title={title} onClick={onOpen}>{buttonText}</Button>
+    </Field>
+  );
+}
+
+// a figure of the SB file: only digits can be typed, a pasted "1,250" becomes 1250
+function FigureField({ label, name, decimals, exportData, onChange }) {
+  return (
+    <Field label={label} labelWidth={LABEL_WIDTH}>
+      <NumberInput name={name} decimals={decimals} maxLength={decimals ? 14 : 8} value={exportData[name] || ''} onChange={onChange} />
     </Field>
   );
 }
@@ -144,26 +155,31 @@ function specialFieldsFor(ctx, text) {
   };
 }
 
-function MarksRow({ exportData, handleChange, setIsMarksNoModalOpen }) {
+function MarksRow({ exportData, items, setField, handleChange, setIsMarksNoModalOpen }) {
+  const marks = exportData.autoField_16 || '';
+  const problem = marksProblem(marks, claimsOf(items));
+  const setMarks = setField('autoField_16');
   return (
     <div className={FIELD_ROW}>
-      <Field label="Marks No" labelWidth={LABEL_WIDTH} className="tw:lg:flex-[1.4]">
-        <Input name="autoField_16" {...sbLimit(SB_HEADER_LIMITS.autoField_16, exportData.autoField_16 || '')} value={exportData.autoField_16 || ''} onChange={handleChange} />
+      <Field label="Marks No" labelWidth={LABEL_WIDTH} className="tw:lg:flex-[1.4]" note={problem ? <WarningText>{problem}</WarningText> : null}>
+        <Input name="autoField_16" {...sbLimit(SB_HEADER_LIMITS.autoField_16, marks)} value={marks} onChange={(event) => setMarks(plainMarks(event.target.value))} />
+        <MarksTextMenu exportData={exportData} items={items} setMarks={setMarks} />
         <Button variant="default" onClick={() => setIsMarksNoModalOpen(true)}>Show Marks No</Button>
       </Field>
       <Input name="thisDisplayOnlyInChecklistNotInCustomFlatFile" className="tw:flex-1 tw:text-muted-foreground" title="Shown only on the checklist, not sent to Customs"
-        placeholder="THIS DISPLAY ONLY IN CHECKLIST NOT IN CUSTOM FLAT FILE." value={exportData.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''} onChange={handleChange} />
+        placeholder="Extra marks / note - checklist only, not sent to Customs" value={exportData.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''} onChange={handleChange} />
     </div>
   );
 }
 
 export default function Sb2DetailsSection({ ctx }) {
-  const { exportData, handleChange, setField, shipmentMode, factoryStuffed, changeFactoryStuffed, setIsMarksNoModalOpen } = ctx;
+  const { exportData, items, handleChange, setField, shipmentMode, factoryStuffed, changeFactoryStuffed, setIsMarksNoModalOpen } = ctx;
   const text = MODE_TEXT[shipmentMode] || MODE_TEXT.OTHER;
   const specialFields = specialFieldsFor(ctx, text);
   const drawField = ({ special, ...field }) => {
     if (special === 'date') return specialFields.date(field.name, field.label);
     if (special) return specialFields[special];
+    if (field.decimals !== undefined) return <FigureField {...field} exportData={exportData} onChange={handleChange} />;
     return <TextField {...field} labelWidth={LABEL_WIDTH} exportData={exportData} onChange={handleChange} />;
   };
 
@@ -181,14 +197,14 @@ export default function Sb2DetailsSection({ ctx }) {
           <SelectBox required clearable clearLabel="Select" placeholder="Select" className="tw:w-full" options={shipmentMode === 'AIR' ? PACKAGED_CARGO : SEA_CARGO}
             value={exportData.natureOfCargo || ''} onValueChange={setField('natureOfCargo')} />
         </Field>
-        <TextField label="Total Packages" name="autoField_14" labelWidth={LABEL_WIDTH} exportData={exportData} onChange={handleChange} />
+        <FigureField label="Total Packages" name="autoField_14" decimals={0} exportData={exportData} onChange={handleChange} />
         {/* the kind of package (PKG, BOX, CTN ...), from the package list as on iCAFFE, not the quantity units (UQC) */}
         <Field label="Unit" labelWidth={LABEL_WIDTH}>
           <ComboInput placeholder="PKG" upper options={PACKAGE_OPTIONS} value={exportData.pkgsUnit || ''} onValueChange={setField('pkgsUnit')} />
         </Field>
       </div>
 
-      <MarksRow exportData={exportData} handleChange={handleChange} setIsMarksNoModalOpen={setIsMarksNoModalOpen} />
+      <MarksRow exportData={exportData} items={items} setField={setField} handleChange={handleChange} setIsMarksNoModalOpen={setIsMarksNoModalOpen} />
 
       <div className={FIVE_COLUMNS}>
         {fieldsFor(text).map((field) => <Fragment key={field.name}>{drawField(field)}</Fragment>)}

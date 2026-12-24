@@ -29,6 +29,12 @@ export const SB_INVOICE_LIMITS = {
   aeoCode: 17,
   aeoRole: 3,
   termPlace: 35,
+  tpName: 70,
+  tpAddress1: 70,
+  tpAddress2: 50, // the flat file takes less than the JSON (70)
+  tpCity: 35,
+  tpPin: 10,
+  tpCntryDiv: 35,
 };
 
 export const SB_ITEM_LIMITS = {
@@ -38,6 +44,9 @@ export const SB_ITEM_LIMITS = {
   endUse: 20,
   hawb: 15,
 };
+
+// e-Sanchit window: the document reference no of the supporting documents
+export const SB_DOCUMENT_REFERENCE_LIMIT = 17;
 
 export const SB_CONTAINER_LIMITS = {
   containerNo: 15,

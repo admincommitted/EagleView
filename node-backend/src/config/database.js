@@ -1,4 +1,6 @@
 import { DataTypes, Op, QueryTypes, Sequelize } from 'sequelize';
+import parserStore from 'sequelize/lib/dialects/parserStore';
+import { realNumber } from '../utils/db/realNumber.js';
 import { env } from './env.js';
 
 // MS SQL Server (node-backend/.env: DB_HOST, DB_NAME, DB_USER, DB_PASSWORD, DB_ENCRYPT, DB_INSTANCE_NAME).
@@ -20,6 +22,12 @@ export const sequelize = new Sequelize(name, user, password, {
   pool: POOL,
 });
 
+// REAL columns (exchange rates, AWB dimensions, duty rates) come back as the number that was stored, in model reads and
+// in raw SELECTs alike. The ids are tedious' own: REAL, and the FLOATN it uses for a column that may be empty.
+const TDS_REAL = 0x3b;
+const TDS_FLOATN = 0x6d;
+parserStore('mssql').refresh({ types: { mssql: [TDS_REAL, TDS_FLOATN] }, parse: realNumber });
+
 // The code was written for SQLite, where a raw SELECT gave every date back as the text that was stored:
 // '2026-11-30' for a date-only column and '2026-11-30 10:20:30.123 +00:00' for a date-time one (Sequelize's format).
 // MS SQL gives JavaScript Date objects instead, so raw SELECT rows are turned back into that same text here
@@ -31,7 +39,10 @@ function sqliteDateText(date) {
   if (Number.isNaN(date.getTime())) return null;
   const day = `${date.getUTCFullYear()}-${twoDigits(date.getUTCMonth() + 1)}-${twoDigits(date.getUTCDate())}`;
   const isMidnight =
-    date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0;
+    date.getUTCHours() === 0 &&
+    date.getUTCMinutes() === 0 &&
+    date.getUTCSeconds() === 0 &&
+    date.getUTCMilliseconds() === 0;
   if (isMidnight) return day;
   const time = `${twoDigits(date.getUTCHours())}:${twoDigits(date.getUTCMinutes())}:${twoDigits(date.getUTCSeconds())}`;
   return `${day} ${time}.${String(date.getUTCMilliseconds()).padStart(3, '0')} +00:00`;

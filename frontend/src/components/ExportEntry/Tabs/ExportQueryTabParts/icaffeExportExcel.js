@@ -3,6 +3,8 @@
 //   iCaffeExcel_Export.xls           the whole job: SB_1, INVOICE, Item, License, THIRDPARTY, JOBWORK, AR4, CESS,
 //                                    EOU_Details, SB_2, Packing, Container, ESanchit
 //   iCaffe_EXCEL_FOR_EXPORT(.._DBK)  the items of a job on Sheet1
+import { contractFromTerms, DEFAULT_PMV_PERCENT } from '@/utils/exportFob';
+import { indImpOf } from '../Schemes/licenceLines';
 import { toIsoDate } from '../Schemes/schemeUtils';
 
 export const ICAFFE_JOB_SHEETS = [
@@ -175,6 +177,18 @@ export function rowReader(row) {
 const IGST_STATUS = { NA: 'Not Applicable (NA)', LUT: 'Export Under Bond (LUT)', P: 'Export Against Payment (P)' };
 const igstStatusOf = (value) => IGST_STATUS[upper(value).replace(/[^A-Z]/g, '')] || (upper(value) ? text(value) : 'Select');
 
+// PMV and PMV % of an item row. The two headers read the same without their signs ("PMV %" and "PMV"), so the % column is
+// told apart by its header as typed: a PMV of 9,500 must never be read as 9,500 %. 0 is no PMV; with neither in the file
+// the item gets iCAFFE's default %.
+const PMV_PERCENT_HEADER = /pmv.*(%|percent)/i;
+function pmvFromRow(row) {
+  const cells = Object.entries(row || {});
+  const aboveZero = (value) => { const number = numberText(value); return parseFloat(number) > 0 ? number : ''; };
+  const pmv = aboveZero(rowReader(Object.fromEntries(cells.filter(([header]) => !PMV_PERCENT_HEADER.test(header))))('PMV'));
+  const percent = cells.filter(([header]) => PMV_PERCENT_HEADER.test(header)).map(([, value]) => aboveZero(value)).find(Boolean) || '';
+  return { pmv, pmvPer: percent || (pmv ? '' : DEFAULT_PMV_PERCENT) };
+}
+
 // one iCAFFE item row as the Items tab keeps an item (invSr / itemSr are given by the caller)
 export function itemFromIcaffeRow(row) {
   const get = rowReader(row);
@@ -183,8 +197,7 @@ export function itemFromIcaffeRow(row) {
   const per = numberText(get('No of Unit', 'Per')) || '1';
   const unit = upper(get('Unit of Qty', 'Unit', 'UQC')) || 'NOS';
   const totalFc = parseFloat(qty) > 0 && parseFloat(rate) > 0 ? ((parseFloat(qty) * parseFloat(rate)) / (parseFloat(per) || 1)).toFixed(2) : '';
-  const pmvPer = numberText(get('PMVPercent', 'PMV %'));
-  const pmv = numberText(get('PMV'));
+  const { pmv, pmvPer } = pmvFromRow(row);
   const manufacturer = upper(get('MNF_NAME'));
   const sourceState = text(get('SOURCE_STATE'));
   return {
@@ -252,7 +265,7 @@ export function headerFromSb1(row) {
     shipperBranchSrNo: text(get('Branch Sr_No')),
     shipperAddress1: upper(get('Exporter_Address_1')), shipperAddress2: upper(get('Exporter_Address_2')), shipperCity: upper(get('Exporter_City')),
     shipperState: upper(get('Exporter_State')), shipperPin: text(get('Pin_Code')),
-    nfeiFlag: yesNo(get('NFEI')), shipperGstinType: GSTN_TYPES[upper(get('GSTN_Type_Code'))] || upper(get('GSTN_Type_Code')),
+    nfeiFlag: yesNo(get('NFEI')) === 'Y' ? 'Yes' : 'No', shipperGstinType: GSTN_TYPES[upper(get('GSTN_Type_Code'))] || upper(get('GSTN_Type_Code')),
     shipperGstin: upper(get('GSTIN_No')), mercManuf: MERCHANT_CODES[upper(get('Merchant_Manufacturer'))] || upper(get('Merchant_Manufacturer')), shipperClass: upper(get('Class')), adCode: text(get('AD_Code')),
     subAgentFlag: subAgent, ...(subAgent === 'Y' ? { subAgentName: upper(get('SubAgent_Name')), subAgentAddress1: upper(get('Sub_Agent_Address')) } : {}),
     consigneeName: upper(get('Consignee_Name')),
@@ -272,7 +285,8 @@ const ADD_FREIGHT_BY_TERMS = { CIF: 'B', CI: 'I', CF: 'F', FOB: 'N' };
 export function invoiceFromIcaffeRow(row, index, header, rateFor) {
   const get = rowReader(row);
   const currency = upper(get('Currency_Code', 'Currency'));
-  const terms = upper(get('Nature_of_Contract', 'Terms')).replace('C&F', 'CF') || 'FOB';
+  const insured = ['Insurance_Rate', 'Insurance_Amount'].some((column) => parseFloat(numberText(get(column))) > 0);
+  const terms = contractFromTerms(get('Nature_of_Contract', 'Terms'), { insured });
   const masterRate = rateFor(currency);
   const sameAsConsignee = text(get('Consignee_and_Buyer_same')) ? yesNo(get('Consignee_and_Buyer_same')) : 'Y';
   const charge = (name, label) => {
@@ -341,7 +355,7 @@ export const licencesFromRows = (rows) => rows.map(rowReader)
   .map((get) => ({
     invNo: text(get('INV_SRNO')) || '1', itemNo: text(get('ITM_NO')) || '1', expQty: numberText(get('EXP_QTY')), regNo: upper(get('REGN_NO')), regDate: dateOf(get('REGN_DT')),
     snE: text(get('SLNO_E')), snC: text(get('SLNO_C')), qty: numberText(get('QTY')), uqc: upper(get('UQC')), itemDesc: upper(get('ITEM_DESC')), techChar: upper(get('TECH_CHAR')),
-    indImp: upper(get('IND_IMP')) || 'M', licNo: upper(get('LIC_NO')), licDt: dateOf(get('LIC_DATE')), licType: upper(get('LIC_TYPE')),
+    indImp: indImpOf(get('IND_IMP')), licNo: upper(get('LIC_NO')), licDt: dateOf(get('LIC_DATE')), licType: upper(get('LIC_TYPE')),
   }))
   .filter((row) => row.regNo || row.licNo);
 

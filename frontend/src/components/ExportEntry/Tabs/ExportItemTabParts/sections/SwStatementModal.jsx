@@ -1,33 +1,57 @@
+import { useState } from 'react';
 import { Edit2, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
+import { isBlankStatement, statementProblem } from '@/utils/exportItemForm';
 import { Button, ComboInput, DataTable, Field, Input, Modal, SelectBox } from '@/components/ui';
 import { SB_STATEMENT_CODES, SB_STATEMENT_TYPES } from '../swCodes';
 
 const NOT_CHOSEN = 'Select';
-const EMPTY_STATEMENT = { typeCode: NOT_CHOSEN, statementCode: NOT_CHOSEN, text: '', statementFor: NOT_CHOSEN };
+const EMPTY_STATEMENT = { typeCode: NOT_CHOSEN, statementCode: NOT_CHOSEN, text: '', statementFor: 'I' };
 const TYPE_OPTIONS = [NOT_CHOSEN, ...SB_STATEMENT_TYPES];
 const FOR_OPTIONS = [NOT_CHOSEN, 'I'];
 const CODE_OPTIONS = SB_STATEMENT_CODES.map(([value, label]) => ({ value, label }));
 
-// the statement being typed is kept on the item as tempSwStmt
+// mounted while the window is open: OK keeps the list, CANCEL leaves the item's statements as they were
 export default function SwStatementModal({ ctx }) {
-  const { formData, handleFormChange, isSwStatementModalOpen, setIsSwStatementModalOpen } = ctx;
-  const draft = formData.tempSwStmt || {};
-  const statements = asList(formData.swStatements);
-  const setDraft = (key, value) => handleFormChange('tempSwStmt', { ...draft, [key]: value });
+  const { formData, handleFormChange, setIsSwStatementModalOpen } = ctx;
+  const [draft, setDraftRow] = useState(EMPTY_STATEMENT);
+  const [statements, setStatements] = useState(() => asList(formData.swStatements));
+  const setDraft = (key, value) => setDraftRow((previous) => ({ ...previous, [key]: value }));
   const close = () => setIsSwStatementModalOpen(false);
 
   const addStatement = () => {
-    handleFormChange('swStatements', [...statements, { ...draft, id: Date.now() }]);
-    handleFormChange('tempSwStmt', EMPTY_STATEMENT);
+    const problem = statementProblem(draft, statements);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setStatements([...statements, { ...draft, id: Date.now() }]);
+    setDraftRow(EMPTY_STATEMENT);
   };
-  const removeStatement = (statement) => handleFormChange('swStatements', statements.filter((other) => other.id !== statement.id));
+  const removeStatement = (statement) => setStatements((previous) => previous.filter((other) => other !== statement));
+  const editStatement = (statement) => {
+    if (!isBlankStatement(draft)) {
+      toast.error('Press ADD for the statement being typed first');
+      return;
+    }
+    setDraftRow({ ...EMPTY_STATEMENT, ...statement });
+    removeStatement(statement);
+  };
+  const confirm = () => {
+    if (!isBlankStatement(draft)) {
+      toast.error('Press ADD for the statement being typed first');
+      return;
+    }
+    handleFormChange('swStatements', statements);
+    close();
+  };
 
   const columns = [
     {
       key: 'edit', header: 'Edit', width: 40, align: 'center',
       cell: (statement) => (
-        <Button variant="ghost" size="icon-sm" title="Edit" aria-label="Edit statement" onClick={() => { handleFormChange('tempSwStmt', statement); removeStatement(statement); }}><Edit2 /></Button>
+        <Button variant="ghost" size="icon-sm" title="Edit" aria-label="Edit statement" onClick={() => editStatement(statement)}><Edit2 /></Button>
       ),
     },
     {
@@ -42,8 +66,8 @@ export default function SwStatementModal({ ctx }) {
 
   return (
     <Modal
-      open={isSwStatementModalOpen} title="Single Window Statement" width={700} onClose={close}
-      footer={<><Button variant="default" onClick={close}>OK</Button><Button onClick={close}>CANCEL</Button></>}
+      open title="Single Window Statement" width={700} onClose={close} closeOnOutside={false}
+      footer={<><Button variant="default" onClick={confirm}>OK</Button><Button onClick={close}>CANCEL</Button></>}
     >
       <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-[1fr_1fr_2fr_1fr]">
         <Field label="Type Code" layout="col">

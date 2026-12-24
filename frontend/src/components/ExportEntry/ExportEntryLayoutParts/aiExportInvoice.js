@@ -1,3 +1,6 @@
+import { contractFromTerms, DEFAULT_PMV_PERCENT } from '@/utils/exportFob';
+
+const ADD_FREIGHT_BY_TERMS = { CIF: 'B', CI: 'I', CF: 'F', FOB: 'N' };
 const DAY_FIRST_DATE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/;
 
 const isoDate = (value) => {
@@ -22,7 +25,7 @@ function itemFromExtract(line, index) {
     ritc: String(line.ritc || '').replace(/\D/g, '').slice(0, 8),
     desc: String(line.desc || '').toUpperCase(),
     qty: qty ? String(qty) : '', unit, rateUnit: unit, per: '1', rate: rate ? String(rate) : '',
-    totalFc: amount ? amount.toFixed(2) : '', igstPayStatus: 'Select', endUse: '',
+    totalFc: amount ? amount.toFixed(2) : '', igstPayStatus: 'Select', endUse: '', pmvOption: 'Percentage', pmvPer: DEFAULT_PMV_PERCENT,
   };
 }
 
@@ -32,14 +35,24 @@ export function invoiceFromExtract(extract) {
   const items = (Array.isArray(extract.items) ? extract.items : []).map(itemFromExtract);
   const itemsTotal = items.reduce((sum, item) => sum + amountOf(item.totalFc), 0);
   const statedValue = amountOf(extract.totalValue || extract.invoiceValue);
+  const freight = amountOf(extract.freight);
+  const insurance = amountOf(extract.insurance);
+  const terms = contractFromTerms(extract.incoterm || extract.incoterms, { insured: insurance > 0 });
+  const currency = String(extract.currency || '').toUpperCase().slice(0, 3);
+  // only the charges the terms have inside the price
+  const freightIn = ['CIF', 'CF'].includes(terms) && freight > 0;
+  const insuranceIn = ['CIF', 'CI'].includes(terms) && insurance > 0;
   const invoice = {
     id: 1,
     no: String(extract.invoiceNo || '').toUpperCase().slice(0, 17),
     date: isoDate(extract.invoiceDate),
-    currency: String(extract.currency || '').toUpperCase().slice(0, 3),
+    currency,
     value: statedValue ? String(statedValue) : (itemsTotal ? itemsTotal.toFixed(2) : ''),
-    contractType: 'FOB',
-    addFreight: 'N',
+    contractType: terms,
+    natureOfContract: terms,
+    addFreight: ADD_FREIGHT_BY_TERMS[terms] || 'N',
+    ...(freightIn ? { freightAmount: String(freight), freightCurr: currency } : {}),
+    ...(insuranceIn ? { insuranceAmount: String(insurance), insuranceCurr: currency } : {}),
   };
   const buyerName = extract.buyerName ? String(extract.buyerName).toUpperCase().slice(0, 35) : '';
   return { invoice, items, buyerName };
