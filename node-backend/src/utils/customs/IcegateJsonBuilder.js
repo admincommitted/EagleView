@@ -6,10 +6,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { IcegateProfile, Port, Country, Currency, State } from '../../models/index.js';
+import { IcegateProfile, Port, Country, Currency, State, TariffHeader } from '../../models/index.js';
 import { historyOf } from './cbicExchangeRates.js';
 import { runningNo } from './icegateJobNo.js';
 import { noteCut, withCutLog } from './textCuts.js';
+import { keepTariffUnits, ritcOf, standardQuantityOf, tariffUnitMap } from './tariffUnits.js';
 
 // is this customs location an Inland Container Depot? The Port master's category (ICD) decides; a code
 // not in the master is taken as an ICD when it ends in 6 (INTKD6 Tughlakabad, INPPG6 Patparganj ...).
@@ -2187,7 +2188,29 @@ const sbContainerRows = (d) => listOrNull(d.Containers) || listOrNull(d.containe
  * (cutsOf in textCuts.js), so that the checks can refuse it instead of letting it go to customs shortened.
  */
 function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {}) {
-  return withCutLog(() => buildShippingBillJson(exportData, rowsOf(items), rowsOf(invoices), opts));
+  return withCutLog(async () => {
+    const itemRows = rowsOf(items);
+    const tariffUnits = await tariffUnitsOfItems(itemRows);
+    const file = await buildShippingBillJson(exportData, itemRows, rowsOf(invoices), { ...opts, tariffUnits });
+    return keepTariffUnits(file, tariffUnits);
+  });
+}
+
+const itemRitcOf = (item) => ritcOf(item && (item.ritc || item.hsnCode || item.hsCode || item.hsn_code));
+
+// The standard unit of every RITC on the Shipping Bill, from the Tariff master (RITC -> unit). SW Info CHR / SQC is
+// stated in it. Without the master the map is empty and an item keeps its own unit.
+async function tariffUnitsOfItems(items) {
+  const ritcs = [...new Set(items.map(itemRitcOf).filter((ritc) => ritc.length === 8))];
+  if (!ritcs.length) return new Map();
+  try {
+    return tariffUnitMap(
+      await TariffHeader.findAll({ where: { hsnCode: ritcs }, attributes: ['hsnCode', 'uqc'], raw: true }),
+    );
+  } catch {
+    /* master not available */
+    return new Map();
+  }
 }
 
 async function buildShippingBillJson(exportData, items = [], invoices = [], opts = {}) {
@@ -2781,15 +2804,22 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
                 infoMeasure: String(n(item.cessAmount)),
                 infouqc: 'INR',
               });
-            if (!got('CHR', 'SQC'))
+            // the statistical quantity is in the tariff's unit of the RITC: the item's own quantity only when the
+            // item is in that unit, else left empty for the operator (the checks then ask for it)
+            if (!got('CHR', 'SQC')) {
+              const standard = standardQuantityOf(
+                { qty: item.qty || item.quantity || '', unit: item.unit || item.uqc || '', ritc: itemRitcOf(item) },
+                opts.tariffUnits,
+              );
               rows.push({
                 infoType: 'CHR',
                 infoQualifier: 'SQC',
                 infoCode: '',
                 infoText: '',
-                infoMeasure: String(item.qty || item.quantity || ''),
-                infouqc: s(item.unit || item.uqc || '', 3),
+                infoMeasure: standard.measure,
+                infouqc: s(standard.unit, 3),
               });
+            }
             // every item says whether it claims RoDTEP. An item saved before the screen made this row for all
             // schemes gets its RODTEPN here, with the quantity of its CHR / SQC row; a claim is never made up.
             if (!got('DTY', 'RDT') && isRodtepRefused(item)) {

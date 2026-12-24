@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import { cutsOf } from './textCuts.js';
+import { measureUnitNote, tariffUnitsOf } from './tariffUnits.js';
 import { schemePartProblems } from './sbSchemeParts.js';
 import { fieldProblemsOf } from './sbFieldRules.js';
 
@@ -1373,6 +1374,23 @@ function validateSB(json, opts = {}) {
   const schemes = new Set(items.map((it) => str(it.schemeCode)));
   if (schemes.has('99') && schemes.size > 1)
     c.err('Item', 'Scheme 99 (NFEI) cannot be mixed with other schemes in one SB');
+  // a SW Info row that is not complete never goes to customs (iCAFFE refuses it when the window is saved): every row
+  // has its type and qualifier, the quantity rows their unit, district and trade agreement their code
+  for (const r of m.infoType || []) {
+    const w = `SW Info (inv ${num(r.invoiceSerialNumber) || 1} item ${num(r.itemSerialNumber)})`;
+    const type = str(r.infoType).toUpperCase();
+    const qualifier = str(r.infoQualifier).toUpperCase();
+    if (!type || !qualifier) {
+      c.err(w, `a row has no Info ${type ? 'Qualifier' : 'Type'} - complete it or remove it (Items > SW Info)`);
+      continue;
+    }
+    const kind = `${type}/${qualifier}`;
+    if (['CHR/SQC', 'DTY/RDT', 'DTY/GCESS'].includes(kind) && !str(r.infouqc))
+      c.err(w, `${type} / ${qualifier} has no Info UQC (Items > SW Info)`);
+    if (['ORC/DOO', 'ORC/EPT'].includes(kind) && !str(r.infoCode))
+      c.err(w, `${type} / ${qualifier} has no Info Code (Items > SW Info)`);
+  }
+  const tariffUnits = tariffUnitsOf(json);
   // the SW info rows of every item, sorted out once: they are asked for several times per item below, and going
   // through the whole list each time made a Shipping Bill of some thousand items take seconds to check
   const infoByItem = new Map();
@@ -1449,8 +1467,16 @@ function validateSB(json, opts = {}) {
       if (rdtq && str(rdtq.infoCode) === 'RODTEPY' && !(num(rdtq.infoMeasure) > 0))
         c.err(
           w,
-          `SW Info DTY / RDT (RODTEPY) quantity is empty - enter the quantity in ${str(rdtq.infouqc) || 'the RoDTEP schedule unit'} (Items > SW Info)`,
+          `SW Info DTY / RDT (RODTEPY) quantity is empty - enter the quantity in ${str(rdtq.infouqc) || 'the tariff unit'} (Items > SW Info)`,
         );
+      // both rows are stated in the tariff's unit of the RITC, not in the unit the item is invoiced in
+      for (const [kind, row] of [
+        ['CHR / SQC', sqc],
+        ['DTY / RDT', rdtq],
+      ]) {
+        const note = row ? measureUnitNote(kind, row.infouqc, it.ritcCode, tariffUnits) : '';
+        if (note) c.warn(w, note);
+      }
     }
     if (!has('ORC', 'STO'))
       c.err(w, 'SW Info ORC / STO (state of origin) is missing - pick the Source State of the item');

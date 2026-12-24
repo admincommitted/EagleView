@@ -1,0 +1,242 @@
+// SW Info of a Shipping Bill item: the unit of CHR / SQC and DTY / RDT, the rows that may be saved, row tools,
+// and what the Shipping Bill file and its checks do with them.
+// Run: node --test tests/swInfoRules.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  infoKindOf,
+  isStandingRow,
+  measureUnitOf,
+  swInfoProblems,
+  withRowsInserted,
+  withoutBlankRows,
+} from '../../frontend/src/utils/swInfoRules.js';
+import {
+  keepTariffUnits,
+  measureUnitNote,
+  standardQuantityOf,
+  tariffUnitMap,
+  tariffUnitsOf,
+} from '../src/utils/customs/tariffUnits.js';
+import { validateIcegateJson } from '../src/utils/customs/icegateValidate.js';
+
+const row = (type, qualifier, code = '', measure = '', unit = '') => ({
+  swInfoField1: type,
+  swInfoField2: qualifier,
+  swInfoField3: code,
+  swInfoField4: '',
+  swInfoField5: measure,
+  swInfoField6: unit,
+});
+const everyItemRows = () => [
+  row('ORC', 'STO', '06'),
+  row('ORC', 'DOO', '086'),
+  row('ORC', 'EPT', 'NCPTI'),
+  row('DTY', 'GCESS', '', '0', 'INR'),
+  row('CHR', 'SQC', '', '20', 'NOS'),
+  row('DTY', 'RDT', 'RODTEPN', '20', 'NOS'),
+];
+
+test('the unit is the tariff unit of the RITC, whatever the item is invoiced in', () => {
+  // blouses (62064000) are counted in NOS and sold in PCS; the RoDTEP schedule has no line for them
+  assert.deepEqual(measureUnitOf({ tariffUnit: 'NOS', scheduleUnit: '', itemUnit: 'PCS' }), {
+    unit: 'NOS',
+    isItemUnit: false,
+  });
+  assert.deepEqual(measureUnitOf({ tariffUnit: 'NOS', scheduleUnit: '', itemUnit: 'nos' }), {
+    unit: 'NOS',
+    isItemUnit: true,
+  });
+  // shoes (64039990): the tariff says PRS, the schedule NOS - the tariff wins, as in iCAFFE
+  assert.deepEqual(measureUnitOf({ tariffUnit: 'PRS', scheduleUnit: 'NOS', itemUnit: 'PRS' }), {
+    unit: 'PRS',
+    isItemUnit: true,
+  });
+  assert.deepEqual(measureUnitOf({ tariffUnit: 'PRS', scheduleUnit: 'NOS', itemUnit: 'NOS' }), {
+    unit: 'PRS',
+    isItemUnit: false,
+  });
+});
+
+test('without a tariff line the schedule unit is used, and without both the item unit', () => {
+  assert.deepEqual(measureUnitOf({ tariffUnit: '', scheduleUnit: 'KGS', itemUnit: 'NOS' }), {
+    unit: 'KGS',
+    isItemUnit: false,
+  });
+  assert.deepEqual(measureUnitOf({ tariffUnit: '', scheduleUnit: '', itemUnit: 'PCS' }), {
+    unit: 'PCS',
+    isItemUnit: true,
+  });
+  assert.deepEqual(measureUnitOf({ tariffUnit: undefined, scheduleUnit: undefined, itemUnit: '' }), {
+    unit: '',
+    isItemUnit: true,
+  });
+});
+
+test('complete rows can be saved', () => {
+  assert.deepEqual(swInfoProblems(everyItemRows()), []);
+  assert.deepEqual(swInfoProblems([...everyItemRows(), row('CTG', 'AAF', 'AVDM001')]), []);
+  assert.deepEqual(swInfoProblems([]), []);
+  assert.deepEqual(swInfoProblems(null), []);
+});
+
+test('a row needs its type and its qualifier', () => {
+  assert.deepEqual(swInfoProblems([row('CTG', '')]), [
+    'Row 1: choose the Info Type and the Info Qualifier, or remove the row',
+  ]);
+  assert.deepEqual(swInfoProblems([row('', 'AAF', 'AVDM001')]), [
+    'Row 1: choose the Info Type and the Info Qualifier, or remove the row',
+  ]);
+  const problems = swInfoProblems([...everyItemRows(), row('CTG', '')]);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /^Row 7:/);
+});
+
+test('the rows every item carries need what iCAFFE asks for', () => {
+  const said = (changed) => swInfoProblems([changed]).join(' | ');
+  assert.match(said(row('CHR', 'SQC', '', '20', '')), /CHR \/ SQC\): give the Info UQC/);
+  assert.match(said(row('ORC', 'STO', '')), /state of origin/);
+  assert.match(said(row('ORC', 'DOO', '')), /district of origin/);
+  assert.match(said(row('ORC', 'EPT', '')), /NCPTI/);
+  assert.match(said(row('DTY', 'GCESS', '', '0', '')), /Info UQC \(INR\)/);
+  assert.match(said(row('DTY', 'RDT', '', '20', 'NOS')), /RODTEPY or RODTEPN/);
+  assert.match(said(row('DTY', 'RDT', 'RODTEPN', '20', '')), /give the Info UQC/);
+});
+
+test('a RoDTEP claim needs its quantity, a refusal does not', () => {
+  assert.match(swInfoProblems([row('DTY', 'RDT', 'RODTEPY', '', 'KGS')]).join(), /Info MSR - the quantity in KGS/);
+  assert.match(swInfoProblems([row('DTY', 'RDT', 'RODTEPY', '0.000000', 'KGS')]).join(), /Info MSR/);
+  assert.deepEqual(swInfoProblems([row('DTY', 'RDT', 'RODTEPY', '139.7', 'KGS')]), []);
+  assert.deepEqual(swInfoProblems([row('DTY', 'RDT', 'RODTEPN', '', 'KGS')]), []);
+});
+
+test('rows are read whichever way their boxes are named', () => {
+  assert.equal(infoKindOf({ type: 'chr', qual: 'sqc' }), 'CHR/SQC');
+  assert.equal(infoKindOf(row('dty', 'rdt')), 'DTY/RDT');
+  assert.equal(isStandingRow({ type: 'ORC', qual: 'STO' }), true);
+  assert.equal(isStandingRow(row('CTG', 'AAF')), false);
+  assert.match(swInfoProblems([{ type: 'CHR', qual: 'SQC', msr: '5', uqc: '' }]).join(), /Info UQC/);
+});
+
+test('rows left empty are dropped, rows with anything in them stay', () => {
+  const rows = [row('ORC', 'STO', '06'), { id: 1 }, row('', '', '', '', '5'), { id: 2, swInfoField4: ' ' }];
+  assert.deepEqual(withoutBlankRows(rows), [rows[0], rows[2]]);
+  assert.deepEqual(withoutBlankRows(undefined), []);
+});
+
+test('new rows go in under the chosen row, or at the end', () => {
+  const rows = ['a', 'b', 'c'];
+  let made = 0;
+  const fresh = () => `new${(made += 1)}`;
+  assert.deepEqual(withRowsInserted(rows, 0, 2, fresh), ['a', 'new1', 'new2', 'b', 'c']);
+  assert.deepEqual(withRowsInserted(rows, 2, 1, fresh), ['a', 'b', 'c', 'new3']);
+  assert.deepEqual(withRowsInserted(rows, -1, 1, fresh), ['a', 'b', 'c', 'new4']);
+  assert.deepEqual(withRowsInserted(rows, 9, 0, fresh), ['a', 'b', 'c', 'new5']);
+  assert.deepEqual(withRowsInserted(null, -1, 1, fresh), ['new6']);
+});
+
+// ---- the Shipping Bill file ----
+const units = tariffUnitMap([
+  { hsnCode: '62064000', uqc: 'nos' },
+  { hsnCode: '64039990', uqc: 'PRS' },
+  { hsnCode: '99999999', uqc: '' },
+]);
+
+test('the Tariff master lines become RITC -> unit', () => {
+  assert.equal(units.get('62064000'), 'NOS');
+  assert.equal(units.get('64039990'), 'PRS');
+  assert.equal(units.has('99999999'), false);
+  assert.equal(tariffUnitMap(null).size, 0);
+});
+
+test('the SQC row made for an item without one is in the tariff unit', () => {
+  assert.deepEqual(standardQuantityOf({ qty: '20', unit: 'NOS', ritc: '62064000' }, units), {
+    measure: '20',
+    unit: 'NOS',
+  });
+  // sold in PCS: the unit is the tariff's and the quantity is left for the operator
+  assert.deepEqual(standardQuantityOf({ qty: '20', unit: 'PCS', ritc: '6206 4000' }, units), {
+    measure: '',
+    unit: 'NOS',
+  });
+  // a RITC the master does not know keeps the item's own unit and quantity
+  assert.deepEqual(standardQuantityOf({ qty: 5, unit: 'kgs', ritc: '12345678' }, units), { measure: '5', unit: 'KGS' });
+  assert.deepEqual(standardQuantityOf({ qty: '', unit: '', ritc: '' }), { measure: '', unit: '' });
+});
+
+test('a row in another unit than the tariff is pointed out', () => {
+  assert.match(
+    measureUnitNote('CHR / SQC', 'PCS', '62064000', units),
+    /is in PCS, but the tariff counts RITC 62064000 in NOS/,
+  );
+  assert.equal(measureUnitNote('CHR / SQC', 'nos', '62064000', units), '');
+  assert.equal(measureUnitNote('CHR / SQC', '', '62064000', units), '');
+  assert.equal(measureUnitNote('DTY / RDT', 'PCS', '12345678', units), '');
+  assert.equal(measureUnitNote('DTY / RDT', 'PCS', '62064000'), '');
+});
+
+const item = { invoiceSerialNumber: 1, itemSerialNumberInvoice: 1, ritcCode: '62064000', schemeCode: '19' };
+const info = (infoType, infoQualifier, infoCode = '', infoMeasure = '', infouqc = '') => ({
+  invoiceSerialNumber: 1,
+  itemSerialNumber: 1,
+  infoType,
+  infoQualifier,
+  infoCode,
+  infoText: '',
+  infoMeasure,
+  infouqc,
+});
+const fileWith = (infoRows) => ({ headerField: {}, master: { sbModel: [{}], itemModel: [item], infoType: infoRows } });
+const fileRows = (sqcUnit) => [
+  info('ORC', 'STO', '06'),
+  info('ORC', 'DOO', '086'),
+  info('ORC', 'EPT', 'NCPTI'),
+  info('DTY', 'GCESS', '', '0', 'INR'),
+  info('CHR', 'SQC', '', '20', sqcUnit),
+  info('DTY', 'RDT', 'RODTEPN', '20', sqcUnit),
+];
+
+test('the units stay with the built file', () => {
+  const file = fileWith([]);
+  assert.equal(tariffUnitsOf(file).size, 0);
+  assert.equal(keepTariffUnits(file, units), file);
+  assert.equal(tariffUnitsOf(file).get('62064000'), 'NOS');
+  assert.equal(tariffUnitsOf(null).size, 0);
+});
+
+test('the checks warn about SQC / RDT in the item unit instead of the tariff unit', () => {
+  const wrong = validateIcegateJson('SB', keepTariffUnits(fileWith(fileRows('PCS')), units));
+  const notes = wrong.warnings.filter((line) => line.includes('but the tariff counts'));
+  assert.equal(notes.length, 2);
+  assert.match(notes[0], /CHR \/ SQC is in PCS/);
+  assert.match(notes[1], /DTY \/ RDT is in PCS/);
+  const right = validateIcegateJson('SB', keepTariffUnits(fileWith(fileRows('NOS')), units));
+  assert.equal(right.warnings.filter((line) => line.includes('but the tariff counts')).length, 0);
+  // a file built without the master says nothing
+  const unknown = validateIcegateJson('SB', fileWith(fileRows('PCS')));
+  assert.equal(unknown.warnings.filter((line) => line.includes('but the tariff counts')).length, 0);
+});
+
+test('the checks refuse a SW Info row that is not complete', () => {
+  const errorsOf = (extra) =>
+    validateIcegateJson('SB', fileWith([...fileRows('NOS'), ...extra])).errors.filter((line) =>
+      line.includes('SW Info (inv 1 item 1)'),
+    );
+  assert.deepEqual(errorsOf([]), []);
+  assert.deepEqual(errorsOf([info('CTG', 'AAF', 'AVDM001')]), []);
+  assert.match(errorsOf([info('CTG', '')]).join(), /a row has no Info Qualifier/);
+  assert.match(errorsOf([info('', 'AAF')]).join(), /a row has no Info Type/);
+  const bare = validateIcegateJson(
+    'SB',
+    fileWith([
+      info('CHR', 'SQC', '', '20', ''),
+      info('DTY', 'GCESS', '', '0', ''),
+      info('ORC', 'EPT', ''),
+      info('ORC', 'DOO', ''),
+    ]),
+  ).errors.join(' | ');
+  assert.match(bare, /CHR \/ SQC has no Info UQC/);
+  assert.match(bare, /DTY \/ GCESS has no Info UQC/);
+  assert.match(bare, /ORC \/ EPT has no Info Code/);
+  assert.match(bare, /ORC \/ DOO has no Info Code/);
+});

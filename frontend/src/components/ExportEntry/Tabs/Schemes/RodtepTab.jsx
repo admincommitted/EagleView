@@ -2,6 +2,8 @@ import { useId, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Checkbox, Label, NumberInput, SelectBox } from '@/components/ui';
 import { asList } from '../../../../utils/asList';
+import { measureUnitOf } from '../../../../utils/swInfoRules';
+import { useTariffUnits } from '../ExportItemTabParts/tariffLines';
 import { useExportContext } from '../../ExportContext';
 import { useMasterList } from '../../useExportCalc';
 import {
@@ -9,6 +11,8 @@ import {
   rodtepRateOf, rodtepQtyOf, isAppendix4RE, RDT_QTY_NEEDED,
 } from './schemeUtils';
 import { SchemeFootnote, SchemeGrid, SchemeSummary, SummaryNote } from './SchemeParts';
+
+const UNITS_APART = 'The RoDTEP schedule caps this RITC in another unit than the Shipping Bill states it in - the estimate cannot be worked out here';
 
 // Scheme > RoDTEP: one row per item with RITC, FOB (INR), rate and cap from the RoDTEP master, the estimate and a
 // Claim switch. ICEGATE takes the claim from the item's SW info row DTY / RDT (RODTEPY / RODTEPN) and the reward
@@ -32,11 +36,17 @@ export default function RodtepTab() {
 
   const rateOf = (item) => rodtepRateOf(rodtepRowOf(master, item), item);
 
-  // the DTY / RDT (and CHR / SQC) measurement of an item, in the schedule unit: on the item's own SW info rows, or on
+  // DTY / RDT and CHR / SQC are stated in the standard unit of the RITC, from the Tariff master as on the Items tab
+  // (and in iCAFFE); the schedule's unit only for a RITC the Tariff master does not have
+  const tariffUnits = useTariffUnits((items || []).map((item) => item.ritc));
+  const measureUnitFor = (item, rate) => measureUnitOf({
+    tariffUnit: tariffUnits[String(item.ritc || '').replace(/\D/g, '')], scheduleUnit: rate && rate.uqc, itemUnit: item.unit,
+  }).unit;
+
+  // the DTY / RDT (and CHR / SQC) measurement of an item, in that unit: on the item's own SW info rows, or on
   // the rows kept with the job when the job was read from a file (those are what the Shipping Bill sends)
   const setRdtQty = (item, value) => {
-    const rate = rateOf(item);
-    const scheduleUnit = (rate && rate.uqc) || capitals(item.unit);
+    const measureUnit = measureUnitFor(item, rateOf(item));
     const invoiceSr = serialOf(item.invSr || 1, 1), itemSr = serialOf(item.itemSr, 0);
     const isThisItem = (row) => serialOf(row.invoiceSerialNumber, 1) === invoiceSr && serialOf(row.itemSerialNumber, 0) === itemSr;
     const keptWithJob = !asList(item.swInfos).length && jobInfoRows.some(isThisItem);
@@ -46,7 +56,7 @@ export default function RodtepTab() {
         _infoTypes: asList(previous._infoTypes).map((row) => {
           if (!isThisItem(row)) return row;
           const kind = `${capitals(row.infoType)}/${capitals(row.infoQualifier)}`;
-          return kind === 'DTY/RDT' || kind === 'CHR/SQC' ? { ...row, infoMeasure: value, infouqc: scheduleUnit } : row;
+          return kind === 'DTY/RDT' || kind === 'CHR/SQC' ? { ...row, infoMeasure: value, infouqc: measureUnit } : row;
         }),
       }));
       return;
@@ -56,8 +66,8 @@ export default function RodtepTab() {
       const swInfos = [...asList(other.swInfos)];
       [['DTY', 'RDT'], ['CHR', 'SQC']].forEach(([type, qualifier]) => {
         const position = swInfos.findIndex((row) => isSwRow(row, type, qualifier));
-        if (position >= 0) swInfos[position] = { ...swInfos[position], msr: value, uqc: scheduleUnit, swInfoField5: value, swInfoField6: scheduleUnit };
-        else if (qualifier === 'RDT') swInfos.push(rdtInfoRow({ code: claimCode(claimsRodtep(other)), msr: value, uqc: scheduleUnit }));
+        if (position >= 0) swInfos[position] = { ...swInfos[position], msr: value, uqc: measureUnit, swInfoField5: value, swInfoField6: measureUnit };
+        else if (qualifier === 'RDT') swInfos.push(rdtInfoRow({ code: claimCode(claimsRodtep(other)), msr: value, uqc: measureUnit }));
       });
       return { ...other, swInfos };
     }));
@@ -71,9 +81,8 @@ export default function RodtepTab() {
     if (position >= 0) {
       swInfos[position] = { ...swInfos[position], code, swInfoField3: code };
     } else {
-      // the measurement is in the RoDTEP schedule unit (11 NOS of 83071000 is claimed as 139.7 KGS)
-      const rate = rateOf(item);
-      const quantity = rodtepQtyOf(item, jobInfoRows, rate && rate.uqc);
+      // the measurement is in the standard unit of the RITC (11 NOS of 83071000 is claimed as 139.7 KGS)
+      const quantity = rodtepQtyOf(item, jobInfoRows, measureUnitFor(item, rateOf(item)));
       swInfos.push(rdtInfoRow({ code, msr: quantity.qty > 0 ? String(quantity.qty) : '', uqc: quantity.unit || item.unit || '' }));
     }
     const flag = claimed ? 'Y' : 'N';
@@ -83,9 +92,12 @@ export default function RodtepTab() {
   const allRows = (items || []).map((item, index) => ({ item, index }));
   const rows = (showAll ? allRows : allRows.filter(({ item }) => isRodtepItem(item))).map(({ item, index }) => {
     const rate = rateOf(item);
-    const quantity = rodtepQtyOf(item, jobInfoRows, rate && rate.uqc);
-    const amount = rate ? rodtepAmount({ fob: itemFobInr(item), qty: quantity.qty, rate: rate.rate, cap: rate.cap, rsPerUqc: rate.rsPerUqc }) : 0;
-    return { item, index, rate, claimed: claimsRodtep(item), amount, quantity };
+    const unit = measureUnitFor(item, rate);
+    const quantity = rodtepQtyOf(item, jobInfoRows, unit);
+    // the cap and a rate per unit are in the schedule's unit: a quantity stated in another unit is not used for them
+    const unitsApart = !!(rate && rate.uqc && quantity.unit && rate.uqc !== quantity.unit);
+    const amount = rate ? rodtepAmount({ fob: itemFobInr(item), qty: unitsApart ? 0 : quantity.qty, rate: rate.rate, cap: rate.cap, rsPerUqc: rate.rsPerUqc }) : 0;
+    return { item, index, rate, unit, unitsApart, claimed: claimsRodtep(item), amount, quantity };
   });
   const claimedRows = rows.filter((row) => row.claimed);
   // amount is null when the cap is per unit and the quantity is not keyed yet - such a row is counted, not guessed
@@ -101,8 +113,8 @@ export default function RodtepTab() {
     return <>{num(rate.rate)}{rate.appendix === '4RE' && <sup className="tw:text-muted-foreground"> 4RE</sup>}</>;
   };
 
-  const rdtQtyCell = ({ item, rate, claimed, quantity }) => {
-    const unitDiffers = rate && rate.uqc && rate.uqc !== capitals(item.unit);
+  const rdtQtyCell = ({ item, unit, claimed, quantity }) => {
+    const unitDiffers = unit && unit !== capitals(item.unit);
     const qtyMissing = claimed && quantity.from === 'NONE';
     return (
       <div title={unitDiffers ? RDT_QTY_NEEDED : 'DTY / RDT measurement'} className={cn('tw:inline-flex tw:items-center tw:justify-end tw:gap-1', qtyMissing && 'tw:bg-warning/10')}>
@@ -112,10 +124,10 @@ export default function RodtepTab() {
               align="right"
               className={cn('tw:w-[70px]', qtyMissing && 'tw:border-warning')}
               value={quantity.qty > 0 ? String(quantity.qty) : ''}
-              placeholder={rate ? rate.uqc : ''}
+              placeholder={unit}
               onValueChange={(text) => setRdtQty(item, text)}
             />
-            <span className="tw:text-[11px]">{quantity.unit || (rate && rate.uqc) || ''}</span>
+            <span className="tw:text-[11px]">{quantity.unit || unit}</span>
           </>
         ) : <span>{quantity.qty || 0} {quantity.unit}</span>}
       </div>
@@ -128,14 +140,14 @@ export default function RodtepTab() {
     { key: 'ritc', header: 'RITC', width: 'tw:w-[90px]', cell: ({ item }) => item.ritc || '-' },
     { key: 'description', header: 'Description', className: 'tw:max-w-[280px] tw:overflow-hidden tw:text-ellipsis', cell: ({ item }) => item.desc || item.description || '-' },
     { key: 'qty', header: 'Item Qty', align: 'right', width: 'tw:w-[90px]', cell: ({ item }) => `${item.qty || item.quantity || 0} ${item.unit || ''}` },
-    { key: 'rdtQty', header: 'RoDTEP Qty', title: 'DTY / RDT measurement, in the unit of the RoDTEP schedule', align: 'right', width: 'tw:w-[120px]', cell: rdtQtyCell },
+    { key: 'rdtQty', header: 'RoDTEP Qty', title: 'DTY / RDT measurement, in the standard unit of the RITC (Tariff master)', align: 'right', width: 'tw:w-[120px]', cell: rdtQtyCell },
     { key: 'fob', header: 'FOB ₹', align: 'right', width: 'tw:w-[110px]', cell: ({ item }) => r2(itemFobInr(item)) },
     { key: 'rate', header: 'Rate %', align: 'right', width: 'tw:w-[70px]', cell: rateText },
     { key: 'cap', header: 'Cap ₹/unit', align: 'right', width: 'tw:w-[90px]', cell: ({ rate }) => (rate ? (num(rate.cap) || '-') : '-') },
     {
       key: 'amount', header: 'Est. RoDTEP ₹', align: 'right', width: 'tw:w-[110px]', className: 'tw:font-semibold',
-      cell: ({ rate, claimed, amount }) => (
-        <span className={amount === null ? 'tw:text-warning' : (claimed ? 'tw:text-success' : 'tw:text-muted-foreground')} title={amount === null ? CAP_NEEDS_QTY : ''}>
+      cell: ({ rate, claimed, amount, unitsApart }) => (
+        <span className={amount === null ? 'tw:text-warning' : (claimed ? 'tw:text-success' : 'tw:text-muted-foreground')} title={amount === null ? (unitsApart ? UNITS_APART : CAP_NEEDS_QTY) : ''}>
           {!rate ? '-' : (amount === null ? 'qty?' : r2(amount))}
         </span>
       ),
@@ -163,7 +175,7 @@ export default function RodtepTab() {
         <span>Estimated RoDTEP ₹ <b className="tw:text-success">{r2(total)}</b></span>
         {noRate > 0 && <SummaryNote tone="warn">{noRate} claimed item(s) have no rate in the RoDTEP master</SummaryNote>}
         {pending > 0 && <SummaryNote tone="warn" title={CAP_NEEDS_QTY}>{pending} claimed item(s) not worked out - quantity needed (the cap is per unit)</SummaryNote>}
-        {noQty > 0 && <SummaryNote tone="warn" title={RDT_QTY_NEEDED}>{noQty} item(s): key the RoDTEP qty in the schedule unit</SummaryNote>}
+        {noQty > 0 && <SummaryNote tone="warn" title={RDT_QTY_NEEDED}>{noQty} item(s): key the RoDTEP qty in the unit of the RITC</SummaryNote>}
         {at4RE > 0 && (
           <SummaryNote tone="muted" title="Exports under Advance Authorisation / EOU / SEZ (scheme 01-05, 16, 17, 34, 35, 39, 41, 44, 46, 63)">
             {at4RE} item(s) at Appendix 4RE rates

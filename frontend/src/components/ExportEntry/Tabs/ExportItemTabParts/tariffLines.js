@@ -93,3 +93,39 @@ export function useTariffLine(ritc) {
   }, [code]);
   return line;
 }
+
+const unitOfLine = (line) => String(line?.uqc || '').trim().toUpperCase();
+
+/**
+ * The unit the Tariff master counts this RITC in (NOS, KGS, PRS ...): undefined while the server is being asked,
+ * '' when the master has no line for the RITC or could not be read.
+ */
+export function useTariffUnit(ritc) {
+  const code = digitsOf(ritc);
+  const [answer, setAnswer] = useState({ code: null, unit: '' });
+  useEffect(() => {
+    let isCurrent = true;
+    tariffLineOf(code)
+      .then((line) => { if (isCurrent) setAnswer({ code, unit: unitOfLine(line) }); })
+      .catch(() => { if (isCurrent) setAnswer({ code, unit: '' }); });
+    return () => { isCurrent = false; };
+  }, [code]);
+  return answer.code === code ? answer.unit : undefined;
+}
+
+/** The tariff units of several RITCs at once, as { ritc: unit }; a RITC is in it once the server has answered. */
+export function useTariffUnits(ritcs) {
+  const codes = [...new Set((ritcs || []).map(digitsOf).filter((code) => code.length === 8))].sort().join(',');
+  const [units, setUnits] = useState({});
+  useEffect(() => {
+    let isCurrent = true;
+    codes.split(',').filter(Boolean).forEach((code) => {
+      tariffLineOf(code)
+        .then((line) => { if (isCurrent) setUnits((known) => (known[code] === unitOfLine(line) ? known : { ...known, [code]: unitOfLine(line) })); })
+        .catch(() => {});
+    });
+    return () => { isCurrent = false; };
+  }, [codes]);
+  return units;
+}
+

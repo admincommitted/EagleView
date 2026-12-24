@@ -210,7 +210,7 @@ export const filedTotalPmv = (item) => {
   const quantity = num(item && (item.qty || item.quantity));
   return quantity > 0 ? round2(filedUnitPmv(item) * quantity / perOf(item)) : filedUnitPmv(item);
 };
-export const RDT_QTY_NEEDED = 'Quantity in the RoDTEP schedule unit is needed (SW info DTY / RDT, e.g. KGS for an item in NOS)';
+export const RDT_QTY_NEEDED = 'Quantity in the standard unit of the RITC is needed (SW info DTY / RDT, e.g. KGS for an item in NOS)';
 
 // one RoSCTL row per scheme 60 item: schedule row, levies, estimate (null = cap per unit, quantity not keyed)
 export const rosctlRowsOf = (items, dbkRows, master) => (items || [])

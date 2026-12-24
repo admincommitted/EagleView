@@ -1,0 +1,80 @@
+// The rules of an item's SW Info rows on the Shipping Bill (Items > SW Info), kept the way iCAFFE keeps them.
+//
+// CHR / SQC and DTY / RDT give the quantity of the item in the standard unit of its RITC - the unit the customs tariff
+// counts that RITC in - and not in the unit the goods are invoiced in: blouses sold in PCS are counted in NOS, shoes in
+// PRS, 11 NOS of flexible tubing as 139.7 KGS. iCAFFE reads that unit from its tariff master and fills the quantity in
+// only when the item is already in that unit; otherwise the operator keys the quantity.
+
+const text = (value) => String(value ?? '').trim();
+const capitals = (value) => text(value).toUpperCase();
+const typeOf = (row) => capitals(row?.swInfoField1 || row?.type);
+const qualifierOf = (row) => capitals(row?.swInfoField2 || row?.qual);
+const codeOf = (row) => capitals(row?.swInfoField3 || row?.code);
+const measureOf = (row) => text(row?.swInfoField5 || row?.msr);
+const unitOf = (row) => capitals(row?.swInfoField6 || row?.uqc);
+
+/** "CHR/SQC" for a row, whichever way its boxes are named. */
+export const infoKindOf = (row) => `${typeOf(row)}/${qualifierOf(row)}`;
+
+// the item form makes these rows itself and puts them back when one is taken out
+export const STANDING_KINDS = ['ORC/STO', 'ORC/DOO', 'ORC/EPT', 'DTY/GCESS', 'CHR/SQC', 'DTY/RDT'];
+export const isStandingRow = (row) => STANDING_KINDS.includes(infoKindOf(row));
+
+/**
+ * The unit CHR / SQC and DTY / RDT are stated in, and whether the item is already in it.
+ * The Tariff master's unit of the RITC comes first, as in iCAFFE; the RoDTEP schedule's unit only for a RITC the
+ * Tariff master does not have, and the item's own unit when neither knows the RITC.
+ */
+export function measureUnitOf({ tariffUnit, scheduleUnit, itemUnit }) {
+  const standard = capitals(tariffUnit) || capitals(scheduleUnit);
+  const own = capitals(itemUnit);
+  const isItemUnit = !standard || own === standard;
+  return { unit: isItemUnit ? own : standard, isItemUnit };
+}
+
+const isBlankRow = (row) => !typeOf(row) && !qualifierOf(row) && !codeOf(row) && !text(row?.swInfoField4) && !measureOf(row) && !unitOf(row);
+
+/** The rows without the ones nothing was typed into (a row added and left empty). */
+export const withoutBlankRows = (rows) => (Array.isArray(rows) ? rows : []).filter((row) => !isBlankRow(row));
+
+// what each kind of row cannot go without, in iCAFFE's order
+const NEEDS = {
+  'CHR/SQC': (row) => (unitOf(row) ? '' : 'give the Info UQC'),
+  'ORC/STO': (row) => (codeOf(row) ? '' : 'give the Info Code (state of origin)'),
+  'ORC/DOO': (row) => (codeOf(row) ? '' : 'give the Info Code (district of origin)'),
+  'ORC/EPT': (row) => (codeOf(row) ? '' : 'give the Info Code (NCPTI when no trade agreement is claimed)'),
+  'DTY/GCESS': (row) => (unitOf(row) ? '' : 'give the Info UQC (INR)'),
+  'DTY/RDT': (row) => {
+    if (!codeOf(row)) return 'give the Info Code (RODTEPY or RODTEPN)';
+    if (!unitOf(row)) return 'give the Info UQC';
+    if (codeOf(row) === 'RODTEPY' && !(parseFloat(measureOf(row)) > 0)) return `give the Info MSR - the quantity in ${unitOf(row)}`;
+    return '';
+  },
+};
+
+/**
+ * Why these rows cannot be saved: [] when they can, else one line per row that is not complete.
+ * A row needs its Info Type and Info Qualifier, and the rows every item carries need what is listed above.
+ */
+export function swInfoProblems(rows) {
+  const problems = [];
+  (Array.isArray(rows) ? rows : []).forEach((row, index) => {
+    const place = `Row ${index + 1}`;
+    if (!typeOf(row) || !qualifierOf(row)) {
+      problems.push(`${place}: choose the Info Type and the Info Qualifier, or remove the row`);
+      return;
+    }
+    const need = NEEDS[infoKindOf(row)];
+    const missing = need ? need(row) : '';
+    if (missing) problems.push(`${place} (${typeOf(row)} / ${qualifierOf(row)}): ${missing}`);
+  });
+  return problems;
+}
+
+/** The rows with `count` empty rows put in after row `afterIndex` (at the end when no row is given). */
+export function withRowsInserted(rows, afterIndex, count, makeRow) {
+  const list = Array.isArray(rows) ? rows : [];
+  const fresh = Array.from({ length: Math.max(1, count) }, makeRow);
+  const at = afterIndex >= 0 && afterIndex < list.length ? afterIndex + 1 : list.length;
+  return [...list.slice(0, at), ...fresh, ...list.slice(at)];
+}
