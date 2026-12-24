@@ -79,6 +79,28 @@ export default function InvoiceDetailsSection({ ctx }) {
     }
     setFormData((previous) => (String(previous.currency || '').toUpperCase() === code ? previous : { ...previous, currency: code, exchRate: '', unitInRs: unitsOf(code) }));
   };
+  // Std means the rate of the Currency master (CBIC); Non-std lets the operator type one. Going back from Non-std
+  // to Std puts the master's rate back. Before, the typed rate stayed in the box, now locked, and the invoice went
+  // out as a standard currency with a rate that was not CBIC's. A currency the master does not have has no
+  // standard rate, so it stays Non-std.
+  const changeRateKind = (answer) => {
+    if (answer === 'Y') {
+      setField('nonStandardCurr', 'Y');
+      return;
+    }
+    const master = currencyByCode(currencies, currency);
+    if (!master) {
+      if (!currency) setField('nonStandardCurr', 'N');
+      else if (!currencies.length) toast.error('The Currency master could not be read - the rate stays Non-std');
+      else toast.error(`${currency} is not in the Currency master, so it has no standard rate - it stays Non-std`);
+      return;
+    }
+    const masterRate = toNotation(master.currencyCode, master.exportRate).rate;
+    if (formData.exchRate && Number(formData.exchRate) !== Number(masterRate)) {
+      toast(`Std takes the rate of the Currency master: ${masterRate}. The rate typed under Non-std (${formData.exchRate}) was replaced.`, { icon: 'ℹ️', duration: 9000 });
+    }
+    pickCurrency(master);
+  };
   const checkCurrency = () => {
     if (!currency || !currencies.length || currencyByCode(currencies, currency) || formData.exchRate) return;
     toast.error(`${currency} is not in the Currency master - pick the currency from the list (or set Non-std to type its rate)`);
@@ -112,7 +134,7 @@ export default function InvoiceDetailsSection({ ctx }) {
             <Badge variant="warning" className="tw:shrink-0" title={`CBIC notifies ${currency} in Schedule II - rupees per 100 units. Type the notification figure as it is.`}>per 100</Badge>
           )}
           <SelectBox name="nonStandardCurr" className="tw:w-[74px] tw:flex-none" options={STANDARD_RATE_OPTIONS}
-            value={manualRate ? 'Y' : 'N'} onValueChange={(answer) => setField('nonStandardCurr', answer)} />
+            value={manualRate ? 'Y' : 'N'} onValueChange={changeRateKind} />
         </Field>
 
         <Field label="Pymt. Nature" labelWidth={LABEL_WIDTH}>

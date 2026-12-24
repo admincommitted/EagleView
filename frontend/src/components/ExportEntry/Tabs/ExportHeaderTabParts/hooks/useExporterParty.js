@@ -1,15 +1,25 @@
 import { useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { useExportContext } from '../../../ExportContext';
+import { addressInTwoLines, addressLostMessage, onlyAdCode } from '@/utils/partyBranch';
 import { gstnFieldsOf, normalized, partyClass, partyMerc } from './partyCodes';
 
-const branchAddress = (branch) => ({
-  shipperAddress1: branch.address1 || '',
-  shipperAddress2: branch.address2 || '',
-  shipperCity: branch.city || '',
-  shipperState: branch.state || '',
-  shipperPin: branch.pinCode || '',
-});
+// the two address lines hold 35 characters each on the Shipping Bill: a longer one is written over both lines
+const branchAddress = (branch) => {
+  const lines = addressInTwoLines(branch.address1, branch.address2);
+  return {
+    shipperAddress1: lines.address1,
+    shipperAddress2: lines.address2,
+    shipperCity: branch.city || '',
+    shipperState: branch.state || '',
+    shipperPin: branch.pinCode || '',
+  };
+};
+
+const tellAddressLost = (branch) => {
+  const message = addressLostMessage(addressInTwoLines(branch.address1, branch.address2).lost);
+  if (message) toast(message, { icon: '⚠️', duration: 12000 });
+};
 
 // the exporter of the job in the party master: by id, else by IEC, else by name (jobs read from a file / Excel or
 // typed by hand have no shipperId)
@@ -40,8 +50,7 @@ function partyValues(previous, party, branch, force) {
     const gstn = gstnFieldsOf(branch, force ? party : null);
     if (gstn.shipperGstin && (force || !previous.shipperGstin)) Object.assign(next, gstn);
   }
-  const adCodes = party.adCodes || [];
-  if (adCodes.length === 1) put('adCode', adCodes[0].adCode);
+  put('adCode', onlyAdCode(party.adCodes));
   put('autoField_12', party.panNumber);
   put('panNo', party.panNumber);
   return next;
@@ -55,6 +64,7 @@ export default function useExporterParty(parties) {
 
   const selectShipperBranch = (branchSrNo) => {
     const branch = shipperBranches.find((row) => String(row.branchSrNo) === String(branchSrNo));
+    if (branch) tellAddressLost(branch);
     setExportData((prev) => (branch
       ? { ...prev, shipperBranchSrNo: branchSrNo, ...branchAddress(branch), ...gstnFieldsOf(branch, selectedShipper) }
       : { ...prev, shipperBranchSrNo: branchSrNo }));
@@ -67,6 +77,7 @@ export default function useExporterParty(parties) {
     const branch = branchOfJob(party.branches || [], exportData, force);
     setExportData((prev) => partyValues(prev, party, branch, force));
     if (!force) return;
+    if (branch) tellAddressLost(branch);
     toast.success(`Exporter details taken from the Party Master${branch ? ` (branch ${branch.branchSrNo})` : ''}`);
     if (party.classType && !partyClass(party.classType)) toast(`Class "${party.classType}" in the Party Master has no ICEGATE code - choose the class on screen`, { icon: 'ℹ️' });
   };

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { ComboInput, Field, Input } from '@/components/ui';
 import { gstnFieldsOf, partyClass, partyMerc } from './hooks/partyCodes';
 import { SB_HEADER_LIMITS, sbLimit } from '../../sbTextLimits';
 import { withFollowers } from './followFields';
 import { modeOfPort } from '@/utils/portMode';
-import { branchAddressText } from '@/utils/partyBranch';
+import { adCodeChangeMessage, adCodeForExporter, addressInTwoLines, addressLostMessage, branchAddressText } from '@/utils/partyBranch';
 import { countryByCode } from '@/utils/nameAndCode';
 import { includesText, PORT_LIST } from './headerLists';
 
@@ -107,9 +108,12 @@ const partyOptions = (parties, type) => parties.filter(PARTY_ROLES[type].isRole)
 });
 
 function shipperFields(option, party, previous) {
-  const adCodes = party?.adCodes || [];
   const gstn = gstnFieldsOf(option, option);
   const drawbackAccount = party?.drawbackAccounts?.[0];
+  const address = addressInTwoLines(option.address1, option.address2);
+  // The AD code belongs to the exporter: the code of the exporter chosen before is not carried on to this one
+  // (it stayed on the job whenever the new exporter had no code, or several, in the Party Master).
+  const adCode = adCodeForExporter(party?.adCodes, previous.adCode);
   return {
     shipperId: option.partyId,
     shipperName: option.partyName,
@@ -118,12 +122,12 @@ function shipperFields(option, party, previous) {
     mercManuf: partyMerc(option.mercManuf) || 'M',
     shipperClass: partyClass(party?.classType) || previous.shipperClass || 'P',
     shipperBranchSrNo: option.branchSrNo,
-    shipperAddress1: option.address1 || '',
-    shipperAddress2: option.address2 || '',
+    shipperAddress1: address.address1,
+    shipperAddress2: address.address2,
     shipperCity: option.city || '',
     shipperState: option.state || '',
     shipperPin: option.pinCode || '',
-    adCode: adCodes.length === 1 ? adCodes[0].adCode : previous.adCode || '',
+    adCode,
     panNo: option.panNumber || '',
     autoField_12: option.panNumber || previous.autoField_12 || '',
     drawbackAcNo: drawbackAccount?.accountNo || '',
@@ -146,12 +150,26 @@ function pickedPartyFields(option, type, parties, previous, countries) {
     consigneeName: option.partyName,
     consigneeAddress1: option.address1 || '',
     consigneeAddress2: option.address2 || '',
-    consigneeAddress3: '',
+    // Address 3 is the city and Address 4 the state of the consignee, as iCAFFE fills them. Both are written every
+    // time: before, Address 3 was emptied (the city never reached the Shipping Bill) and Address 4 kept the text of
+    // the consignee chosen before.
+    consigneeAddress3: String(option.city || '').trim(),
+    consigneeAddress4: String(option.state || '').trim(),
     consigneeCity: option.city || '',
     // the party keeps the country as its code: the name box shows the name
     consigneeCountry: countryByCode(countries, option.country)?.name || option.country || '',
     consigneeCountryCode: option.country || '',
   };
+}
+
+// what the operator should know about the exporter just picked: a part of the address that had no room on the two
+// lines, an AD code that was changed or removed
+function exporterPickNotes(option, parties, job) {
+  const party = parties.find((one) => one.id === option.partyId);
+  return [
+    addressLostMessage(addressInTwoLines(option.address1, option.address2).lost),
+    adCodeChangeMessage(party?.adCodes, job.adCode),
+  ].filter(Boolean);
 }
 
 function PartyOption({ option }) {
@@ -192,7 +210,10 @@ export function PartySelect({ parties, countries, type, exportData, setExportDat
       value={exportData[role.nameKey] || ''}
       onValueChange={typeName}
       onFocus={() => setQuery('')}
-      onSelect={(option) => setExportData((prev) => ({ ...prev, ...pickedPartyFields(option, type, parties, prev, countries) }))}
+      onSelect={(option) => {
+        if (type === 'SHIPPER') exporterPickNotes(option, parties, exportData).forEach((note) => toast(note, { icon: '⚠️', duration: 12000 }));
+        setExportData((prev) => ({ ...prev, ...pickedPartyFields(option, type, parties, prev, countries) }));
+      }}
     />
   );
 }

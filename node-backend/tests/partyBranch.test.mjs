@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  adCodeChangeMessage,
+  adCodeForExporter,
+  addressInTwoLines,
+  addressLostMessage,
+  onlyAdCode,
   branchAddressText,
   branchLabel,
   branchRegistration,
@@ -127,4 +132,62 @@ test('options come in the order of the Sr No and keep the Sr No of an old job', 
   );
   assert.deepEqual(branchSelectOptions(branches, '9').at(-1), { value: '9', label: '9 (on this job)' });
   assert.deepEqual(branchSelectOptions(undefined, ''), []);
+});
+
+test('address lines that fit the Shipping Bill are kept as the Party Master has them', () => {
+  assert.deepEqual(addressInTwoLines(' PLOT NO. 154 M, SECTOR-7, ', 'PHASE-2, IMT MANESAR'), {
+    address1: 'PLOT NO. 154 M, SECTOR-7,',
+    address2: 'PHASE-2, IMT MANESAR',
+    lost: '',
+  });
+  assert.deepEqual(addressInTwoLines(null, undefined), { address1: '', address2: '', lost: '' });
+});
+
+test('a line longer than 35 characters is written over the two lines, whole words at a time', () => {
+  const long = 'KHASRA NO. 1234/56, VILLAGE BEHRAMPUR ROAD, NEAR OLD POWER HOUSE';
+  const lines = addressInTwoLines(long, '');
+  assert.equal(lines.address1, 'KHASRA NO. 1234/56, VILLAGE');
+  assert.equal(lines.address2, 'BEHRAMPUR ROAD, NEAR OLD POWER');
+  assert.equal(lines.lost, 'HOUSE');
+  assert.ok(lines.address1.length <= 35 && lines.address2.length <= 35);
+  // the second line of the master follows the first: nothing is dropped while there is room
+  const joined = addressInTwoLines('PLOT NO. 12, OKHLA INDUSTRIAL AREA PHASE I', 'NEW DELHI');
+  assert.deepEqual(joined, { address1: 'PLOT NO. 12, OKHLA INDUSTRIAL AREA', address2: 'PHASE I NEW DELHI', lost: '' });
+  assert.match(addressLostMessage(lines.lost), /Left out: "HOUSE"/);
+  assert.equal(addressLostMessage(''), '');
+});
+
+test('a word longer than a line is broken, not dropped', () => {
+  const lines = addressInTwoLines('A'.repeat(40), 'B');
+  assert.equal(lines.address1, 'A'.repeat(35));
+  assert.equal(lines.address2, 'AAAAA B');
+  assert.equal(lines.lost, '');
+});
+
+test('an exporter with one AD code gets it; the same code kept twice is one code', () => {
+  assert.equal(onlyAdCode([{ adCode: '6450006' }]), '6450006');
+  assert.equal(onlyAdCode([{ adCode: '6450006' }, { adCode: ' 6450006 ' }]), '6450006');
+  assert.equal(onlyAdCode([{ adCode: '6450006' }, { adCode: '0510005' }]), '');
+  assert.equal(onlyAdCode([]), '');
+  assert.equal(onlyAdCode(undefined), '');
+});
+
+test("the AD code of the exporter chosen before is not carried on to another exporter's job", () => {
+  const two = [{ adCode: '6450006' }, { adCode: '0510005' }];
+  // no code in the Party Master, or several: the old code goes, unless it is one of this exporter's own
+  assert.equal(adCodeForExporter([], '0240003'), '');
+  assert.equal(adCodeForExporter(two, '0240003'), '');
+  assert.equal(adCodeForExporter(two, '0510005'), '0510005');
+  assert.equal(adCodeForExporter(two, ''), '');
+  // one code in the Party Master: that one
+  assert.equal(adCodeForExporter([{ adCode: '6450006' }], '0240003'), '6450006');
+  assert.equal(adCodeForExporter([{ adCode: '6450006' }], ''), '6450006');
+});
+
+test('the operator is told when the AD code on the job was changed or removed', () => {
+  assert.match(adCodeChangeMessage([], '0240003'), /0240003 is not in this exporter's Party Master - it was removed/);
+  assert.match(adCodeChangeMessage([{ adCode: '6450006' }], '0240003'), /changed to 6450006/);
+  assert.equal(adCodeChangeMessage([{ adCode: '6450006' }], '6450006'), '');
+  assert.equal(adCodeChangeMessage([{ adCode: '6450006' }], ''), '');
+  assert.equal(adCodeChangeMessage([{ adCode: 'A' }, { adCode: 'B' }], 'b'), '');
 });

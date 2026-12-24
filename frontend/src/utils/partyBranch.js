@@ -96,5 +96,85 @@ export function withStateOfOrigin(job, lastTaxCode, state) {
   return { ...job, stateOriginCode, stateOriginName };
 }
 
+// ---- what the Shipping Bill takes from the exporter's branch --------------------------------------------------------
+
+export const SB_ADDRESS_LINE = 35;
+
+// words of a text put on lines of `lineLength` characters; a word longer than a line is broken
+function wrappedLines(text, lineLength) {
+  const lines = [];
+  let line = '';
+  for (const word of text.split(' ').filter(Boolean)) {
+    let rest = word;
+    while (rest.length > lineLength) {
+      if (line) lines.push(line);
+      lines.push(rest.slice(0, lineLength));
+      line = '';
+      rest = rest.slice(lineLength);
+    }
+    if (!line) line = rest;
+    else if (line.length + 1 + rest.length <= lineLength) line += ` ${rest}`;
+    else {
+      lines.push(line);
+      line = rest;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * The two address lines of a branch as the Shipping Bill can carry them: 35 characters each. Lines that fit are kept
+ * as the Party Master has them. When one is longer, the whole address is written again over the two lines, whole
+ * words at a time, as iCAFFE does - before, the long line stayed in its box and the file cut it in the middle of a
+ * word, leaving the second line as it was. `lost` is what did not fit in 70 characters ('' when all of it fits).
+ */
+export function addressInTwoLines(address1, address2, lineLength = SB_ADDRESS_LINE) {
+  const first = String(address1 ?? '').trim();
+  const second = String(address2 ?? '').trim();
+  if (first.length <= lineLength && second.length <= lineLength) return { address1: first, address2: second, lost: '' };
+  const lines = wrappedLines(`${first} ${second}`.replace(/\s+/g, ' ').trim(), lineLength);
+  return { address1: lines[0] || '', address2: lines[1] || '', lost: lines.slice(2).join(' ') };
+}
+
+/** What the operator is told when a part of the address had no room on the two lines. */
+export const addressLostMessage = (lost) => (lost
+  ? `The exporter's address is longer than the two lines of the Shipping Bill (35 characters each). Left out: "${lost}" - check Address 1 and 2.`
+  : '');
+
+/**
+ * The AD code of an exporter that has only one (the same code kept twice counts as one), else ''. With several
+ * different codes none is picked: the operator chooses the bank of this shipment from the list.
+ */
+const adCodeText = (value) => String(value ?? '').trim().toUpperCase();
+const adCodesOf = (adCodes) => [...new Set((adCodes || []).map((row) => adCodeText(row?.adCode)).filter(Boolean))];
+
+export function onlyAdCode(adCodes) {
+  const codes = adCodesOf(adCodes);
+  return codes.length === 1 ? codes[0] : '';
+}
+
+/**
+ * The AD code of the job once an exporter is picked from the Party Master. The exporter's single code wins; else
+ * the code already on the job stays only when it is one of this exporter's own codes; else none. So the code of the
+ * exporter chosen before is never carried on to another exporter's Shipping Bill.
+ */
+export function adCodeForExporter(adCodes, codeOnJob) {
+  const single = onlyAdCode(adCodes);
+  if (single) return single;
+  const current = adCodeText(codeOnJob);
+  return current && adCodesOf(adCodes).includes(current) ? current : '';
+}
+
+/** What the operator is told when the AD code on the job was not this exporter's ('' when nothing changed). */
+export function adCodeChangeMessage(adCodes, codeOnJob) {
+  const before = adCodeText(codeOnJob);
+  const after = adCodeForExporter(adCodes, codeOnJob);
+  if (!before || before === after) return '';
+  return after
+    ? `AD Code ${before} is not this exporter's - changed to ${after}, the AD code in the Party Master.`
+    : `AD Code ${before} is not in this exporter's Party Master - it was removed. Choose or type the AD code of this shipment.`;
+}
+
 // a long address goes on to a second line instead of making the list wider than the screen
 export const BRANCH_LIST_CLASS = 'tw:max-w-[min(92vw,640px)]';
