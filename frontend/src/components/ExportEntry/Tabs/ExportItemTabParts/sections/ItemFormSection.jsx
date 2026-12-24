@@ -61,7 +61,7 @@ function SearchButton({ title, onClick }) {
 }
 
 function ItemDetailsFields({ ctx }) {
-  const { exportData, formData, handleFormChange, schemesList, openSchemeSearch, openRitcSearch, showCcr, editing, fillFromTemplate } = ctx;
+  const { exportData, formData, handleFormChange, schemesList, openSchemeSearch, openRitcSearch, showCcr, editing, fillFromTemplate, nextItemSr } = ctx;
   const ritcWhenEntered = useRef(null);
   const nfei = isNfeiJob(exportData);
   const invoices = exportData?.invoices || [];
@@ -109,7 +109,7 @@ function ItemDetailsFields({ ctx }) {
           <SelectBox className="tw:font-bold tw:text-primary" options={invoiceOptions} value={String(formData.invSr || 1)} onValueChange={(serial) => handleFormChange('invSr', serial)} />
         </Field>
         <Field label="Item Sr" labelWidth="46px">
-          <Input readOnly={!editing} title={editing ? 'Item serial in this invoice' : 'A new item gets the next serial'} value={formData.itemSr ?? ''} onChange={(event) => handleFormChange('itemSr', event.target.value)} />
+          <Input readOnly={!editing} title={editing ? 'Item serial in this invoice' : 'A new item gets the next serial'} value={editing ? formData.itemSr ?? '' : nextItemSr(formData.invSr)} onChange={(event) => handleFormChange('itemSr', event.target.value)} />
         </Field>
         <Field label="Scheme" labelWidth="54px">
           <Input data-allow-text="" className="tw:w-[82px] tw:flex-none" value={schemeCodeOf(formData.scheme)} readOnly={nfei}

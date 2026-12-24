@@ -33,9 +33,12 @@ export const newItemForm = (invSr, itemSr, previous) => ({
   unit: 'NOS', rateUnit: 'NOS', taxableValue: '0', igstRate: '0', igstAmt: '0',
 });
 
-// the list keeps both the screen names and the names the SB builder / grid read
+const capitals = (value) => String(value ?? '').toUpperCase();
+
+// the list keeps both the screen names and the names the SB builder / grid read; the descriptions are kept in capitals,
+// as the screen shows them
 export const buildItemRow = (form) => ({
-  ...withoutRefusedDetails(form), ...ONE_TIME_FIELDS, ritc: String(form.ritc || '').replace(/\D/g, ''), uqc: form.unit, price: form.rate, total: form.totalFc,
+  ...withoutRefusedDetails(form), ...ONE_TIME_FIELDS, desc: capitals(form.desc), chkDesc: capitals(form.chkDesc), ritc: String(form.ritc || '').replace(/\D/g, ''), uqc: form.unit, price: form.rate, total: form.totalFc,
   pmvType: form.pmvOption === 'Percentage' ? '%' : 'M', unitPmv: form.pmv, totalPmv: form.totalPmv,
   suppDocs: asList(form.eSanchitList).length ? 'Y' : (form.suppDocs || 'N'),
 });
@@ -95,7 +98,8 @@ export function formFromItem(listItem, exportData, states) {
   const districtCode = item.districtCode || originCode('DOO');
   const state = stateByCode(states, stateCode);
   return {
-    ...item, ...ONE_TIME_FIELDS,
+    // an item saved in small letters opens in capitals, the way the screen has always shown it
+    ...item, ...ONE_TIME_FIELDS, desc: capitals(item.desc), chkDesc: capitals(item.chkDesc),
     rate: item.rate ?? item.price ?? '', unit: item.unit || item.uqc || '', rateUnit: item.rateUnit || item.unit || item.uqc || '', per: item.per || '1',
     pmvOption: item.pmvOption || (item.pmvType === 'M' ? 'Manual' : 'Percentage'), pmv: item.unitPmv ?? item.pmv ?? '',
     invSr: parseInt(item.invSr, 10) || 1, eSanchitList: asList(item.eSanchitList),

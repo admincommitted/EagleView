@@ -2312,7 +2312,11 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
     // What the Items tab shows (desc / qty / scheme) comes first: productDescription / quantity are copies made at
     // the first save and description / quantity / schemeCode come with a file, so a change on the screen must win.
     // chkDesc is "only printed on the checklist" - it is not sent.
-    const fullDesc = s(item.desc || item.description || item.productDescription || item.itemDescription || '');
+    // in capitals, as the screen shows it and as every filed Shipping Bill has it (an item typed in small letters was
+    // kept, and sent, in small letters)
+    const fullDesc = s(
+      item.desc || item.description || item.productDescription || item.itemDescription || '',
+    ).toUpperCase();
     // the file has three lines of 40: what comes after 120 characters would be lost, and the checks say so
     noteCut(fullDesc, 120, `Item ${i + 1}: Description`);
     const desc = fullDesc.substring(0, 120);

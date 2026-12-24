@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
 import { Download, RefreshCw, Save, Upload } from 'lucide-react';
 import { Button, FileButton, Tabs, TabsList, TabsTrigger } from '@/components/ui';
+import { capitalsWhileTyping } from '@/utils/capitalTyping';
 import { useExportContext } from '../ExportContext';
 import { SCHEME_CONFIG } from './Schemes/SchemeConfig';
 import { num, licenceRowErrors, ar4Missing } from './Schemes/schemeUtils';
@@ -173,7 +174,7 @@ export default function ExportSchemeTab() {
   const ActiveComponent = validTabs.find((tab) => tab.key === activeSubTab)?.component;
 
   return (
-    <div className="tw:flex tw:h-full tw:flex-col tw:overflow-hidden">
+    <div className="tw:flex tw:h-full tw:flex-col tw:overflow-hidden" onChangeCapture={capitalsWhileTyping}>
       <Tabs value={activeSubTab} onValueChange={setActiveSubTab} className="tw:bg-page tw:px-2 tw:pt-2 tw:md:px-4">
         <TabsList className="tw:overflow-x-auto">
           {validTabs.map((tab) => <TabsTrigger key={tab.key} value={tab.key}>{tab.label}</TabsTrigger>)}
