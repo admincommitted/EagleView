@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Download, Edit, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { downloadBlob } from '@/lib/download';
 import { Button, DataTable, DateInput, Field, Input, Modal, Tabs, TabsList, TabsTrigger, Textarea } from '@/components/ui';
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
+import MarksTextMenu from '../MarksTextMenu';
+import { MARKS_LIMIT, plainMarks } from '@/utils/exportMarks';
 
 const ETP_FIELDS = [
   { key: 'JobNo', label: 'Job No', required: true },
@@ -35,18 +38,18 @@ const NFEI_CATEGORIES = [
 ];
 
 function EtpModal({ ctx }) {
-  const { isEtpModalOpen, setIsEtpModalOpen, etpDetails, setEtpDetails, saveEtp } = ctx;
+  const { isEtpModalOpen, etpDetails, setEtpDetails, saveEtp, cancelEtp } = ctx;
   const setEtpField = (key) => (value) => setEtpDetails((prev) => ({ ...prev, [key]: value }));
   const downloadJson = () => downloadBlob(new Blob([JSON.stringify(etpDetails, null, 2)], { type: 'application/json' }), 'etp_details.json');
   const footer = (
     <>
       <Button variant="success" onClick={saveEtp}>OK</Button>
-      <Button onClick={() => setIsEtpModalOpen(false)}>CANCEL</Button>
+      <Button onClick={cancelEtp}>CANCEL</Button>
     </>
   );
 
   return (
-    <Modal open={isEtpModalOpen} title="ETP Master Details" width={800} onClose={() => setIsEtpModalOpen(false)} footer={footer} closeOnOutside={false}>
+    <Modal open={isEtpModalOpen} title="ETP Master Details" width={800} onClose={cancelEtp} footer={footer} closeOnOutside={false}>
       <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:md:grid-cols-3">
         {ETP_FIELDS.map(({ key, label, required, isDate, wide }) => (
           <Field key={key} label={label} required={required} layout="col" className={cn(wide && 'tw:md:col-span-3')}>
@@ -100,32 +103,48 @@ function NfeiCategoryModal({ ctx }) {
   );
 }
 
-function FactoryAddressModal({ ctx }) {
-  const { isFactoryAddressModalOpen, setIsFactoryAddressModalOpen, exportData, setField } = ctx;
+// mounted while the window is open: the address is typed here first, so CANCEL leaves the job's address as it was
+function FactoryAddressWindow({ ctx }) {
+  const { setIsFactoryAddressModalOpen, exportData, setField } = ctx;
+  const [address, setAddress] = useState(exportData.factoryAddress || '');
   const close = () => setIsFactoryAddressModalOpen(false);
+  const confirm = () => {
+    setField('factoryAddress')(address);
+    close();
+  };
   const footer = (
     <>
-      <Button variant="success" onClick={close}>OK</Button>
+      <Button variant="success" onClick={confirm}>OK</Button>
       <Button onClick={close}>CANCEL</Button>
     </>
   );
   return (
-    <Modal open={isFactoryAddressModalOpen} title="Address" width={500} onClose={close} footer={footer} closeOnOutside={false}>
+    <Modal open title="Address" width={500} onClose={close} footer={footer} closeOnOutside={false}>
       <Field label="Address" layout="col">
-        <Textarea rows={5} className="tw:resize-none" value={exportData.factoryAddress || ''} onChange={(event) => setField('factoryAddress')(event.target.value)} />
+        <Textarea rows={5} className="tw:resize-none" value={address} onChange={(event) => setAddress(event.target.value)} />
       </Field>
     </Modal>
   );
 }
 
+function FactoryAddressModal({ ctx }) {
+  return ctx.isFactoryAddressModalOpen ? <FactoryAddressWindow ctx={ctx} /> : null;
+}
+
 function MarksNoModal({ ctx }) {
-  const { isMarksNoModalOpen, setIsMarksNoModalOpen, exportData, handleChange } = ctx;
+  const { isMarksNoModalOpen, setIsMarksNoModalOpen, exportData, items, setField, handleChange } = ctx;
+  const marks = exportData.autoField_16 || '';
+  const setMarks = setField('autoField_16');
   const close = () => setIsMarksNoModalOpen(false);
   return (
     <Modal open={isMarksNoModalOpen} title="MARKS & NUMBERS" width={600} onClose={close} footer={<Button variant="default" onClick={close}>OK</Button>}>
       <Field label="Marks & Numbers (Customs Flat File)" layout="col">
-        <Textarea name="autoField_16" rows={6} {...sbLimit(SB_HEADER_LIMITS.autoField_16, exportData.autoField_16 || '')} placeholder="Enter Marks & Numbers here..." value={exportData.autoField_16 || ''} onChange={handleChange} />
+        <Textarea name="autoField_16" rows={6} {...sbLimit(SB_HEADER_LIMITS.autoField_16, marks)} placeholder="Enter Marks & Numbers here..." value={marks} onChange={(event) => setMarks(plainMarks(event.target.value))} />
       </Field>
+      <div className="tw:flex tw:items-center tw:justify-between">
+        <span className="tw:text-[11px] tw:text-muted-foreground">{marks.length} of {MARKS_LIMIT} characters</span>
+        <MarksTextMenu exportData={exportData} items={items} setMarks={setMarks} />
+      </div>
       <Field label="Checklist Display Only (Not in Flat File)" layout="col">
         <Textarea name="thisDisplayOnlyInChecklistNotInCustomFlatFile" rows={6} placeholder="Additional Marks info for Checklist..."
           value={exportData.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''} onChange={handleChange} />

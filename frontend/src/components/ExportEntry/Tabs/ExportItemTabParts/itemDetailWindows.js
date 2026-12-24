@@ -47,6 +47,18 @@ export const DETAIL_WINDOWS = {
       { key: 'accessoryDesc', label: 'Description of accessories *', max: 500, required: true, span: 4, area: true },
     ],
   },
+  ar4: {
+    title: 'AR4 Details', flag: 'ar4', kind: 'form', columns: 4,
+    hint: 'Central excise AR4 of this item (ICEGATE AR4 table); the same boxes as Scheme / DBK > AR4.',
+    fields: [
+      { key: 'ar4No', label: 'AR4 No *', max: 17, required: true },
+      { key: 'ar4Date', label: 'AR4 Date *', date: true, required: true },
+      { key: 'commissionerate', label: 'Commissionerate *', max: 20, required: true },
+      { key: 'division', label: 'Division *', max: 20, required: true },
+      { key: 'ar4Range', label: 'Range *', max: 20, required: true },
+      { key: 'ar4Remarks', label: 'Remarks', max: 250, span: 2 },
+    ],
+  },
   cess: {
     title: 'Export Cess', flag: 'cess', kind: 'grid', rowsKey: 'cessRows', maxRows: 99,
     hint: 'Cess act code and quantity for each cess on this item (ICEGATE CESS table).',

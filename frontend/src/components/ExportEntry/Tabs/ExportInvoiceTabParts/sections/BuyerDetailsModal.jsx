@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ComboInput, Field, Input, Modal } from '@/components/ui';
 import { SB_INVOICE_LIMITS, sbLimit } from '../../../sbTextLimits';
@@ -15,8 +15,10 @@ const partyOption = (party) => (
   </span>
 );
 
-export default function BuyerDetailsModal({ ctx }) {
-  const { buyerDetails, setBuyerDetails, parties, setFormData, showBuyerModal, setShowBuyerModal, setConsigneeSame } = ctx;
+// mounted while the window is open: the buyer is typed here first, so Cancel leaves the buyer of the invoice as it was
+function BuyerWindow({ ctx }) {
+  const { buyerDetails: savedBuyer, setBuyerDetails: keepBuyer, parties, setFormData, setShowBuyerModal, setConsigneeSame } = ctx;
+  const [buyerDetails, setBuyerDetails] = useState(savedBuyer);
   const buyerOptions = useMemo(() => [...parties.filter(isBuyerParty), ...parties.filter((party) => !isBuyerParty(party))], [parties]);
   const setDetail = (key, value) => setBuyerDetails((previous) => ({ ...previous, [key]: value }));
 
@@ -39,6 +41,7 @@ export default function BuyerDetailsModal({ ctx }) {
       toast.error('Enter the buyer name');
       return;
     }
+    keepBuyer(buyerDetails);
     setFormData((previous) => ({
       ...previous,
       buyer: buyerDetails.name, buyerName: buyerDetails.name,
@@ -49,11 +52,11 @@ export default function BuyerDetailsModal({ ctx }) {
   };
   const cancel = () => {
     setShowBuyerModal(false);
-    if (!String(buyerDetails.name || '').trim()) setConsigneeSame('Y');
+    if (!String(savedBuyer.name || '').trim()) setConsigneeSame('Y');
   };
 
   return (
-    <Modal open={showBuyerModal} title="Buyer Details" width={500} closeOnOutside={false} onOk={confirm} onClose={cancel}>
+    <Modal open title="Buyer Details" width={500} closeOnOutside={false} onOk={confirm} onClose={cancel}>
       <Field label="Buyer Name" required labelWidth="100px">
         <ComboInput required placeholder="BUYER NAME" {...sbLimit(SB_INVOICE_LIMITS.buyerName, buyerDetails.name)} options={buyerOptions} getValue={(party) => party.name} filter={nameMatches} renderOption={partyOption}
           value={buyerDetails.name} onValueChange={(name) => setDetail('name', name)} onSelect={pickParty} />
@@ -65,4 +68,8 @@ export default function BuyerDetailsModal({ ctx }) {
       ))}
     </Modal>
   );
+}
+
+export default function BuyerDetailsModal({ ctx }) {
+  return ctx.showBuyerModal ? <BuyerWindow ctx={ctx} /> : null;
 }

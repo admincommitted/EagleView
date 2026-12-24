@@ -10,6 +10,7 @@ const HEADER_CLOSE_CLASS = "tw:text-white tw:opacity-90 tw:hover:bg-white/20"
 
 /**
  * onOk adds the standard OK / Cancel buttons; footer replaces them with your own.
+ * focusFirst={false} opens the window with no box chosen (a first box with a list would drop its list over the window).
  * closeOnOutside={false} keeps a half-filled form open when the user clicks beside it.
  */
 function Modal({
@@ -23,6 +24,7 @@ function Modal({
   cancelLabel = "Cancel",
   footer,
   closeOnOutside = true,
+  focusFirst = true,
   showCloseButton = true,
   className,
   bodyClassName,
@@ -45,6 +47,7 @@ function Modal({
         className={cn("tw:w-(--modal-w) tw:overflow-visible tw:sm:max-w-[calc(100%-2rem)]", className)}
         closeButtonClassName={HEADER_CLOSE_CLASS}
         style={{ "--modal-w": typeof width === "number" ? `${width}px` : width }}
+        onOpenAutoFocus={focusFirst ? undefined : (event) => { event.preventDefault(); event.currentTarget.focus() }}
         onInteractOutside={closeOnOutside ? undefined : (event) => event.preventDefault()}
       >
         <DialogHeader className={HEADER_CLASS}>

@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  branchAddressText,
+  branchLabel,
+  branchRegistration,
+  branchSelectOptions,
+  stateOfExporter,
+  stateOfGstin,
+  withStateOfOrigin,
+} from '../../frontend/src/utils/partyBranch.js';
+
+const manesar = {
+  branchSrNo: '2',
+  branchName: 'DEFAULT',
+  address1: 'PLOT NO.154 N, SECTOR-7,',
+  address2: 'PHASE-2 ,, IMT MANESAR',
+  city: 'GURGAON',
+  state: 'HARYANA',
+  pinCode: '122050',
+  regNo: '06AAACI1234A1Z5',
+};
+
+test('a branch named DEFAULT shows its Sr No, address and GSTIN', () => {
+  assert.equal(
+    branchLabel(manesar),
+    '2 - PLOT NO.154 N, SECTOR-7, PHASE-2, IMT MANESAR, GURGAON, HARYANA, 122050 (06AAACI1234A1Z5)',
+  );
+});
+
+test('a real branch name is kept before the address', () => {
+  assert.equal(branchLabel({ branchSrNo: '1', branchName: 'PUNE', address1: 'GUT NO 5' }), '1 - PUNE: GUT NO 5');
+});
+
+test('city, state and PIN already in the street are not repeated', () => {
+  assert.equal(
+    branchAddressText({
+      address1: '142, INDRA MARKET',
+      address2: 'MANDI, DELHI - 110007',
+      city: 'DELHI',
+      state: 'Delhi',
+      pinCode: '110007',
+    }),
+    '142, INDRA MARKET, MANDI, DELHI - 110007',
+  );
+  assert.equal(branchAddressText({ address1: 'NEW DELHIPUR ROAD', city: 'DELHI' }), 'NEW DELHIPUR ROAD, DELHI');
+});
+
+test('GSTIN or PAN is told from the number, with or without a type in the master', () => {
+  assert.deepEqual(branchRegistration({ regNo: '06aaaci1234a1z5' }), { number: '06AAACI1234A1Z5', code: 'G' });
+  assert.deepEqual(branchRegistration({ gstin: '06AAACI1234A1Z5', ctxType: 'GSTIN' }), {
+    number: '06AAACI1234A1Z5',
+    code: 'G',
+  });
+  assert.deepEqual(branchRegistration({ regNo: 'AAACI1234A', ctxType: 'GSTIN' }), { number: 'AAACI1234A', code: 'P' });
+  assert.deepEqual(branchRegistration({ regNo: '0717UNO00157UNO', ctxType: 'GST DIPLOMAT' }), {
+    number: '0717UNO00157UNO',
+    code: 'D',
+  });
+  assert.deepEqual(branchRegistration({ regNo: '906457742092', ctxType: 'AADHAR' }), {
+    number: '906457742092',
+    code: 'A',
+  });
+});
+
+test('a branch without a number goes with the PAN of its party, else with nothing', () => {
+  assert.deepEqual(branchRegistration({ regNo: '' }, { panNumber: 'AAACI1234A' }), { number: 'AAACI1234A', code: 'P' });
+  assert.deepEqual(branchRegistration({ regNo: null }, { taxId: 'AAACI1234A' }), { number: 'AAACI1234A', code: 'P' });
+  assert.deepEqual(branchRegistration({}, { taxId: '0588012345' }), { number: '', code: '' });
+  assert.deepEqual(branchRegistration({ regNo: '111111' }, { panNumber: 'AAACI1234A' }), {
+    number: '111111',
+    code: '',
+  });
+});
+
+test('the state of a GSTIN comes from its first two digits', () => {
+  const states = [
+    { stateName: 'DELHI', taxCode: '07' },
+    { stateName: 'HARYANA', taxCode: '6' },
+  ];
+  assert.equal(stateOfGstin(states, '06AAACI1234A1Z5').stateName, 'HARYANA');
+  assert.equal(stateOfGstin(states, 'AAACI1234A'), undefined);
+});
+
+test('the exporter state is read from its State box, else from its GSTIN', () => {
+  const states = [
+    { stateName: 'ARKANSAS', stateCode: 'HR', taxCode: '-' },
+    { stateName: 'HARYANA', stateCode: 'HR', taxCode: '06' },
+    { stateName: 'DELHI', stateCode: 'DL', taxCode: '07' },
+  ];
+  assert.equal(stateOfExporter(states, 'hr', '07AAACI1234A1Z5').stateName, 'HARYANA');
+  assert.equal(stateOfExporter(states, 'Delhi ', '').stateName, 'DELHI');
+  assert.equal(stateOfExporter(states, 'NOIDA (U.P.)', '06AAACI1234A1Z5').stateName, 'HARYANA');
+  assert.equal(stateOfExporter(states, '', 'AAACI1234A'), undefined);
+  assert.equal(stateOfExporter([], 'HR', ''), undefined);
+});
+
+test('the state of origin follows the exporter, but not once it was chosen by hand', () => {
+  const haryana = { taxCode: '06', stateName: 'HARYANA' };
+  const delhi = { stateOriginCode: '07', stateOriginName: 'DELHI' };
+  const inHaryana = { stateOriginCode: '06', stateOriginName: 'HARYANA' };
+  assert.deepEqual(withStateOfOrigin({}, undefined, haryana), inHaryana);
+  assert.deepEqual(withStateOfOrigin(delhi, '07', haryana), inHaryana);
+  assert.equal(withStateOfOrigin(delhi, '27', haryana), delhi); // by hand: Delhi goods of a Maharashtra exporter
+  assert.equal(withStateOfOrigin(delhi, undefined, haryana), delhi); // a saved job just opened
+  assert.deepEqual(withStateOfOrigin(delhi, '07', undefined), { stateOriginCode: '', stateOriginName: '' });
+  const blank = {};
+  assert.equal(withStateOfOrigin(blank, undefined, undefined), blank);
+});
+
+test('a branch without an address says so', () => {
+  assert.equal(
+    branchLabel({ branchSrNo: '0', branchName: 'DEFAULT', address1: null }),
+    '0 - no address in Party Master',
+  );
+});
+
+test('options come in the order of the Sr No and keep the Sr No of an old job', () => {
+  const branches = [
+    { branchSrNo: '25', address1: 'C' },
+    { branchSrNo: '0', address1: 'A' },
+    { branchSrNo: 3, address1: 'B' },
+  ];
+  assert.deepEqual(
+    branchSelectOptions(branches, '3').map((option) => option.value),
+    ['0', '3', '25'],
+  );
+  assert.deepEqual(branchSelectOptions(branches, '9').at(-1), { value: '9', label: '9 (on this job)' });
+  assert.deepEqual(branchSelectOptions(undefined, ''), []);
+});

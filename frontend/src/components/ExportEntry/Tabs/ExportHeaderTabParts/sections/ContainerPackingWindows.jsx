@@ -36,7 +36,7 @@ const EXCEL_SAMPLE_ROW = ['CSQU3054383', '20', 'GP', 'SEAL123', '01-10-2026', 'R
 // what may be typed in each box
 const CONTAINER_BOX_RULES = {
   ContainerNumber: { upper: true, max: 15 }, ExciseSealNo: { upper: true, max: 35 }, SealTypeIndicator: { upper: true, max: 5 }, SealDeviceID: { upper: true, max: 35 },
-  NoOfPktsStuffed: { max: 8 }, VGM: { max: 12 }, MovementDocumentType: { upper: true, max: 5 }, MovementDocumentNumber: { upper: true, max: 35 },
+  NoOfPktsStuffed: { pattern: /\D/g, max: 8 }, VGM: { pattern: /[^\d.]/g, max: 12 }, MovementDocumentType: { upper: true, max: 5 }, MovementDocumentNumber: { upper: true, max: 35 },
   EqmntQty: { pattern: /[^\d.]/g }, EqmntQtyCode: { upper: true, max: 3 },
 };
 const PACKING_BOX_RULES = { PackingNumberFrom: { pattern: /\D/g }, PackingNumberTo: { pattern: /\D/g } };
@@ -74,7 +74,8 @@ const containerFieldRows = (isSea, form) => [
     { name: 'MovementDocumentNumber', label: 'Movement Doc No' },
     { name: 'EqmntType', label: 'Equipment Type', kind: 'select', options: withSaved(EQUIPMENT_TYPES, form.EqmntType) },
     { name: 'EqmntQty', label: 'Eqp Qty' },
-    { name: 'EqmntQtyCode', label: 'Qty Code' },
+    // a list box, as the unit boxes are: a plain box whose name holds "qty" takes digits only on this site
+    { name: 'EqmntQtyCode', label: 'Qty Code', kind: 'combo', upper: true, maxLength: 3, placeholder: 'NOS', options: ['NOS', 'PKG', 'KGS'] },
   ],
 ];
 

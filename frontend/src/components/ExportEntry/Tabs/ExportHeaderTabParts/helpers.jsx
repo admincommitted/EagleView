@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ComboInput, Field, Input } from '@/components/ui';
-import { partyClass, partyMerc, registrationTypeOf } from './hooks/partyCodes';
+import { gstnFieldsOf, partyClass, partyMerc } from './hooks/partyCodes';
 import { SB_HEADER_LIMITS, sbLimit } from '../../sbTextLimits';
 import { withFollowers } from './followFields';
 import { modeOfPort } from '@/utils/portMode';
+import { branchAddressText } from '@/utils/partyBranch';
+import { countryByCode } from '@/utils/nameAndCode';
 import { includesText, PORT_LIST } from './headerLists';
 
 // one letter matches thousands of ports / party branches: only the best matches are drawn
@@ -96,26 +98,23 @@ const PARTY_ROLES = {
 const partyOptions = (parties, type) => parties.filter(PARTY_ROLES[type].isRole).flatMap((party) => {
   const common = { partyId: party.id, partyName: party.name, taxId: party.taxId, panNumber: party.panNumber, mercManuf: party.mercManuf, country: party.countryCode };
   if (!party.branches?.length) {
-    return [{ ...common, branchSrNo: '', address1: party.street, address2: '', city: party.city, state: party.stateProvince, pinCode: party.zipPostcode, gstin: party.panNumber }];
+    return [{ ...common, branchSrNo: '', address1: party.street, address2: '', city: party.city, state: party.stateProvince, pinCode: party.zipPostcode, gstin: '' }];
   }
   return party.branches.map((branch) => ({
     ...common, branchSrNo: branch.branchSrNo, address1: branch.address1, address2: branch.address2, city: branch.city, state: branch.state,
-    pinCode: branch.pinCode, gstin: branch.gstin || branch.regNo || party.panNumber,
+    pinCode: branch.pinCode, gstin: branch.gstin || branch.regNo || '', ctxType: branch.ctxType || '',
   }));
 });
 
 function shipperFields(option, party, previous) {
   const adCodes = party?.adCodes || [];
-  const registrationNo = String(option.gstin || '').trim().toUpperCase();
-  const registrationType = registrationTypeOf(registrationNo, previous.shipperGstinType);
-  const gstStateCode = /^[0-9]{2}/.exec(registrationNo);
+  const gstn = gstnFieldsOf(option, option);
   const drawbackAccount = party?.drawbackAccounts?.[0];
   return {
     shipperId: option.partyId,
     shipperName: option.partyName,
     shipperIec: option.taxId || '',
-    shipperGstin: registrationNo,
-    shipperGstinType: registrationType,
+    ...gstn,
     mercManuf: partyMerc(option.mercManuf) || 'M',
     shipperClass: partyClass(party?.classType) || previous.shipperClass || 'P',
     shipperBranchSrNo: option.branchSrNo,
@@ -127,15 +126,13 @@ function shipperFields(option, party, previous) {
     adCode: adCodes.length === 1 ? adCodes[0].adCode : previous.adCode || '',
     panNo: option.panNumber || '',
     autoField_12: option.panNumber || previous.autoField_12 || '',
-    // the state of origin of the goods is the exporter's state when not chosen yet
-    ...(!previous.stateOriginCode && gstStateCode && registrationType === 'GSTIN' ? { stateOriginCode: gstStateCode[0] } : {}),
     drawbackAcNo: drawbackAccount?.accountNo || '',
     ifscCd: drawbackAccount?.ifscCode || '',
     forexCode: drawbackAccount?.bankName || '',
   };
 }
 
-function pickedPartyFields(option, type, parties, previous) {
+function pickedPartyFields(option, type, parties, previous, countries) {
   if (type === 'SHIPPER') return shipperFields(option, parties.find((party) => party.id === option.partyId), previous);
   if (type === 'SUBAGENT') {
     return {
@@ -151,7 +148,8 @@ function pickedPartyFields(option, type, parties, previous) {
     consigneeAddress2: option.address2 || '',
     consigneeAddress3: '',
     consigneeCity: option.city || '',
-    consigneeCountry: option.country || '',
+    // the party keeps the country as its code: the name box shows the name
+    consigneeCountry: countryByCode(countries, option.country)?.name || option.country || '',
     consigneeCountryCode: option.country || '',
   };
 }
@@ -160,13 +158,13 @@ function PartyOption({ option }) {
   return (
     <div className="tw:flex tw:min-w-0 tw:flex-col">
       <span className="tw:truncate tw:font-semibold tw:text-primary">{option.partyName}</span>
-      <span className="tw:truncate tw:text-[11px] tw:text-muted-foreground">{option.address1}{option.city ? `, ${option.city}` : ''}</span>
+      <span className="tw:whitespace-normal tw:text-[11px] tw:text-muted-foreground">{option.branchSrNo ? `${option.branchSrNo} - ` : ''}{branchAddressText(option)}</span>
     </div>
   );
 }
 
 // type: SHIPPER | SUBAGENT | CONSIGNEE. A typed name is kept as typed (and unlinks the party) until one is picked.
-export function PartySelect({ parties, type, exportData, setExportData, id }) {
+export function PartySelect({ parties, countries, type, exportData, setExportData, id }) {
   const role = PARTY_ROLES[type];
   const [query, setQuery] = useState('');
   const options = useMemo(() => partyOptions(parties, type), [parties, type]);
@@ -194,7 +192,7 @@ export function PartySelect({ parties, type, exportData, setExportData, id }) {
       value={exportData[role.nameKey] || ''}
       onValueChange={typeName}
       onFocus={() => setQuery('')}
-      onSelect={(option) => setExportData((prev) => ({ ...prev, ...pickedPartyFields(option, type, parties, prev) }))}
+      onSelect={(option) => setExportData((prev) => ({ ...prev, ...pickedPartyFields(option, type, parties, prev, countries) }))}
     />
   );
 }

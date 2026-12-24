@@ -4,6 +4,7 @@ import { Button, ComboInput, DateInput, Field, Input, Section, SelectBox } from 
 import { CustomsPortSelect, PartySelect, TextField, WarningText } from '../helpers';
 import { FIELD_ROW, HALF_ROW, includesText, LEFT_LABEL, RIGHT_LABEL } from '../headerLists';
 import { isNfeiJob } from '@/utils/exportSchemeParts';
+import { BRANCH_LIST_CLASS, branchSelectOptions, stateOfExporter } from '@/utils/partyBranch';
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
 
 const YES_NO = ['Y', 'N'];
@@ -55,15 +56,6 @@ function chaOptions(chas, exportData) {
   return options;
 }
 
-function branchOptions(branches, branchSrNo) {
-  const options = branches.map((branch) => ({
-    value: String(branch.branchSrNo),
-    label: `${branch.branchSrNo} - ${branch.branchName || [branch.city, branch.state].filter(Boolean).join(', ') || branch.address1 || ''}${branch.gstin || branch.regNo ? ` (${branch.gstin || branch.regNo})` : ''}`,
-  }));
-  if (branchSrNo && !branches.some((branch) => String(branch.branchSrNo) === String(branchSrNo))) options.push({ value: String(branchSrNo), label: String(branchSrNo) });
-  return options;
-}
-
 // The number must fit the chosen type (GSTIN 15, PAN 10; the others have no fixed form); the PAN inside a GSTIN must be
 // the IEC's PAN, and its first two digits are normally the exporter's state (iCAFFE asks when they differ)
 function gstinCheck(exportData, states) {
@@ -73,8 +65,8 @@ function gstinCheck(exportData, states) {
   const invalid = Boolean(number) && (isGst ? !GSTIN_PATTERN.test(number) : type === 'PAN' && !PAN_PATTERN.test(number));
   const iec = String(exportData.shipperIec || '').toUpperCase();
   const panMismatch = !invalid && type === 'GSTIN' && number.length === 15 && PAN_PATTERN.test(iec) && number.slice(2, 12) !== iec;
-  const typedState = String(exportData.shipperState || '').trim().toUpperCase();
-  const state = typedState && states.find((row) => [row.stateCode, row.stateName].some((name) => String(name || '').trim().toUpperCase() === typedState));
+  // only the Indian states: the short codes of the world list repeat (AR is Arunachal Pradesh and also Arizona)
+  const state = stateOfExporter(states, exportData.shipperState, '');
   const stateMismatch = isGst && number.length === 15 && !invalid && Boolean(state?.taxCode) && Number(number.slice(0, 2)) !== Number(state.taxCode);
   return { number, iec, isGst, invalid, panMismatch, stateMismatch, stateName: state?.stateName };
 }
@@ -176,8 +168,8 @@ export default function ExporterDetailsSection({ ctx }) {
         <div className={HALF_ROW}>
           <IecField exportData={exportData} setField={setField} />
           <Field label="Branch Sr. No" className="tw:flex-1">
-            <SelectBox clearable clearLabel={branchPlaceholder} placeholder={branchPlaceholder} className="tw:w-full"
-              options={branchOptions(shipperBranches, exportData.shipperBranchSrNo)} value={exportData.shipperBranchSrNo || ''} onValueChange={selectShipperBranch} />
+            <SelectBox clearable clearLabel={branchPlaceholder} placeholder={branchPlaceholder} className="tw:w-full" contentClassName={BRANCH_LIST_CLASS}
+              options={branchSelectOptions(shipperBranches, exportData.shipperBranchSrNo)} value={exportData.shipperBranchSrNo || ''} onValueChange={selectShipperBranch} />
           </Field>
         </div>
       </div>

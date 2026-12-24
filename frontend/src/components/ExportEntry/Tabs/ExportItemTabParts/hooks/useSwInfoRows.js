@@ -14,7 +14,8 @@ const signature = (rows) => JSON.stringify(rows.map((row) => [row.swInfoField1, 
 
 /**
  * SW info rows that every item of the production SB files carries: ORC/STO (state code), ORC/DOO (district code),
- * ORC/EPT NCPTI, DTY/GCESS 0 INR, CHR/SQC, and DTY/RDT RODTEPY / RODTEPN for scheme 19 or a RoDTEP claim; DIR/MOOWR
+ * ORC/EPT NCPTI, DTY/GCESS 0 INR, CHR/SQC, and DTY/RDT RODTEPY / RODTEPN - every item says whether it claims RoDTEP,
+ * and the file leaves out the RODTEPN of an item that claims RoSCTL (its claim is statement RS001); DIR/MOOWR
  * MOOWRY when the SB Header says MOOWR = Yes (ICES Exports message format 3.3 / 3.7). Codes the user changed and rows
  * of other types typed in the SW Info window are kept.
  */
@@ -92,9 +93,8 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
     const rdtMeasure = sameUnit ? qty : (keptMeasure('DTY', 'RDT') || sqcMeasure);
     const measureUnit = sameUnit ? uqc : scheduleUnit;
     generated.push({ type: 'CHR', qual: 'SQC', code: '', msr: sqcMeasure, uqc: measureUnit });
-    if (isScheme19(formData.scheme) || formData.rodtep === 'Y') {
-      generated.push({ type: 'DTY', qual: 'RDT', code: formData.rodtep === 'Y' ? 'RODTEPY' : 'RODTEPN', msr: rdtMeasure, uqc: measureUnit });
-    }
+    // shown from the start and under every scheme, as on iCAFFE's screen
+    generated.push({ type: 'DTY', qual: 'RDT', code: formData.rodtep === 'Y' ? 'RODTEPY' : 'RODTEPN', msr: rdtMeasure, uqc: measureUnit });
 
     const moowr = /^Y/i.test(String(exportData?.autoField_31 || ''));
     if (moowr) {

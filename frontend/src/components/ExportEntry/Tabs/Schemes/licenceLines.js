@@ -126,6 +126,32 @@ export function nextLicenceRow(row) {
   };
 }
 
+/** The licence rows of an item: by its id, else by invoice / item no among the rows no item on the screen owns. */
+export function licenceRowsOfItem(rows, item, items) {
+  const list = Array.isArray(rows) ? rows : [];
+  const own = list.filter((row) => row.itemId != null && row.itemId === item.id);
+  if (own.length) return own;
+  const liveIds = new Set((items || []).map((one) => one.id).filter((id) => id != null));
+  return list.filter((row) => !(row.itemId != null && liveIds.has(row.itemId))
+    && sameSerial(row.invNo || 1, item.invSr || 1) && sameSerial(row.itemNo, item.itemSr));
+}
+
+/**
+ * Copy Licence: the filled licence rows of one item as rows of another. Exp Qty is the new item's quantity and Qty is
+ * worked out at the rate of the copied row; it stays empty when the two items are in different units.
+ */
+export function copiedLicenceRows(sourceRows, source, target) {
+  const unitOf = (item) => item.unit || item.uqc || '';
+  const stamp = Date.now().toString(36);
+  return sourceRows.filter((row) => text(row.regNo) || text(row.licNo)).map((row, index) => {
+    const rate = !text(unitOf(source)) || same(unitOf(source), unitOf(target)) ? (number(row.qtyRate) || licenceQtyRate(row)) : 0;
+    return {
+      ...row, id: `L${target.id}-${stamp}c${index}`, itemId: target.id, srNo: index + 1, invNo: String(target.invSr || 1), itemNo: String(target.itemSr),
+      expQty: String(target.qty || ''), expDesc: text(target.desc).slice(0, 60), qty: qtyAtRate(rate, target.qty), qtyRate: rate, qtyAuto: true, eoQty: '', eoVal: '',
+    };
+  });
+}
+
 // ---- the Licence master (iCAFFE: CalculateLicQty)
 
 /** The licence of the master a row is for: by Reg No, else by Licence No. */

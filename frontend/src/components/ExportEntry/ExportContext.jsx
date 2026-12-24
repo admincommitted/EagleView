@@ -107,6 +107,17 @@ export function ExportProvider({ children }) {
       if (asList(previous._statements).length) next._statements = followItems(previous._statements);
       return next;
     });
+
+    // Scheme > License and Drawback rows: an item renumbered here must not be filed with the licence of its neighbour
+    const liveIds = new Set([...(previousItems || []), ...(nextItems || [])].map((item) => item?.id).filter((id) => id != null));
+    const followSchemeItems = (rows) => (rows || []).flatMap((row) => {
+      const itemId = row.itemId != null && liveIds.has(row.itemId) ? row.itemId : itemIdBySerial.get(serialPair(row.invNo, row.itemNo));
+      if (itemId === undefined) return [row];
+      const item = nextItemById.get(itemId);
+      return item ? [{ ...row, invNo: String(toNumber(item.invSr, 1)), itemNo: String(toNumber(item.itemSr, 1)) }] : [];
+    });
+    setLicenseItems(followSchemeItems);
+    setDbkItems(followSchemeItems);
   }, []);
 
   const resetExportContext = () => {

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { useExportContext } from '../../../ExportContext';
-import { normalized, partyClass, partyMerc } from './partyCodes';
+import { gstnFieldsOf, normalized, partyClass, partyMerc } from './partyCodes';
 
 const branchAddress = (branch) => ({
   shipperAddress1: branch.address1 || '',
@@ -36,7 +36,9 @@ function partyValues(previous, party, branch, force) {
   if (branch) {
     put('shipperBranchSrNo', branch.branchSrNo);
     if (force || !previous.shipperAddress1) Object.assign(next, branchAddress(branch));
-    put('shipperGstin', normalized(branch.gstin || branch.regNo));
+    // on opening a job only the branch's own number is filled in; the button also takes the PAN of a branch without one
+    const gstn = gstnFieldsOf(branch, force ? party : null);
+    if (gstn.shipperGstin && (force || !previous.shipperGstin)) Object.assign(next, gstn);
   }
   const adCodes = party.adCodes || [];
   if (adCodes.length === 1) put('adCode', adCodes[0].adCode);
@@ -54,7 +56,7 @@ export default function useExporterParty(parties) {
   const selectShipperBranch = (branchSrNo) => {
     const branch = shipperBranches.find((row) => String(row.branchSrNo) === String(branchSrNo));
     setExportData((prev) => (branch
-      ? { ...prev, shipperBranchSrNo: branchSrNo, ...branchAddress(branch), shipperGstin: branch.gstin || branch.regNo || '' }
+      ? { ...prev, shipperBranchSrNo: branchSrNo, ...branchAddress(branch), ...gstnFieldsOf(branch, selectedShipper) }
       : { ...prev, shipperBranchSrNo: branchSrNo }));
   };
 

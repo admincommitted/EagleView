@@ -1,9 +1,11 @@
 import { Fragment } from 'react';
 import { Button, ComboInput, DateInput, Field, FlagInput, Input, NumberInput, Section, SelectBox } from '@/components/ui';
-import { TextField } from '../helpers';
+import { TextField, WarningText } from '../helpers';
+import MarksTextMenu, { claimsOf } from '../MarksTextMenu';
 import { FIELD_ROW, FIVE_COLUMNS, includesText, UQC_LIST } from '../headerLists';
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
 import { PACKAGE_OPTIONS } from '@/utils/packageCodes';
+import { marksProblem, plainMarks } from '@/utils/exportMarks';
 
 const LABEL_WIDTH = '120px';
 const NO_YES = ['No', 'Yes'];
@@ -153,11 +155,15 @@ function specialFieldsFor(ctx, text) {
   };
 }
 
-function MarksRow({ exportData, handleChange, setIsMarksNoModalOpen }) {
+function MarksRow({ exportData, items, setField, handleChange, setIsMarksNoModalOpen }) {
+  const marks = exportData.autoField_16 || '';
+  const problem = marksProblem(marks, claimsOf(items));
+  const setMarks = setField('autoField_16');
   return (
     <div className={FIELD_ROW}>
-      <Field label="Marks No" labelWidth={LABEL_WIDTH} className="tw:lg:flex-[1.4]">
-        <Input name="autoField_16" {...sbLimit(SB_HEADER_LIMITS.autoField_16, exportData.autoField_16 || '')} value={exportData.autoField_16 || ''} onChange={handleChange} />
+      <Field label="Marks No" labelWidth={LABEL_WIDTH} className="tw:lg:flex-[1.4]" note={problem ? <WarningText>{problem}</WarningText> : null}>
+        <Input name="autoField_16" {...sbLimit(SB_HEADER_LIMITS.autoField_16, marks)} value={marks} onChange={(event) => setMarks(plainMarks(event.target.value))} />
+        <MarksTextMenu exportData={exportData} items={items} setMarks={setMarks} />
         <Button variant="default" onClick={() => setIsMarksNoModalOpen(true)}>Show Marks No</Button>
       </Field>
       <Input name="thisDisplayOnlyInChecklistNotInCustomFlatFile" className="tw:flex-1 tw:text-muted-foreground" title="Shown only on the checklist, not sent to Customs"
@@ -167,7 +173,7 @@ function MarksRow({ exportData, handleChange, setIsMarksNoModalOpen }) {
 }
 
 export default function Sb2DetailsSection({ ctx }) {
-  const { exportData, handleChange, setField, shipmentMode, factoryStuffed, changeFactoryStuffed, setIsMarksNoModalOpen } = ctx;
+  const { exportData, items, handleChange, setField, shipmentMode, factoryStuffed, changeFactoryStuffed, setIsMarksNoModalOpen } = ctx;
   const text = MODE_TEXT[shipmentMode] || MODE_TEXT.OTHER;
   const specialFields = specialFieldsFor(ctx, text);
   const drawField = ({ special, ...field }) => {
@@ -198,7 +204,7 @@ export default function Sb2DetailsSection({ ctx }) {
         </Field>
       </div>
 
-      <MarksRow exportData={exportData} handleChange={handleChange} setIsMarksNoModalOpen={setIsMarksNoModalOpen} />
+      <MarksRow exportData={exportData} items={items} setField={setField} handleChange={handleChange} setIsMarksNoModalOpen={setIsMarksNoModalOpen} />
 
       <div className={FIVE_COLUMNS}>
         {fieldsFor(text).map((field) => <Fragment key={field.name}>{drawField(field)}</Fragment>)}

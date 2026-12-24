@@ -17,10 +17,10 @@ export default function ItemActionsBar({ ctx }) {
     { label: 'Arrange Item Serial No', icon: ArrowUpDown, onClick: arrangeSerials, title: 'Number the items of each invoice 1, 2, 3 ...' },
     { label: 'Validate Job', icon: CheckCircle, group: 'check', tone: 'success', onClick: validateJob, title: 'Check the job against the ICEGATE rules' },
     { label: 'Delete', icon: X, group: 'danger', onClick: deleteItem, title: 'Delete the item open in the form' },
-    { label: 'Delete Multiple Item', icon: X, group: 'danger', onClick: deleteMultipleItems, title: 'Delete the items ticked in the list' },
+    { label: 'Delete Multiple Item', icon: X, group: 'danger', onClick: deleteMultipleItems, title: 'Delete all items of this invoice, or of the job' },
   ];
   return (
-    <ActionButtonRow buttons={buttons} className="tw:sticky tw:bottom-0 tw:z-50 tw:border-t tw:border-border tw:bg-page">
+    <ActionButtonRow buttons={buttons} className="tw:sticky tw:bottom-0 tw:z-50 tw:border-t tw:border-border tw:bg-page tw:pr-20">
       <span className={cn('tw:mr-1 tw:rounded-full tw:border tw:px-2 tw:py-0.5 tw:text-[11px] tw:font-semibold',
         editing ? 'tw:border-warning/40 tw:bg-warning/10 tw:text-warning' : 'tw:border-success/40 tw:bg-success/10 tw:text-success')}>
         {editing ? `Editing item ${formData.itemSr || ''} - Save / Modify keep the changes (Add Item for a new one)` : 'New item - Save adds it'}

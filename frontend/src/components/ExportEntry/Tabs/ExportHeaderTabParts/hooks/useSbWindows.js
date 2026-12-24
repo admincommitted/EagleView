@@ -10,6 +10,7 @@ export const EMPTY_ETP = {
 const FACTORY_ADDRESS_PROMPT = { title: 'Confirm Action', message: 'Do you want to save Factory Stuff Address?', okLabel: 'OK', cancelLabel: 'Cancel' };
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
+const hasEtp = (details) => Boolean(details) && typeof details === 'object' && Object.values(details).some((value) => String(value ?? '').trim());
 
 // Y/N switches of the SB2 rows and the windows they open (packing, containers / ULDs, ETP, NFEI category, factory
 // address, marks). The rows themselves live in exportData (PackingDetails, Containers, etpDetails ...).
@@ -35,7 +36,7 @@ export default function useSbWindows() {
     setContainerFlag(containerList.length || exportData.containerFlag === 'Y' ? 'Y' : 'N');
     const etp = exportData.etpDetails && typeof exportData.etpDetails === 'object' ? exportData.etpDetails : null;
     setEtpDetails((prev) => (etp ? { ...prev, ...etp } : EMPTY_ETP));
-    setEtpFlag(etp || exportData.etpFlag === 'Y' ? 'Y' : 'N');
+    setEtpFlag(hasEtp(etp) || exportData.etpFlag === 'Y' ? 'Y' : 'N');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a job is loaded or a new one started
   }, [exportData.id, exportData.jobNo]);
 
@@ -82,9 +83,36 @@ export default function useSbWindows() {
     if (value === 'Yes' && await askConfirm(FACTORY_ADDRESS_PROMPT)) setIsFactoryAddressModalOpen(true);
   };
 
+  // OK keeps what is typed; with nothing filled the job has no ETP details and the switch is N
   const saveEtp = () => {
-    setExportData((prev) => ({ ...prev, etpDetails }));
+    const flag = hasEtp(etpDetails) ? 'Y' : 'N';
+    setExportData((prev) => ({ ...prev, etpDetails: flag === 'Y' ? etpDetails : null, etpFlag: flag }));
+    setEtpFlag(flag);
     setIsEtpModalOpen(false);
+  };
+  // Cancel: the window shows the job's own ETP details again, and a switch turned Y with nothing kept goes back to N
+  const cancelEtp = () => {
+    const kept = hasEtp(exportData.etpDetails) ? exportData.etpDetails : null;
+    setEtpDetails(kept ? { ...EMPTY_ETP, ...kept } : EMPTY_ETP);
+    setIsEtpModalOpen(false);
+    if (kept) return;
+    setEtpFlag('N');
+    setExportData((prev) => ({ ...prev, etpFlag: 'N' }));
+  };
+  // N on a job that has ETP details asks and takes them out (they used to stay, and the switch came back as Y)
+  const changeEtpFlag = async (value) => {
+    const flag = String(value || '').toUpperCase();
+    if (flag === 'N' && hasEtp(exportData.etpDetails)) {
+      const remove = await askConfirm({ title: 'Remove the ETP details?', message: 'N removes the ETP details from this job.', okLabel: 'Remove', cancelLabel: 'Keep', tone: 'danger' });
+      if (!remove) return;
+      setEtpDetails(EMPTY_ETP);
+      setEtpFlag('N');
+      setExportData((prev) => ({ ...prev, etpDetails: null, etpFlag: 'N' }));
+      return;
+    }
+    setEtpFlag(flag);
+    setExportData((prev) => ({ ...prev, etpFlag: flag }));
+    if (flag === 'Y') setIsEtpModalOpen(true);
   };
 
   const resetWindows = () => {
@@ -99,12 +127,11 @@ export default function useSbWindows() {
     factoryStuffed: /^Y/i.test(String(exportData.factoryStuffed || '')) ? 'Yes' : 'No',
     changePackingFlag: windowFlag('packingFlag', setPackingFlag, setIsPackingModalOpen, 'PackingDetails', 'packing'),
     changeContainerFlag: windowFlag('containerFlag', setContainerFlag, setIsContainerModalOpen, 'Containers', 'container / ULD'),
-    changeEtpFlag: windowFlag('etpFlag', setEtpFlag, setIsEtpModalOpen),
     savePacking: saveRows('PackingDetails', 'packingFlag', setPackingFlag, setIsPackingModalOpen),
     saveContainers: saveRows('Containers', 'containerFlag', setContainerFlag, setIsContainerModalOpen),
     closePacking: closeRows(packingList, 'packingFlag', setPackingFlag, setIsPackingModalOpen),
     closeContainers: closeRows(containerList, 'containerFlag', setContainerFlag, setIsContainerModalOpen),
-    changeFactoryStuffed, saveEtp, resetWindows,
+    changeFactoryStuffed, changeEtpFlag, saveEtp, cancelEtp, resetWindows,
     isPackingModalOpen, setIsPackingModalOpen, isContainerModalOpen, setIsContainerModalOpen, isEtpModalOpen, setIsEtpModalOpen,
     isCategoryModalOpen, setIsCategoryModalOpen, isFactoryAddressModalOpen, setIsFactoryAddressModalOpen, isMarksNoModalOpen, setIsMarksNoModalOpen,
   };

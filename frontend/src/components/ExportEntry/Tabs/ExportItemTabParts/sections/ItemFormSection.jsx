@@ -3,6 +3,7 @@ import { Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
 import { igstBasisOf } from '@/utils/exportFob';
+import { detailsLostWithN, indianStates, stateByName, withSourceState, withTypedState } from '@/utils/exportItemForm';
 import { isNfeiJob } from '@/utils/exportSchemeParts';
 import { Button, Checkbox, ComboInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
 import { PanelBand } from '../../ExportInvoiceTabParts/sections/FormPanel';
@@ -53,14 +54,14 @@ const stateOption = (state) => (
   </span>
 );
 const schemeCodeOf = (scheme) => String(scheme || '').split(' ')[0] || '';
-const schemeDescriptionOf = (scheme) => (String(scheme || '').includes('-') ? String(scheme).split('-')[1].trim() : '');
+const schemeDescriptionOf = (scheme) => String(scheme || '').split('-').slice(1).join('-').trim();
 
 function SearchButton({ title, onClick }) {
   return <Button variant="ghost" size="icon-sm" tabIndex={-1} title={title} aria-label={title} onClick={onClick}><Info className="tw:text-primary" /></Button>;
 }
 
 function ItemDetailsFields({ ctx }) {
-  const { exportData, formData, handleFormChange, schemesList, openSchemeSearch, openRitcSearch, showCcr } = ctx;
+  const { exportData, formData, handleFormChange, schemesList, openSchemeSearch, openRitcSearch, showCcr, editing, fillFromTemplate } = ctx;
   const ritcWhenEntered = useRef(null);
   const nfei = isNfeiJob(exportData);
   const invoices = exportData?.invoices || [];
@@ -73,6 +74,7 @@ function ItemDetailsFields({ ctx }) {
     if (!code || code.includes('-')) return;
     const found = schemesList.find((scheme) => scheme.code === code);
     if (found) handleFormChange('scheme', `${found.code} - ${found.desc}`);
+    else if (schemesList.length) toast.error(`Scheme ${code} is not in the scheme list`);
   };
   // A RITC that was just typed or changed brings its description and unit from the tariff. Passing through the box
   // without changing it brings nothing, so an item that is being corrected keeps its own description.
@@ -107,7 +109,7 @@ function ItemDetailsFields({ ctx }) {
           <SelectBox className="tw:font-bold tw:text-primary" options={invoiceOptions} value={String(formData.invSr || 1)} onValueChange={(serial) => handleFormChange('invSr', serial)} />
         </Field>
         <Field label="Item Sr" labelWidth="46px">
-          <Input value={formData.itemSr ?? ''} onChange={(event) => handleFormChange('itemSr', event.target.value)} />
+          <Input readOnly={!editing} title={editing ? 'Item serial in this invoice' : 'A new item gets the next serial'} value={formData.itemSr ?? ''} onChange={(event) => handleFormChange('itemSr', event.target.value)} />
         </Field>
         <Field label="Scheme" labelWidth="54px">
           <Input data-allow-text="" className="tw:w-[82px] tw:flex-none" value={schemeCodeOf(formData.scheme)} readOnly={nfei}
@@ -125,6 +127,7 @@ function ItemDetailsFields({ ctx }) {
       </div>
       <Field label="Description" labelWidth="86px">
         <Input data-allow-text="" {...sbLimit(SB_ITEM_LIMITS.desc, formData.desc ?? '')} className="tw:border-success tw:bg-success/10" value={formData.desc ?? ''} onChange={(event) => handleFormChange('desc', event.target.value)} />
+        <Button tabIndex={-1} title="Fill this form from a saved item template" onClick={fillFromTemplate}>Templates</Button>
       </Field>
       <Field label="Checklist" labelWidth="86px">
         <Input data-allow-text="" placeholder="only printed on the checklist, not sent to customs" value={formData.chkDesc ?? ''} onChange={(event) => handleFormChange('chkDesc', event.target.value)} />
@@ -156,10 +159,15 @@ function GstOriginFields({ ctx }) {
   const igstPaid = /\(P\)/.test(String(formData.igstPayStatus || ''));
   const districtOptions = districtsOf(formData.stateCode).map(([code, name]) => ({ value: code, label: `${name} (${code})` }));
   const districtPrompt = formData.stateCode ? 'Select district' : 'Pick state first';
-  const pickState = (state) => setFormData((previous) => ({
-    ...previous, sourceState: state.stateName, stateCode: state.taxCode,
-    districtCode: districtsOf(state.taxCode).some(([code]) => code === previous.districtCode) ? previous.districtCode : '',
-  }));
+  const pickState = (state) => setFormData((previous) => withSourceState(previous, state, districtsOf(state.taxCode)));
+  const typeState = (name) => setFormData((previous) => withTypedState(previous, name, states, districtsOf));
+  // the start of a name is enough when only one state begins with it
+  const completeState = () => {
+    if (formData.stateCode && stateByName(states, formData.sourceState)?.stateName === formData.sourceState) return;
+    const state = stateByName(states, formData.sourceState, true);
+    if (state) pickState(state);
+    else if (String(formData.sourceState || '').trim() && !formData.stateCode && states.length) toast.error(`"${formData.sourceState}" is not a state - pick it from the list`);
+  };
   const igstBox = (key, extra) => (
     <NumberInput align="right" disabled={!igstPaid} value={formData[key] || ''} onValueChange={(value) => handleFormChange(key, value)} {...extra} />
   );
@@ -185,8 +193,8 @@ function GstOriginFields({ ctx }) {
         {igstBox('igstAmt', { title: 'IGST amount (INR)' })}
       </Field>
       <Field label="Source State" labelWidth="86px">
-        <ComboInput placeholder="State Name" options={states} getValue={(state) => state.stateName} filter={stateMatches} renderOption={stateOption}
-          value={formData.sourceState} onValueChange={(name) => handleFormChange('sourceState', name)} onSelect={pickState} />
+        <ComboInput placeholder="State Name" options={indianStates(states)} getValue={(state) => state.stateName} filter={stateMatches} renderOption={stateOption}
+          value={formData.sourceState} onValueChange={typeState} onSelect={pickState} onBlur={completeState} />
         <Input readOnly tabIndex={-1} className="tw:w-10 tw:flex-none tw:text-center" title="State code" value={formData.stateCode || ''} />
       </Field>
       <Field label="District" labelWidth="86px">
@@ -208,13 +216,20 @@ function GstOriginFields({ ctx }) {
 // Reward) and the line with Add In Template, Add In Middle and Copy Licence.
 const SWITCH_GRID = 'tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:md:grid-cols-3 tw:xl:grid-cols-6';
 
+const SWITCH_NAMES = { manfDetails: 'Manf. Details', reExport: 'Re-Export', swStatement: 'SW Statement' };
+
 function SwitchesFields({ ctx }) {
-  const { formData, handleFormChange, setIsSwInfoModalOpen, setIsSwStatementModalOpen, setIsESanchitModalOpen, setIsReExportModalOpen, setDetailWindow } = ctx;
+  const { formData, handleFormChange, editing, setIsSwInfoModalOpen, setIsSwStatementModalOpen, setIsESanchitModalOpen, setIsReExportModalOpen, setDetailWindow } = ctx;
+  const changeSwitch = (field, value) => {
+    handleFormChange(field, value);
+    const lost = value === 'N' ? detailsLostWithN(field, formData) : 0;
+    if (lost) toast(`${SWITCH_NAMES[field]} is N: the details filled there are taken out of this item at ${editing ? 'Modify' : 'Save'}. Type Y to keep them.`, { icon: 'ℹ️', duration: 6000 });
+  };
   const detailProps = (key) => ({ onOpen: () => setDetailWindow(key), count: detailCount(key, formData) });
   const singleWindow = [
     { label: 'RoDTEP', field: 'rodtep' },
     { label: 'SW Info', field: 'swInfo', onOpen: () => setIsSwInfoModalOpen(true), count: asList(formData.swInfos).length },
-    { label: 'SW Statement', field: 'swStatement', onOpen: () => setIsSwStatementModalOpen(true) },
+    { label: 'SW Statement', field: 'swStatement', onOpen: () => setIsSwStatementModalOpen(true), count: asList(formData.swStatements).length },
     { label: 'Supp Docs', field: 'suppDocs', onOpen: () => setIsESanchitModalOpen(true), count: asList(formData.eSanchitList).length },
     { label: 'Re-Export', field: 'reExport', onOpen: () => setIsReExportModalOpen(true), count: Array.isArray(formData.reExports) ? formData.reExports.length : 0 },
     { label: 'Manf. Details', field: 'manfDetails', ...detailProps('manf') },
@@ -226,10 +241,10 @@ function SwitchesFields({ ctx }) {
     { label: 'Accessory', field: 'accessory', ...detailProps('accessory') },
     { label: 'Cess', field: 'cess', ...detailProps('cess') },
     { label: 'Third Party', field: 'thirdParty', ...detailProps('thirdParty') },
-    { label: 'AR4', field: 'ar4' },
+    { label: 'AR4', field: 'ar4', ...detailProps('ar4') },
     { label: 'Reward', field: 'reward' },
   ];
-  const boxes = (switches) => switches.map((props) => <ItemSwitch key={props.field} {...props} formData={formData} handleFormChange={handleFormChange} />);
+  const boxes = (switches) => switches.map((props) => <ItemSwitch key={props.field} {...props} formData={formData} handleFormChange={changeSwitch} />);
 
   return (
     <>
@@ -240,13 +255,13 @@ function SwitchesFields({ ctx }) {
       <div className={BODY}>
         <div className={SWITCH_GRID}>{boxes(other)}</div>
         <div className={SWITCH_GRID}>
-          <Field label="Add In Template" labelWidth="112px">
+          <Field label={<span title="Save / Modify also keeps this item in Masters > Item Template, under its description">Add In Template</span>} labelWidth="112px">
             <Checkbox checked={!!formData.addInTemplate} onCheckedChange={(checked) => handleFormChange('addInTemplate', checked === true)} aria-label="Add in template" />
           </Field>
           <Field label={<span title="The new item goes before this item no of the same invoice">Add In Middle <span className="tw:font-normal tw:text-muted-foreground">[Item No]</span></span>} labelWidth="112px">
-            <NumberInput decimals={0} className="tw:w-16 tw:flex-none" value={formData.addInMiddle || ''} onValueChange={(itemNo) => handleFormChange('addInMiddle', itemNo)} />
+            <NumberInput decimals={0} disabled={editing} title={editing ? 'Only for a new item' : undefined} className="tw:w-16 tw:flex-none" value={formData.addInMiddle || ''} onValueChange={(itemNo) => handleFormChange('addInMiddle', itemNo)} />
           </Field>
-          <Field label={<span title="Copy the licence rows of this item no">Copy Licence <span className="tw:font-normal tw:text-muted-foreground">[Item No]</span></span>} labelWidth="112px">
+          <Field label={<span title="Save / Modify gives this item the licence rows of that item no (same invoice)">Copy Licence <span className="tw:font-normal tw:text-muted-foreground">[Item No]</span></span>} labelWidth="112px">
             <NumberInput decimals={0} className="tw:w-16 tw:flex-none" value={formData.copyLicence || ''} onValueChange={(itemNo) => handleFormChange('copyLicence', itemNo)} />
           </Field>
         </div>
@@ -267,7 +282,7 @@ export default function ItemFormSection({ ctx }) {
       <ItemDetailsFields ctx={ctx} />
       <PanelBand title="GST, Origin & Packages" className="tw:border-t" />
       <GstOriginFields ctx={ctx} />
-      <PanelBand title="Single Window Details" note="type Y or N · leaving a Y (or …) opens the details" className="tw:border-t" />
+      <PanelBand title="Single Window Details" note="type Y or N · Y (or …) opens the details" className="tw:border-t" />
       <SwitchesFields ctx={ctx} />
       <ItemActionsBar ctx={ctx} />
     </div>

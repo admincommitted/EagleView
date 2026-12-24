@@ -2731,7 +2731,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
                 infoMeasure: s(r.swInfoField5 || '', 16),
                 infouqc: s(r.swInfoField6 || '', 3),
               };
-            });
+            })
+            .filter((r) => !(r.infoQualifier === 'RDT' && r.infoCode === 'RODTEPN' && isRosctlClaim(item)));
           if (!has(inv, itm)) {
             const got = (t, q) => rows.some((r) => r.infoType === t && r.infoQualifier === q);
             const st = String(
@@ -2785,6 +2786,19 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
                 infoMeasure: String(item.qty || item.quantity || ''),
                 infouqc: s(item.unit || item.uqc || '', 3),
               });
+            // every item says whether it claims RoDTEP. An item saved before the screen made this row for all
+            // schemes gets its RODTEPN here, with the quantity of its CHR / SQC row; a claim is never made up.
+            if (!got('DTY', 'RDT') && isRodtepRefused(item)) {
+              const sqc = rows.find((r) => r.infoType === 'CHR' && r.infoQualifier === 'SQC');
+              rows.push({
+                infoType: 'DTY',
+                infoQualifier: 'RDT',
+                infoCode: 'RODTEPN',
+                infoText: '',
+                infoMeasure: sqc.infoMeasure,
+                infouqc: sqc.infouqc,
+              });
+            }
           }
           // SB Header "MOOWR [Y/N]" = Yes -> SW info DIR / MOOWR / MOOWRY on every item (ICES Exports message
           // format 3.3 / 3.7); a DIR / MOOWR row of the item or of the file is kept as it is
@@ -3157,6 +3171,18 @@ const SB_CUR = {
   discountCurrency: ['discountAmount', 'discountOnFOB'],
   otherDeductionsCurrency: ['otherDeductionsAmount', 'otherDeductions'],
 };
+const ROSCTL_SCHEME_CODES = ['60', '61', '64', '65'];
+const schemeCodeOfItem = (item) =>
+  String(item.scheme || item.schemeCode || '')
+    .trim()
+    .split(/[\s-]/)[0];
+const claimsReward = (item) =>
+  [item.rodtep, item.reward, item.rewardItem].some((value) => /^Y/i.test(String(value || '').trim())) ||
+  n(item.rodtepAmount) > 0;
+/** An item with a scheme that claims neither RoDTEP nor RoSCTL. */
+const isRodtepRefused = (item) => /^\d{2}$/.test(schemeCodeOfItem(item)) && !claimsReward(item);
+/** The filed Shipping Bills carry no DTY / RDT row for an item that claims RoSCTL, only its statement RS001. */
+const isRosctlClaim = (item) => ROSCTL_SCHEME_CODES.includes(schemeCodeOfItem(item)) && claimsReward(item);
 function addClaimDeclarations(m) {
   const items = Array.isArray(m.itemModel) ? m.itemModel : [];
   if (!items.length) return;

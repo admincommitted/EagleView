@@ -1,14 +1,15 @@
 import { asList, withItemLists } from '@/utils/asList';
+import { stateByCode, withTrueSwitches, withoutRefusedDetails } from '@/utils/exportItemForm';
 import { DEFAULT_PMV_PERCENT } from '@/utils/exportFob';
 import { detailMissing } from './itemDetailWindows';
 
 // every blank form starts with the default PMV % (first item, Add Item, and the form left after Save / Modify / Clear), as
-// iCAFFE's does
+// iCAFFE's does; SW Statement starts at Y, the user turns it to N when the item has none
 export const BLANK_ITEM_FORM = {
   invSr: 1, itemSr: 1, scheme: '', ritc: '', desc: '', chkDesc: '', qty: '', unit: '', per: '1', rate: '', rateUnit: '', totalFc: '',
   pmvOption: 'Percentage', pmvPer: DEFAULT_PMV_PERCENT, pmv: '', totalPmv: '', itemFob: '',
   endUse: '', igstPayStatus: 'Select', taxableValue: '', igstRate: '', igstAmt: '',
-  rodtep: 'N', swInfo: 'N', swStatement: 'N', suppDocs: 'N', reExport: 'N', manfDetails: 'N',
+  rodtep: 'N', swInfo: 'N', swStatement: 'Y', suppDocs: 'N', reExport: 'N', manfDetails: 'N',
   sourceState: '', stateCode: '', hawb: '', totalPkgs: '', swConst: 'N', swProd: 'N', swCtrl: 'N',
   accessory: 'N', cess: 'N', thirdParty: 'N', ar4: 'N', reward: 'N', addInTemplate: false, addInMiddle: '', copyLicence: '',
 };
@@ -17,6 +18,9 @@ const SWITCHES_WITH_DETAILS = ['manf', 'cess', 'thirdParty', 'accessory', 'swCon
 
 export const invoiceSerialOf = (item) => parseInt(item.invSr, 10) || 1;
 
+// what is asked for once, at Save: never kept with the item
+const ONE_TIME_FIELDS = { addInTemplate: false, addInMiddle: '', copyLicence: '' };
+
 // the form after Save / Clear: the origin (state / district) stays for the next item
 export const clearedItemForm = (invSr, itemSr, previous) => ({
   ...BLANK_ITEM_FORM, invSr, itemSr,
@@ -24,14 +28,14 @@ export const clearedItemForm = (invSr, itemSr, previous) => ({
 });
 
 // the form of Add Item
-export const newItemForm = (invSr, itemSr) => ({
-  ...BLANK_ITEM_FORM, invSr, itemSr, eSanchitList: [],
+export const newItemForm = (invSr, itemSr, previous) => ({
+  ...clearedItemForm(invSr, itemSr, previous),
   unit: 'NOS', rateUnit: 'NOS', taxableValue: '0', igstRate: '0', igstAmt: '0',
 });
 
 // the list keeps both the screen names and the names the SB builder / grid read
 export const buildItemRow = (form) => ({
-  ...form, ritc: String(form.ritc || '').replace(/\D/g, ''), uqc: form.unit, price: form.rate, total: form.totalFc,
+  ...withoutRefusedDetails(form), ...ONE_TIME_FIELDS, ritc: String(form.ritc || '').replace(/\D/g, ''), uqc: form.unit, price: form.rate, total: form.totalFc,
   pmvType: form.pmvOption === 'Percentage' ? '%' : 'M', unitPmv: form.pmv, totalPmv: form.totalPmv,
   suppDocs: asList(form.eSanchitList).length ? 'Y' : (form.suppDocs || 'N'),
 });
@@ -78,7 +82,7 @@ const isOriginRow = (row, qualifier) => String(row.infoType || '').toUpperCase()
 // an item opened in the form. An item read from a file has its state / district of origin only in the SB's SW info
 // rows (ORC / STO, ORC / DOO); the form keeps them on the item. The form uses rate / unit, the list price / uqc.
 export function formFromItem(listItem, exportData, states) {
-  const item = withItemLists(listItem);
+  const item = withTrueSwitches(withItemLists(listItem));
   const invoiceSerial = String(item.invSr || 1);
   const itemSerial = String(item.itemSr || '');
   const infoRows = asList(exportData?._infoTypes);
@@ -89,9 +93,9 @@ export function formFromItem(listItem, exportData, states) {
   };
   const stateCode = item.stateCode || originCode('STO') || String(exportData?.stateOriginCode || '').trim();
   const districtCode = item.districtCode || originCode('DOO');
-  const state = stateCode && (states || []).find((row) => String(parseInt(row.taxCode, 10)) === String(parseInt(stateCode, 10)));
+  const state = stateByCode(states, stateCode);
   return {
-    ...item,
+    ...item, ...ONE_TIME_FIELDS,
     rate: item.rate ?? item.price ?? '', unit: item.unit || item.uqc || '', rateUnit: item.rateUnit || item.unit || item.uqc || '', per: item.per || '1',
     pmvOption: item.pmvOption || (item.pmvType === 'M' ? 'Manual' : 'Percentage'), pmv: item.unitPmv ?? item.pmv ?? '',
     invSr: parseInt(item.invSr, 10) || 1, eSanchitList: asList(item.eSanchitList),

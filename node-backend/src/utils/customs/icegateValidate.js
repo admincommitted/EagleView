@@ -1409,8 +1409,8 @@ function validateSB(json, opts = {}) {
     if (!(num(it.noOfUnit) > 0)) c.err(w, 'Per (no. of units) must be more than 0');
     if (!['Y', 'N'].includes(str(it.rewardItem))) c.err(w, 'Reward item must be Y or N');
     const rdt = infoOf(it).find((r) => str(r.infoType) === 'DTY' && str(r.infoQualifier) === 'RDT');
-    // production files: scheme 19 items carry DTY/RDT (RODTEPY + statement RD001, or RODTEPN); scheme 60 (RoSCTL) reward
-    // items have no RDT row but statement RS001; reward item N with RODTEPY also occurs.
+    // production files: every item carries DTY/RDT (RODTEPY + statement RD001, or RODTEPN), whatever its scheme; only
+    // scheme 60 (RoSCTL) reward items have no RDT row but statement RS001; reward item N with RODTEPY also occurs.
     const stmtOf = (code) =>
       (m.statement || []).some(
         (s) =>
@@ -1433,7 +1433,7 @@ function validateSB(json, opts = {}) {
       c.warn(w, 'RODTEPY: RoDTEP declaration statement RD001 is missing (Items > SW Statement)');
     if (rdt && !['RODTEPY', 'RODTEPN'].includes(str(rdt.infoCode)))
       c.err(w, 'SW Info DTY / RDT code must be RODTEPY or RODTEPN');
-    if (str(it.schemeCode) === '19' && !rdt) c.warn(w, 'Scheme 19: SW Info DTY / RDT (RODTEPY or RODTEPN) is missing');
+    if (!rosctlScheme && !rdt) c.warn(w, 'SW Info DTY / RDT (RODTEPY or RODTEPN: is RoDTEP claimed or not) is missing');
     const has = (t, q) => infoOf(it).some((r) => str(r.infoType) === t && str(r.infoQualifier) === q);
     if (!has('CHR', 'SQC')) c.warn(w, 'SW Info CHR / SQC (statistical quantity) is missing');
     // an item whose unit is not the unit of the tariff / RoDTEP schedule gets its SQC row in the schedule unit

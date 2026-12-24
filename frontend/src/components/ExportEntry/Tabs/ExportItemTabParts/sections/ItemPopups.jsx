@@ -29,12 +29,18 @@ export default function ItemPopups({ ctx }) {
     toast.success(`${rows.length} item document(s) kept${hasSbDocuments && !rows.length ? ' (SB-level documents are on the job)' : ''}${selectedRowId ? '' : ' - click Save to add the item'}`);
   };
 
+  // closed with no BE row kept: the switch goes back to N, as with the other windows
+  const closeReExport = () => {
+    setIsReExportModalOpen(false);
+    setFormData((previous) => (asList(previous.reExports).length ? previous : { ...previous, reExport: 'N' }));
+  };
+
   return (
     <>
       <CodeSearchModals ctx={ctx} />
-      <SwStatementModal ctx={ctx} />
-      <SwInfoModal ctx={ctx} />
-      {isReExportModalOpen && <ReExportModal open onClose={() => setIsReExportModalOpen(false)} formData={formData} handleFormChange={handleFormChange} isMoowr={/^Y/i.test(String(exportData?.autoField_31 || ''))} />}
+      {ctx.isSwStatementModalOpen && <SwStatementModal ctx={ctx} />}
+      {ctx.isSwInfoModalOpen && <SwInfoModal ctx={ctx} />}
+      {isReExportModalOpen && <ReExportModal open onClose={closeReExport} formData={formData} handleFormChange={handleFormChange} isMoowr={/^Y/i.test(String(exportData?.autoField_31 || ''))} />}
       <ESanchitDocsModal
         open={isESanchitModalOpen}
         onClose={() => setIsESanchitModalOpen(false)}

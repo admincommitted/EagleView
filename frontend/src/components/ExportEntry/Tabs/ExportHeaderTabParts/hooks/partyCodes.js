@@ -1,3 +1,5 @@
+import { branchRegistration } from '@/utils/partyBranch';
+
 // Party master values -> SB codes. Merchant / Manufacturer: Manufacturer [F], Merchant [M], Merchant Exporter Courier [C],
 // Manufacturer Exporter Courier [D]. Class: Private [P], Government [G], Warehouse Shipping Bill [W].
 export function partyMerc(value) {
@@ -22,9 +24,11 @@ export function partyClass(value) {
 
 export const normalized = (value) => String(value || '').trim().toUpperCase();
 
-// a branch without GSTIN falls back to the PAN: the GSTN type then is PAN (ICEGATE rejects a PAN sent as GSTIN)
-export function registrationTypeOf(registrationNo, currentType) {
-  if (/^[0-9]{2}[A-Z0-9]{13}$/.test(registrationNo)) return 'GSTIN';
-  if (/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(registrationNo)) return 'PAN';
-  return currentType || 'GSTIN';
+// ICEGATE's letter -> the GSTN Type of the export header. TIN has no place there.
+const GSTN_TYPE_OF_CODE = { G: 'GSTIN', P: 'PAN', A: 'AADHAAR', I: 'PASSPORT', V: 'VAT', C: 'CST', S: 'STR', O: 'GST GOVERNMENT', D: 'GST DIPLOMAT' };
+
+/** GSTIN No and GSTN Type of the exporter's branch: always the two together (ICEGATE rejects a PAN sent as GSTIN). */
+export function gstnFieldsOf(branch, party) {
+  const { number, code } = branchRegistration(branch, party);
+  return { shipperGstin: number, shipperGstinType: GSTN_TYPE_OF_CODE[code] || 'GSTIN' };
 }

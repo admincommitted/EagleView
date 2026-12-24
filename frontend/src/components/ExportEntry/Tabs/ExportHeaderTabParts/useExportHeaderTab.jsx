@@ -7,8 +7,10 @@ import useExportMasters from './hooks/useExportMasters';
 import useCitySearch from './hooks/useCitySearch';
 import useExporterParty from './hooks/useExporterParty';
 import useSbWindows from './hooks/useSbWindows';
+import useStateOfOrigin from './hooks/useStateOfOrigin';
 import { modeOfLocationIn } from '@/utils/portMode';
 import { asNfeiItem } from '@/utils/exportSchemeParts';
+import { countryByCode } from '@/utils/nameAndCode';
 
 // Clear empties the SB Header only: the job itself (id, job no, branch, filing details) and the SB-level rows that
 // are not header fields (SW statements / info, exchange rows, e-Sanchit of a job read from a file) stay
@@ -56,6 +58,18 @@ export default function useExportHeaderTab() {
     if (state) setExportData((prev) => ({ ...prev, stateOriginName: state.stateName }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a name the user empties is not filled again
   }, [exportData.stateOriginCode, states, setExportData]);
+
+  useStateOfOrigin(states);
+
+  // a consignee country kept as its code only (jobs saved before the name was filled in) shows the country's name
+  const { countries } = masters;
+  useEffect(() => {
+    const code = String(exportData.consigneeCountryCode || '').trim().toUpperCase();
+    const name = String(exportData.consigneeCountry || '').trim().toUpperCase();
+    if (!code || (name && name !== code)) return;
+    const country = countryByCode(countries, code);
+    if (country && country.name) setExportData((prev) => ({ ...prev, consigneeCountry: country.name }));
+  }, [exportData.consigneeCountryCode, exportData.consigneeCountry, countries, setExportData]);
 
   // the mode always follows the customs location; a job opened with another mode is put right on screen (and the
   // server does the same when it is saved)
@@ -117,7 +131,7 @@ export default function useExportHeaderTab() {
   };
 
   return {
-    exportData, setExportData, shipmentMode, locationMode, changeNfei, handleChange, setField, hasDrawback, totalsFromItems,
+    exportData, setExportData, items, shipmentMode, locationMode, changeNfei, handleChange, setField, hasDrawback, totalsFromItems,
     saveNewJob, saveChanges, clearHeader,
     ...masters, ...cityEntry, ...exporterEntry, ...windows,
   };
