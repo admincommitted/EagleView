@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { Button, ComboInput, DateInput, Field, FlagInput, Input, NumberInput, Section, SelectBox } from '@/components/ui';
 import { TextField, WarningText } from '../helpers';
 import MarksTextMenu, { claimsOf } from '../MarksTextMenu';
+import { sealTypeHasDetails } from './SealDetailsWindow';
 import { FIELD_ROW, FIVE_COLUMNS, includesText, UQC_LIST } from '../headerLists';
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
 import { PACKAGE_OPTIONS } from '@/utils/packageCodes';
@@ -95,7 +96,7 @@ function specialFieldsFor(ctx, text) {
   const {
     exportData, setExportData, setField, handleChange, shipmentMode, indianPorts, vessels, airlines,
     packingFlag, containerFlag, etpFlag, packingList, containerList, changePackingFlag, changeContainerFlag, changeEtpFlag,
-    setIsPackingModalOpen, setIsContainerModalOpen,
+    setIsPackingModalOpen, setIsContainerModalOpen, sealList, changeSealType, setIsSealModalOpen,
   } = ctx;
   const isSea = shipmentMode === 'SEA';
   const carrierName = (carrier) => (isSea ? carrier.vesselName : carrier.name);
@@ -104,7 +105,12 @@ function specialFieldsFor(ctx, text) {
     uqc: <UqcField label="Unit" name="grWtUnit" ctx={ctx} />,
     sealType: (
       <Field label="Seal Type [A/S/W]" labelWidth={LABEL_WIDTH}>
-        <SelectBox clearable clearLabel="Select" placeholder="Select" className="tw:w-full" options={SEAL_TYPES} value={exportData.sealType || ''} onValueChange={setField('sealType')} />
+        <SelectBox clearable clearLabel="Select" placeholder="Select" className="tw:w-full" options={SEAL_TYPES} value={exportData.sealType || ''} onValueChange={changeSealType} />
+        {sealTypeHasDetails(exportData.sealType) && (
+          <Button variant="secondary" size="sm" className="tw:flex-none" title="Open Seal Details" onClick={() => setIsSealModalOpen(true)}>
+            {sealList.length ? `${sealList.length} row(s)` : 'Details'}
+          </Button>
+        )}
       </Field>
     ),
     gatewayPort: (

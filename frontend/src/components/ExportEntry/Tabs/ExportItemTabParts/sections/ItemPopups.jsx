@@ -5,6 +5,7 @@ import SwStatementModal from './SwStatementModal';
 import SwInfoModal from './SwInfoModal';
 import ReExportModal from './ReExportModal';
 import ESanchitDocsModal from './ESanchitDocsModal';
+import { invoiceOfItem } from '@/utils/esanchitDefaults';
 import CcrModal from './CcrModal';
 import ValidationModals from './ValidationModals';
 
@@ -48,6 +49,7 @@ export default function ItemPopups({ ctx }) {
         itemRows={asList(formData.eSanchitList)}
         exportData={exportData} setExportData={setExportData} items={items} setItems={setItems}
         itemLabel={`Item ${formData.itemSr || '-'} of invoice ${formData.invSr || 1}${formData.desc ? ` (${String(formData.desc).slice(0, 30)})` : ''}`}
+        invoiceDate={invoiceOfItem(exportData, formData.invSr)?.date || ''}
         esanchitMasters={esanchitMasters} icegateProfiles={icegateProfiles} defaultIcegateId={defaultIcegateId}
         selectedIcegateProfile={selectedIcegateProfile} setSelectedIcegateProfile={setSelectedIcegateProfile}
       />

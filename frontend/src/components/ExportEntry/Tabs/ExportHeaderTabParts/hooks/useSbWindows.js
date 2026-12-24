@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import askConfirm from '@/components/common/askConfirm';
 import { useExportContext } from '../../../ExportContext';
+import { sealTypeHasDetails } from '../sections/SealDetailsWindow';
 
 export const EMPTY_ETP = {
   JobNo: '', JobDate: '', SiteId: '', GatewayPort: '', StuffPort: '', CarrierCode: '', PortOfDischarge: '', CarrierNumber: '',
@@ -26,7 +27,9 @@ export default function useSbWindows() {
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isFactoryAddressModalOpen, setIsFactoryAddressModalOpen] = useState(false);
   const [isMarksNoModalOpen, setIsMarksNoModalOpen] = useState(false);
+  const [isSealModalOpen, setIsSealModalOpen] = useState(false);
 
+  const sealList = listOf(exportData.sealRows);
   const packingList = listOf(exportData.PackingDetails);
   const containerList = listOf(exportData.Containers);
 
@@ -115,6 +118,28 @@ export default function useSbWindows() {
     if (flag === 'Y') setIsEtpModalOpen(true);
   };
 
+  // Seal Type A or S opens Seal Details, as iCAFFE does. Any other type has no seal details: the rows of the job
+  // are taken out, after asking (iCAFFE keeps them only for A and S).
+  const changeSealType = async (value) => {
+    const sealType = String(value || '').toUpperCase();
+    if (!sealTypeHasDetails(sealType) && sealList.length) {
+      const remove = await askConfirm({
+        title: 'Remove the seal details?',
+        message: `Seal Details belong to Seal Type A or S. This removes the ${sealList.length} seal row(s) from this job.`,
+        okLabel: 'Remove', cancelLabel: 'Keep', tone: 'danger',
+      });
+      if (!remove) return;
+      setExportData((prev) => ({ ...prev, sealType, sealRows: [] }));
+      return;
+    }
+    setExportData((prev) => ({ ...prev, sealType }));
+    if (sealTypeHasDetails(sealType)) setIsSealModalOpen(true);
+  };
+  const saveSeal = (rows) => {
+    setExportData((prev) => ({ ...prev, sealRows: rows }));
+    setIsSealModalOpen(false);
+  };
+
   const resetWindows = () => {
     setPackingFlag('N');
     setContainerFlag('N');
@@ -132,6 +157,7 @@ export default function useSbWindows() {
     closePacking: closeRows(packingList, 'packingFlag', setPackingFlag, setIsPackingModalOpen),
     closeContainers: closeRows(containerList, 'containerFlag', setContainerFlag, setIsContainerModalOpen),
     changeFactoryStuffed, changeEtpFlag, saveEtp, cancelEtp, resetWindows,
+    sealList, changeSealType, saveSeal, isSealModalOpen, setIsSealModalOpen,
     isPackingModalOpen, setIsPackingModalOpen, isContainerModalOpen, setIsContainerModalOpen, isEtpModalOpen, setIsEtpModalOpen,
     isCategoryModalOpen, setIsCategoryModalOpen, isFactoryAddressModalOpen, setIsFactoryAddressModalOpen, isMarksNoModalOpen, setIsMarksNoModalOpen,
   };

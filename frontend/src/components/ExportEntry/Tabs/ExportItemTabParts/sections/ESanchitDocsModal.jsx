@@ -3,6 +3,7 @@ import { Copy, Download, Edit2, FileUp, Plus, Save, Search, Trash2, Upload } fro
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { asList } from '@/utils/asList';
+import { consigneeParty, exporterParty, newDocumentDefaults, partyAs } from '@/utils/esanchitDefaults';
 import { downloadPdf, shortPdfName } from '@/utils/downloadPdf';
 import { localSigner, signPdf } from '@/utils/dscSigner';
 import { errorMessage } from '@/services/axiosInstance';
@@ -92,13 +93,16 @@ function DocField({ label, name, form, onChange, max, upper, date, placeholder, 
   );
 }
 
-function PartyBox({ prefix, title, form, onChange, onSameAsExporter }) {
+// shortcuts: [{ label, onClick }] - the buttons that fill the box from a party of the job
+function PartyBox({ prefix, title, form, onChange, shortcuts }) {
   const box = (label, part, extra) => <DocField label={label} name={prefix + part} form={form} onChange={onChange} upper {...extra} />;
   return (
     <div className={BOX}>
       <div className="tw:flex tw:items-center tw:justify-between">
         <strong className="tw:text-entry tw:text-foreground">{title}</strong>
-        <Button variant="secondary" onClick={onSameAsExporter}>Same as exporter</Button>
+        <span className="tw:flex tw:flex-wrap tw:justify-end tw:gap-1.5">
+          {shortcuts.map((shortcut) => <Button key={shortcut.label} variant="secondary" onClick={shortcut.onClick}>{shortcut.label}</Button>)}
+        </span>
       </div>
       <div className="tw:grid tw:grid-cols-[1fr_2fr] tw:gap-2">{box('Code', 'Code', { max: 17 })}{box('Name *', 'Name', { max: 70 })}</div>
       {box('Address 1 *', 'Address1', { max: 70 })}
@@ -114,7 +118,7 @@ function PartyBox({ prefix, title, form, onChange, onSameAsExporter }) {
  * (uploads/esanchit_archive/<job no>/...); a job not saved yet files under "draft" and the server moves it on Save.
  */
 export default function ESanchitDocsModal({
-  open, onClose, onSave, itemRows, exportData, setExportData, items, setItems, itemLabel, esanchitMasters, icegateProfiles, defaultIcegateId,
+  open, onClose, onSave, itemRows, exportData, setExportData, items, setItems, itemLabel, invoiceDate, esanchitMasters, icegateProfiles, defaultIcegateId,
   selectedIcegateProfile, setSelectedIcegateProfile,
 }) {
   const [rows, setRows] = useState([]);
@@ -138,12 +142,12 @@ export default function ESanchitDocsModal({
     detectSigner();
   }, []);
 
-  const exporter = useMemo(() => ({
-    Name: exportData?.shipperName || '', Code: exportData?.shipperIec || '', Address1: exportData?.shipperAddress1 || '',
-    Address2: exportData?.shipperAddress2 || '', City: exportData?.shipperCity || '', Pin: exportData?.shipperPin || '',
-  }), [exportData]);
-  const exporterAs = (prefix) => Object.fromEntries(Object.entries(exporter).map(([part, value]) => [prefix + part, value]));
-  const freshForm = () => ({ ...EMPTY, ...exporterAs('beneficiary'), placeOfIssue: exportData?.shipperCity || '' });
+  const exporter = useMemo(() => exporterParty(exportData), [exportData]);
+  const consignee = useMemo(() => consigneeParty(exportData), [exportData]);
+  const fillFrom = (prefix, party) => () => setForm((previous) => ({ ...previous, ...partyAs(prefix, party) }));
+  // A new document opens as iCAFFE's window does: issued by the exporter, in the name of the consignee, for the
+  // invoice, dated as the invoice. (It used to open with no issuing party and the exporter as the beneficiary.)
+  const freshForm = () => ({ ...EMPTY, ...newDocumentDefaults(exportData, ymd(invoiceDate)) });
 
   useEffect(() => {
     if (!open) return;
@@ -471,8 +475,10 @@ export default function ESanchitDocsModal({
       </div>
 
       <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:lg:grid-cols-2">
-        <PartyBox prefix="issuer" title="Document issued by" form={form} onChange={setValue} onSameAsExporter={() => setForm((previous) => ({ ...previous, ...exporterAs('issuer') }))} />
-        <PartyBox prefix="beneficiary" title="Beneficiary (in whose name)" form={form} onChange={setValue} onSameAsExporter={() => setForm((previous) => ({ ...previous, ...exporterAs('beneficiary') }))} />
+        <PartyBox prefix="issuer" title="Document issued by" form={form} onChange={setValue}
+          shortcuts={[{ label: 'Same as exporter', onClick: fillFrom('issuer', exporter) }]} />
+        <PartyBox prefix="beneficiary" title="Beneficiary (in whose name)" form={form} onChange={setValue}
+          shortcuts={[{ label: 'Same as consignee', onClick: fillFrom('beneficiary', consignee) }, { label: 'Same as exporter', onClick: fillFrom('beneficiary', exporter) }]} />
       </div>
 
       <div className={cn(BOX, 'tw:grid-cols-1 tw:items-end tw:sm:grid-cols-2 tw:lg:grid-cols-[1.4fr_1fr_1fr_.8fr_1.1fr_1.6fr]')}>
