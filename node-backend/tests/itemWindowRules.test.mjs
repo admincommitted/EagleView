@@ -7,6 +7,7 @@ import {
   manufacturerFromParty,
   newReExportRow,
   RE_EXPORT_BE_FIGURES,
+  thirdPartyFromParty,
   withClaimStatements,
   withReExportValue,
 } from '../../frontend/src/utils/itemWindowRules.js';
@@ -153,4 +154,54 @@ test('a party of the Party Master fills the manufacturer address', () => {
   );
   // the boxes take no more than the Shipping Bill does
   assert.equal(manufacturerFromParty({ name: 'N'.repeat(90) }).manfProdName.length, 70);
+});
+
+test('a party of the Party Master fills the third party exporter', () => {
+  const party = {
+    name: 'Acme Tools Pvt Ltd',
+    taxId: '0512345678',
+    street: 'OLD STREET',
+    city: 'DELHI',
+    zipPostcode: '110001',
+    branches: [
+      {
+        branchSrNo: '2',
+        address1: 'Plot 22, Sector 5',
+        address2: 'Phase II',
+        city: 'Gurugram',
+        pinCode: '122 001',
+        gstin: '06aabca1234b1z5',
+      },
+    ],
+  };
+  assert.deepEqual(thirdPartyFromParty(party), {
+    tpExpIec: '0512345678',
+    tpExpBranch: '2',
+    tpExpName: 'ACME TOOLS PVT LTD',
+    tpExpAddress1: 'PLOT 22, SECTOR 5',
+    tpExpAddress2: 'PHASE II',
+    tpExpCity: 'GURUGRAM',
+    tpExpPin: '122001',
+    tpExpGstnType: 'GSN',
+    tpExpGstnId: '06AABCA1234B1Z5',
+  });
+  // the Party Master's own names of the registration and its kind
+  const fromMaster = thirdPartyFromParty({
+    name: 'Y',
+    branches: [{ isDefault: true, branchSrNo: 1, regNo: 'AABCA1234B', ctxType: 'PAN' }],
+  });
+  assert.equal(fromMaster.tpExpGstnId, 'AABCA1234B');
+  assert.equal(fromMaster.tpExpGstnType, 'PAN');
+  // a party with no IEC, branch or GSTIN: those boxes are left for the operator
+  assert.deepEqual(thirdPartyFromParty({ name: 'X', street: 'S', city: 'C', zipPostcode: 'AB' }), {
+    tpExpIec: '',
+    tpExpBranch: '',
+    tpExpName: 'X',
+    tpExpAddress1: 'S',
+    tpExpAddress2: '',
+    tpExpCity: 'C',
+    tpExpPin: '',
+    tpExpGstnType: '',
+    tpExpGstnId: '',
+  });
 });

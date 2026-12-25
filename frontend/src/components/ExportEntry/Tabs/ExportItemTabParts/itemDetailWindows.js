@@ -8,7 +8,7 @@ export const DETAIL_WINDOWS = {
     hint: 'Goods not made by the exporter: the maker of this item (ICEGATE item manufacturer fields).',
     fields: [
       // picked from the Party Master the name brings the address with it, as in iCAFFE's window
-      { key: 'manfProdName', label: 'Name (for checklist)', max: 70, span: 2, party: true, placeholder: 'Type the name - or pick it from the Party Master' },
+      { key: 'manfProdName', label: 'Name (for checklist)', max: 70, span: 2, party: 'manufacturer', placeholder: 'Type the name - or pick it from the Party Master' },
       { key: 'manfProdCdType', label: 'Code type *', max: 1, required: true, upper: true, placeholder: 'e.g. G', title: 'Manufacturer code type (1 character, as per the ICEGATE code list)' },
       { key: 'manfProdCode', label: 'Code *', max: 17, required: true, upper: true, placeholder: 'GSTIN / PAN / IEC' },
       { key: 'manfProdAddress1', label: 'Address 1 *', max: 70, required: true, span: 2 },
@@ -26,7 +26,8 @@ export const DETAIL_WINDOWS = {
     fields: [
       { key: 'tpExpIec', label: 'IEC *', max: 10, required: true, upper: true, pattern: /^[A-Z0-9]{10}$/ },
       { key: 'tpExpBranch', label: 'Branch Sr No *', max: 3, required: true, digits: true },
-      { key: 'tpExpName', label: 'Exporter name *', max: 50, required: true, upper: true, span: 2 },
+      // picked from the Party Master the exporter brings its IEC, branch, address and GSTIN, as on iCAFFE's Scheme tab
+      { key: 'tpExpName', label: 'Exporter name *', max: 50, required: true, upper: true, span: 2, party: 'thirdParty', placeholder: 'TYPE THE NAME - OR PICK IT FROM THE PARTY MASTER' },
       { key: 'tpExpAddress1', label: 'Address 1 *', max: 35, required: true, upper: true, span: 2 },
       { key: 'tpExpAddress2', label: 'Address 2', max: 35, upper: true, span: 2 },
       { key: 'tpExpCity', label: 'City *', max: 35, required: true, upper: true },

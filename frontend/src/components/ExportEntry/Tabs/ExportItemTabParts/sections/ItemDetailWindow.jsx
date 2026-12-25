@@ -6,7 +6,7 @@ import { asList } from '@/utils/asList';
 import { Button, ComboInput, DataTable, DateInput, Field, Input, Modal, NumberInput, SelectBox, Textarea } from '@/components/ui';
 import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
-import { manufacturerFromParty } from '@/utils/itemWindowRules';
+import { manufacturerFromParty, thirdPartyFromParty } from '@/utils/itemWindowRules';
 import { DETAIL_WINDOWS, detailCount, fieldError, isBlank } from '../itemDetailWindows';
 
 const YES_NO_OPTIONS = [{ value: 'N', label: 'N - No' }, { value: 'Y', label: 'Y - Yes' }];
@@ -38,12 +38,16 @@ const partyOption = (party) => (
   </span>
 );
 
-// The name of the maker: typed, or picked from the Party Master - then the address comes with it (onFill)
+// what a party picked in the name box fills, by the window the box is in
+const FROM_PARTY = { manufacturer: manufacturerFromParty, thirdParty: thirdPartyFromParty };
+
+// The name of the maker / the other exporter: typed, or picked from the Party Master - then its details come with it
 function PartyNameBox({ field, value, onChange, onFill }) {
   const parties = useList(getParties);
   return (
-    <ComboInput data-allow-text="" maxLength={field.max} placeholder={field.placeholder} options={parties} getValue={(party) => party.name}
-      filter={nameMatches} renderOption={partyOption} value={value ?? ''} onValueChange={onChange} onSelect={(party) => onFill(manufacturerFromParty(party))} />
+    <ComboInput data-allow-text="" upper={field.upper} maxLength={field.max} placeholder={field.placeholder} options={parties} getValue={(party) => party.name}
+      filter={nameMatches} renderOption={partyOption} value={value ?? ''} onValueChange={(name) => onChange(cleaned(field, name))}
+      onSelect={(party) => onFill(FROM_PARTY[field.party](party))} />
   );
 }
 

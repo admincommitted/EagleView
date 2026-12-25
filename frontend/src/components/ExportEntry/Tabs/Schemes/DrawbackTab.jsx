@@ -5,6 +5,7 @@ import { useExportContext } from '../../ExportContext';
 import { useMasterList } from '../../useExportCalc';
 import { num, r2, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, DBK_TYPES, dbkRowsOfType } from './schemeUtils';
 import { SchemeFootnote, SchemeGrid, SchemeSummary, SummaryChip } from './SchemeParts';
+import { dbkQtyUnitProblem, dbkUnitPatch } from '@/utils/dbkRowRules';
 
 // Scheme > Dbk: one row per drawback item (scheme 19 / 60). The rows and their rates / amounts are kept up to date by
 // useExportCalc for the whole export screen; here the operator keys the DBK No, qty, rates and availability.
@@ -35,7 +36,10 @@ function rowChecks(row, item, master) {
   const itemQty = item ? num(item.qty || item.quantity) : 0;
   if (!String(row.dbkNo || '').trim()) checks.push({ text: 'DBK No missing', isError: true });
   else if (master.length && !findDbk(master, row.dbkNo)) checks.push({ text: 'DBK No not in the drawback schedule master', isError: false });
-  if (num(row.dbkQty) <= 0) checks.push({ text: row.dbkWhy || 'DBK Qty must be more than 0', isError: true });
+  // a schedule line counted in another unit than the item (KGS for goods sold in PCS): the quantity is one in that unit
+  const unitProblem = item ? dbkQtyUnitProblem(row, item) : '';
+  if (num(row.dbkQty) <= 0) checks.push({ text: unitProblem || row.dbkWhy || 'DBK Qty must be more than 0', isError: true });
+  else if (unitProblem) checks.push({ text: unitProblem, isError: false });
   else if (itemQty > 0 && num(row.dbkQty) > itemQty) checks.push({ text: 'DBK Qty is more than the item quantity', isError: false });
   return checks;
 }
@@ -58,7 +62,7 @@ export default function DrawbackTab() {
       // a DBK qty typed here stays; untouched, it follows the item qty (useExportCalc)
       if ('dbkQty' in patch) {
         const item = itemOf(next);
-        next.dbkQtyAuto = !!item && num(next.dbkQty) === num(item.qty || item.quantity);
+        next.dbkQtyAuto = !!item && num(next.dbkQty) === num(item.qty || item.quantity) && !dbkQtyUnitProblem(next, item);
       }
       if (manualValue) return { ...next, valManual: true };
       if (recalc) {
@@ -72,13 +76,18 @@ export default function DrawbackTab() {
     }));
   };
 
-  const applySchedule = (id, scheduleRow) => patchRow(id, {
-    dbkNo: String(scheduleRow.schemeCode || scheduleRow.tariffItem || ''),
-    dbkRtAdv: String(num(scheduleRow.drawbackRate)),
-    dbkRtSpe: String(num(scheduleRow.drawbackRateSpec)),
-    dbkCap: String(num(scheduleRow.drawbackCap)),
-    ...(scheduleRow.uqc ? { accUnit: scheduleRow.uqc } : {}),
-  });
+  // the schedule line brings its rates and its unit (else the item's unit), as picking a DBK No does in iCAFFE; when
+  // that unit is not the item's, the quantity is emptied for the operator to give it in the schedule's unit
+  const applySchedule = (id, scheduleRow) => {
+    const row = (dbkItems || []).find((other) => other.id === id);
+    patchRow(id, {
+      dbkNo: String(scheduleRow.schemeCode || scheduleRow.tariffItem || ''),
+      dbkRtAdv: String(num(scheduleRow.drawbackRate)),
+      dbkRtSpe: String(num(scheduleRow.drawbackRateSpec)),
+      dbkCap: String(num(scheduleRow.drawbackCap)),
+      ...(row ? dbkUnitPatch(row, itemOf(row), scheduleRow) : {}),
+    });
+  };
 
   // a typed schedule number brings its rates; any other text clears the old rates
   const typeDbkNo = (id, text) => {

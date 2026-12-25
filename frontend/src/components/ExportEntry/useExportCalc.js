@@ -8,6 +8,7 @@ import { getMaster } from '../../utils/masterCache';
 import { loadForeignPorts } from '../../utils/foreignPorts';
 import { igstBasisFromItems, invoiceFobInr, itemFobFromInvoice, withItemPmv } from '../../utils/exportFob';
 import { num, schemeCodeOf, isDbkItem, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, flagOn } from './Tabs/Schemes/schemeUtils';
+import { dbkUnitFor, isDbkInItemUnit } from '../../utils/dbkRowRules';
 
 const listOf = (reply) => (Array.isArray(reply) ? reply : (reply && Array.isArray(reply.data) ? reply.data : []));
 
@@ -53,14 +54,15 @@ function filledDbkRow(row, item, dbkMaster) {
   const autoFlag = row.dbkQtyAuto;
   // rows saved before the flag existed follow the item when their qty is the item's qty (or blank)
   row.dbkQtyAuto = (autoFlag === undefined || autoFlag === null || autoFlag === '') ? (!String(row.dbkQty ?? '').trim() || num(row.dbkQty) === num(itemQty)) : flagOn(autoFlag);
-  if (row.dbkQtyAuto && itemQty && num(row.dbkQty) !== num(itemQty)) row.dbkQty = itemQty;
+  // the quantity follows the item only while the row is counted in the item's own unit: 20 PCS is not 20 KGS
+  if (row.dbkQtyAuto && itemQty && isDbkInItemUnit(row, item) && num(row.dbkQty) !== num(itemQty)) row.dbkQty = itemQty;
   if (row.dbkNo && !(num(row.dbkRtAdv) > 0 || num(row.dbkRtSpe) > 0) && dbkMaster.length) {
     const schedule = findDbk(dbkMaster, row.dbkNo);
     if (schedule) {
       row.dbkRtAdv = String(num(schedule.drawbackRate));
       row.dbkRtSpe = String(num(schedule.drawbackRateSpec));
       row.dbkCap = String(num(schedule.drawbackCap));
-      if (!row.accUnit) row.accUnit = schedule.uqc || 'NOS';
+      if (!row.accUnit) row.accUnit = dbkUnitFor(schedule, item) || 'NOS';
       row.valManual = false;
     }
   }

@@ -80,9 +80,14 @@ export function withReExportValue(row, key, value) {
 /** Are the BE's own figures typed here? Only for a manual BE, or on an Ex-Bond job (iCAFFE: ValidatemManaualBE). */
 export const areBeFiguresTyped = (row, isExBond) => isYes(row?.[RE.manual]) || Boolean(isExBond);
 
-// ---- Manf. Details
+// ---- Manf. Details and Third Party: a party picked from the Party Master
 
 const cut = (value, max) => text(value).slice(0, max);
+const GSTN_TYPES = ['GSN', 'GSG', 'GSD', 'PAN', 'TAN', 'PSP', 'ADH'];
+const defaultBranchOf = (party) => {
+  const branches = listOf(party?.branches);
+  return branches.find((row) => row.isDefault) || branches[0] || null;
+};
 
 /**
  * The boxes of the Manufacturer window that a party of the Party Master fills, as picking the name does in iCAFFE:
@@ -90,8 +95,7 @@ const cut = (value, max) => text(value).slice(0, max);
  * operator - the Party Master does not say which of GSTIN / PAN / IEC the maker is to be declared by.
  */
 export function manufacturerFromParty(party) {
-  const branches = listOf(party?.branches);
-  const branch = branches.find((row) => row.isDefault) || branches[0] || null;
+  const branch = defaultBranchOf(party);
   const country = text(party?.countryCode).toUpperCase();
   return {
     manfProdName: cut(party?.name, 70),
@@ -103,3 +107,30 @@ export function manufacturerFromParty(party) {
     manfProdCountry: /^[A-Z]{2}$/.test(country) ? country : '',
   };
 }
+
+/**
+ * The boxes of the Third Party Exporter window that a party fills, as picking the exporter does on iCAFFE's Scheme
+ * tab: its IEC and name, and of its default branch the Sr No, the two address lines, city, PIN and registration (GSTIN)
+ * with its type - GSN when the master does not say. A box the party has nothing for is emptied, so nothing of the party picked before stays.
+ */
+export function thirdPartyFromParty(party) {
+  const branch = defaultBranchOf(party);
+  const upper = (value, max) => cut(value, max).toUpperCase();
+  const iec = upper(party?.taxId, 10);
+  const pin = text(branch?.pinCode ?? party?.zipPostcode).replace(/\D/g, '');
+  // the Party Master keeps the registration of a branch under regNo, with the kind of registration beside it
+  const gstin = upper(branch?.gstin || branch?.regNo, 20);
+  const kind = upper(branch?.ctxType, 3);
+  return {
+    tpExpIec: /^[A-Z0-9]{10}$/.test(iec) ? iec : '',
+    tpExpBranch: text(branch?.branchSrNo).replace(/\D/g, '').slice(0, 3),
+    tpExpName: upper(party?.name, 50),
+    tpExpAddress1: upper(branch?.address1 || party?.street, 35),
+    tpExpAddress2: upper(branch?.address2, 35),
+    tpExpCity: upper(branch?.city || party?.city, 35),
+    tpExpPin: /^[1-9][0-9]{5}$/.test(pin) ? pin : '',
+    tpExpGstnType: gstin ? (GSTN_TYPES.includes(kind) ? kind : 'GSN') : '',
+    tpExpGstnId: gstin,
+  };
+}
+
