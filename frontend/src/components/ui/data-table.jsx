@@ -4,9 +4,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 const ALIGN = { left: "tw:text-left", center: "tw:text-center", right: "tw:text-right tw:tabular-nums" }
 
-// a column's className styles its cells; the heading keeps the header colours (a grey / primary text colour meant for
-// the cells made the heading invisible on the coloured header row). headerClassName styles the heading only.
-const HEADING_COLOURS = "tw:bg-primary tw:text-primary-foreground"
+// a column's className styles its cells; the heading keeps the header colours (a colour meant for the cells must not
+// repaint the heading row). headerClassName styles the heading only.
+const HEADING_COLOURS = "tw:bg-[#f1f2f4] tw:text-foreground"
 
 const keyOf = (row, index, rowKey) => (typeof rowKey === "function" ? rowKey(row, index) : row[rowKey] ?? index)
 
@@ -41,7 +41,7 @@ function DataTable({
         <TableRow className="tw:hover:bg-transparent tw:even:bg-transparent">
           {selection && (
             <TableHead className="tw:w-[30px] tw:text-center">
-              <Checkbox aria-label="Tick all" checked={allTicked} onCheckedChange={selection.onToggleAll} className="tw:border-white/80" />
+              <Checkbox aria-label="Tick all" checked={allTicked} onCheckedChange={selection.onToggleAll} />
             </TableHead>
           )}
           {columns.map((column) => (

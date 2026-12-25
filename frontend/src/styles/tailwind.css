@@ -40,8 +40,8 @@
   --warning: #b45309;
   --info: #3b82f6;
 
-  --border: var(--lg-line, #9cc9e4);              /* section lines, popup borders */
-  --input: color-mix(in srgb, var(--theme) 22%, #b3bfcc);          /* box borders: light, the hover / focus colour shows the box */
+  --border: var(--lg-line, #6b6b6b);              /* section lines, card and popup borders: dark grey in every theme */
+  --input: #6b6b6b;                               /* box and button borders: the same grey in every theme; hover / focus show the theme colour */
   --input-hover: color-mix(in srgb, var(--theme) 55%, #8494a6);
   --ring: var(--primary-color-start, #3b82f6);    /* focus ring */
   --primary-dark: color-mix(in srgb, var(--theme) 85%, #000000);  /* filled button on hover */

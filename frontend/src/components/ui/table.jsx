@@ -98,6 +98,8 @@ function useCardLabels(tableRef, enabled) {
   }, [tableRef, enabled])
 }
 
+// Every grid has the one white look, as the grids of iCAFFE have (its Ext JS grid): a pale grey heading row with dark
+// text, white rows, thin grey lines and a pale blue selected row - the same in every theme.
 // mobileCards={false} keeps the grid on a phone too (a matrix that only reads as a grid)
 function Table({ className, containerClassName, mobileCards = true, ...props }) {
   const tableRef = useRef(null)
@@ -119,7 +121,7 @@ function TableHeader({ className, sticky, ...props }) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("tw:bg-primary tw:text-primary-foreground", sticky && "tw:sticky tw:top-0 tw:z-[1]", className)}
+      className={cn("tw:bg-[#f1f2f4] tw:text-foreground", sticky && "tw:sticky tw:top-0 tw:z-[1]", className)}
       {...props}
     />
   )
@@ -130,7 +132,7 @@ function TableBody({ className, ...props }) {
 }
 
 function TableFooter({ className, ...props }) {
-  return <tfoot data-slot="table-footer" className={cn("tw:bg-page tw:font-semibold", className)} {...props} />
+  return <tfoot data-slot="table-footer" className={cn("tw:bg-[#f1f2f4] tw:font-semibold", className)} {...props} />
 }
 
 function TableRow({ className, ...props }) {
@@ -138,7 +140,7 @@ function TableRow({ className, ...props }) {
     <tr
       data-slot="table-row"
       className={cn(
-        "tw:border-b tw:border-border/50 tw:transition-none tw:even:bg-muted tw:hover:bg-accent/60 tw:data-[state=selected]:bg-accent tw:data-[state=selected]:font-semibold",
+        "tw:border-b tw:border-[#ededed] tw:transition-none tw:even:bg-[#fafafa] tw:hover:bg-[#efefef] tw:data-[state=selected]:bg-[#dfe8f6] tw:data-[state=selected]:font-semibold",
         className
       )}
       {...props}
@@ -151,7 +153,7 @@ function TableHead({ className, ...props }) {
     <th
       data-slot="table-head"
       className={cn(
-        "tw:h-7 tw:border tw:border-primary/40 tw:bg-primary tw:px-2 tw:py-1 tw:text-left tw:align-middle tw:text-[11px] tw:font-semibold tw:whitespace-nowrap tw:text-primary-foreground",
+        "tw:h-7 tw:border tw:border-[#d0d0d0] tw:bg-[#f1f2f4] tw:px-2 tw:py-1 tw:text-left tw:align-middle tw:text-[11px] tw:font-medium tw:whitespace-nowrap tw:text-foreground",
         className
       )}
       {...props}
@@ -163,7 +165,7 @@ function TableCell({ className, ...props }) {
   return (
     <td
       data-slot="table-cell"
-      className={cn("tw:border tw:border-border/50 tw:px-2 tw:py-1 tw:align-middle tw:whitespace-nowrap", className)}
+      className={cn("tw:border tw:border-[#ededed] tw:px-2 tw:py-1 tw:align-middle tw:whitespace-nowrap", className)}
       {...props}
     />
   )

@@ -329,14 +329,16 @@ table td {
 :root {
   /* the colour picked in Settings > Theme arrives as --primary-color-end (App.jsx); --primary-color is only the default */
   --theme-base: var(--primary-color-end, var(--primary-color, #0369a1));
-  /* 22-Dec-2026: grids are plain white - every row white (no blue every other row) and nearly grey lines */
-  --grid-line: color-mix(in srgb, var(--theme-base) 8%, #d5dbe3);
-  --grid-vline: color-mix(in srgb, var(--grid-line) 50%, var(--bg-panel, #ffffff));
-  --grid-head-bg: var(--theme-base);
-  --grid-head-fg: #ffffff;
-  --grid-head-line: color-mix(in srgb, var(--theme-base) 55%, #ffffff);
-  --grid-zebra: var(--bg-panel, #ffffff);
-  --grid-hover: color-mix(in srgb, var(--theme-base) 4%, var(--bg-panel, #ffffff)); /* 22-Nov-2026: 13% -> 8% -> 4%, a lighter hover row */
+  /* 25-Dec-2026: every grid has the one white look, as the grids of iCAFFE have - a pale grey heading row with dark
+     text, white rows, thin grey lines - whatever the theme (the heading band was the theme colour). The grids of the
+     new screens carry the same colours in components/ui/table.jsx */
+  --grid-line: #ededed;
+  --grid-vline: #ededed;
+  --grid-head-bg: #f1f2f4;
+  --grid-head-fg: var(--text-main, #0f172a);
+  --grid-head-line: #d0d0d0;
+  --grid-zebra: #fafafa;
+  --grid-hover: #efefef;
 }
 @media screen {
   table:has(> thead):not(.no-grid):not(:is([class*="printable"], [class*="printable"] *, [id*="print"] *)) {
@@ -398,9 +400,12 @@ table td {
 :root {
   --lg-page: color-mix(in srgb, var(--theme-base) 11%, var(--bg-panel, #ffffff));
   --lg-panel: color-mix(in srgb, var(--theme-base) 3%, var(--bg-panel, #ffffff));
-  --lg-line: color-mix(in srgb, var(--theme-base) 38%, var(--bg-panel, #ffffff));
+  /* 25-Dec-2026: lines and box borders are the same dark grey in every theme (they were a tint of the theme colour).
+     #6b6b6b is a grey as dark as the box border of iCAFFE (#16758c), without its colour. Only a mandatory box keeps
+     its red line (--lg-req-line) */
+  --lg-line: #6b6b6b;
   --lg-head: color-mix(in srgb, var(--theme-base) 68%, var(--text-main, #000000));
-  --lg-box-line: color-mix(in srgb, var(--theme-base) 28%, #98a2ae);
+  --lg-box-line: #6b6b6b;
   --lg-req: color-mix(in srgb, #c62828 62%, var(--text-main, #000000));
   --lg-req-line: #e08a8a;
 }

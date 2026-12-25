@@ -13,7 +13,7 @@ const badgeVariants = cva(
         outline: "tw:border-border tw:text-foreground tw:[a&]:hover:bg-accent",
         ghost: "tw:[a&]:hover:bg-accent tw:[a&]:hover:text-accent-foreground",
         link: "tw:text-primary tw:underline-offset-4 tw:[a&]:hover:underline",
-        neutral: "tw:border-input/40 tw:bg-muted tw:text-muted-foreground",
+        neutral: "tw:border-foreground/30 tw:bg-background tw:text-muted-foreground",
         info: "tw:border-primary/25 tw:bg-primary/10 tw:text-head",
         success: "tw:border-success/25 tw:bg-success/10 tw:text-success",
         warning: "tw:border-warning/25 tw:bg-warning/10 tw:text-warning",
