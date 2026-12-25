@@ -2291,7 +2291,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
     ),
     packingCharges: n(inv.packingAmount || 0),
     exporterContractNumber: s(inv.contractNo || inv.exporterContractNumber || '', 30),
-    natureOfPayment: s(inv.pymtNature || inv.natureOfPayment || 'NA', 2),
+    // never guessed: an invoice without one is stopped by the check ("Nature of Payment is mandatory"), as in iCAFFE
+    natureOfPayment: s(inv.pymtNature || inv.natureOfPayment || '', 2),
     periodOfPayment: s(inv.pymtPeriod || inv.periodOfPayment || '0', 3),
     thirdPartyName: s(inv.tpName || '', 70),
     thirdPartyAddress1: s(inv.tpAddress1 || '', 70),

@@ -1,5 +1,6 @@
 import { perUnit, rateText, unitsOf, PER_100_CURRENCIES } from '@/utils/cbicExchange';
 import { itemFobFromInvoice, withItemIgst, withItemPmv } from '@/utils/exportFob';
+import { paymentNatureProblem, withChargeCurrencies } from '@/utils/invoiceChargeRules';
 
 // ICEGATE pairing of the nature of contract with "unit price includes": CIF = B, CI = I, CF = F, FOB = N
 export const ADD_FLAG_OF_CONTRACT = { CIF: 'B', CI: 'I', CF: 'F', FOB: 'N' };
@@ -7,7 +8,8 @@ export const FREIGHT_CONTRACTS = ['CIF', 'CF'];
 export const INSURANCE_CONTRACTS = ['CIF', 'CI'];
 export const PAYMENT_NATURES = ['DP', 'AP', 'LC', 'DA', 'NA'];
 
-export const EMPTY_INVOICE_FORM = { no: '', date: '', value: '', buyer: '', currency: '', exchRate: '', unitInRs: '' };
+// a new invoice works its commission out on the FOB, as iCAFFE's form opens (the operator may choose CIF)
+export const EMPTY_INVOICE_FORM = { no: '', date: '', value: '', buyer: '', currency: '', exchRate: '', unitInRs: '', commType: 'FOB' };
 export const EMPTY_BUYER = { name: '', address1: '', address2: '', address3: '', address4: '', city: '' };
 
 const EMPTY_THIRD_PARTY = { tpName: '', tpAddress1: '', tpAddress2: '', tpCity: '', tpCntryDiv: '', tpCntr1: '', tpCntry: '', tpCntr2: '', tpPin: '' };
@@ -81,8 +83,9 @@ export function checkInvoice({ formData, invoices, selectedId, natureOfContract,
   if (FREIGHT_CONTRACTS.includes(natureOfContract) && !(parseFloat(formData.freightAmount) > 0)) errors.push(`Freight is mandatory for ${natureOfContract}`);
   if (INSURANCE_CONTRACTS.includes(natureOfContract) && !(parseFloat(formData.insuranceAmount) > 0) && !(parseFloat(formData.insuranceRate) > 0)) errors.push(`Insurance (amount or rate) is mandatory for ${natureOfContract}`);
 
-  const paymentNature = String(formData.pymtNature || '').slice(0, 2).toUpperCase();
-  if (paymentNature && !PAYMENT_NATURES.includes(paymentNature)) errors.push('Payment nature must be DP, AP, LC, DA or NA');
+  // iCAFFE: 'Enter Payment Of Nature.' - an invoice saved without one used to go to the Shipping Bill as NA
+  const paymentProblem = paymentNatureProblem(formData.pymtNature);
+  if (paymentProblem) errors.push(paymentProblem);
   // the realisation period under FEMA is only a warning of the ICEGATE check; iCAFFE files SBs with 180 days and more
   // iCAFFE: 'Period of payment should be less than 365 days!!'
   if (text(formData.pymtPeriod) && !/^\d{1,3}$/.test(text(formData.pymtPeriod))) errors.push('Payment period must be in days (0 - 365)');
@@ -119,7 +122,8 @@ export function buildInvoice(base, { formData, natureOfContract, addFreightInsur
   const thirdParty = thirdPartyDetails === 'Y' ? {} : EMPTY_THIRD_PARTY;
   const no = text(formData.no);
   return {
-    ...base, ...formData, ...buyer, ...thirdParty,
+    // a charge keyed without a currency is in the invoice currency: it is written with it
+    ...base, ...withChargeCurrencies(formData), ...buyer, ...thirdParty,
     contractType: natureOfContract, natureOfContract,
     addFreight: String(addFreightInsurance || '').toUpperCase().slice(0, 1), igstBasedOn, consigneeSame, thirdParty: thirdPartyDetails,
     invoiceNo: no, no, invoiceDate: formData.date, invoiceValue: formData.value,

@@ -34,9 +34,23 @@ const currencyOption = (currency) => (
 
 const titled = (label, title) => <span title={title}>{label}</span>;
 
+const countryMatches = (country, query) => {
+  const text = query.toLowerCase();
+  return String(country.name || '').toLowerCase().includes(text) || String(country.code || '').toLowerCase().includes(text);
+};
+const countryOption = (country) => (
+  <span className="tw:flex tw:flex-col">
+    <b className="tw:text-[11px] tw:text-primary">{country.name}</b>
+    <span className="tw:text-[10px] tw:text-muted-foreground">Code: {country.code}</span>
+  </span>
+);
+
+// iCAFFE reminds the operator once for every invoice number typed; the last number reminded for is kept here
+let gstReminderFor = '';
+
 export default function InvoiceDetailsSection({ ctx }) {
   const {
-    invoices, currencies, exportData, formData, setFormData, setField, selectedId, natureOfContract, handleNatureOfContractChange,
+    invoices, currencies, countries, exportData, formData, setFormData, setField, selectedId, natureOfContract, handleNatureOfContractChange,
     addFreightInsurance, setAddFreightInsurance, igstBasedOn, setIgstBasedOn, consigneeSame, handleConsigneeSameChange, buyerDetails, setShowBuyerModal,
   } = ctx;
   const currency = String(formData.currency || '').trim().toUpperCase();
@@ -49,6 +63,10 @@ export default function InvoiceDetailsSection({ ctx }) {
   // iCAFFE warns when the exporter already used this invoice no in this financial year; it does not stop the save
   const checkInvoiceNo = async () => {
     const no = String(formData.no || '').trim();
+    if (no && gstReminderFor !== no) {
+      gstReminderFor = no;
+      toast('Please ensure the GST Invoice No. is entered correctly to process the GST refund.', { icon: 'ℹ️', duration: 5000 });
+    }
     if (!no || !exportData || !(exportData.shipperIec || exportData.shipperId)) return;
     try {
       const reply = await exportEntryApi.invoiceNoCheck({
@@ -137,8 +155,8 @@ export default function InvoiceDetailsSection({ ctx }) {
             value={manualRate ? 'Y' : 'N'} onValueChange={changeRateKind} />
         </Field>
 
-        <Field label="Pymt. Nature" labelWidth={LABEL_WIDTH}>
-          <SelectBox name="pymtNature" clearable clearLabel="Select" placeholder="Select" options={PAYMENT_NATURE_OPTIONS}
+        <Field label="Pymt. Nature" required labelWidth={LABEL_WIDTH}>
+          <SelectBox name="pymtNature" required clearable clearLabel="Select" placeholder="Select" options={PAYMENT_NATURE_OPTIONS}
             value={String(formData.pymtNature || '').slice(0, 2).toUpperCase()} onValueChange={(nature) => setField('pymtNature', nature)} />
         </Field>
         <Field label="Pymt. Period" labelWidth={LABEL_WIDTH}>
@@ -160,7 +178,9 @@ export default function InvoiceDetailsSection({ ctx }) {
           <SegmentedChoice value={natureOfContract} options={['FOB', 'CI', 'CIF', 'CF']} onChange={handleNatureOfContractChange} title="Nature of contract (CF / CI / CIF / FOB)" />
         </Field>
         <Field label={titled('Add F/I/N/B', 'Unit price includes: Freight / Insurance / None / Both (ICEGATE: CIF = B, CI = I, CF = F, FOB = N)')} labelWidth={LABEL_WIDTH}>
-          <SelectBox className="tw:w-[120px] tw:flex-none" options={ADD_FLAG_OPTIONS} value={addFreightInsurance} onValueChange={setAddFreightInsurance} />
+          {/* the letter goes with the contract, as in iCAFFE where the box is shut; it opens only to put right one that does not */}
+          <SelectBox className="tw:w-[120px] tw:flex-none" options={ADD_FLAG_OPTIONS} value={addFreightInsurance} onValueChange={setAddFreightInsurance}
+            disabled={addFreightInsurance === usualAddFlag} />
           {addFreightInsurance !== usualAddFlag && (
             <span className="tw:whitespace-nowrap tw:text-[10px] tw:text-warning" title="ICEGATE advisory: CIF-B, CI-I, CF-F, FOB-N">⚠ usually {usualAddFlag}</span>
           )}
@@ -176,7 +196,9 @@ export default function InvoiceDetailsSection({ ctx }) {
           <Input name="aeoCode" data-allow-text="" {...sbLimit(SB_INVOICE_LIMITS.aeoCode, formData.aeoCode || '')} value={formData.aeoCode || ''} onChange={(event) => setField('aeoCode', event.target.value)} />
         </Field>
         <Field label="AEO Country" labelWidth={LABEL_WIDTH}>
-          <Input name="aeoCountry" data-allow-text="" placeholder="country name" value={formData.aeoCountry || ''} onChange={(event) => setField('aeoCountry', event.target.value)} />
+          <ComboInput name="aeoCountry" placeholder="country name" options={countries || []} getValue={(country) => country.name} filter={countryMatches} renderOption={countryOption}
+            value={formData.aeoCountry || ''} onValueChange={(name) => setField('aeoCountry', name)}
+            onSelect={(country) => setFormData((previous) => ({ ...previous, aeoCountry: country.name, aeoCountryCode: String(country.code || '').toUpperCase(), aeoRoleCntr: '' }))} />
           <Input name="aeoCountryCode" maxLength={2} placeholder="CC" title="Country code (2 letters)" className="tw:w-11 tw:flex-none tw:text-center"
             value={formData.aeoCountryCode || formData.aeoRoleCntr || ''}
             onChange={(event) => setFormData((previous) => ({ ...previous, aeoCountryCode: event.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2), aeoRoleCntr: '' }))} />

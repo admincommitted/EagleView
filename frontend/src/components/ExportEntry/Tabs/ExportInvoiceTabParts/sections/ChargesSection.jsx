@@ -24,6 +24,8 @@ const countryOption = (country) => (
 );
 
 function ChargeRow({ label, charge, formData, setField, currencies }) {
+  // with a rate the amount is worked out from it, so it is not typed (iCAFFE shuts the box)
+  const hasRate = parseFloat(formData[`${charge}Rate`]) > 0;
   return (
     <>
       <span className="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2 tw:text-[11px] tw:font-semibold tw:text-foreground">{label}</span>
@@ -31,7 +33,9 @@ function ChargeRow({ label, charge, formData, setField, currencies }) {
       <ComboInput name={`${charge}Curr`} upper maxLength={3} placeholder={formData.currency || ''} listClassName="tw:min-w-56"
         options={currencies} getValue={(currency) => currency.currencyCode} getLabel={(currency) => currency.currencyName}
         value={formData[`${charge}Curr`] || ''} onValueChange={(code) => setField(`${charge}Curr`, code)} />
-      <NumberInput name={`${charge}Amount`} align="right" value={formData[`${charge}Amount`] || ''} onValueChange={(amount) => setField(`${charge}Amount`, amount)} />
+      <NumberInput name={`${charge}Amount`} align="right" readOnly={hasRate} tabIndex={hasRate ? -1 : undefined}
+        title={hasRate ? 'Worked out from the rate % - empty the rate to type an amount' : undefined}
+        value={formData[`${charge}Amount`] || ''} onValueChange={(amount) => setField(`${charge}Amount`, amount)} />
     </>
   );
 }
