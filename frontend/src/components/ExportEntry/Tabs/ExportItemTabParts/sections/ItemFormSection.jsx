@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { Info } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { cn } from '@/lib/utils';
 import { asList } from '@/utils/asList';
 import { igstBasisOf } from '@/utils/exportFob';
 import { detailsLostWithN, indianStates, stateByName, withSourceState, withTypedState } from '@/utils/exportItemForm';
@@ -34,10 +35,10 @@ const PMV_OPTIONS = [['Percentage', '%'], ['Manual', 'Manual']];
 const BODY = 'tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5 tw:px-2.5 tw:py-1.5';
 const QUANTITY_FIELDS = [
   { key: 'qty', label: 'Qty', number: true },
-  { key: 'unit', label: 'Qty Unit', className: 'tw:bg-success/10' },
+  { key: 'unit', label: 'Qty Unit', className: 'tw:bg-success/10', unitList: true },
   { key: 'per', label: 'Per', number: true },
   { key: 'rate', label: 'Rate', number: true },
-  { key: 'rateUnit', label: 'Rate UQC', className: 'tw:bg-success/10' },
+  { key: 'rateUnit', label: 'Rate UQC', className: 'tw:bg-success/10', unitList: true },
   { key: 'totalFc', label: 'Total FC', number: true, labelWidth: '70px', className: 'tw:font-bold' },
 ];
 const PMV_FIELDS = [
@@ -46,6 +47,8 @@ const PMV_FIELDS = [
   { key: 'totalPmv', label: 'Total PMV', labelWidth: '70px' },
 ];
 
+// a unit of the list is one whose code begins with what was typed (K -> KGS, KLR, KME ...)
+const unitMatches = (unit, query) => String(unit.value || '').toUpperCase().startsWith(String(query || '').trim().toUpperCase());
 const stateMatches = (state, query) => state.stateName?.toLowerCase().includes(query.toLowerCase()) || state.taxCode?.includes(query);
 const stateOption = (state) => (
   <span className="tw:flex tw:flex-col">
@@ -61,7 +64,10 @@ function SearchButton({ title, onClick }) {
 }
 
 function ItemDetailsFields({ ctx }) {
-  const { exportData, formData, handleFormChange, schemesList, openSchemeSearch, openRitcSearch, showCcr, editing, fillFromTemplate, nextItemSr } = ctx;
+  const { exportData, formData, handleFormChange, schemesList, unitsMaster, openSchemeSearch, openRitcSearch, showCcr, editing, fillFromTemplate, nextItemSr } = ctx;
+  // the units of Masters > UQC that are in use, in the master's own order (KGS, PCS, NOS ... first)
+  const unitOptions = useMemo(() => asList(unitsMaster).filter((unit) => unit.isActive !== false && unit.uqcCode)
+    .map((unit) => ({ value: String(unit.uqcCode).toUpperCase(), label: unit.description || '' })), [unitsMaster]);
   const ritcWhenEntered = useRef(null);
   const nfei = isNfeiJob(exportData);
   const invoices = exportData?.invoices || [];
@@ -133,11 +139,15 @@ function ItemDetailsFields({ ctx }) {
         <Input data-allow-text="" placeholder="only printed on the checklist, not sent to customs" value={formData.chkDesc ?? ''} onChange={(event) => handleFormChange('chkDesc', event.target.value)} />
       </Field>
       <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:md:grid-cols-3 tw:xl:grid-cols-6">
-        {QUANTITY_FIELDS.map(({ key, label, number, labelWidth = '62px', className }) => (
+        {QUANTITY_FIELDS.map(({ key, label, number, unitList, labelWidth = '62px', className }) => (
           <Field key={key} label={label} labelWidth={labelWidth}>
-            {number
-              ? numberBox(key, { className })
-              : <Input data-allow-text="" {...sbLimit(SB_ITEM_LIMITS[key], formData[key] ?? '')} className={className} value={formData[key] ?? ''} onChange={(event) => handleFormChange(key, event.target.value)} />}
+            {number && numberBox(key, { className })}
+            {/* the unit boxes list the unit codes that begin with what is typed, as iCAFFE's Qty Unit box does */}
+            {unitList && (
+              <ComboInput upper {...sbLimit(SB_ITEM_LIMITS[key], formData[key] ?? '')} className={cn('tw:[&_input]:bg-success/10', className)} listClassName="tw:min-w-52"
+                options={unitOptions} filter={unitMatches} value={formData[key] ?? ''} onValueChange={(code) => handleFormChange(key, code)} />
+            )}
+            {!number && !unitList && <Input data-allow-text="" {...sbLimit(SB_ITEM_LIMITS[key], formData[key] ?? '')} className={className} value={formData[key] ?? ''} onChange={(event) => handleFormChange(key, event.target.value)} />}
           </Field>
         ))}
         <Field label="PMV" labelWidth="62px">

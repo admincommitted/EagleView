@@ -23,6 +23,7 @@ export default function useItemMasters() {
   const [exportPoliciesMaster, setExportPoliciesMaster] = useState([]);
   const [esanchitMasters, setEsanchitMasters] = useState([]);
   const [schemesList, setSchemesList] = useState([]);
+  const [unitsMaster, setUnitsMaster] = useState([]);
   const [icegateProfiles, setIcegateProfiles] = useState([]);
   const [defaultIcegateId, setDefaultIcegateId] = useState('');
   const [selectedIcegateProfile, setSelectedIcegateProfile] = useState('');
@@ -30,6 +31,7 @@ export default function useItemMasters() {
   useEffect(() => {
     loadList(() => getMaster('/masters/states'), setStates, 'states');
     loadList(() => getMaster('/masters/schemecodes'), setSchemesList, 'scheme codes', arrayOrData);
+    loadList(() => getMaster('/masters/uqcs'), setUnitsMaster, 'units', arrayOrData);
     loadList(exportEntryApi.itemDrawbacks, setDrawbacksMaster, 'drawbacks');
     loadList(exportEntryApi.itemRodteps, setRodtepsMaster, 'RoDTEP rates');
     loadList(exportEntryApi.itemExportPolicies, setExportPoliciesMaster, 'export policies');
@@ -52,7 +54,7 @@ export default function useItemMasters() {
   }, []);
 
   return {
-    states, drawbacksMaster, rodtepsMaster, exportPoliciesMaster, esanchitMasters, schemesList,
+    states, drawbacksMaster, rodtepsMaster, exportPoliciesMaster, esanchitMasters, schemesList, unitsMaster,
     icegateProfiles, defaultIcegateId, selectedIcegateProfile, setSelectedIcegateProfile,
   };
 }
