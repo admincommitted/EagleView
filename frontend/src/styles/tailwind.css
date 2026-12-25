@@ -51,6 +51,7 @@
   --required: var(--lg-req, #a32020);             /* label of a mandatory field */
   --required-line: var(--lg-req-line, #e08a8a);   /* border of a mandatory box */
   --page: var(--lg-page, #e6f1f8);                /* tinted strips (button bars, totals) */
+  --locked: #eeeeee;                              /* inside of a box one cannot type in: plain grey in every theme */
 
   --radius: 10px;
 }
@@ -86,6 +87,7 @@
   --color-required: var(--required);
   --color-required-line: var(--required-line);
   --color-page: var(--page);
+  --color-locked: var(--locked);
 
   --radius-sm: 4px;                     /* boxes on the entry screens */
   --radius-md: 6px;                     /* buttons, menus */
@@ -368,5 +370,22 @@
   @container (min-width: 1456px) {
     .field-part-3 { grid-column: span 3 !important; }
     .field-part-2 { grid-column: span 2 !important; }
+  }
+}
+
+/* No theme colour inside a box, whatever the theme. A box one types in (text, number, date, dropdown) is white. A box
+   that only shows a value - read-only or switched off - is plain grey (--locked), so it is still told apart from the
+   boxes one types in. Both had a light tint of the theme: tw:read-only:bg-secondary, or a tw:bg-muted / tw:bg-page /
+   tw:bg-accent put on the box by a screen; these rules settle the boxes that still carry such a class. A box coloured
+   for a reason of its own keeps its colour - the green of a filled key box, the red of a wrong one. They sit in the
+   utilities layer because the tw: classes are "important" and only a rule of their own layer can outdo them. */
+@layer utilities {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), textarea):read-write:is([class*="tw:bg-muted"], [class*="tw:bg-secondary"], [class*="tw:bg-page"], [class*="tw:bg-accent"], [class*="tw:bg-primary/"]),
+  :is([data-slot="select-trigger"], button[role="combobox"]):not(:disabled, [data-disabled]):is([class*="tw:bg-muted"], [class*="tw:bg-secondary"], [class*="tw:bg-page"], [class*="tw:bg-accent"], [class*="tw:bg-primary/"]) {
+    background-color: var(--background) !important;
+  }
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), textarea):read-only:is([class*="tw:bg-muted"], [class*="tw:bg-secondary"], [class*="tw:bg-page"], [class*="tw:bg-accent"], [class*="tw:bg-primary/"]),
+  :is([data-slot="select-trigger"], button[role="combobox"]):is(:disabled, [data-disabled]):is([class*="tw:bg-muted"], [class*="tw:bg-secondary"], [class*="tw:bg-page"], [class*="tw:bg-accent"], [class*="tw:bg-primary/"]) {
+    background-color: var(--locked) !important;
   }
 }

@@ -542,7 +542,9 @@ div[style*="position: fixed"][style*="bottom: 35px"][style*="right: 35px"][style
    so a dark theme showed its white letters on a white box. A box of the app (.input-field) takes the theme's box
    colour and letter colour; a read-only box a light tint of the theme. With a light theme this looks as before. */
 .main-content :is(input, select, textarea).input-field { background-color: var(--bg-input, #ffffff) !important; color: var(--input-text, var(--text-main, #0f172a)) !important; }
-.main-content input.input-field[readonly] { background-color: color-mix(in srgb, var(--theme-base) 7%, var(--bg-input, #ffffff)) !important; color: color-mix(in srgb, var(--theme-base) 45%, var(--input-text, #000000)) !important; border-color: var(--lg-box-line) !important; }
+/* 25-Dec-2026: no theme colour inside a box. A box that only shows a value is plain grey (the same grey in every
+   theme, --locked of styles/tailwind.css) with the usual text; a box one types in is white */
+.main-content input.input-field[readonly] { background-color: var(--locked, #eeeeee) !important; color: var(--input-text, var(--text-main, #0f172a)) !important; border-color: var(--lg-box-line) !important; }
 /* the calendar of a date box opens above any window it is in */
 .react-datepicker-popper { z-index: 100000 !important; }
 /* "Excel" beside the heading of the export job list: flat like the other buttons */
