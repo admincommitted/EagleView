@@ -23,9 +23,13 @@ const TONES = {
 
 let windowOpen = false;
 
+// the grey note of a window: plain grey, no line round it - the same in every theme
+const NOTE_BOX = 'tw:rounded-md tw:bg-[#f3f4f6] tw:px-3 tw:py-2.5 tw:text-[12px] tw:leading-relaxed tw:text-foreground/80';
+
+// "Name: what it does" lines: one line for each button, the name in bold
 function NoteLines({ note }) {
   return (
-    <div className="tw:grid tw:gap-1 tw:rounded-md tw:border tw:border-border tw:bg-page tw:px-2.5 tw:py-2 tw:text-[11.5px] tw:leading-relaxed tw:text-muted-foreground">
+    <div className={cn('tw:grid tw:gap-1.5', NOTE_BOX)}>
       {String(note).split('\n').map((line, index) => {
         const colon = line.indexOf(': ');
         const hasName = colon > 0 && colon < 45;
@@ -40,7 +44,8 @@ function NoteLines({ note }) {
 }
 
 /**
- * The frame of both windows: overlay, title row with icon and X, body, button row.
+ * The frame of both windows: overlay, the icon with the title and the X, the body under the title, the button row.
+ * A white card with one soft line above the buttons: no title band and no dark lines, so the question is what shows.
  * Radix keeps the layers of separate React roots in one shared stack, so a window opened over a ui Modal is the top
  * layer: it gets the clicks and the keyboard, and the Modal under it stays open.
  */
@@ -78,17 +83,18 @@ function AskWindow({ container, role = 'dialog', icon: Icon, iconClassName, titl
         <DialogPrimitive.Content asChild role={role} onOpenAutoFocus={focusFirst} onCloseAutoFocus={giveFocusBack}>
           <form
             onSubmit={(event) => { event.preventDefault(); onSubmit?.(); }}
-            className="tw:fixed tw:top-1/2 tw:left-1/2 tw:z-[3000] tw:m-0 tw:w-[470px] tw:max-w-[calc(100%-32px)] tw:-translate-x-1/2 tw:-translate-y-1/2 tw:overflow-hidden tw:rounded-lg tw:bg-background tw:text-foreground tw:normal-case tw:outline-none"
+            className="tw:fixed tw:top-1/2 tw:left-1/2 tw:z-[3000] tw:m-0 tw:w-[480px] tw:max-w-[calc(100%-32px)] tw:-translate-x-1/2 tw:-translate-y-1/2 tw:overflow-hidden tw:rounded-xl tw:border tw:border-[#d0d0d0] tw:bg-background tw:text-foreground tw:normal-case tw:shadow-[0_24px_60px_-12px_rgba(15,23,42,0.45)] tw:outline-none"
           >
-            <div className="tw:flex tw:items-center tw:gap-2.5 tw:border-b tw:border-border tw:bg-page tw:px-3.5 tw:py-2.5">
-              <span className={cn('tw:flex tw:size-7 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full', iconClassName)}>
-                <Icon className="tw:size-4" />
+            <div className="tw:flex tw:items-start tw:gap-3 tw:px-4 tw:pt-4">
+              <span className={cn('tw:flex tw:size-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full', iconClassName)}>
+                <Icon className="tw:size-[18px]" />
               </span>
-              <DialogTitle className="tw:flex-1 tw:text-[14px] tw:font-bold">{title}</DialogTitle>
+              <DialogTitle className="tw:flex-1 tw:pt-2 tw:text-[15px] tw:leading-tight tw:font-bold">{title}</DialogTitle>
               <Button variant="ghost" size="icon" tabIndex={-1} aria-label="Close" onClick={onCancel}><X className="tw:size-[18px]" /></Button>
             </div>
-            <div className="tw:grid tw:gap-2.5 tw:px-4 tw:pt-3.5 tw:pb-3">{children}</div>
-            <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2 tw:border-t tw:border-border tw:bg-page tw:px-3.5 tw:py-2.5">{footer}</div>
+            {/* the body starts under the title, clear of the icon (16 + 36 + 12 = 64px) */}
+            <div className="tw:grid tw:gap-3 tw:pt-2 tw:pr-4 tw:pb-4 tw:pl-16">{children}</div>
+            <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2 tw:border-t tw:border-[#e5e7eb] tw:bg-[#f9fafb] tw:px-4 tw:py-3">{footer}</div>
           </form>
         </DialogPrimitive.Content>
       </DialogPortal>
@@ -97,7 +103,7 @@ function AskWindow({ container, role = 'dialog', icon: Icon, iconClassName, titl
 }
 
 function Message({ children }) {
-  return <DialogDescription className="tw:text-[13px] tw:leading-normal tw:font-semibold tw:whitespace-pre-line tw:text-foreground">{children}</DialogDescription>;
+  return <DialogDescription className="tw:text-[13px] tw:leading-relaxed tw:font-medium tw:whitespace-pre-line tw:text-foreground">{children}</DialogDescription>;
 }
 
 function ConfirmWindow({ container, title, message, note, okLabel, cancelLabel, tone, onDone }) {
@@ -229,7 +235,7 @@ function TextWindow({ container, title, message, note, label, value, placeholder
         )}
       </Field>
       {problem && <div role="alert" className="tw:text-entry tw:font-semibold tw:text-destructive">{problem}</div>}
-      {note && <div className="tw:rounded-md tw:border tw:border-border tw:bg-page tw:px-2.5 tw:py-2 tw:text-[11.5px] tw:leading-relaxed tw:whitespace-pre-line tw:text-muted-foreground">{note}</div>}
+      {note && <div className={cn('tw:whitespace-pre-line', NOTE_BOX)}>{note}</div>}
     </AskWindow>
   );
 }

@@ -98,7 +98,8 @@ export default function ItemListSection({ ctx }) {
         <span className="tw:text-[11px] tw:font-medium tw:text-muted-foreground">{invoiceItems.length} of {items.length} item(s)</span>
       </div>
 
-      <div ref={gridContainerRef} className="glass-panel tw:mb-1 tw:h-[160px] tw:flex-none tw:overflow-hidden">
+      {/* the list has the same line round it as the strips under it (the old panel line is too faint on a white grid) */}
+      <div ref={gridContainerRef} className="glass-panel tw:mb-1 tw:h-[160px] tw:flex-none tw:overflow-hidden tw:rounded-sm tw:border tw:border-border">
         <DataTable
           columns={itemColumns({ invoices, copyItemRow: (id) => duplicateItem(id) })}
           rows={items}
