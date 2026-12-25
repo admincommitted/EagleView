@@ -60,7 +60,8 @@ export const DETAIL_WINDOWS = {
     ],
   },
   cess: {
-    title: 'Export Cess', flag: 'cess', kind: 'grid', rowsKey: 'cessRows', maxRows: 99,
+    // Cess can be Y with no row: iCAFFE sets it to Y by itself for a cess RITC and saves the item as it is
+    title: 'Export Cess', flag: 'cess', kind: 'grid', rowsKey: 'cessRows', maxRows: 99, rowsOptional: true,
     hint: 'Cess act code and quantity for each cess on this item (ICEGATE CESS table).',
     fields: [
       { key: 'cessActCode', label: 'Cess act code *', max: 10, required: true, upper: true, width: 160 },
@@ -129,7 +130,7 @@ export function detailMissing(key, formData) {
   if (!detail || String(formData[detail.flag] || 'N').toUpperCase() !== 'Y') return '';
   if (detail.kind === 'grid') {
     const rows = asList(formData[detail.rowsKey]);
-    if (!rows.length) return `${detail.title}: add at least one row`;
+    if (!rows.length) return detail.rowsOptional ? '' : `${detail.title}: add at least one row`;
     return rows.some((row) => detail.fields.some((field) => fieldError(field, row[field.key]))) ? `${detail.title}: complete the rows` : '';
   }
   return detail.fields.some((field) => fieldError(field, formData[field.key])) ? `${detail.title}: fill the details` : '';

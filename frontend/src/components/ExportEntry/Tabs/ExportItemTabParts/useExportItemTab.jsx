@@ -5,6 +5,7 @@ import useItemForm from './hooks/useItemForm';
 import useSourceState from './hooks/useSourceState';
 import useItemTemplates from './hooks/useItemTemplates';
 import useSwInfoRows from './hooks/useSwInfoRows';
+import useCessByRitc from './hooks/useCessByRitc';
 import useItemCalculations from './hooks/useItemCalculations';
 import useItemList from './hooks/useItemList';
 import useItemPopups from './hooks/useItemPopups';
@@ -17,6 +18,7 @@ export default function useExportItemTab() {
   const form = useItemForm({ registerPendingEdits });
   useSourceState({ ...form, states: masters.states, exportData });
   useSwInfoRows({ ...form, exportData, rodtepsMaster: masters.rodtepsMaster });
+  useCessByRitc(form);
   useItemCalculations({ ...form, exportData, drawbacksMaster: masters.drawbacksMaster, currencies });
   const list = useItemList({ ...form, items, setItems, exportData, currencies, remapItemRows, states: masters.states });
   const popups = useItemPopups({ handleFormChange: form.handleFormChange, updateItem: list.updateItem });
