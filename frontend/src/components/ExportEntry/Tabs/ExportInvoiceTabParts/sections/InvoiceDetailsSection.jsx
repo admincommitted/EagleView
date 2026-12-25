@@ -10,8 +10,9 @@ import { currencyByCode } from '@/utils/nameAndCode';
 
 const LABEL_WIDTH = '92px';
 const STANDARD_RATE_OPTIONS = [{ value: 'N', label: 'Std' }, { value: 'Y', label: 'Non-std' }];
+// the names are the ones of iCAFFE's list (DP is "Direct Payment" there, not "Delivery against Payment")
 const PAYMENT_NATURE_OPTIONS = [
-  { value: 'DP', label: 'DP - Delivery against Payment' },
+  { value: 'DP', label: 'DP - Direct Payment' },
   { value: 'DA', label: 'DA - Delivery against Acceptance' },
   { value: 'AP', label: 'AP - Advance Payment' },
   { value: 'LC', label: 'LC - Letter of Credit' },
