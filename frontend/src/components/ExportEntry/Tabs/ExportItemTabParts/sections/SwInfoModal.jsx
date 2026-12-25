@@ -4,7 +4,7 @@ import { asList } from '@/utils/asList';
 import { indianStates, infoCodeNeeded, stateByCode, withSourceState } from '@/utils/exportItemForm';
 import { infoKindOf, isLockedBox, isStandingRow, swInfoProblems, withRowsInserted, withoutBlankRows } from '@/utils/swInfoRules';
 import { ritcInfoRowOf } from '@/utils/swInfoRitcRows';
-import { Button, ComboInput, DataTable, Input, Label, Modal, NumberInput, SelectBox } from '@/components/ui';
+import { Button, ComboInput, DataTable, Input, Label, Modal, NumberInput, SearchSelect } from '@/components/ui';
 import { SB_INFO_TYPES, infoCodesOf, infoQualsOf } from '../swCodes';
 import { districtsOf } from '../districtCodes';
 import { useRitcCodes } from '../swRitcCodes';
@@ -84,10 +84,11 @@ export default function SwInfoModal({ ctx }) {
   );
   // a quantity not known yet reads 0, as in iCAFFE's window, and is still asked for on Save
   const zeroHint = (row) => (['CHR/SQC', 'DTY/RDT'].includes(infoKindOf(row)) ? '0' : undefined);
-  // state and district of origin are chosen by name, as in iCAFFE's window; the row keeps the code. They are the
+  // State and district of origin show as iCAFFE's window shows them, the code with the name ("07 | DELHI",
+  // "77 | CENTRAL"), and are found by typing either the code or the name; the row keeps the code. They are the
   // Source State and District of the item, so choosing one here fills the item form as well
-  const stateOptions = useMemo(() => indianStates(states).map((state) => ({ value: String(state.taxCode), label: state.stateName })), [states]);
-  const districtOptions = districtsOf(formData.stateCode).map(([code, name]) => ({ value: code, label: name }));
+  const stateOptions = useMemo(() => indianStates(states).map((state) => ({ value: String(state.taxCode), label: `${String(state.taxCode).padStart(2, '0')} | ${state.stateName}` })), [states]);
+  const districtOptions = districtsOf(formData.stateCode).map(([code, name]) => ({ value: code, label: `${code} | ${name}` }));
   const pickState = (code) => {
     const state = stateByCode(states, code);
     if (state) setFormData((previous) => withSourceState(previous, state, districtsOf(state.taxCode)));
@@ -98,11 +99,13 @@ export default function SwInfoModal({ ctx }) {
     if (problems.length) setProblems([]);
   };
   const stateCell = () => (
-    <SelectBox className="tw:min-w-24" required placeholder="Select state" options={stateOptions} emptyText="The state list is not loaded - press Ctrl+F5 to load the page again"
+    <SearchSelect className="tw:min-w-24" required clearable={false} placeholder="Select state" options={stateOptions}
+      emptyText={stateOptions.length ? 'No state of that code or name' : 'The state list is not loaded - press Ctrl+F5 to load the page again'}
       value={String(stateByCode(states, formData.stateCode)?.taxCode ?? '')} onValueChange={pickState} />
   );
   const districtCell = () => (
-    <SelectBox className="tw:min-w-24" required placeholder={formData.stateCode ? 'Select district' : 'Pick state first'} options={districtOptions}
+    <SearchSelect className="tw:min-w-24" required clearable={false} placeholder={formData.stateCode ? 'Select district' : 'Pick state first'} options={districtOptions}
+      emptyText={formData.stateCode ? 'No district of that code or name' : 'Pick the state first'}
       value={formData.districtCode || ''} onValueChange={pickDistrict} />
   );
   const codeCell = (row, index) => {
