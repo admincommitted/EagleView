@@ -8,8 +8,11 @@ const listOf = (value) => (Array.isArray(value) ? value : []);
 
 // ---- Source State
 
-/** The states with a GST code: the state list also holds foreign states, which have none. */
-export const indianStates = (states) => listOf(states).filter((state) => /^\d+$/.test(text(state.taxCode)));
+/**
+ * The states with a GST code. The state list also holds the states of other countries: they have no code, or the
+ * code 0 (a country kept as one state named NATIONAL) - 37 of those showed in the list of Indian states.
+ */
+export const indianStates = (states) => listOf(states).filter((state) => /^\d+$/.test(text(state.taxCode)) && Number(state.taxCode) > 0);
 
 /** The state whose full name was typed; with allowStart also the only state that begins with what was typed. */
 export function stateByName(states, typed, allowStart = false) {

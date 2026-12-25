@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import { errorMessage } from '@/services/axiosInstance';
 import { getMaster } from '@/utils/masterCache';
 import { exportEntryApi } from '../../../exportEntryApi';
 
@@ -12,6 +14,30 @@ async function loadList(read, setList, what, rowsOf = arrayOnly) {
   } catch (error) {
     console.error(`Error fetching ${what}:`, error);
   }
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The state list serves the Source State box and the SW Info window. One failed read (the server restarting, the
+// network dropping for a moment) left both empty until the page was loaded again, without a word. It is now read
+// again a few times, and if it still does not come the screen says so, with the reason.
+async function loadStates(setStates, tries = 3) {
+  let reason = '';
+  for (let attempt = 1; attempt <= tries; attempt += 1) {
+    try {
+      const answer = await getMaster('/masters/states');
+      if (Array.isArray(answer) && answer.length) {
+        setStates(answer);
+        return;
+      }
+      reason = answer?.error || answer?.message || 'the server gave no states';
+    } catch (error) {
+      reason = errorMessage(error);
+    }
+    if (attempt < tries) await wait(2000 * attempt);
+  }
+  console.error('Error fetching states:', reason);
+  toast.error(`The state list could not be read (${reason}). Press Ctrl+F5 to load the page again.`, { id: 'state-list', duration: 10000 });
 }
 
 // masters of the Items tab (tariff lines are not loaded here: they are asked for when needed, see tariffLines.js);
@@ -29,7 +55,7 @@ export default function useItemMasters() {
   const [selectedIcegateProfile, setSelectedIcegateProfile] = useState('');
 
   useEffect(() => {
-    loadList(() => getMaster('/masters/states'), setStates, 'states');
+    loadStates(setStates);
     loadList(() => getMaster('/masters/schemecodes'), setSchemesList, 'scheme codes', arrayOrData);
     loadList(() => getMaster('/masters/uqcs'), setUnitsMaster, 'units', arrayOrData);
     loadList(exportEntryApi.itemDrawbacks, setDrawbacksMaster, 'drawbacks');

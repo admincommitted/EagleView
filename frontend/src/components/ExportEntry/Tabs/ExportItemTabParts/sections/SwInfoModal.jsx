@@ -98,7 +98,7 @@ export default function SwInfoModal({ ctx }) {
     if (problems.length) setProblems([]);
   };
   const stateCell = () => (
-    <SelectBox className="tw:min-w-24" required placeholder="Select state" options={stateOptions}
+    <SelectBox className="tw:min-w-24" required placeholder="Select state" options={stateOptions} emptyText="The state list is not loaded - press Ctrl+F5 to load the page again"
       value={String(stateByCode(states, formData.stateCode)?.taxCode ?? '')} onValueChange={pickState} />
   );
   const districtCell = () => (

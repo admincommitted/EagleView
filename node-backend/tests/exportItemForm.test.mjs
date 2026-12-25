@@ -4,6 +4,7 @@ import {
   addInMiddleProblem,
   isListedUnit,
   fieldsFromTemplate,
+  indianStates,
   infoCodeNeeded,
   stateByCode,
   stateByName,
@@ -50,6 +51,15 @@ test('the start of a name is enough only when one state has it; foreign states a
   assert.equal(stateByName(states, 'ARKANSAS', true), null);
   assert.equal(stateByCode(states, '6').stateName, 'HARYANA');
   assert.equal(stateByCode(states, ''), null);
+  // a country kept as one state (NATIONAL, tax code 0) is not an Indian state
+  const withNational = [
+    ...states,
+    { stateName: 'NATIONAL', stateCode: 'NAT', taxCode: '0' },
+    { stateName: 'NATIONAL', stateCode: 'NAT', taxCode: '0' },
+  ];
+  assert.equal(indianStates(withNational).length, indianStates(states).length);
+  assert.equal(stateByName(withNational, 'NATIONAL', true), null);
+  assert.equal(stateByCode(withNational, '0'), null);
 });
 
 test('a new item follows the state of the SB Header until the user picks another one', () => {
