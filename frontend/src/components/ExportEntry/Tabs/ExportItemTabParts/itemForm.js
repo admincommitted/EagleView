@@ -77,6 +77,8 @@ export function missingItemFields(form, exportData) {
     const detail = detailMissing(key, form);
     if (detail) missing.push(detail);
   });
+  // iCAFFE: 'Please enter Re-Export details.!'
+  if (/^y/i.test(String(form.reExport || '')) && !asList(form.reExports).length) missing.push('Re-Export details (Re-Export is Y)');
   return missing;
 }
 

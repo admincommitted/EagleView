@@ -41,6 +41,12 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
     lastPick.current = { row: selectedRowId, scheme, ritc };
     if (previous.scheme === undefined || previous.row !== selectedRowId) return;
     if (previous.scheme === scheme && previous.ritc === ritc) return;
+    // an Ex-Bond job sends out goods of a Bill of Entry: iCAFFE turns Re-Export to Y as soon as the scheme code of
+    // an item is keyed, and the item then needs its Re-Export details
+    if (isExBondJob(exportData) && previous.scheme !== scheme && schemeCodeOf(scheme) && !/^y/i.test(String(formData.reExport || ''))) {
+      setFormData((form) => ({ ...form, reExport: 'Y' }));
+      toast('Re-Export set to Y: this is an Ex-Bond job - give the Bill of Entry in Re-Export', { icon: 'ℹ️', duration: 6000 });
+    }
     // and 99 typed on any other job is taken out again
     if (!nfei && schemeCodeOf(scheme) === '99' && schemeCodeOf(previous.scheme) !== '99') {
       setFormData((form) => ({ ...form, scheme: '' }));

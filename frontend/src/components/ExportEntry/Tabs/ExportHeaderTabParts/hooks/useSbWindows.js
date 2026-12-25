@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import askConfirm from '@/components/common/askConfirm';
 import { useExportContext } from '../../../ExportContext';
 import { sealTypeHasDetails } from '../sections/SealDetailsWindow';
@@ -12,6 +13,15 @@ const FACTORY_ADDRESS_PROMPT = { title: 'Confirm Action', message: 'Do you want 
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const hasEtp = (details) => Boolean(details) && typeof details === 'object' && Object.values(details).some((value) => String(value ?? '').trim());
+
+// what iCAFFE's ETP window will not save without, in its order
+const ETP_NEEDS = [
+  ['JobNo', 'Job No'], ['JobDate', 'Job Date'], ['SiteId', 'Site Id'], ['GatewayPort', 'Gateway Port'], ['StuffPort', 'Stuff Port'],
+  ['CarrierCode', 'Carrier Code'], ['PortOfDischarge', 'Port Of Discharge'], ['CarrierNumber', 'Carrier Number'],
+  ['BondCode', 'Bond Code'], ['BondNumber', 'Bond Number'], ['BondDate', 'Bond Date'], ['BondSite', 'Bond Site'],
+];
+/** The names of the ETP boxes that are still empty ([] when the details are complete, or nothing is typed at all). */
+export const etpMissing = (details) => (hasEtp(details) ? ETP_NEEDS.filter(([key]) => !String(details[key] ?? '').trim()).map(([, label]) => label) : []);
 
 // Y/N switches of the SB2 rows and the windows they open (packing, containers / ULDs, ETP, NFEI category, factory
 // address, marks). The rows themselves live in exportData (PackingDetails, Containers, etpDetails ...).
@@ -86,8 +96,14 @@ export default function useSbWindows() {
     if (value === 'Yes' && await askConfirm(FACTORY_ADDRESS_PROMPT)) setIsFactoryAddressModalOpen(true);
   };
 
-  // OK keeps what is typed; with nothing filled the job has no ETP details and the switch is N
+  // OK keeps what is typed; with nothing filled the job has no ETP details and the switch is N. Details that are
+  // begun have to be complete, as in iCAFFE
   const saveEtp = () => {
+    const missing = etpMissing(etpDetails);
+    if (missing.length) {
+      toast.error(`ETP: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} required`);
+      return;
+    }
     const flag = hasEtp(etpDetails) ? 'Y' : 'N';
     setExportData((prev) => ({ ...prev, etpDetails: flag === 'Y' ? etpDetails : null, etpFlag: flag }));
     setEtpFlag(flag);

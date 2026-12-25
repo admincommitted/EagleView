@@ -41,6 +41,10 @@ function BuyerWindow({ ctx }) {
       toast.error('Enter the buyer name');
       return;
     }
+    if (!String(buyerDetails.address1 || '').trim()) {
+      toast.error('Enter the buyer address 1');
+      return;
+    }
     keepBuyer(buyerDetails);
     setFormData((previous) => ({
       ...previous,
