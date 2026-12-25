@@ -24,8 +24,9 @@ export const DETAIL_WINDOWS = {
     title: 'Third Party Exporter', flag: 'thirdParty', kind: 'form', columns: 4,
     hint: 'Item exported on behalf of another exporter (ICEGATE THIRD PARTY table).',
     fields: [
-      { key: 'tpExpIec', label: 'IEC *', max: 10, required: true, upper: true, pattern: /^[A-Z0-9]{10}$/ },
-      { key: 'tpExpBranch', label: 'Branch Sr No *', max: 3, required: true, digits: true },
+      // F7 as on iCAFFE's Third Party rows: on IEC the exporters of the Party Master, on Branch Sr No the addresses of that IEC
+      { key: 'tpExpIec', label: 'IEC *', max: 10, required: true, upper: true, pattern: /^[A-Z0-9]{10}$/, help: 'iec', placeholder: 'F7', title: 'F7: search the exporters of the Party Master by IEC' },
+      { key: 'tpExpBranch', label: 'Branch Sr No *', max: 3, required: true, digits: true, help: 'branch', placeholder: 'F7', title: 'F7: the addresses of this IEC in the Party Master' },
       // picked from the Party Master the exporter brings its IEC, branch, address and GSTIN, as on iCAFFE's Scheme tab
       { key: 'tpExpName', label: 'Exporter name *', max: 50, required: true, upper: true, span: 2, party: 'thirdParty', placeholder: 'TYPE THE NAME - OR PICK IT FROM THE PARTY MASTER' },
       { key: 'tpExpAddress1', label: 'Address 1 *', max: 35, required: true, upper: true, span: 2 },
@@ -64,12 +65,28 @@ export const DETAIL_WINDOWS = {
   },
   cess: {
     // Cess can be Y with no row: iCAFFE sets it to Y by itself for a cess RITC and saves the item as it is
-    title: 'Export Cess', flag: 'cess', kind: 'grid', rowsKey: 'cessRows', maxRows: 99, rowsOptional: true,
-    hint: 'Cess act code and quantity for each cess on this item (ICEGATE CESS table).',
+    // The columns are iCAFFE's: Cess No (the row's number), Cess Serial No, Cess Rate. ICEGATE's CESS table takes the
+    // Cess Serial No (the Cess Act code and the item's Sr No in the export tariff, such as 6 or 6.9.1) and the
+    // quantity, which it asks for only when the cess is worked out on quantity. The rate is kept and printed.
+    title: 'Export Cess', flag: 'cess', kind: 'grid', rowsKey: 'cessRows', maxRows: 99, rowsOptional: true, serialHeader: 'Cess No',
+    hint: 'One row for each Act the item pays cess under. Cess Serial No = Cess Act code + the item Sr No of the export tariff (6 or 6.9.1).',
     fields: [
-      { key: 'cessActCode', label: 'Cess act code *', max: 10, required: true, upper: true, width: 160 },
-      { key: 'quantity', label: 'Quantity *', number: true, required: true, width: 120 },
+      // F7 as on iCAFFE: the cess directory - the serial numbers the item's RITC has, each with its rate
+      { key: 'cessActCode', label: 'Cess Serial No *', max: 10, required: true, upper: true, width: 150, placeholder: 'F7', help: 'cess', title: 'F7: the cess directory. Cess Act code + item Sr No in the export tariff directory (ICEGATE: Cess Serial Number)' },
+      { key: 'cessRate', label: 'Cess Rate', max: 20, width: 110, title: 'Kept with the job and printed; the Shipping Bill file has no place for the rate' },
+      { key: 'quantity', label: 'Quantity', number: true, width: 120, title: 'Needed when the cess is worked out on quantity (unit as in the cess schedule)' },
       { key: 'itemCessValue', label: 'Cess on value (Y/N)', yesNo: true, width: 140 },
+    ],
+  },
+  str: {
+    // iCAFFE's STR Detail (service tax refund): SRNO, Item Code as per STR Dir, Description, Rate. ICEGATE's STR
+    // table takes the item code; description and rate are kept and printed.
+    title: 'STR Detail', flag: 'str', kind: 'grid', rowsKey: 'strRows', maxRows: 99, serialHeader: 'SRNO',
+    hint: 'Service tax refund: the item code of the STR directory for each claim on this item (ICEGATE STR table). The same rows as Scheme / DBK > STR.',
+    fields: [
+      { key: 'itemCode', label: 'Item Code as per STR Dir *', max: 8, required: true, upper: true, width: 190, help: 'str', title: 'F7: the STR directory' },
+      { key: 'description', label: 'Description', max: 100, width: 320 },
+      { key: 'rate', label: 'Rate', number: true, width: 110 },
     ],
   },
   swConst: {
@@ -132,7 +149,8 @@ export function detailMissing(key, formData) {
   const detail = DETAIL_WINDOWS[key];
   if (!detail || String(formData[detail.flag] || 'N').toUpperCase() !== 'Y') return '';
   if (detail.kind === 'grid') {
-    const rows = asList(formData[detail.rowsKey]);
+    // a row with nothing in it (an empty row of Scheme > STR) is not a row
+    const rows = asList(formData[detail.rowsKey]).filter((row) => detail.fields.some((field) => !isBlank(row[field.key])));
     if (!rows.length) return detail.rowsOptional ? '' : `${detail.title}: add at least one row`;
     return rows.some((row) => detail.fields.some((field) => fieldError(field, row[field.key]))) ? `${detail.title}: complete the rows` : '';
   }

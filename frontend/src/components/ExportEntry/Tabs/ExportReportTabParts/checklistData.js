@@ -1,6 +1,7 @@
 // Values of the S/B checklist, read from the fields the export screens really use. One place for the screen, the
 // print and the Excel file.
 import { asList } from '../../../../utils/asList';
+import { statementLevelOf } from '../../../../utils/exportItemForm';
 import { rateText } from '../../../../utils/cbicExchange';
 import { invoiceRate, invoiceFobFc, contractOf } from '../../../../utils/exportFob';
 import {
@@ -67,11 +68,17 @@ export function singleWindowRows(cache01, exportData, items) {
   const docs = [];
   (items || []).forEach((item, index) => {
     const invItemNo = pairOf(item.invSr || 1, item.itemSr || index + 1);
-    asList(item.swStatements).forEach((statement) => statements.push({
-      ...statement, invItemNo, statementFor: statement.statementFor || 'ITEM',
-      statementType: statement.statementType || statement.stmtType || statement.type,
-      statementCode: statement.statementCode || statement.stmtCode || statement.code,
-    }));
+    asList(item.swStatements).forEach((statement) => {
+      // a statement for the invoice shows as inv / 0 and one for the Shipping Bill as 0 / 0, as they go into the file
+      const level = statementLevelOf(statement.statementFor);
+      statements.push({
+        ...statement, statementFor: level,
+        invItemNo: pairOf(level === 'SB' ? 0 : item.invSr || 1, level === 'ITEM' ? item.itemSr || index + 1 : 0),
+        statementType: statement.statementType || statement.stmtType || statement.type || statement.typeCode,
+        statementCode: statement.statementCode || statement.stmtCode || statement.code,
+        statementText: statement.statementText || statement.text,
+      });
+    });
     asList(item.swInfos).forEach((row) => infos.push({
       invItemNo, type: row.swInfoField1 || row.type, qualifier: row.swInfoField2 || row.qual || row.qualifier, code: row.swInfoField3 || row.code,
       text: row.swInfoField4 || row.text, measurement: row.swInfoField5 || row.msr || row.measurement, unit: row.swInfoField6 || row.uqc || row.unit,

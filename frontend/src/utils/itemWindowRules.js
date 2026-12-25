@@ -113,8 +113,9 @@ export function manufacturerFromParty(party) {
  * tab: its IEC and name, and of its default branch the Sr No, the two address lines, city, PIN and registration (GSTIN)
  * with its type - GSN when the master does not say. A box the party has nothing for is emptied, so nothing of the party picked before stays.
  */
-export function thirdPartyFromParty(party) {
-  const branch = defaultBranchOf(party);
+export function thirdPartyFromParty(party, ofBranch) {
+  // F7 on Branch Sr No gives the branch picked; a party picked by its name or IEC brings its default branch
+  const branch = ofBranch || defaultBranchOf(party);
   const upper = (value, max) => cut(value, max).toUpperCase();
   const iec = upper(party?.taxId, 10);
   const pin = text(branch?.pinCode ?? party?.zipPostcode).replace(/\D/g, '');

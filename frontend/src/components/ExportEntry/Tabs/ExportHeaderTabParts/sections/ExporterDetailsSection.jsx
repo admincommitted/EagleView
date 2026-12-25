@@ -115,7 +115,8 @@ function NfeiFields({ exportData, setField, setIsCategoryModalOpen }) {
   return (
     <div className={FIELD_ROW}>
       <Field label="Category" required labelWidth={LEFT_LABEL} className="tw:flex-1">
-        <Input name="category" required readOnly placeholder="CATEGORY" className="tw:cursor-pointer" value={exportData.nfeiCategory || ''} onClick={() => setIsCategoryModalOpen(true)} />
+        <Input name="category" required readOnly placeholder="CATEGORY" className="tw:cursor-pointer" title="F7 (or a click): the NFEI categories" value={exportData.nfeiCategory || ''} onClick={() => setIsCategoryModalOpen(true)}
+          onKeyDown={(event) => { if (event.key === 'F7') { event.preventDefault(); setIsCategoryModalOpen(true); } }} />
         <Button variant="ghost" size="icon-sm" title="Select NFEI Category" aria-label="Select NFEI Category" onClick={() => setIsCategoryModalOpen(true)}><Search /></Button>
       </Field>
       <div className={HALF_ROW}>

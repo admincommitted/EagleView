@@ -1,10 +1,10 @@
-import { ArrowUpDown, CheckCircle, Copy, Edit2, RefreshCw, Save, X } from 'lucide-react';
+import { ArrowUpDown, CheckCircle, Copy, Edit2, RefreshCw, Replace, Save, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ActionButtonRow from '../../ExportInvoiceTabParts/sections/ActionButtonRow';
 
 export default function ItemActionsBar({ ctx }) {
   const {
-    editing, formData, saveItem, modifyItem, deleteItem, deleteMultipleItems, clearForm, arrangeSerials, duplicateItem, validateJob,
+    editing, formData, saveItem, modifyItem, deleteItem, deleteMultipleItems, clearForm, arrangeSerials, duplicateItem, validateJob, setIsChangeCodeOpen,
   } = ctx;
   const buttons = [
     {
@@ -15,6 +15,7 @@ export default function ItemActionsBar({ ctx }) {
     { label: 'Clear', icon: RefreshCw, onClick: () => clearForm(formData.invSr), title: 'Empty the form for a new item' },
     { label: 'Duplicate Item', icon: Copy, tone: 'success', onClick: duplicateItem, title: 'Copy the open item as a new item' },
     { label: 'Arrange Item Serial No', icon: ArrowUpDown, onClick: arrangeSerials, title: 'Number the items of each invoice 1, 2, 3 ...' },
+    { label: 'Change Scheme/RITC Code', icon: Replace, onClick: () => setIsChangeCodeOpen(true), title: 'Put a new scheme code or RITC on several items of this invoice at once' },
     { label: 'Validate Job', icon: CheckCircle, group: 'check', tone: 'success', onClick: validateJob, title: 'Check the job against the ICEGATE rules' },
     { label: 'Delete', icon: X, group: 'danger', onClick: deleteItem, title: 'Delete the item open in the form' },
     { label: 'Delete Multiple Item', icon: X, group: 'danger', onClick: deleteMultipleItems, title: 'Delete all items of this invoice, or of the job' },

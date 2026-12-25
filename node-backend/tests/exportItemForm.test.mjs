@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addInMiddleProblem,
+  isListedUnit,
   fieldsFromTemplate,
   infoCodeNeeded,
   stateByCode,
   stateByName,
+  statementLevelOf,
   statementProblem,
   templateFromItem,
   withHeaderState,
@@ -105,6 +107,35 @@ test('an empty or repeated SW statement is not added', () => {
     statementProblem({ typeCode: 'DEC', statementCode: 'DB001' }, [{ typeCode: 'DEC', statementCode: 'DB001' }]),
     /already/,
   );
+});
+
+test('Statement For: a statement stands on the item, its invoice or the Shipping Bill', () => {
+  assert.deepEqual(['M', 'N'].map(statementLevelOf), ['SB', 'INVOICE']); // iCAFFE's codes
+  assert.deepEqual(['SB', 'sb', 'INVOICE', 'Invoice', 'I', 'ITEM', '', undefined, 'Select'].map(statementLevelOf), [
+    'SB',
+    'SB',
+    'INVOICE',
+    'INVOICE',
+    'ITEM',
+    'ITEM',
+    'ITEM',
+    'ITEM',
+    'ITEM',
+  ]);
+  // the same declaration may stand once on the item and once on the Shipping Bill, not twice on one of them
+  const onItem = [{ typeCode: 'DEC', statementCode: 'DB001', statementFor: 'I' }];
+  assert.equal(statementProblem({ typeCode: 'DEC', statementCode: 'DB001', statementFor: 'SB' }, onItem), '');
+  assert.match(statementProblem({ typeCode: 'DEC', statementCode: 'DB001' }, onItem), /already/);
+});
+
+test('a unit box takes only a unit of the unit list', () => {
+  const codes = new Set(['KGS', 'NOS']);
+  assert.deepEqual(
+    ['KGS', ' kgs ', 'KIT', '', undefined].map((unit) => isListedUnit(unit, codes)),
+    [true, true, false, true, true],
+  );
+  // the master not read yet (or empty): nothing is refused
+  assert.deepEqual([isListedUnit('KIT', new Set()), isListedUnit('KIT', undefined)], [true, true]);
 });
 
 test('Add In Middle needs an item of that number', () => {

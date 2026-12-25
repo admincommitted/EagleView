@@ -1613,8 +1613,16 @@ function validateSB(json, opts = {}) {
   for (const [k, r] of (m.cessModel || []).entries()) {
     const w = tag('Cess', r, k);
     own(w, r);
-    c.req(w, r.cessActCode, 'Cess act code', 10);
-    if (!(num(r.quantity) > 0)) c.err(w, 'Cess quantity must be more than 0');
+    // Cess Serial Number of the file: the Cess Act code and the item's Sr No in the export tariff (6 or 6.9.1).
+    // The quantity is asked for only when the cess is worked out on quantity, so an empty one is not stopped.
+    c.req(w, r.cessActCode, 'Cess Serial No', 10);
+    if (num(r.quantity) < 0) c.err(w, 'Cess quantity cannot be less than 0');
+  }
+  for (const [k, r] of (m.servTaxRefund || []).entries()) {
+    const w = `STR Detail ${k + 1} (inv ${num(r.invoiceSerialNumber) || 1} item ${num(r.itemNo)})`;
+    if (!keys.has(`${num(r.invoiceSerialNumber) || 1}/${num(r.itemNo)}`))
+      c.err(w, 'No item with this invoice / item number');
+    c.req(w, r.itemCode, 'Item Code as per STR Directory', 8);
   }
   for (const [k, t] of (m.thirdPartyModel || []).entries()) {
     const w = tag('Third party', t, k);
@@ -1681,7 +1689,8 @@ function validateSB(json, opts = {}) {
       c.req(w, r.beItemDescription, 'Description', 120);
       c.req(w, r.beUqc, 'BE UQC', 3);
       if (!(num(r.beAssessedValue) > 0)) c.err(w, 'BE Assessed Value is mandatory for a manual BE');
-      if (!(num(r.beDutyPaid) > 0)) c.err(w, 'BE Duty Paid is mandatory for a manual BE');
+      // 0 is a BE cleared at nil duty (the window asks for the box to be typed; the file cannot tell 0 from empty)
+      if (num(r.beDutyPaid) < 0) c.err(w, 'BE Duty Paid cannot be less than 0');
       if (!str(r.beDutyPaymentDate)) c.err(w, 'Duty Payment Date is mandatory for a manual BE');
     }
     for (const [key, label] of RE_EXPORT_DECLARATIONS)

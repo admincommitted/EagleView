@@ -60,7 +60,13 @@ function ComboInput({
   const highlightedOption = open && highlighted >= 0 ? shown[highlighted] : undefined
 
   const handleKeyDown = (event) => {
-    if (event.key === "ArrowDown") {
+    if (event.key === "F7") {
+      // F7 is the help key of iCAFFE's boxes: on a box with a list it opens the list
+      event.preventDefault()
+      setOpen(true)
+      setUsedArrows(true)
+      setHighlighted((current) => (current < 0 && shown.length ? 0 : current))
+    } else if (event.key === "ArrowDown") {
       event.preventDefault()
       setOpen(true)
       setUsedArrows(true)

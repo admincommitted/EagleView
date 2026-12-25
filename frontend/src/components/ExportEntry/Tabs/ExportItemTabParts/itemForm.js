@@ -11,7 +11,7 @@ export const BLANK_ITEM_FORM = {
   endUse: '', igstPayStatus: 'Select', taxableValue: '', igstRate: '', igstAmt: '',
   rodtep: 'N', swInfo: 'N', swStatement: 'Y', suppDocs: 'N', reExport: 'N', manfDetails: 'N',
   sourceState: '', stateCode: '', hawb: '', totalPkgs: '', swConst: 'N', swProd: 'N', swCtrl: 'N',
-  accessory: 'N', cess: 'N', thirdParty: 'N', ar4: 'N', reward: 'N', addInTemplate: false, addInMiddle: '', copyLicence: '',
+  accessory: 'N', cess: 'N', thirdParty: 'N', ar4: 'N', str: 'N', reward: 'N', addInTemplate: false, addInMiddle: '', copyLicence: '',
 };
 
 const SWITCHES_WITH_DETAILS = ['manf', 'cess', 'thirdParty', 'accessory', 'swConst', 'swProd', 'swCtrl'];

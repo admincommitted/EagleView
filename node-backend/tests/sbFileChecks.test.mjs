@@ -85,7 +85,31 @@ const be = {
 const reexport = (row, more = {}) =>
   said({ itemModel: [item], reexport: [{ ...be, ...row }], ...more }).filter((text) => text.startsWith('Re-Export'));
 check('six declarations', reexport({}).length, 6);
-check('manual BE', reexport({ manualBe: 'Y' }).length, 11);
+check('manual BE', reexport({ manualBe: 'Y' }).length, 10);
+// a BE cleared at nil duty: 0 duty is taken, the other figures of a manual BE are still asked for
+const manualBe = {
+  manualBe: 'Y',
+  beItemDescription: 'NUT',
+  beUqc: 'NOS',
+  beAssessedValue: '100',
+  beDutyPaymentDate: '20260916',
+};
+check('manual BE at nil duty', reexport({ ...manualBe, beDutyPaid: '0' }).length, 6);
+has('manual BE', reexport({ ...manualBe, beDutyPaid: '-5' }), 'BE Duty Paid cannot be less than 0');
+hasNot('manual BE', reexport({ ...manualBe, beDutyPaid: '0' }), 'Duty Payment Date');
+
+// cess: the Cess Serial No is needed, the quantity only when the cess is worked out on it; STR: the item code
+const cessSaid = (row) =>
+  said({ itemModel: [item], cessModel: [{ ...item, srno: 1, ...row }] }).filter((text) => text.startsWith('Cess'));
+check('cess without quantity', cessSaid({ cessActCode: '6.9.1' }), []);
+has('cess', cessSaid({ quantity: '2' }), 'Cess Serial No');
+const strSaid = (row) =>
+  said({ itemModel: [item], servTaxRefund: [{ invoiceSerialNumber: '1', itemNo: '1', srNo: 1, ...row }] }).filter(
+    (text) => text.startsWith('STR Detail'),
+  );
+check('STR with its item code', strSaid({ itemCode: 'S101' }), []);
+has('STR', strSaid({}), 'Item Code as per STR Directory');
+has('STR', strSaid({ itemCode: 'S101', itemNo: '9' }), 'No item with this invoice / item number');
 check(
   'MOOWR goods',
   reexport({}, { infoType: [{ invoiceSerialNumber: '1', itemSerialNumber: '1', infoType: 'DIR' }] }),
@@ -192,6 +216,26 @@ const fullFile = writeFlat(
       thirdPartyModel: [{ ...at, iec: 'AFKFS1951B', exporterName: 'SAHU', city: 'NOIDA', gstnType: 'GSN' }],
       itemAccessModel: [{ ...at, descriptionOfAccessories: 'KEY' }],
       cessModel: [{ ...at, srno: 1, cessActCode: 'C1', quantity: '2' }],
+      servTaxRefund: [
+        { invoiceSerialNumber: 1, itemNo: 1, srNo: 1, itemCode: 'S101' },
+        { invoiceSerialNumber: 1, itemNo: 1, srNo: 2, itemCode: 'S102' },
+      ],
+      statement: [
+        {
+          invoiceSerialNumber: 0,
+          itemSerialNumber: 0,
+          statementSerialNo: 1,
+          statementType: 'DEC',
+          statementCode: 'DB001',
+        },
+        {
+          invoiceSerialNumber: 1,
+          itemSerialNumber: 0,
+          statementSerialNo: 2,
+          statementType: 'REM',
+          statementText: 'FOR THE INVOICE',
+        },
+      ],
       ar4Model: [{ ...at, ar4Number: 'A4', ar4Date: '20261201', range: 'R1' }],
       jobWorkModel: [{ ...at, srno: 1, beNumber: '123', beDate: '20261101', bePortCode: 'INDEL4', beQtyUsed: '5' }],
       packingListModel: [{ packingNumberFrom: 1, packingNumberTo: 9, packingCode: 'BOX' }],
@@ -223,6 +267,28 @@ check('third party read', [first.tpExpIec, first.tpExpCity, first.tpExpPin], ['A
 check('accessory read', [first.accessory, first.accessoryDesc], ['Y', 'KEY']);
 check('AR4 read', [first.ar4No, first.ar4Date, first.ar4Range], ['A4', '2026-12-01', 'R1']);
 check('cess read', [first.cess, first.cessRows[0].cessActCode], ['Y', 'C1']);
+check(
+  'STR read',
+  [first.str, first.strRows.map((row) => row.itemCode), second.str],
+  ['Y', ['S101', 'S102'], undefined],
+);
+check(
+  'STR table written',
+  fullFile.includes('<TABLE>STR') && fullFile.indexOf('<TABLE>STR') < fullFile.indexOf('<TABLE>SW_CONST'),
+  true,
+);
+check(
+  'statements of the Shipping Bill and of the invoice are kept with the job',
+  read.exportData._statements.map((row) => [
+    Number(row.invoiceSerialNumber),
+    Number(row.itemSerialNumber),
+    row.statementCode || row.statementText,
+  ]),
+  [
+    [0, 0, 'DB001'],
+    [1, 0, 'FOR THE INVOICE'],
+  ],
+);
 check(
   'SW rows read',
   [first.constRows[0].name, first.prodRows[0].batch, first.ctrlRows[0].typeCode],

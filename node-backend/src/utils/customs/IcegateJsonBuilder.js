@@ -384,6 +384,57 @@ function eouRowsOf(value) {
   });
 }
 
+// Single Window statements typed on the Items tab. "Statement For" says where a statement stands: on the item, on
+// its invoice (item 0) or on the whole Shipping Bill (invoice 0, item 0) - the same places a supporting document
+// has. A statement of the invoice or of the Shipping Bill typed on two items is written once. iCAFFE's codes
+// (M = SB, N = Invoice, I = Item) are read the same way.
+function statementLevelOf(statementFor) {
+  const level = typed(statementFor).toUpperCase();
+  if (level === 'SB' || level === 'M') return 'SB';
+  return level === 'N' || level.startsWith('INV') ? 'INVOICE' : 'ITEM';
+}
+function statementsOfItems(items) {
+  const seen = new Set();
+  return (items || []).flatMap((item, i) =>
+    (Array.isArray(item.swStatements) ? item.swStatements : [])
+      .filter((r) => r && r.typeCode && r.typeCode !== 'Select')
+      .map((r) => {
+        const level = statementLevelOf(r.statementFor);
+        return {
+          invoiceSerialNumber: level === 'SB' ? 0 : n(item.invSr || 1) || 1,
+          itemSerialNumber: level === 'ITEM' ? n(item.itemSr || i + 1) || i + 1 : 0,
+          statementSerialNo: 0, // numbered through the whole Shipping Bill when the file is made
+          statementType: s(r.typeCode, 3),
+          statementCode: s(r.statementCode && r.statementCode !== 'Select' ? r.statementCode : '', 7),
+          statementText: s(r.text || '', 4000),
+        };
+      })
+      .filter((row) => {
+        if (row.itemSerialNumber) return true;
+        const key = [row.invoiceSerialNumber, row.statementType, row.statementCode, row.statementText].join('|');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }),
+  );
+}
+
+// STR Detail (service tax refund) of the items with STR = Y: the item code of the STR directory, the rows of an item
+// numbered 1, 2, 3. A row without its item code is not written; Description and Rate of the window stay with the job.
+function strRowsOfItems(items) {
+  return (items || []).flatMap((item, i) => {
+    if (!item || !/^Y/i.test(typed(item.str))) return [];
+    return rowsOf(item.strRows)
+      .filter((row) => row && typed(row.itemCode))
+      .map((row, k) => ({
+        invoiceSerialNumber: n(item.invoiceSrNo || item.invSrNo || item.invSr || 1) || 1,
+        itemNo: n(item.itemSr || item.itemSrNo) || i + 1,
+        srNo: k + 1,
+        itemCode: s(typed(row.itemCode).toUpperCase(), 8),
+      }));
+  });
+}
+
 // Bill of Entry Particulars - JOBWORK: a row counts once it names its Bill of Entry; the rows of one item are
 // numbered 1, 2, 3 in the order they were typed.
 function jobWorkRowsOf(value) {
@@ -2960,22 +3011,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
         typed(d.rotationNo) && typed(d.rotationDate)
           ? [{ rotationDate: fmtDate(d.rotationDate), rotationNumber: n(d.rotationNo) }]
           : [],
-      servTaxRefund: [],
-      statement: [
-        ...(opts.statements || d._statements || []),
-        ...(items || []).flatMap((item, i) =>
-          (Array.isArray(item.swStatements) ? item.swStatements : [])
-            .filter((r) => r && r.typeCode && r.typeCode !== 'Select')
-            .map((r, k) => ({
-              invoiceSerialNumber: n(item.invSr || 1) || 1,
-              itemSerialNumber: n(item.itemSr || i + 1) || i + 1,
-              statementSerialNo: k + 1,
-              statementType: s(r.typeCode, 3),
-              statementCode: s(r.statementCode && r.statementCode !== 'Select' ? r.statementCode : '', 7),
-              statementText: s(r.text || '', 4000),
-            })),
-        ),
-      ],
+      servTaxRefund: strRowsOfItems(items),
+      statement: [...(opts.statements || d._statements || []), ...statementsOfItems(items)],
       stuffModel: [
         {
           factoryStuffed: s(/^Y/i.test(String(d.factoryStuffed || '')) ? 'Y' : 'N', 1),
@@ -3385,4 +3422,4 @@ function conformBE(json, opts = {}) {
   return res;
 }
 
-export { buildBE_CACHI01, buildSB_CACHE01, fmtDate };
+export { buildBE_CACHI01, buildSB_CACHE01, fmtDate, statementsOfItems, strRowsOfItems };

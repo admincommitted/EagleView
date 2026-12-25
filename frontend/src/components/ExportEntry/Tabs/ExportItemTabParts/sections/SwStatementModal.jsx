@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Edit2, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
-import { isBlankStatement, statementProblem } from '@/utils/exportItemForm';
+import { isBlankStatement, STATEMENT_FOR, statementLevelOf, statementProblem } from '@/utils/exportItemForm';
 import { schemeCodeOf } from '@/utils/exportSchemeParts';
 import { withClaimStatements } from '@/utils/itemWindowRules';
 import { Button, ComboInput, DataTable, Field, Input, Modal, SelectBox } from '@/components/ui';
@@ -11,7 +11,10 @@ import { SB_STATEMENT_CODES, SB_STATEMENT_TYPES } from '../swCodes';
 const NOT_CHOSEN = 'Select';
 const EMPTY_STATEMENT = { typeCode: NOT_CHOSEN, statementCode: NOT_CHOSEN, text: '', statementFor: 'I' };
 const TYPE_OPTIONS = [NOT_CHOSEN, ...SB_STATEMENT_TYPES.map(([value, label]) => ({ value, label }))];
-const FOR_OPTIONS = [NOT_CHOSEN, { value: 'I', label: 'I - Item' }];
+const FOR_OPTIONS = STATEMENT_FOR.map(([value, label]) => ({ value, label }));
+const FOR_NAMES = { SB: 'SB', INVOICE: 'Invoice', ITEM: 'Item' };
+// the choice the list shows for a statement: one saved without it is a statement of the item
+const forChoiceOf = (statementFor) => (STATEMENT_FOR.some(([value]) => value === statementFor) ? statementFor : 'I');
 const CODE_OPTIONS = SB_STATEMENT_CODES.map(([value, label]) => ({ value, label }));
 
 // mounted while the window is open: OK keeps the list, CANCEL leaves the item's statements as they were. The list
@@ -63,7 +66,7 @@ export default function SwStatementModal({ ctx }) {
       key: 'remove', header: 'Remove', width: 50, align: 'center',
       cell: (statement) => <Button variant="ghost" size="icon-sm" className="tw:text-destructive" title="Remove" aria-label="Remove statement" onClick={() => removeStatement(statement)}><Trash2 /></Button>,
     },
-    { key: 'statementFor', header: 'Statement For' },
+    { key: 'statementFor', header: 'Statement For', cell: (statement) => FOR_NAMES[statementLevelOf(statement.statementFor)] },
     { key: 'typeCode', header: 'Type Code' },
     { key: 'statementCode', header: 'Statement Code' },
     { key: 'text', header: 'Statement Text', className: 'tw:whitespace-normal' },
@@ -87,11 +90,12 @@ export default function SwStatementModal({ ctx }) {
           <Input data-allow-text="" value={draft.text || ''} onChange={(event) => setDraft('text', event.target.value)} />
         </Field>
         <Field label="Statement For" layout="col">
-          <SelectBox options={FOR_OPTIONS} value={draft.statementFor || NOT_CHOSEN} onValueChange={(choice) => setDraft('statementFor', choice)} />
+          <SelectBox options={FOR_OPTIONS} value={forChoiceOf(draft.statementFor)} onValueChange={(choice) => setDraft('statementFor', choice)} />
         </Field>
       </div>
-      <div>
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
         <Button variant="default" onClick={addStatement}>ADD</Button>
+        <span className="tw:text-[11px] tw:text-muted-foreground">Statement For: Item goes with this item, Invoice with its invoice, SB with the whole Shipping Bill (written once).</span>
       </div>
       <DataTable columns={columns} rows={statements} rowKey={(statement, index) => statement.id ?? index} emptyText="No statement yet"
         containerClassName="tw:min-h-[150px] tw:max-h-[200px] tw:rounded-sm tw:border tw:border-border" />

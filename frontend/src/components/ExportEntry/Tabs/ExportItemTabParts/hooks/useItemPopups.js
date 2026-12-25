@@ -3,7 +3,8 @@ import toast from 'react-hot-toast';
 
 export const FORM_TARGET = 'FORM';
 
-// open / closed state of the Items tab windows; the scheme and RITC searches fill the form or a row of the list
+// open / closed state of the Items tab windows; the scheme and RITC searches fill the form, a row of the list, or -
+// when the target is a function - whatever asked for the search (the Change Scheme/RITC Code window)
 export default function useItemPopups({ handleFormChange, updateItem }) {
   const [isSchemeModalOpen, setIsSchemeModalOpen] = useState(false);
   const [activeItemForScheme, setActiveItemForScheme] = useState(null);
@@ -16,16 +17,18 @@ export default function useItemPopups({ handleFormChange, updateItem }) {
   const [isReExportModalOpen, setIsReExportModalOpen] = useState(false);
   const [isESanchitModalOpen, setIsESanchitModalOpen] = useState(false);
   const [detailWindow, setDetailWindow] = useState('');
+  const [isChangeCodeOpen, setIsChangeCodeOpen] = useState(false);
   const [ccrItem, setCcrItem] = useState(null);
   const [validationErrors, setValidationErrors] = useState([]);
   const [validationSuccess, setValidationSuccess] = useState(false);
 
+  // the target is kept through a function: a target that is itself a function would be taken for a state updater
   const openSchemeSearch = (target) => {
-    setActiveItemForScheme(target);
+    setActiveItemForScheme(() => target);
     setIsSchemeModalOpen(true);
   };
   const openRitcSearch = (target, filter) => {
-    setActiveItemForRitc(target);
+    setActiveItemForRitc(() => target);
     if (filter !== undefined) setRitcFilter(filter);
     setIsRitcModalOpen(true);
   };
@@ -42,13 +45,16 @@ export default function useItemPopups({ handleFormChange, updateItem }) {
 
   const handleSchemeSelect = (schemeCode, schemeDesc) => {
     const scheme = `${schemeCode} - ${schemeDesc}`;
-    if (activeItemForScheme === FORM_TARGET) handleFormChange('scheme', scheme);
+    if (typeof activeItemForScheme === 'function') activeItemForScheme(schemeCode, schemeDesc);
+    else if (activeItemForScheme === FORM_TARGET) handleFormChange('scheme', scheme);
     else if (activeItemForScheme !== null) updateItem(activeItemForScheme, 'scheme', scheme);
     setIsSchemeModalOpen(false);
   };
 
   const handleRitcSelect = (ritcCode, ritcDesc, unit) => {
-    if (activeItemForRitc === FORM_TARGET) {
+    if (typeof activeItemForRitc === 'function') {
+      activeItemForRitc(ritcCode, ritcDesc, unit);
+    } else if (activeItemForRitc === FORM_TARGET) {
       handleFormChange('ritc', ritcCode);
       handleFormChange('desc', ritcDesc);
       handleFormChange('unit', unit);
@@ -66,7 +72,7 @@ export default function useItemPopups({ handleFormChange, updateItem }) {
     isRitcModalOpen, setIsRitcModalOpen, ritcFilter, setRitcFilter, openRitcSearch, handleRitcSelect,
     isSwStatementModalOpen, setIsSwStatementModalOpen, isSwInfoModalOpen, setIsSwInfoModalOpen,
     isReExportModalOpen, setIsReExportModalOpen, isESanchitModalOpen, setIsESanchitModalOpen,
-    detailWindow, setDetailWindow, ccrItem, setCcrItem, showCcr,
+    detailWindow, setDetailWindow, ccrItem, setCcrItem, showCcr, isChangeCodeOpen, setIsChangeCodeOpen,
     validationErrors, setValidationErrors, validationSuccess, setValidationSuccess,
   };
 }

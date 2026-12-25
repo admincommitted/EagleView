@@ -33,8 +33,8 @@ const PARTS = [
     cells: (row) => [pairOf(row), row.ar4Number, toDashDate(row.ar4Date), row.commissionerate, row.division, row.range, row.remarks],
   },
   {
-    table: 'cessModel', title: 'Cess Details', headings: ['Inv No/Item No', 'Cess Act Code', 'Quantity', 'On Value (Y/N)'],
-    cells: (row) => [pairOf(row), row.cessActCode, plainNumber(row.quantity), row.itemCessValue],
+    table: 'cessModel', title: 'Cess Details', headings: ['Inv No/Item No', 'Cess No', 'Cess Serial No', 'Quantity', 'On Value (Y/N)'],
+    cells: (row) => [pairOf(row), row.srno, row.cessActCode, plainNumber(row.quantity), row.itemCessValue],
   },
   {
     table: 'jobWorkModel', title: 'Job Work Details',

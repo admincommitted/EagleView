@@ -9,6 +9,7 @@ import {
 } from './exportJob.service.js';
 import { exporterLicenceHistory, exporterLicences } from './licenceHistory.service.js';
 import { jobsWithInvoiceNo } from './invoiceNoCheck.service.js';
+import { exportEsanchitDocuments } from './esanchitDocuments.service.js';
 
 export async function nextSequence(req, res) {
   const { branchId, shipmentMode, financialYearId } = req.query;
@@ -50,6 +51,11 @@ export async function licenceHistory(req, res) {
 export async function invoiceNoCheck(req, res) {
   const { no, iec, shipperId, jobId, financialYearId, jobDate } = req.query;
   res.json({ success: true, data: await jobsWithInvoiceNo({ no, iec, shipperId, jobId, financialYearId, jobDate }) });
+}
+
+// e-Sanchit window, F7 on IRN / Doc. Ref. No.: the documents with an IRN that the Export jobs already hold
+export async function esanchitDocuments(req, res) {
+  res.json({ success: true, data: await exportEsanchitDocuments() });
 }
 
 export async function deleteJob(req, res) {

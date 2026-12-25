@@ -6,7 +6,12 @@ import { asList } from '@/utils/asList';
 import { Button, ComboInput, DataTable, DateInput, Field, Input, Modal, NumberInput, SelectBox, Textarea } from '@/components/ui';
 import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
+import { cessDirectoryMatches, cessDirectoryRows } from '@/utils/exportCessDirectory';
+import { STR_DIRECTORY_EMPTY, isF7, partyAddressRows, partyOf } from '@/utils/f7Lookups';
+import { IEC_SEARCH_MIN, IEC_SEARCH_TOO_SHORT } from '@/utils/exportSchemeParts';
 import { manufacturerFromParty, thirdPartyFromParty } from '@/utils/itemWindowRules';
+import LookupWindow, { ADDRESS_COLUMNS } from '../../../LookupWindow';
+import IecSearchWindow from '../../Schemes/IecSearchWindow';
 import { DETAIL_WINDOWS, detailCount, fieldError, isBlank } from '../itemDetailWindows';
 
 const YES_NO_OPTIONS = [{ value: 'N', label: 'N - No' }, { value: 'Y', label: 'Y - Yes' }];
@@ -68,8 +73,14 @@ function CountryBox({ field, value, onChange, invalid }) {
   );
 }
 
-function DetailControl({ field, value, onChange, onFill }) {
+function DetailControl({ field, value, onChange, onFill, onHelp }) {
   const invalid = !!fieldError(field, value) && (field.required || !isBlank(value));
+  // F7 on a box with a help list (iCAFFE's help key)
+  const openHelp = field.help && onHelp ? (event) => {
+    if (!isF7(event)) return;
+    event.preventDefault();
+    onHelp(field.help);
+  } : undefined;
   if (field.party && onFill) return <PartyNameBox field={field} value={value} onChange={onChange} onFill={onFill} />;
   if (field.country) return <CountryBox field={field} value={value} onChange={onChange} invalid={invalid} />;
   if (field.yesNo) return <SelectBox options={YES_NO_OPTIONS} value={value || 'N'} onValueChange={onChange} />;
@@ -83,16 +94,24 @@ function DetailControl({ field, value, onChange, onFill }) {
   if (field.number || field.digits) {
     return (
       <NumberInput aria-invalid={invalid} align={field.number ? 'right' : 'left'} decimals={field.digits ? 0 : undefined} maxLength={field.max}
-        placeholder={field.placeholder} title={field.title} value={value ?? ''} onValueChange={onChange} />
+        placeholder={field.placeholder} title={field.title} value={value ?? ''} onValueChange={onChange} onKeyDown={openHelp} />
     );
   }
   return (
-    <Input aria-invalid={invalid} data-allow-text="" maxLength={field.max} placeholder={field.placeholder} title={field.title}
+    <Input aria-invalid={invalid} data-allow-text="" maxLength={field.max} placeholder={field.placeholder} title={field.title} onKeyDown={openHelp}
       value={value ?? ''} onChange={(event) => onChange(cleaned(field, event.target.value))} />
   );
 }
 
 const newRowId = () => String(Date.now() + Math.random());
+// iCAFFE's list behind F7 on Cess Serial No
+const CESS_COLUMNS = [
+  { key: 'serialNo', header: 'CESS SR NO', width: 150, className: 'tw:font-semibold' },
+  { key: 'ritc', header: 'RITC', width: 120 },
+  { key: 'rate', header: 'CESS RATE', width: 110, align: 'right' },
+];
+// what a branch picked with F7 on Branch Sr No fills in the Third Party window (the IEC and the name stay)
+const BRANCH_BOXES = ['tpExpBranch', 'tpExpAddress1', 'tpExpAddress2', 'tpExpCity', 'tpExpPin', 'tpExpGstnType', 'tpExpGstnId'];
 
 /** The details window of a Y/N switch of the item (see DETAIL_WINDOWS). Cancel keeps nothing; a switch turned Y with no details goes back to N. */
 export default function ItemDetailWindow({ which, onClose, formData, setFormData }) {
@@ -103,6 +122,36 @@ export default function ItemDetailWindow({ which, onClose, formData, setFormData
   const cancel = () => {
     if (!detailCount(which, formData)) setFormData((previous) => ({ ...previous, [detail.flag]: 'N' }));
     onClose();
+  };
+
+  // F7 in the Third Party window. On IEC: iCAFFE's search of the exporters - the one picked brings its name, branch
+  // and address, as a party picked in the name box does. On Branch Sr No: the addresses of that IEC - the one picked
+  // gives the branch number with its address and GSTIN.
+  const [help, setHelp] = useState(null); // { kind: 'iec', startText } | { kind: 'branch' }
+  const [partyList, setPartyList] = useState(null); // null until the Party Master is read
+  const readParties = () => getParties().then((list) => { const parties = Array.isArray(list) ? list : []; setPartyList(parties); return parties; }).catch(() => { setPartyList([]); return []; });
+  const fill = (filled) => setValues((previous) => ({ ...previous, ...filled }));
+  const openHelp = (kind) => {
+    if (kind === 'iec') {
+      const startText = String(values.tpExpIec || '').trim().toUpperCase();
+      if (startText.length < IEC_SEARCH_MIN) { toast.error(IEC_SEARCH_TOO_SHORT); return; }
+      setHelp({ kind, startText });
+    } else {
+      setHelp({ kind });
+    }
+    readParties();
+  };
+  const pickIec = async (line) => {
+    setHelp(null);
+    const party = partyOf(partyList || await readParties(), { iec: line.iecCode });
+    const branch = party && (party.branches || []).find((row) => String(row.branchSrNo) === String(line.branchSrNo));
+    fill(party ? thirdPartyFromParty(party, branch) : { tpExpIec: line.iecCode });
+  };
+  const branchParty = help?.kind === 'branch' ? partyOf(partyList, { iec: values.tpExpIec, name: values.tpExpName }) : null;
+  const pickBranch = (row) => {
+    const picked = thirdPartyFromParty(branchParty, row.branch);
+    fill(Object.fromEntries(BRANCH_BOXES.map((key) => [key, picked[key]])));
+    setHelp(null);
   };
   const confirm = () => {
     if (detail.kind === 'grid') {
@@ -126,12 +175,25 @@ export default function ItemDetailWindow({ which, onClose, formData, setFormData
   };
 
   const setRowValue = (rowId, key, value) => setRows((previous) => previous.map((row) => (row._id === rowId ? { ...row, [key]: value } : row)));
+
+  // F7 in a row of a list window. Cess Serial No: iCAFFE's cess directory, opened on what is typed in the box, else
+  // on the RITC of the item - the line picked gives the serial number and its rate. STR item code: the STR directory
+  // has no entry (iCAFFE's list is empty too), so the code is typed.
+  const [rowHelp, setRowHelp] = useState(null); // { rowId, startText }
+  const openRowHelp = (kind, row) => {
+    if (kind === 'str') { toast(STR_DIRECTORY_EMPTY, { icon: 'ℹ️', duration: 6000 }); return; }
+    if (kind === 'cess') setRowHelp({ rowId: row._id, startText: String(row.cessActCode || '').trim() || String(formData.ritc || '').replace(/\D/g, '') });
+  };
+  const pickCess = (line) => {
+    setRows((previous) => previous.map((row) => (row._id === rowHelp.rowId ? { ...row, cessActCode: line.serialNo, cessRate: line.rate } : row)));
+    setRowHelp(null);
+  };
   const addRow = () => setRows((previous) => [...previous, { _id: newRowId(), ...Object.fromEntries(detail.fields.filter((field) => field.yesNo).map((field) => [field.key, 'N'])) }]);
   const columns = [
-    { key: 'serial', header: '#', width: 34, cell: (row, index) => index + 1 },
+    { key: 'serial', header: detail.serialHeader || '#', width: detail.serialHeader ? 70 : 34, cell: (row, index) => index + 1 },
     ...detail.fields.map((field) => ({
       key: field.key, header: field.label, width: field.width,
-      cell: (row) => <DetailControl field={field} value={row[field.key]} onChange={(value) => setRowValue(row._id, field.key, value)} />,
+      cell: (row) => <DetailControl field={field} value={row[field.key]} onChange={(value) => setRowValue(row._id, field.key, value)} onHelp={(kind) => openRowHelp(kind, row)} />,
     })),
     {
       key: 'remove', header: '', width: 40,
@@ -165,7 +227,7 @@ export default function ItemDetailWindow({ which, onClose, formData, setFormData
           {detail.fields.map((field) => (
             <Field key={field.key} label={<span title={field.label}>{field.label}</span>} layout="col" className={cn(SPAN_CLASSES[field.span])}>
               <DetailControl field={field} value={values[field.key]} onChange={(value) => setValues((previous) => ({ ...previous, [field.key]: value }))}
-                onFill={(filled) => setValues((previous) => ({ ...previous, ...filled }))} />
+                onFill={fill} onHelp={openHelp} />
             </Field>
           ))}
         </div>
@@ -177,6 +239,12 @@ export default function ItemDetailWindow({ which, onClose, formData, setFormData
           </div>
         </>
       )}
+      <LookupWindow open={Boolean(rowHelp)} title="Cess Directory" width={560} columns={CESS_COLUMNS} rows={cessDirectoryRows()} onPick={pickCess} onClose={() => setRowHelp(null)}
+        findLabel="Find By : RITC / Sr No" startText={rowHelp?.startText} matches={cessDirectoryMatches} emptyText="The cess directory has no line for this - type another RITC or serial number." />
+      <IecSearchWindow open={help?.kind === 'iec'} startText={help?.startText} onPick={pickIec} onClose={() => setHelp(null)} />
+      <LookupWindow open={help?.kind === 'branch'} title="Exporter Address" columns={ADDRESS_COLUMNS} rows={partyList === null ? null : partyAddressRows(branchParty)} onPick={pickBranch}
+        onClose={() => setHelp(null)} readingText="Reading the Party Master..."
+        emptyText={branchParty ? 'This exporter has no address in the Party Master.' : 'Give the IEC (or the name) of the exporter first - it must be in the Party Master.'} />
     </Modal>
   );
 }

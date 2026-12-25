@@ -50,6 +50,23 @@ export const JOB_WORK_BOXES = [
   { key: 'insurance', label: 'Insurance', type: 'number', optional: true, width: 'tw:w-[96px]' },
 ];
 
+// STR Detail (service tax refund) of an item with STR = Y, kept on the item itself (item.strRows): iCAFFE's boxes
+// SRNO (the row's number), Item Code as per STR Dir, Description, Rate. Only the item code goes into the Shipping Bill.
+export const STR_BOXES = [
+  { key: 'itemCode', label: 'Item Code as per STR Dir', max: 8, width: 'tw:w-[190px]' },
+  { key: 'description', label: 'Description', max: 100, optional: true },
+  { key: 'rate', label: 'Rate', type: 'number', optional: true, width: 'tw:w-[120px]' },
+];
+export const STR_CODE_MISSING = 'Enter Item Code as per STR Directory.';
+export const claimsStr = (item) => /^y/i.test(typed(item && item.str));
+export const isStrRowTyped = (row) => STR_BOXES.some((box) => typed(row && row[box.key]));
+/** '' or what stops the STR Detail of an item with STR = Y: it needs a row, and every row its item code. */
+export function strItemProblem(item) {
+  if (!claimsStr(item)) return '';
+  const rows = rowsOf(item.strRows).filter(isStrRowTyped);
+  return !rows.length || rows.some((row) => !typed(row.itemCode)) ? STR_CODE_MISSING : '';
+}
+
 const invOf = (item) => String((item && (item.invSr || item.invNo)) || 1);
 const itemNoOf = (item, index) => String((item && (item.itemSr || item.itemNo)) || index + 1);
 const itemOf = (row) => String(row.invSr || 1) + '/' + String(row.itemSr || 1);
@@ -251,6 +268,10 @@ export function schemePartProblems(job, { items, unitCodes } = {}) {
   for (const row of jobWorkRows.filter(isJobWorkRowTyped)) {
     const problem = jobWorkRowProblem(row, unitCodes);
     if (problem) problems.push(where('Job Work', row) + problem);
+  }
+  for (const [index, item] of (Array.isArray(items) ? items : []).entries()) {
+    const problem = strItemProblem(item);
+    if (problem) problems.push(where('STR Detail', { invSr: invOf(item), itemSr: itemNoOf(item, index) }) + problem);
   }
   return problems;
 }

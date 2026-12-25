@@ -97,7 +97,8 @@ const reExportErrors = (row, declarationsNeeded) => {
       if (!String(row[F.desc] || '').trim()) errors.push('Manual BE: Description is mandatory');
       if (!String(row[F.uqc] || '').trim()) errors.push('Manual BE: BE UQC is mandatory');
       if (!(number(row[F.assessed]) > 0)) errors.push('Manual BE: BE Assessed Value is mandatory');
-      if (!(number(row[F.duty]) > 0)) errors.push('Manual BE: BE Duty Paid is mandatory');
+      // a BE cleared at nil duty has 0 here: the box must be typed, and 0 is taken
+      if (String(row[F.duty] ?? '').trim() === '' || !(number(row[F.duty]) >= 0)) errors.push('Manual BE: BE Duty Paid is mandatory (type 0 for a BE cleared at nil duty)');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row[F.dutyDate] || ''))) errors.push('Manual BE: Duty Payment Date is mandatory');
     }
     const unanswered = DECLARATIONS.filter(([key]) => !yesNo(row[key])).map(([, label]) => label);

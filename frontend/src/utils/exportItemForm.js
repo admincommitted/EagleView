@@ -95,6 +95,18 @@ export function withoutRefusedDetails(item) {
   return next;
 }
 
+// ---- Qty Unit and Rate UQC
+
+/**
+ * Is the unit one of the unit list? iCAFFE empties the Qty Unit box when it is left with a unit its list does not
+ * have ("Invalid Quantity Unit!"). Here the list is the UQC master (a Set of upper-case codes); an empty box is
+ * nobody's mistake, and while the master is not read nothing is refused.
+ */
+export function isListedUnit(unit, unitCodes) {
+  const code = text(unit).toUpperCase();
+  return !code || !unitCodes || !unitCodes.size || unitCodes.has(code);
+}
+
 // ---- SW Info and SW Statement
 
 // the measure and unit are the whole content of these two rows: the filed Shipping Bills leave their code empty
@@ -102,6 +114,21 @@ const ROWS_WITHOUT_CODE = ['DTY/GCESS', 'CHR/SQC'];
 export const infoCodeNeeded = (row) => !ROWS_WITHOUT_CODE.includes(`${text(row.swInfoField1).toUpperCase()}/${text(row.swInfoField2).toUpperCase()}`);
 
 const chosen = (value) => (text(value) === 'Select' ? '' : text(value));
+
+/**
+ * "Statement For" of an SW statement, as iCAFFE's list has it: the statement stands on the whole Shipping Bill, on the
+ * invoice of the item, or on the item itself. [value kept with the statement, name in the list].
+ */
+export const STATEMENT_FOR = [['SB', 'SB'], ['INVOICE', 'Invoice'], ['I', 'Item']];
+/**
+ * 'SB' | 'INVOICE' | 'ITEM' - a statement saved before the list had three choices is one of the item. iCAFFE's own
+ * codes for the three (M = SB, N = Invoice, I = Item) are read the same way.
+ */
+export function statementLevelOf(statementFor) {
+  const level = text(statementFor).toUpperCase();
+  if (level === 'SB' || level === 'M') return 'SB';
+  return level === 'N' || level.startsWith('INV') ? 'INVOICE' : 'ITEM';
+}
 export const isBlankStatement = (draft) => !chosen(draft?.typeCode) && !chosen(draft?.statementCode) && !text(draft?.text);
 
 /** '' or why this statement cannot be added. */
@@ -111,7 +138,9 @@ export function statementProblem(draft, statements) {
   if (!type) return 'Choose the Type Code first';
   if (type === 'DEC' && !code) return 'Choose the Statement Code';
   if (!code && !text(draft.text)) return 'Give the Statement Code or the Statement Text';
-  if (code && listOf(statements).some((row) => chosen(row.typeCode).toUpperCase() === type && chosen(row.statementCode).toUpperCase() === code && text(row.text) === text(draft.text))) {
+  const level = statementLevelOf(draft.statementFor);
+  const isSame = (row) => chosen(row.typeCode).toUpperCase() === type && chosen(row.statementCode).toUpperCase() === code && text(row.text) === text(draft.text);
+  if (code && listOf(statements).some((row) => isSame(row) && statementLevelOf(row.statementFor) === level)) {
     return `Statement ${code} is already in the list`;
   }
   return '';

@@ -4,7 +4,8 @@ import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { asList } from '@/utils/asList';
 import { igstBasisOf } from '@/utils/exportFob';
-import { detailsLostWithN, indianStates, stateByName, withSourceState, withTypedState } from '@/utils/exportItemForm';
+import { isF7 } from '@/utils/f7Lookups';
+import { detailsLostWithN, indianStates, isListedUnit, stateByName, withSourceState, withTypedState } from '@/utils/exportItemForm';
 import { isNfeiJob } from '@/utils/exportSchemeParts';
 import { Button, Checkbox, ComboInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
 import { PanelBand } from '../../ExportInvoiceTabParts/sections/FormPanel';
@@ -68,6 +69,20 @@ function ItemDetailsFields({ ctx }) {
   // the units of Masters > UQC that are in use, in the master's own order (KGS, PCS, NOS ... first)
   const unitOptions = useMemo(() => asList(unitsMaster).filter((unit) => unit.isActive !== false && unit.uqcCode)
     .map((unit) => ({ value: String(unit.uqcCode).toUpperCase(), label: unit.description || '' })), [unitsMaster]);
+  const unitCodes = useMemo(() => new Set(unitOptions.map((unit) => unit.value)), [unitOptions]);
+  // iCAFFE's rules of the two unit boxes: a unit that is not in the unit list is refused and the box emptied
+  // ("Invalid Quantity Unit!"), and a Qty Unit that was changed becomes the Rate UQC as well
+  const unitAtFocus = useRef({});
+  const unitOf = (key) => String(formData[key] ?? '').trim().toUpperCase();
+  const leaveUnitBox = (key) => {
+    const unit = unitOf(key);
+    if (!isListedUnit(unit, unitCodes)) {
+      toast.error(`${key === 'unit' ? 'Invalid Quantity Unit!' : 'Invalid Rate Unit!'} ${unit} is not in Masters > UQC.`);
+      handleFormChange(key, '');
+      return;
+    }
+    if (key === 'unit' && unit && unit !== unitAtFocus.current.unit) handleFormChange('rateUnit', unit);
+  };
   const ritcWhenEntered = useRef(null);
   const nfei = isNfeiJob(exportData);
   const invoices = exportData?.invoices || [];
@@ -104,6 +119,12 @@ function ItemDetailsFields({ ctx }) {
     }
     openRitcSearch(FORM_TARGET, typed);
   };
+  // F7 on a box is iCAFFE's help key: it opens the search the button beside the box opens
+  const f7Opens = (event, openSearch) => {
+    if (!isF7(event)) return;
+    event.preventDefault();
+    openSearch();
+  };
   const numberBox = (key, extra = {}) => (
     <NumberInput align="right" value={formData[key] ?? ''} onValueChange={(value) => handleFormChange(key, value)} {...extra} />
   );
@@ -119,13 +140,15 @@ function ItemDetailsFields({ ctx }) {
         </Field>
         <Field label="Scheme" labelWidth="54px">
           <Input data-allow-text="" className="tw:w-[82px] tw:flex-none" value={schemeCodeOf(formData.scheme)} readOnly={nfei}
-            title={nfei ? 'NFEI is Yes on the SB Header: every item is scheme 99' : undefined}
+            title={nfei ? 'NFEI is Yes on the SB Header: every item is scheme 99' : 'F7: search the scheme codes'}
+            onKeyDown={(event) => f7Opens(event, () => { if (!nfei) openSchemeSearch(FORM_TARGET); })}
             onChange={(event) => handleFormChange('scheme', event.target.value)} onBlur={completeScheme} />
           {!nfei && <SearchButton title="Search scheme codes" onClick={() => openSchemeSearch(FORM_TARGET)} />}
           <Input readOnly tabIndex={-1} title="Scheme description" value={schemeDescriptionOf(formData.scheme)} />
         </Field>
         <Field label="RITC" labelWidth="34px">
-          <Input maxLength={8} value={formData.ritc || ''} onChange={(event) => handleFormChange('ritc', event.target.value)}
+          <Input maxLength={8} title="F7: search the RITC codes (type at least 2 digits first)" value={formData.ritc || ''} onChange={(event) => handleFormChange('ritc', event.target.value)}
+            onKeyDown={(event) => f7Opens(event, searchRitc)}
             onFocus={() => { ritcWhenEntered.current = String(formData.ritc || '').replace(/\D/g, ''); }} onBlur={completeRitc} />
           <SearchButton title="Search RITC" onClick={searchRitc} />
           <Button variant="warning" tabIndex={-1} title="Compulsory compliance requirements of this RITC" onClick={() => showCcr(formData)}>CCRs</Button>
@@ -145,7 +168,8 @@ function ItemDetailsFields({ ctx }) {
             {/* the unit boxes list the unit codes that begin with what is typed, as iCAFFE's Qty Unit box does */}
             {unitList && (
               <ComboInput upper {...sbLimit(SB_ITEM_LIMITS[key], formData[key] ?? '')} className={cn('tw:[&_input]:bg-success/10', className)} listClassName="tw:min-w-52"
-                options={unitOptions} filter={unitMatches} value={formData[key] ?? ''} onValueChange={(code) => handleFormChange(key, code)} />
+                options={unitOptions} filter={unitMatches} value={formData[key] ?? ''} onValueChange={(code) => handleFormChange(key, code)}
+                onFocus={() => { unitAtFocus.current[key] = unitOf(key); }} onBlur={() => leaveUnitBox(key)} />
             )}
             {!number && !unitList && <Input data-allow-text="" {...sbLimit(SB_ITEM_LIMITS[key], formData[key] ?? '')} className={className} value={formData[key] ?? ''} onChange={(event) => handleFormChange(key, event.target.value)} />}
           </Field>
@@ -252,6 +276,7 @@ function SwitchesFields({ ctx }) {
     { label: 'Cess', field: 'cess', ...detailProps('cess') },
     { label: 'Third Party', field: 'thirdParty', ...detailProps('thirdParty') },
     { label: 'AR4', field: 'ar4', ...detailProps('ar4') },
+    { label: 'STR', field: 'str', ...detailProps('str') },
     { label: 'Reward', field: 'reward' },
   ];
   const boxes = (switches) => switches.map((props) => <ItemSwitch key={props.field} {...props} formData={formData} handleFormChange={changeSwitch} />);
