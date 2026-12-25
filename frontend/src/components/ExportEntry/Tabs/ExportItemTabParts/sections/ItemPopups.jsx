@@ -9,6 +9,7 @@ import { invoiceOfItem } from '@/utils/esanchitDefaults';
 import { isExBondJob } from '@/utils/exportSchemeParts';
 import CcrModal from './CcrModal';
 import ChangeSchemeRitcWindow from './ChangeSchemeRitcWindow';
+import ItemExcelWindow from './ItemExcelWindow';
 import ValidationModals from './ValidationModals';
 
 export default function ItemPopups({ ctx }) {
@@ -42,6 +43,7 @@ export default function ItemPopups({ ctx }) {
     <>
       {/* before the code searches: a search opened from this window lies over it */}
       <ChangeSchemeRitcWindow ctx={ctx} />
+      <ItemExcelWindow ctx={ctx} />
       <CodeSearchModals ctx={ctx} />
       {ctx.isSwStatementModalOpen && <SwStatementModal ctx={ctx} />}
       {ctx.isSwInfoModalOpen && <SwInfoModal ctx={ctx} />}

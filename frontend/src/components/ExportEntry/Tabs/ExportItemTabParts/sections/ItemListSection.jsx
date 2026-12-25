@@ -2,7 +2,7 @@ import { Copy, Edit, FileSpreadsheet, FileText, PlusCircle } from 'lucide-react'
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { perUnit } from '@/utils/cbicExchange';
-import { Button, DataTable, FileButton, Input, Label } from '@/components/ui';
+import { Button, DataTable, Input, Label } from '@/components/ui';
 import { invoiceSerialOf } from '../itemForm';
 import FetchByNumber from '../../../../JobEntry/Tabs/FetchByNumber';
 
@@ -45,7 +45,7 @@ const itemColumns = ({ invoices, copyItemRow }) => [
 
 // data-nodirty: a click in the list is not a change of the item form
 export default function ItemListSection({ ctx }) {
-  const { items, exportData, formData, selectedRowId, openItem, gridContainerRef, importItemsFile, addNewItem, duplicateItem } = ctx;
+  const { items, exportData, formData, selectedRowId, openItem, gridContainerRef, openItemExcel, addNewItem, duplicateItem } = ctx;
   const invoices = exportData?.invoices || [];
   const invoiceSerial = parseInt(formData.invSr, 10) || 1;
   const invoice = invoices[invoiceSerial - 1] || {};
@@ -113,7 +113,7 @@ export default function ItemListSection({ ctx }) {
         <FetchByNumber what="Item" openPosition={openPosition} total={items.length} onFetch={fetchItem} gridRef={gridContainerRef}
           hint="Type the item's number in the list (or invoice/item, such as 2/5) and press Fetch Item or Enter - that item opens below" />
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:md:mx-auto">
-          <FileButton accept=".xlsx,.xls,.csv" onFiles={importItemsFile}><FileSpreadsheet /> Import Excel</FileButton>
+          <Button onClick={openItemExcel} title="Items from an Excel file: Download Sample, Validate Excel, Read Excel"><FileSpreadsheet /> Read Excel</Button>
           <Button onClick={() => window.dispatchEvent(new Event('export-open-ai-pdf'))}><FileText /> Import PDF (AI)</Button>
         </div>
         <Button onClick={addNewItem}><PlusCircle /> Add Item</Button>

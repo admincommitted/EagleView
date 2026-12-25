@@ -7,11 +7,11 @@ import { addInMiddleProblem } from '@/utils/exportItemForm';
 import { isLicenceItem } from '../../Schemes/schemeUtils';
 import { copiedLicenceRows, licenceRowsOfItem } from '../../Schemes/licenceLines';
 import { buildItemRow, clearedItemForm, invoiceSerialOf, missingItemFields, newItemForm, renumberItems } from '../itemForm';
-import { readItemsSheet } from '../itemSheet';
 
 const OPEN_ITEM_FIRST = 'Open an item first (pencil icon in the list)';
 
-// the buttons of the Items tab: Save, Modify, Delete, Clear, Arrange, Duplicate, Validate, Add Item, Import Excel
+// the buttons of the Items tab: Save, Modify, Delete, Clear, Arrange, Duplicate, Validate, Add Item (the Item Excel
+// is useItemExcel)
 export default function useItemActions(ctx) {
   const {
     items, setItems, exportData, formData, setFormData, selectedRowId, setSelectedRowId, nextItemSr, putItems, clearFormEdits, leaveFormOk,
@@ -197,26 +197,7 @@ export default function useItemActions(ctx) {
     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
   };
 
-  const importItemsFile = async ([file]) => {
-    if (!file) return;
-    const invoiceCount = (exportData?.invoices || []).length;
-    try {
-      const { items: rows, skipped } = await readItemsSheet(file, items, invoiceCount);
-      if (skipped.length) {
-        toast.error(`${skipped.length} row(s) left out - the job has ${invoiceCount || 'no'} invoice(s): ${skipped.slice(0, 4).join(', ')}${skipped.length > 4 ? '…' : ''}`, { duration: 8000 });
-      }
-      if (!rows.length) {
-        if (!skipped.length) toast.error('No items found. Columns needed: RITC, Description, Qty, Unit, Rate (optional InvSr, Scheme)');
-        return;
-      }
-      setItems((previous) => [...previous, ...rows]);
-      toast.success(`${rows.length} item(s) added from the file`);
-    } catch (error) {
-      toast.error(`Could not read the file: ${error.message}`);
-    }
-  };
-
   return {
-    editing, saveItem, modifyItem, deleteItem, deleteMultipleItems, clearForm, arrangeSerials, duplicateItem, validateJob, addNewItem, importItemsFile,
+    editing, saveItem, modifyItem, deleteItem, deleteMultipleItems, clearForm, arrangeSerials, duplicateItem, validateJob, addNewItem,
   };
 }
