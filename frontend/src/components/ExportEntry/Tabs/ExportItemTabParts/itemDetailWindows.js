@@ -7,7 +7,8 @@ export const DETAIL_WINDOWS = {
     title: 'Manufacturer / Producer / Grower', flag: 'manfDetails', kind: 'form', columns: 4,
     hint: 'Goods not made by the exporter: the maker of this item (ICEGATE item manufacturer fields).',
     fields: [
-      { key: 'manfProdName', label: 'Name (for checklist)', max: 70, span: 2 },
+      // picked from the Party Master the name brings the address with it, as in iCAFFE's window
+      { key: 'manfProdName', label: 'Name (for checklist)', max: 70, span: 2, party: true, placeholder: 'Type the name - or pick it from the Party Master' },
       { key: 'manfProdCdType', label: 'Code type *', max: 1, required: true, upper: true, placeholder: 'e.g. G', title: 'Manufacturer code type (1 character, as per the ICEGATE code list)' },
       { key: 'manfProdCode', label: 'Code *', max: 17, required: true, upper: true, placeholder: 'GSTIN / PAN / IEC' },
       { key: 'manfProdAddress1', label: 'Address 1 *', max: 70, required: true, span: 2 },
@@ -15,8 +16,8 @@ export const DETAIL_WINDOWS = {
       { key: 'manfProdCity', label: 'City *', max: 35, required: true },
       { key: 'manfProdSubDiv', label: 'State / subdivision', max: 35 },
       { key: 'manfProdPin', label: 'PIN', max: 10 },
-      { key: 'manfProdCountry', label: 'Country (2 letters) *', max: 2, required: true, upper: true, pattern: /^[A-Z]{2}$/, placeholder: 'IN' },
-      { key: 'transitCountry', label: 'Transit country (2 letters)', max: 2, upper: true, pattern: /^[A-Z]{2}$/ },
+      { key: 'manfProdCountry', label: 'Country *', max: 2, required: true, upper: true, pattern: /^[A-Z]{2}$/, placeholder: 'IN', country: true },
+      { key: 'transitCountry', label: 'Transit country', max: 2, upper: true, pattern: /^[A-Z]{2}$/, country: true },
     ],
   },
   thirdParty: {
@@ -42,7 +43,8 @@ export const DETAIL_WINDOWS = {
     title: 'Accessories', flag: 'accessory', kind: 'form', columns: 4,
     hint: 'Accessories sent with this item.',
     fields: [
-      { key: 'accessoryStatus', label: 'Accessory status *', required: true, options: [['1', '1 - Included in the item price'], ['2', '2 - Invoiced separately']] },
+      // the names of the two statuses are iCAFFE's (its 0 - Not associated is an item with Accessory = N)
+      { key: 'accessoryStatus', label: 'Accessory status *', required: true, options: [['1', '1 - Free of cost'], ['2', '2 - Under tariff head']] },
       { key: 'accessoryValue', label: 'Accessories have value (Y/N)', yesNo: true },
       { key: 'accessoryDesc', label: 'Description of accessories *', max: 500, required: true, span: 4, area: true },
     ],

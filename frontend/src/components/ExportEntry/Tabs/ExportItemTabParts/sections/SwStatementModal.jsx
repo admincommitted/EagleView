@@ -3,20 +3,25 @@ import { Edit2, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
 import { isBlankStatement, statementProblem } from '@/utils/exportItemForm';
+import { schemeCodeOf } from '@/utils/exportSchemeParts';
+import { withClaimStatements } from '@/utils/itemWindowRules';
 import { Button, ComboInput, DataTable, Field, Input, Modal, SelectBox } from '@/components/ui';
 import { SB_STATEMENT_CODES, SB_STATEMENT_TYPES } from '../swCodes';
 
 const NOT_CHOSEN = 'Select';
 const EMPTY_STATEMENT = { typeCode: NOT_CHOSEN, statementCode: NOT_CHOSEN, text: '', statementFor: 'I' };
-const TYPE_OPTIONS = [NOT_CHOSEN, ...SB_STATEMENT_TYPES];
-const FOR_OPTIONS = [NOT_CHOSEN, 'I'];
+const TYPE_OPTIONS = [NOT_CHOSEN, ...SB_STATEMENT_TYPES.map(([value, label]) => ({ value, label }))];
+const FOR_OPTIONS = [NOT_CHOSEN, { value: 'I', label: 'I - Item' }];
 const CODE_OPTIONS = SB_STATEMENT_CODES.map(([value, label]) => ({ value, label }));
 
-// mounted while the window is open: OK keeps the list, CANCEL leaves the item's statements as they were
+// mounted while the window is open: OK keeps the list, CANCEL leaves the item's statements as they were. The list
+// opens with the claim of the item already in it (RD001 for RoDTEP Y, RS001 for a RoSCTL reward item), as iCAFFE's does
 export default function SwStatementModal({ ctx }) {
   const { formData, handleFormChange, setIsSwStatementModalOpen } = ctx;
   const [draft, setDraftRow] = useState(EMPTY_STATEMENT);
-  const [statements, setStatements] = useState(() => asList(formData.swStatements));
+  const [statements, setStatements] = useState(() => withClaimStatements(asList(formData.swStatements), {
+    rodtep: formData.rodtep, schemeCode: schemeCodeOf(formData.scheme), reward: formData.reward,
+  }));
   const setDraft = (key, value) => setDraftRow((previous) => ({ ...previous, [key]: value }));
   const close = () => setIsSwStatementModalOpen(false);
 

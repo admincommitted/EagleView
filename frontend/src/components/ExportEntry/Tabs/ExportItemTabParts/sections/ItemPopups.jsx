@@ -6,6 +6,7 @@ import SwInfoModal from './SwInfoModal';
 import ReExportModal from './ReExportModal';
 import ESanchitDocsModal from './ESanchitDocsModal';
 import { invoiceOfItem } from '@/utils/esanchitDefaults';
+import { isExBondJob } from '@/utils/exportSchemeParts';
 import CcrModal from './CcrModal';
 import ValidationModals from './ValidationModals';
 
@@ -41,7 +42,7 @@ export default function ItemPopups({ ctx }) {
       <CodeSearchModals ctx={ctx} />
       {ctx.isSwStatementModalOpen && <SwStatementModal ctx={ctx} />}
       {ctx.isSwInfoModalOpen && <SwInfoModal ctx={ctx} />}
-      {isReExportModalOpen && <ReExportModal open onClose={closeReExport} formData={formData} handleFormChange={handleFormChange} isMoowr={/^Y/i.test(String(exportData?.autoField_31 || ''))} />}
+      {isReExportModalOpen && <ReExportModal open onClose={closeReExport} formData={formData} handleFormChange={handleFormChange} isMoowr={/^Y/i.test(String(exportData?.autoField_31 || ''))} isExBond={isExBondJob(exportData)} />}
       <ESanchitDocsModal
         open={isESanchitModalOpen}
         onClose={() => setIsESanchitModalOpen(false)}

@@ -34,7 +34,8 @@ export const SB_INFO_CODES = {
   'OTH/DTA': [['DTASBY', 'DTA shipping bill']],
 };
 
-export const SB_STATEMENT_TYPES = ['DEC', 'REM'];
+// the three statement types ICEGATE takes, named as in iCAFFE's list
+export const SB_STATEMENT_TYPES = [['DEC', 'DEC - Declaration'], ['REM', 'REM - Remark'], ['UTG', 'UTG - Undertaking']];
 export const SB_STATEMENT_CODES = [
   ['RD001', 'RoDTEP declaration'], ['RS001', 'RoSCTL declaration'],
   ['DB001', 'Drawback A / C: no ITC of CGST / IGST on inputs'], ['DB002', 'Drawback A / C: no refund of IGST paid on export'],

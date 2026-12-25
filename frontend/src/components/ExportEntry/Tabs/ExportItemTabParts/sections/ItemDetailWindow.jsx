@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { asList } from '@/utils/asList';
-import { Button, DataTable, DateInput, Field, Input, Modal, NumberInput, SelectBox, Textarea } from '@/components/ui';
+import { Button, ComboInput, DataTable, DateInput, Field, Input, Modal, NumberInput, SelectBox, Textarea } from '@/components/ui';
+import { getMaster } from '@/utils/masterCache';
+import { getParties } from '@/utils/partiesCache';
+import { manufacturerFromParty } from '@/utils/itemWindowRules';
 import { DETAIL_WINDOWS, detailCount, fieldError, isBlank } from '../itemDetailWindows';
 
 const YES_NO_OPTIONS = [{ value: 'N', label: 'N - No' }, { value: 'Y', label: 'Y - Yes' }];
@@ -16,8 +19,55 @@ const cleaned = (field, value) => {
   return value;
 };
 
-function DetailControl({ field, value, onChange }) {
+// a list read once when the box is drawn; a list that cannot be read leaves the box a plain one to type in
+function useList(read) {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    let isCurrent = true;
+    read().then((rows) => { if (isCurrent && Array.isArray(rows)) setList(rows); }).catch(() => {});
+    return () => { isCurrent = false; };
+  }, [read]);
+  return list;
+}
+
+const nameMatches = (party, query) => String(party.name || '').toLowerCase().includes(query.toLowerCase());
+const partyOption = (party) => (
+  <span className="tw:flex tw:flex-col">
+    <b className="tw:text-[11px] tw:text-primary">{party.name}</b>
+    <span className="tw:text-[10px] tw:text-muted-foreground">{[party.street, party.city].filter(Boolean).join(', ')}</span>
+  </span>
+);
+
+// The name of the maker: typed, or picked from the Party Master - then the address comes with it (onFill)
+function PartyNameBox({ field, value, onChange, onFill }) {
+  const parties = useList(getParties);
+  return (
+    <ComboInput data-allow-text="" maxLength={field.max} placeholder={field.placeholder} options={parties} getValue={(party) => party.name}
+      filter={nameMatches} renderOption={partyOption} value={value ?? ''} onValueChange={onChange} onSelect={(party) => onFill(manufacturerFromParty(party))} />
+  );
+}
+
+const readCountries = () => getMaster('/masters/countries');
+
+const countryMatches = (country, query) => {
+  const typed = query.toLowerCase();
+  return country.value.toLowerCase().startsWith(typed) || String(country.label || '').toLowerCase().includes(typed);
+};
+
+// A country box keeps the two-letter code. The name can be typed to find it in the list; picking it puts the code
+function CountryBox({ field, value, onChange, invalid }) {
+  const countries = useList(readCountries);
+  const options = useMemo(() => countries.filter((country) => /^[A-Za-z]{2}$/.test(String(country.code || ''))).map((country) => ({ value: String(country.code).toUpperCase(), label: country.name })), [countries]);
+  return (
+    <ComboInput upper aria-invalid={invalid} placeholder={field.placeholder} listClassName="tw:min-w-56" options={options} filter={countryMatches}
+      title="The two-letter country code - type the name to find it" value={value ?? ''} onValueChange={(code) => onChange(String(code).toUpperCase())} />
+  );
+}
+
+function DetailControl({ field, value, onChange, onFill }) {
   const invalid = !!fieldError(field, value) && (field.required || !isBlank(value));
+  if (field.party && onFill) return <PartyNameBox field={field} value={value} onChange={onChange} onFill={onFill} />;
+  if (field.country) return <CountryBox field={field} value={value} onChange={onChange} invalid={invalid} />;
   if (field.yesNo) return <SelectBox options={YES_NO_OPTIONS} value={value || 'N'} onValueChange={onChange} />;
   if (field.options) {
     return <SelectBox clearable clearLabel="Select" placeholder="Select" options={field.options.map(([code, label]) => ({ value: code, label }))} value={value || ''} onValueChange={onChange} />;
@@ -110,7 +160,8 @@ export default function ItemDetailWindow({ which, onClose, formData, setFormData
         <div className="tw:grid tw:grid-cols-1 tw:gap-x-3 tw:gap-y-2.5 tw:rounded-md tw:border tw:border-border tw:p-3 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
           {detail.fields.map((field) => (
             <Field key={field.key} label={<span title={field.label}>{field.label}</span>} layout="col" className={cn(SPAN_CLASSES[field.span])}>
-              <DetailControl field={field} value={values[field.key]} onChange={(value) => setValues((previous) => ({ ...previous, [field.key]: value }))} />
+              <DetailControl field={field} value={values[field.key]} onChange={(value) => setValues((previous) => ({ ...previous, [field.key]: value }))}
+                onFill={(filled) => setValues((previous) => ({ ...previous, ...filled }))} />
             </Field>
           ))}
         </div>

@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
 import { Button, DataTable, DateInput, Field, FileButton, Input, Modal, NumberInput, SelectBox } from '@/components/ui';
 import { asList } from '@/utils/asList';
+import { areBeFiguresTyped, isReExportRowTouched, newReExportRow, RE_EXPORT_BE_FIGURES, withReExportValue } from '@/utils/itemWindowRules';
 import { exportEntryApi } from '../../../exportEntryApi';
 import { answerOf } from '../answerOf';
 
@@ -80,8 +81,6 @@ const CARD = 'tw:rounded-lg tw:border tw:border-border tw:bg-background tw:px-3 
 const CARD_TITLE = 'tw:mb-2 tw:text-[11px] tw:font-extrabold tw:tracking-wide tw:text-head';
 const FIELD_GRID = 'tw:grid tw:grid-cols-2 tw:gap-x-2.5 tw:gap-y-2 tw:md:grid-cols-3 tw:lg:grid-cols-6';
 
-const blankRow = () => ({ [F.manual]: 'N' });
-
 // declarationsNeeded: not asked for goods under a DIR SW Info row (MOOWR ...)
 const reExportErrors = (row, declarationsNeeded) => {
   const errors = [];
@@ -131,20 +130,23 @@ function rowFromSheet(sheetRow, index) {
   return row;
 }
 
+const SHUT_TITLE = 'Read from the BE by ICEGATE - typed only for a manual BE (Manual BE = Y) or on an Ex-Bond job';
+
 function ReExportField({ field, row, onChange }) {
   const value = row[field.key];
+  const shut = field.shut ? { disabled: true, title: SHUT_TITLE } : {};
   let control;
-  if (field.date) control = <DateInput required={field.required} value={value || ''} onValueChange={onChange} />;
+  if (field.date) control = <DateInput required={field.required} value={value || ''} onValueChange={onChange} {...shut} />;
   else if (field.yesNo) control = <SelectBox clearable clearLabel="-" placeholder="-" options={YES_NO_OPTIONS} value={yesNo(value)} onValueChange={onChange} />;
   else if (field.numeric || field.digits) {
     control = (
       <NumberInput required={field.required} align={field.numeric ? 'right' : 'left'} decimals={field.digits ? 0 : undefined} maxLength={field.max}
-        placeholder={field.placeholder} value={value || ''} onValueChange={onChange} />
+        placeholder={field.placeholder} value={value || ''} onValueChange={onChange} {...shut} />
     );
   } else {
     control = (
       <Input data-allow-text="" required={field.required} maxLength={field.max} placeholder={field.placeholder} value={value || ''}
-        onChange={(event) => onChange(field.upper ? event.target.value.toUpperCase() : event.target.value)} />
+        onChange={(event) => onChange(field.upper ? event.target.value.toUpperCase() : event.target.value)} {...shut} />
     );
   }
   return <Field label={field.label} required={field.required} layout="col" className={cn(SPAN_CLASSES[field.span])}>{control}</Field>;
@@ -153,9 +155,13 @@ function ReExportField({ field, row, onChange }) {
 /**
  * Re-Export window of an item (ICEGATE SB "Reexport" table: the import BE each re-exported item came in on). "Find in
  * import jobs" fills the form from our own import job of that BE. OK keeps the rows and sets Re-Export = Y / N.
+ * The form works as iCAFFE's does: a new row starts with its answers (see newReExportRow), the duty payment date
+ * follows the BE date and the BE qty the qty utilised, and the BE's own figures are typed only for a manual BE or on
+ * an Ex-Bond job.
  */
-export default function ReExportModal({ open, onClose, formData, handleFormChange, isMoowr }) {
+export default function ReExportModal({ open, onClose, formData, handleFormChange, isMoowr, isExBond }) {
   const declarationsNeeded = !isMoowr && !asList(formData.swInfos).some((row) => String(row?.swInfoField1 || '').trim().toUpperCase() === 'DIR');
+  const blankRow = () => newReExportRow(formData.unit);
   const [rows, setRows] = useState(() => savedRows(formData.reExports));
   const [form, setForm] = useState(blankRow);
   const [editId, setEditId] = useState(null);
@@ -163,8 +169,9 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
   const [found, setFound] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const setValue = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
-  const formUsed = Object.entries(form).some(([key, value]) => key !== F.manual && String(value || '').trim());
+  const setValue = (key, value) => setForm((previous) => withReExportValue(previous, key, value));
+  const formUsed = isReExportRowTouched(form, formData.unit);
+  const figuresTyped = areBeFiguresTyped(form, isExBond);
   const clearForm = () => {
     setForm(blankRow());
     setEditId(null);
@@ -292,7 +299,7 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
       key: 'actions', header: '', align: 'right',
       cell: (row) => (
         <span className="tw:inline-flex tw:gap-1">
-          <Button variant="ghost" size="icon-sm" title="Edit" aria-label="Edit row" onClick={() => { const { id, ...values } = row; setForm({ ...blankRow(), ...values }); setEditId(id); }}><Edit2 /></Button>
+          <Button variant="ghost" size="icon-sm" title="Edit" aria-label="Edit row" onClick={() => { const { id, ...values } = row; setForm({ [F.manual]: 'N', ...values }); setEditId(id); }}><Edit2 /></Button>
           <Button variant="ghost" size="icon-sm" className="tw:text-destructive" title="Remove" aria-label="Remove row"
             onClick={() => { setRows((previous) => previous.filter((other) => other.id !== row.id)); if (editId === row.id) clearForm(); }}>
             <Trash2 />
@@ -305,7 +312,10 @@ export default function ReExportModal({ open, onClose, formData, handleFormChang
     || (declarationsNeeded && (DECLARATION_FIELDS.includes(field) || (form[F.manual] === 'Y' && MANUAL_BE_KEYS.includes(field.key))));
   const fieldGrid = (fields) => (
     <div className={FIELD_GRID}>
-      {fields.map((field) => <ReExportField key={field.key} field={isNeeded(field) ? { ...field, required: true } : field} row={form} onChange={(value) => setValue(field.key, value)} />)}
+      {fields.map((field) => (
+        <ReExportField key={field.key} row={form} onChange={(value) => setValue(field.key, value)}
+          field={{ ...field, required: isNeeded(field), shut: !figuresTyped && RE_EXPORT_BE_FIGURES.includes(field.key) }} />
+      ))}
     </div>
   );
 
