@@ -2,6 +2,9 @@
 // Run: node tests/uqcLists.test.mjs
 import assert from 'node:assert/strict';
 import { CUSTOMS_UNITS, GST_UNITS, uqcMasterReport } from '../src/utils/customs/uqcLists.js';
+import { CUSTOMS_UNIT_CODES, customsUnitProblem } from '../../frontend/src/utils/customsUnits.js';
+import { validateIcegateRules } from '../../frontend/src/utils/IcegateValidators.js';
+import { validateIcegateJson } from '../src/utils/customs/icegateValidate.js';
 
 let passed = 0;
 const check = (name, actual, expected) => {
@@ -12,13 +15,69 @@ const codesOf = (units) => units.map((unit) => unit.code).join(' ');
 const rowsOf = (codes, extra = {}) =>
   codes.split(' ').map((uqcCode) => ({ uqcCode, description: 'UNIT ' + uqcCode, isActive: 1, ...extra }));
 
+// ---- only Customs' units go on a Shipping Bill: the screen and the server stop the others
+check(
+  "the screen's list of Customs units is the server's",
+  [...CUSTOMS_UNIT_CODES].sort(),
+  CUSTOMS_UNITS.map(([code]) => code).sort(),
+);
+check(
+  'a unit outside the list is said with its box, a listed or an empty one is not',
+  [
+    customsUnitProblem('Qty Unit', 'box'),
+    customsUnitProblem('Qty Unit', ' kgs '),
+    customsUnitProblem('Rate UQC', ''),
+    customsUnitProblem('Rate UQC', undefined),
+  ],
+  [
+    'Qty Unit "BOX" is not one of the 37 units Customs takes on a Shipping Bill (such as KGS, NOS, PCS, MTR, SET)',
+    '',
+    '',
+    '',
+  ],
+);
+const screenSaid = (item) =>
+  validateIcegateRules(
+    { jobNo: 'T/1' },
+    [{ ritc: '85177990', qty: 1, ...item }],
+    [{ no: 'I1', value: 1, currency: 'USD' }],
+  ).filter((line) => line.includes('units Customs takes'));
+check(
+  'Validate Job on the screen stops an item with such a unit',
+  [
+    screenSaid({ unit: 'NOS', rateUnit: 'NOS' }),
+    screenSaid({ uqc: 'LOT', rateUnit: 'NOS' }).length,
+    screenSaid({ unit: 'KGS', rateUnit: 'BAG' }).length,
+    screenSaid({ unit: 'AMP', rateUnit: 'AMP' }).length,
+  ],
+  [[], 1, 1, 2],
+);
+const serverSaid = (item) =>
+  validateIcegateJson('SB', {
+    headerField: {},
+    master: { sbModel: [{}], itemModel: [{ invoiceSerialNumber: '1', itemSerialNumberInvoice: '1', ...item }] },
+  }).errors.filter((line) => line.includes('units Customs takes'));
+check(
+  'and so does the server before the Shipping Bill is made',
+  [
+    serverSaid({ unitOfMeasurement: 'NOS', unitOfRate: 'NOS' }),
+    serverSaid({ unitOfMeasurement: 'SHT', unitOfRate: 'kgs' }).length,
+    serverSaid({ unitOfMeasurement: 'KGB', unitOfRate: 'BLS' }).length,
+  ],
+  [[], 1, 2],
+);
+
 // ---- the lists themselves
 const isWellMade = (list) =>
   list.every(
     ([code, description]) => /^[A-Z]{3}$/.test(code) && description === description.trim().toUpperCase() && description,
   );
 const repeatsIn = (list) => list.map(([code]) => code).filter((code, index, all) => all.indexOf(code) !== index);
-check('Customs takes 37 units (MBT since 2021), the GST lists have 47', [CUSTOMS_UNITS.length, GST_UNITS.length], [37, 47]);
+check(
+  'Customs takes 37 units (MBT since 2021), the GST lists have 47',
+  [CUSTOMS_UNITS.length, GST_UNITS.length],
+  [37, 47],
+);
 check(
   'every code is three letters with a description, and none is in a list twice',
   [isWellMade(CUSTOMS_UNITS), isWellMade(GST_UNITS), repeatsIn(CUSTOMS_UNITS), repeatsIn(GST_UNITS)],

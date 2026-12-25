@@ -11,6 +11,7 @@ import { measureUnitNote, tariffUnitsOf } from './tariffUnits.js';
 import { ritcInfoRowOf } from './swInfoRitcRows.js';
 import { schemePartProblems } from './sbSchemeParts.js';
 import { fieldProblemsOf } from './sbFieldRules.js';
+import { CUSTOMS_UNITS } from './uqcLists.js';
 
 const IEC = /^[A-Z0-9]{10}$/;
 const GSTIN = /^[0-9]{2}[A-Z0-9]{10}[0-9A-Z][Z1-9A-Z][0-9A-Z]$/;
@@ -18,6 +19,8 @@ const PIN6 = /^[1-9][0-9]{5}$/;
 const CC2 = /^[A-Z]{2}$/;
 const CUR3 = /^[A-Z]{3}$/;
 const RITC8 = /^[0-9]{8}$/;
+// the units a Shipping Bill may carry (the screen's copy: frontend/src/utils/customsUnits.js)
+const CUSTOMS_UNIT_CODES = new Set(CUSTOMS_UNITS.map(([code]) => code));
 
 const str = (v) => (v === null || v === undefined ? '' : String(v)).trim();
 const num = (v) => {
@@ -1411,6 +1414,18 @@ function validateSB(json, opts = {}) {
     if (!(num(it.quantity) > 0)) c.err(w, 'Quantity must be more than 0');
     if (!(num(it.unitPrice) > 0)) c.err(w, 'Unit Price must be more than 0');
     c.req(w, it.unitOfMeasurement, 'UQC', 3);
+    // only the units of Customs' own list go on a Shipping Bill, whatever the UQC master has
+    for (const [boxName, unit] of [
+      ['Qty Unit', it.unitOfMeasurement],
+      ['Rate UQC', it.unitOfRate],
+    ]) {
+      const code = str(unit).toUpperCase();
+      if (code && !CUSTOMS_UNIT_CODES.has(code))
+        c.err(
+          w,
+          `${boxName} "${code}" is not one of the 37 units Customs takes on a Shipping Bill (such as KGS, NOS, PCS, MTR, SET)`,
+        );
+    }
     if (str(it.igstPaymentStatus) === 'P' && !(num(it.igstAmount) > 0)) c.err(w, 'IGST paid (P) but IGST Amount is 0');
     if (!str(it.igstPaymentStatus)) c.err(w, 'IGST Pay Status is mandatory (NA / LUT / P)');
     else if (!['LUT', 'P', 'NIL', 'NA'].includes(str(it.igstPaymentStatus)))
