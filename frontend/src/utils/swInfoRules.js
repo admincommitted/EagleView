@@ -33,6 +33,27 @@ export function measureUnitOf({ tariffUnit, scheduleUnit, itemUnit }) {
   return { unit: isItemUnit ? own : standard, isItemUnit };
 }
 
+// The boxes that are shut on the rows every item carries, as in iCAFFE's window: what they would hold comes from the
+// item (its RoDTEP box) or does not belong on that row at all. The state and the district are chosen by name in the
+// Info Code box, here as well as on the item form.
+const LOCKED_BOXES = {
+  'ORC/STO': ['swInfoField4', 'swInfoField5', 'swInfoField6'],
+  'ORC/DOO': ['swInfoField4', 'swInfoField5', 'swInfoField6'],
+  'ORC/EPT': ['swInfoField4', 'swInfoField5', 'swInfoField6'],
+  'DTY/GCESS': ['swInfoField3', 'swInfoField4'],
+  'CHR/SQC': ['swInfoField3', 'swInfoField4'],
+  'DTY/RDT': ['swInfoField3'],
+};
+
+/**
+ * Is this box of the row shut? key is the row's box name (swInfoField1 type ... swInfoField6 UQC). The type and the
+ * qualifier of a row that goes with the item are shut too: changed, the row would only be made again beside it.
+ */
+export function isLockedBox(row, key, ritcKind = '') {
+  if (key === 'swInfoField1' || key === 'swInfoField2') return isStandingRow(row, ritcKind);
+  return (LOCKED_BOXES[infoKindOf(row)] || []).includes(key);
+}
+
 const isBlankRow = (row) => !typeOf(row) && !qualifierOf(row) && !codeOf(row) && !text(row?.swInfoField4) && !measureOf(row) && !unitOf(row);
 
 /** The rows without the ones nothing was typed into (a row added and left empty). */
@@ -41,8 +62,8 @@ export const withoutBlankRows = (rows) => (Array.isArray(rows) ? rows : []).filt
 // what each kind of row cannot go without, in iCAFFE's order
 const NEEDS = {
   'CHR/SQC': (row) => (unitOf(row) ? '' : 'give the Info UQC'),
-  'ORC/STO': (row) => (codeOf(row) ? '' : 'give the Info Code (state of origin)'),
-  'ORC/DOO': (row) => (codeOf(row) ? '' : 'give the Info Code (district of origin)'),
+  'ORC/STO': (row) => (codeOf(row) ? '' : 'choose the state of origin in Info Code'),
+  'ORC/DOO': (row) => (codeOf(row) ? '' : 'choose the district of origin in Info Code'),
   'ORC/EPT': (row) => (codeOf(row) ? '' : 'give the Info Code (NCPTI when no trade agreement is claimed)'),
   'DTY/GCESS': (row) => (unitOf(row) ? '' : 'give the Info UQC (INR)'),
   'DTY/RDT': (row) => {

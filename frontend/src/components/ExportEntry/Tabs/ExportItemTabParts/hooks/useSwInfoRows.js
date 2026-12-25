@@ -78,8 +78,10 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
     const oldRow = (type, qualifier) => oldRows.find((row) => rowKey(row) === infoKey(type, qualifier));
 
     const generated = [];
-    if (stateCode) generated.push({ type: 'ORC', qual: 'STO', code: stateCode, msr: '', uqc: '' });
-    if (districtCode) generated.push({ type: 'ORC', qual: 'DOO', code: districtCode, msr: '', uqc: '' });
+    // both rows are there from the start, as in iCAFFE's window, and stay empty until the item has its Source State
+    // and District (an empty one is not written to the Shipping Bill)
+    generated.push({ type: 'ORC', qual: 'STO', code: stateCode, msr: '', uqc: '' });
+    generated.push({ type: 'ORC', qual: 'DOO', code: districtCode, msr: '', uqc: '' });
     const preference = oldRow('ORC', 'EPT');
     generated.push({ type: 'ORC', qual: 'EPT', code: firstPart(preference && (preference.swInfoField3 || preference.code)) || 'NCPTI', msr: '', uqc: '' });
     const cess = oldRow('DTY', 'GCESS');

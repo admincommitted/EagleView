@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   infoKindOf,
+  isLockedBox,
   isStandingRow,
   measureUnitOf,
   swInfoProblems,
@@ -353,4 +354,29 @@ test('no list for any other RITC, or before the file has arrived', () => {
   assert.deepEqual(ritcCodesFrom(null, '30049011'), []);
   assert.equal(hasLongCodeList('62064000'), false);
   assert.equal(hasLongCodeList(''), false);
+});
+
+// ---- the boxes iCAFFE keeps shut ----
+test('the boxes of the rows every item carries that are shut', () => {
+  const shut = (kindRow, ritcKind) =>
+    ['swInfoField1', 'swInfoField2', 'swInfoField3', 'swInfoField4', 'swInfoField5', 'swInfoField6']
+      .filter((key) => isLockedBox(kindRow, key, ritcKind))
+      .map((key) => key.slice(-1))
+      .join('');
+  assert.equal(shut(row('ORC', 'STO')), '12456'); // the state is chosen in the code box
+  assert.equal(shut(row('ORC', 'DOO')), '12456'); // and so is the district
+  assert.equal(shut(row('ORC', 'EPT')), '12456'); // the agreement code stays open
+  assert.equal(shut(row('DTY', 'GCESS')), '1234'); // amount and INR stay open
+  assert.equal(shut(row('CHR', 'SQC')), '1234'); // quantity and unit stay open
+  assert.equal(shut(row('DTY', 'RDT')), '123'); // the code follows the RoDTEP box of the item
+  // a row typed by the operator is open everywhere
+  assert.equal(shut(row('CTG', 'AAF')), '');
+  // the row of the item's RITC keeps its type and qualifier, its code is chosen
+  assert.equal(shut(row('CTG', 'AAF'), 'CTG/AAF'), '12');
+  assert.equal(shut({}), '');
+});
+
+test('an empty state or district row says where to fill it', () => {
+  assert.match(swInfoProblems([row('ORC', 'STO', '')]).join(), /choose the state of origin in Info Code/);
+  assert.match(swInfoProblems([row('ORC', 'DOO', '')]).join(), /choose the district of origin in Info Code/);
 });

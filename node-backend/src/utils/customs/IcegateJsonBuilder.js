@@ -2759,7 +2759,9 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
                 infouqc: s(r.swInfoField6 || '', 3),
               };
             })
-            .filter((r) => !(r.infoQualifier === 'RDT' && r.infoCode === 'RODTEPN' && isRosctlClaim(item)));
+            .filter((r) => !(r.infoQualifier === 'RDT' && r.infoCode === 'RODTEPN' && isRosctlClaim(item)))
+            // the screen shows the state / district row from the start; one that is still empty is not a row yet
+            .filter((r) => !(r.infoType === 'ORC' && ['STO', 'DOO'].includes(r.infoQualifier) && !r.infoCode));
           if (!has(inv, itm)) {
             const got = (t, q) => rows.some((r) => r.infoType === t && r.infoQualifier === q);
             const st = String(

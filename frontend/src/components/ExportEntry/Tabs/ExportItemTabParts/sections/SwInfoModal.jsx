@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
-import { infoCodeNeeded } from '@/utils/exportItemForm';
-import { infoKindOf, isStandingRow, swInfoProblems, withRowsInserted, withoutBlankRows } from '@/utils/swInfoRules';
+import { indianStates, infoCodeNeeded, stateByCode, withSourceState } from '@/utils/exportItemForm';
+import { infoKindOf, isLockedBox, isStandingRow, swInfoProblems, withRowsInserted, withoutBlankRows } from '@/utils/swInfoRules';
 import { ritcInfoRowOf } from '@/utils/swInfoRitcRows';
-import { Button, ComboInput, DataTable, Input, Label, Modal, NumberInput } from '@/components/ui';
+import { Button, ComboInput, DataTable, Input, Label, Modal, NumberInput, SelectBox } from '@/components/ui';
 import { SB_INFO_TYPES, infoCodesOf, infoQualsOf } from '../swCodes';
+import { districtsOf } from '../districtCodes';
 import { useRitcCodes } from '../swRitcCodes';
 
 const toOptions = (pairs) => pairs.map(([value, label]) => ({ value, label }));
@@ -15,12 +16,15 @@ const MAX_NEW_ROWS = 20;
 // the SW info rows of the item (mounted while the window is open); Cancel puts back the rows it opened with; code suggestions from the ICES Exports message format 3.7 (other codes can be typed)
 // Save keeps iCAFFE's rule: a row that is not complete stays on the screen with what it lacks, and never reaches the SB file
 export default function SwInfoModal({ ctx }) {
-  const { formData, handleFormChange, setIsSwInfoModalOpen } = ctx;
+  const { formData, setFormData, handleFormChange, setIsSwInfoModalOpen, states } = ctx;
   const [newRowCount, setNewRowCount] = useState(1);
   const [tickedRows, setTickedRows] = useState([]);
   const [problems, setProblems] = useState([]);
   const rows = asList(formData.swInfos);
   const [rowsAtOpen] = useState(rows);
+  // the state and district rows are the item's own Source State and District: chosen here they change on the item
+  // too, so Cancel puts those back as well
+  const [originAtOpen] = useState({ sourceState: formData.sourceState || '', stateCode: formData.stateCode || '', districtCode: formData.districtCode || '' });
   // the row of the item's RITC (an Ayush formulation, a medicinal plant) picks its code from iCAFFE's long list
   const ritcKind = ritcInfoRowOf(formData.ritc)?.kind;
   const ritcCodes = useRitcCodes(formData.ritc);
@@ -28,7 +32,7 @@ export default function SwInfoModal({ ctx }) {
   const codeOptionsOf = (row) => (ritcCodeOptions.length && infoKindOf(row) === ritcKind ? ritcCodeOptions : toOptions(infoCodesOf(row.swInfoField1, row.swInfoField2)));
   const close = () => setIsSwInfoModalOpen(false);
   const cancel = () => {
-    handleFormChange('swInfos', rowsAtOpen);
+    setFormData((previous) => ({ ...previous, ...originAtOpen, swInfos: rowsAtOpen }));
     close();
   };
   const putRows = (next) => {
@@ -71,18 +75,47 @@ export default function SwInfoModal({ ctx }) {
     onToggleAll: () => setTickedRows((ticked) => (ticked.length === rows.length ? [] : rows.map((row, index) => index))),
   };
 
+  const isLocked = (row, key) => isLockedBox(row, key, ritcKind);
   const comboCell = (key, optionsOf, isNeeded = () => true) => (row, index) => (
-    <ComboInput className="tw:min-w-24" listClassName="tw:min-w-72" required={isNeeded(row)} options={optionsOf(row)} value={row[key] || ''} onValueChange={(value) => setCell(index, key, value)} />
+    <ComboInput className="tw:min-w-24" listClassName="tw:min-w-72" disabled={isLocked(row, key)} required={isNeeded(row) && !isLocked(row, key)} options={optionsOf(row)} value={row[key] || ''} onValueChange={(value) => setCell(index, key, value)} />
   );
-  const textCell = (key) => (row, index) => (
-    <Input data-allow-text="" className="tw:min-w-20" value={row[key] || ''} onChange={(event) => setCell(index, key, event.target.value)} />
+  const textCell = (key, hintOf = () => undefined) => (row, index) => (
+    <Input data-allow-text="" className="tw:min-w-20" disabled={isLocked(row, key)} placeholder={hintOf(row)} value={row[key] || ''} onChange={(event) => setCell(index, key, event.target.value)} />
   );
+  // a quantity not known yet reads 0, as in iCAFFE's window, and is still asked for on Save
+  const zeroHint = (row) => (['CHR/SQC', 'DTY/RDT'].includes(infoKindOf(row)) ? '0' : undefined);
+  // state and district of origin are chosen by name, as in iCAFFE's window; the row keeps the code. They are the
+  // Source State and District of the item, so choosing one here fills the item form as well
+  const stateOptions = useMemo(() => indianStates(states).map((state) => ({ value: String(state.taxCode), label: state.stateName })), [states]);
+  const districtOptions = districtsOf(formData.stateCode).map(([code, name]) => ({ value: code, label: name }));
+  const pickState = (code) => {
+    const state = stateByCode(states, code);
+    if (state) setFormData((previous) => withSourceState(previous, state, districtsOf(state.taxCode)));
+    if (problems.length) setProblems([]);
+  };
+  const pickDistrict = (code) => {
+    handleFormChange('districtCode', code);
+    if (problems.length) setProblems([]);
+  };
+  const stateCell = () => (
+    <SelectBox className="tw:min-w-24" required placeholder="Select state" options={stateOptions}
+      value={String(stateByCode(states, formData.stateCode)?.taxCode ?? '')} onValueChange={pickState} />
+  );
+  const districtCell = () => (
+    <SelectBox className="tw:min-w-24" required placeholder={formData.stateCode ? 'Select district' : 'Pick state first'} options={districtOptions}
+      value={formData.districtCode || ''} onValueChange={pickDistrict} />
+  );
+  const codeCell = (row, index) => {
+    if (infoKindOf(row) === 'ORC/STO') return stateCell();
+    if (infoKindOf(row) === 'ORC/DOO') return districtCell();
+    return comboCell('swInfoField3', codeOptionsOf, infoCodeNeeded)(row, index);
+  };
   const columns = [
     { key: 'swInfoField1', header: 'INFO TYPE', cell: comboCell('swInfoField1', () => TYPE_OPTIONS) },
     { key: 'swInfoField2', header: 'INFO QUALIFIER', cell: comboCell('swInfoField2', (row) => toOptions(infoQualsOf(row.swInfoField1))) },
-    { key: 'swInfoField3', header: 'INFO CODE', cell: comboCell('swInfoField3', codeOptionsOf, infoCodeNeeded) },
+    { key: 'swInfoField3', header: 'INFO CODE', cell: codeCell },
     { key: 'swInfoField4', header: 'INFO TEXT', cell: textCell('swInfoField4') },
-    { key: 'swInfoField5', header: 'INFO MSR', cell: textCell('swInfoField5') },
+    { key: 'swInfoField5', header: 'INFO MSR', cell: textCell('swInfoField5', zeroHint) },
     { key: 'swInfoField6', header: 'INFO UQC', cell: textCell('swInfoField6') },
   ];
 
@@ -107,7 +140,7 @@ export default function SwInfoModal({ ctx }) {
         <Label>No. Of Rows</Label>
         <NumberInput decimals={0} maxLength={2} className="tw:w-[50px]" value={String(newRowCount)}
           onValueChange={(count) => setNewRowCount(Math.min(MAX_NEW_ROWS, parseInt(count, 10) || 1))} />
-        <Button variant="default" title="Under the ticked row, or at the end when no row is ticked" onClick={addRows}>+ Add Row</Button>
+        <Button variant="default" title="Under the ticked row, or at the end when no row is ticked" onClick={addRows}>Insert Multiple</Button>
         <Button variant="destructive" title="Removes the ticked rows" onClick={removeTickedRows}>x Remove Row</Button>
       </div>
     </Modal>
