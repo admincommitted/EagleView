@@ -18,7 +18,8 @@ export const infoKindOf = (row) => `${typeOf(row)}/${qualifierOf(row)}`;
 
 // the item form makes these rows itself and puts them back when one is taken out
 export const STANDING_KINDS = ['ORC/STO', 'ORC/DOO', 'ORC/EPT', 'DTY/GCESS', 'CHR/SQC', 'DTY/RDT'];
-export const isStandingRow = (row) => STANDING_KINDS.includes(infoKindOf(row));
+/** Is this one of those rows? ritcKind is the kind of the row the item's RITC carries ("CTG/AAF"), when it has one. */
+export const isStandingRow = (row, ritcKind = '') => STANDING_KINDS.includes(infoKindOf(row)) || (!!ritcKind && infoKindOf(row) === ritcKind);
 
 /**
  * The unit CHR / SQC and DTY / RDT are stated in, and whether the item is already in it.

@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import { cutsOf } from './textCuts.js';
 import { measureUnitNote, tariffUnitsOf } from './tariffUnits.js';
+import { ritcInfoRowOf } from './swInfoRitcRows.js';
 import { schemePartProblems } from './sbSchemeParts.js';
 import { fieldProblemsOf } from './sbFieldRules.js';
 
@@ -1477,6 +1478,21 @@ function validateSB(json, opts = {}) {
         const note = row ? measureUnitNote(kind, row.infouqc, it.ritcCode, tariffUnits) : '';
         if (note) c.warn(w, note);
       }
+    }
+    // some RITCs carry a row of their own (Ayush medicines, medicinal plants, some machinery): iCAFFE puts it on
+    // the item, so a Shipping Bill without it is pointed out
+    const ritcRow = ritcInfoRowOf(it.ritcCode);
+    if (ritcRow) {
+      const own = infoOf(it).find(
+        (r) => str(r.infoType) === ritcRow.type && str(r.infoQualifier) === ritcRow.qualifier,
+      );
+      const name = `SW Info ${ritcRow.type} / ${ritcRow.qualifier}`;
+      if (!own)
+        c.warn(
+          w,
+          `RITC ${str(it.ritcCode)} carries ${name}, which is missing - open the item and choose its Info Code (Items > SW Info)`,
+        );
+      else if (!str(own.infoCode)) c.warn(w, `${name} has no Info Code - choose it (Items > SW Info)`);
     }
     if (!has('ORC', 'STO'))
       c.err(w, 'SW Info ORC / STO (state of origin) is missing - pick the Source State of the item');

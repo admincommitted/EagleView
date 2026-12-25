@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
 import { asNfeiItem, isExBondJob, isNfeiJob, rodtepFlagFor, schemeCodeOf } from '@/utils/exportSchemeParts';
 import { STANDING_KINDS, measureUnitOf } from '@/utils/swInfoRules';
+import { ritcInfoRowOf } from '@/utils/swInfoRitcRows';
 import { useTariffUnit } from '../tariffLines';
 
 const MOOWR_KEY = 'DIR/MOOWR';
@@ -58,6 +59,7 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
   }, [formData.scheme, formData.ritc, selectedRowId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lastUnits = useRef({ row: undefined, isItemUnit: undefined });
+  const lastRitcRow = useRef({ row: undefined, kind: '', code: '' });
   useEffect(() => {
     // the unit of SQC / RDT comes from the Tariff master: wait for its answer, so that a quantity keyed in that unit
     // is not replaced by the item's own for a moment
@@ -120,7 +122,24 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
       generated.push({ type: 'DIR', qual: 'MOOWR', code: (moowrRow && (moowrRow.swInfoField3 || moowrRow.code)) || 'MOOWRY', msr: '', uqc: '' });
     }
 
-    const generatedKeys = new Set([...STANDING_KINDS, ...(moowr ? [MOOWR_KEY] : [])]);
+    // the row iCAFFE's master puts on an item of this RITC (an Ayush medicine, a medicinal plant, some machinery):
+    // it comes with a starting code, which the operator changes to the code of the goods. When the RITC of the open
+    // item is changed, the row of the RITC it had goes, and a starting code nobody changed gives way to the new one
+    const ritcRow = ritcInfoRowOf(formData.ritc);
+    const ritcRowBefore = lastRitcRow.current.row === selectedRowId ? lastRitcRow.current : { kind: '', code: '' };
+    lastRitcRow.current = { row: selectedRowId, kind: ritcRow?.kind || '', code: ritcRow?.code || '' };
+    const leftKind = ritcRowBefore.kind && ritcRowBefore.kind !== ritcRow?.kind ? ritcRowBefore.kind : '';
+    if (ritcRow) {
+      const own = oldRow(ritcRow.type, ritcRow.qualifier);
+      const ownCode = String((own && (own.swInfoField3 || own.code)) || '').trim();
+      const isOldStart = ownCode && ownCode === ritcRowBefore.code && ritcRowBefore.code !== ritcRow.code;
+      generated.push({
+        type: ritcRow.type, qual: ritcRow.qualifier, code: ownCode && !isOldStart ? ownCode : ritcRow.code,
+        msr: (own && (own.swInfoField5 || own.msr)) || '', uqc: (own && (own.swInfoField6 || own.uqc)) || '',
+      });
+    }
+
+    const generatedKeys = new Set([...STANDING_KINDS, ...(moowr ? [MOOWR_KEY] : []), ...(ritcRow ? [ritcRow.kind] : []), ...(leftKind ? [leftKind] : [])]);
     const typedRows = oldRows.filter((row) => !generatedKeys.has(rowKey(row)));
     const swInfos = [
       ...generated.map((row, index) => {

@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
 import { infoCodeNeeded } from '@/utils/exportItemForm';
 import { infoKindOf, isStandingRow, swInfoProblems, withRowsInserted, withoutBlankRows } from '@/utils/swInfoRules';
+import { ritcInfoRowOf } from '@/utils/swInfoRitcRows';
 import { Button, ComboInput, DataTable, Input, Label, Modal, NumberInput } from '@/components/ui';
 import { SB_INFO_TYPES, infoCodesOf, infoQualsOf } from '../swCodes';
+import { useRitcCodes } from '../swRitcCodes';
 
 const toOptions = (pairs) => pairs.map(([value, label]) => ({ value, label }));
 const TYPE_OPTIONS = toOptions(SB_INFO_TYPES);
@@ -19,6 +21,11 @@ export default function SwInfoModal({ ctx }) {
   const [problems, setProblems] = useState([]);
   const rows = asList(formData.swInfos);
   const [rowsAtOpen] = useState(rows);
+  // the row of the item's RITC (an Ayush formulation, a medicinal plant) picks its code from iCAFFE's long list
+  const ritcKind = ritcInfoRowOf(formData.ritc)?.kind;
+  const ritcCodes = useRitcCodes(formData.ritc);
+  const ritcCodeOptions = useMemo(() => ritcCodes.map(([value, label]) => ({ value, label })), [ritcCodes]);
+  const codeOptionsOf = (row) => (ritcCodeOptions.length && infoKindOf(row) === ritcKind ? ritcCodeOptions : toOptions(infoCodesOf(row.swInfoField1, row.swInfoField2)));
   const close = () => setIsSwInfoModalOpen(false);
   const cancel = () => {
     handleFormChange('swInfos', rowsAtOpen);
@@ -52,10 +59,11 @@ export default function SwInfoModal({ ctx }) {
       toast.error('Tick the row(s) to remove first');
       return;
     }
-    // the rows every item carries are made from the item itself: taken out here they would only come back
-    const staying = rows.filter((row, index) => tickedRows.includes(index) && isStandingRow(row));
-    if (staying.length) toast(`${staying.map((row) => infoKindOf(row).replace('/', ' / ')).join(', ')} ${staying.length > 1 ? 'are' : 'is'} part of every item and ${staying.length > 1 ? 'stay' : 'stays'}`, { icon: 'ℹ️' });
-    putRows(rows.filter((row, index) => !tickedRows.includes(index) || isStandingRow(row)));
+    // the rows every item carries, and the row of its RITC, are made from the item itself: taken out here they would
+    // only come back
+    const staying = rows.filter((row, index) => tickedRows.includes(index) && isStandingRow(row, ritcKind));
+    if (staying.length) toast(`${staying.map((row) => infoKindOf(row).replace('/', ' / ')).join(', ')} ${staying.length > 1 ? 'go' : 'goes'} with this item and ${staying.length > 1 ? 'stay' : 'stays'}`, { icon: 'ℹ️' });
+    putRows(rows.filter((row, index) => !tickedRows.includes(index) || isStandingRow(row, ritcKind)));
   };
   const selection = {
     keys: tickedRows,
@@ -72,7 +80,7 @@ export default function SwInfoModal({ ctx }) {
   const columns = [
     { key: 'swInfoField1', header: 'INFO TYPE', cell: comboCell('swInfoField1', () => TYPE_OPTIONS) },
     { key: 'swInfoField2', header: 'INFO QUALIFIER', cell: comboCell('swInfoField2', (row) => toOptions(infoQualsOf(row.swInfoField1))) },
-    { key: 'swInfoField3', header: 'INFO CODE', cell: comboCell('swInfoField3', (row) => toOptions(infoCodesOf(row.swInfoField1, row.swInfoField2)), infoCodeNeeded) },
+    { key: 'swInfoField3', header: 'INFO CODE', cell: comboCell('swInfoField3', codeOptionsOf, infoCodeNeeded) },
     { key: 'swInfoField4', header: 'INFO TEXT', cell: textCell('swInfoField4') },
     { key: 'swInfoField5', header: 'INFO MSR', cell: textCell('swInfoField5') },
     { key: 'swInfoField6', header: 'INFO UQC', cell: textCell('swInfoField6') },

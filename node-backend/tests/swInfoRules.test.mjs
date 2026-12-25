@@ -19,6 +19,14 @@ import {
   tariffUnitsOf,
 } from '../src/utils/customs/tariffUnits.js';
 import { validateIcegateJson } from '../src/utils/customs/icegateValidate.js';
+import fs from 'node:fs';
+import {
+  hasLongCodeList,
+  ritcCodesFrom,
+  ritcInfoRowOf,
+  ritcInfoRows,
+} from '../../frontend/src/utils/swInfoRitcRows.js';
+import { ritcInfoRowOf as fileRitcRowOf, ritcInfoRows as fileRitcRows } from '../src/utils/customs/swInfoRitcRows.js';
 
 const row = (type, qualifier, code = '', measure = '', unit = '') => ({
   swInfoField1: type,
@@ -239,4 +247,110 @@ test('the checks refuse a SW Info row that is not complete', () => {
   assert.match(bare, /DTY \/ GCESS has no Info UQC/);
   assert.match(bare, /ORC \/ EPT has no Info Code/);
   assert.match(bare, /ORC \/ DOO has no Info Code/);
+});
+
+// ---- the row some RITCs carry ----
+test('22 RITCs carry a row of their own, the same on the screen and in the file checks', () => {
+  assert.deepEqual(ritcInfoRows(), fileRitcRows());
+  assert.equal(Object.keys(ritcInfoRows()).length, 22);
+  for (const [ritc, row] of Object.entries(ritcInfoRows())) {
+    assert.match(ritc, /^\d{8}$/);
+    assert.equal(row.length, 3);
+    assert.ok(
+      row.every((part) => /^[A-Z0-9]+$/.test(part)),
+      ritc,
+    );
+  }
+});
+
+test('the row of a RITC', () => {
+  assert.deepEqual(ritcInfoRowOf('30049011'), { type: 'CTG', qualifier: 'AAF', code: 'AVDM001', kind: 'CTG/AAF' });
+  assert.deepEqual(ritcInfoRowOf('3003 9012'), { type: 'CTG', qualifier: 'AUF', code: 'UNNN001', kind: 'CTG/AUF' });
+  assert.deepEqual(ritcInfoRowOf(12119029), { type: 'PNM', qualifier: 'MPX', code: 'MPL1348', kind: 'PNM/MPX' });
+  assert.deepEqual(fileRitcRowOf('84195011'), { type: 'CHR', qualifier: 'SMC', code: 'SMC999' });
+  assert.equal(ritcInfoRowOf('62064000'), null);
+  assert.equal(ritcInfoRowOf(''), null);
+  assert.equal(fileRitcRowOf(undefined), null);
+});
+
+test('the row of the RITC stays on the item like the rows every item carries', () => {
+  const ayurveda = row('CTG', 'AAF', 'AVDM001');
+  assert.equal(isStandingRow(ayurveda), false);
+  assert.equal(isStandingRow(ayurveda, 'CTG/AAF'), true);
+  assert.equal(isStandingRow(ayurveda, 'PNM/MPX'), false);
+  assert.equal(isStandingRow(row('CHR', 'SQC'), 'CTG/AAF'), true);
+});
+
+test('the checks point out a missing row of the RITC, or one without its code', () => {
+  const ayush = { ...item, ritcCode: '30049011' };
+  const notesOf = (extra) =>
+    validateIcegateJson('SB', {
+      headerField: {},
+      master: { sbModel: [{}], itemModel: [ayush], infoType: [...fileRows('KGS'), ...extra] },
+    }).warnings.filter((line) => line.includes('CTG / AAF'));
+  assert.match(notesOf([]).join(), /RITC 30049011 carries SW Info CTG \/ AAF, which is missing/);
+  assert.match(notesOf([info('CTG', 'AAF', '')]).join(), /SW Info CTG \/ AAF has no Info Code/);
+  assert.deepEqual(notesOf([info('CTG', 'AAF', 'AAKM001')]), []);
+  // any other RITC is not asked for it
+  assert.equal(
+    validateIcegateJson('SB', fileWith(fileRows('NOS'))).warnings.filter((line) => line.includes('carries SW Info'))
+      .length,
+    0,
+  );
+});
+
+// ---- iCAFFE's code lists for those rows ----
+const listsFile = JSON.parse(
+  fs.readFileSync(
+    new URL('../../frontend/src/components/ExportEntry/Tabs/ExportItemTabParts/swRitcCodeLists.json', import.meta.url),
+    'utf8',
+  ),
+);
+
+test('every Ayush and plant RITC has its code list, and the starting code is in it', () => {
+  for (const [ritc, [type, , startCode]] of Object.entries(ritcInfoRows())) {
+    const codes = ritcCodesFrom(listsFile, ritc);
+    if (type === 'CHR') {
+      assert.equal(hasLongCodeList(ritc), false, ritc);
+      assert.deepEqual(codes, [], ritc);
+      continue;
+    }
+    assert.equal(hasLongCodeList(ritc), true, ritc);
+    assert.ok(codes.length >= 232, `${ritc}: ${codes.length} codes`);
+    assert.ok(
+      codes.some(([code]) => code === startCode),
+      `${ritc}: ${startCode} is not in its list`,
+    );
+    assert.ok(
+      codes.every(([code, name]) => /^[A-Z0-9]{7}$/.test(code) && name.trim()),
+      ritc,
+    );
+    assert.equal(new Set(codes.map(([code]) => code)).size, codes.length, `${ritc}: a code twice`);
+  }
+});
+
+test('the lists are the ones read from iCAFFE', () => {
+  assert.equal(ritcCodesFrom(listsFile, '30049011').length, 1024);
+  assert.equal(ritcCodesFrom(listsFile, '30039012').length, 250);
+  assert.equal(ritcCodesFrom(listsFile, '30049013').length, 232);
+  assert.equal(ritcCodesFrom(listsFile, '30039014').length, 468);
+  assert.deepEqual(ritcCodesFrom(listsFile, '30049011')[0], ['AAKM001', 'Yavanyarka']);
+  assert.deepEqual(ritcCodesFrom(listsFile, '30039011')[0], ['AAKN001', 'Yavanyarka']);
+});
+
+test('a medicinal plant takes the letters of its part and the number of the plant', () => {
+  const seeds = ritcCodesFrom(listsFile, '12119019');
+  const leaves = ritcCodesFrom(listsFile, '12119029');
+  assert.equal(seeds.length, 1348);
+  assert.deepEqual(seeds[0], ['MPS0001', 'Abelia chinensis R.Br.']);
+  assert.deepEqual(leaves[0], ['MPL0001', 'Abelia chinensis R.Br.']);
+  assert.deepEqual(seeds.at(-1), ['MPS1348', 'OTHER']);
+  assert.deepEqual(ritcCodesFrom(listsFile, '12119090').at(-1), ['MPO1348', 'OTHER']);
+});
+
+test('no list for any other RITC, or before the file has arrived', () => {
+  assert.deepEqual(ritcCodesFrom(listsFile, '62064000'), []);
+  assert.deepEqual(ritcCodesFrom(null, '30049011'), []);
+  assert.equal(hasLongCodeList('62064000'), false);
+  assert.equal(hasLongCodeList(''), false);
 });
