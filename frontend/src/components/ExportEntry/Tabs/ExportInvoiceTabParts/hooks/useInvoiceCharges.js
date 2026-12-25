@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { amountFromPercent, chargeRate, invoiceFobInr, invoiceRate } from '@/utils/exportFob';
+import { amountFromPercent, chargeRate, contractOf, invoiceFobInr, invoiceRate } from '@/utils/exportFob';
 import { FREIGHT_CONTRACTS, INSURANCE_CONTRACTS } from '../invoiceRules';
 
 const PERCENT_CHARGES = ['packing', 'discount', 'other'];
@@ -35,6 +35,21 @@ function chargeUpdates(formData, natureOfContract, currencies) {
   const fobFc = fob !== null && invoiceRate(formData) ? fob / invoiceRate(formData) : null;
   amountFromRate('commission', latest('commType') === 'FOB' && fobFc !== null ? fobFc : undefined);
   return updates;
+}
+
+/**
+ * An invoice that did not go through the form (copied from another job, read from a sheet) with its amounts, FOB and
+ * commission worked out the way the form does it for a typed one.
+ */
+export function withChargesWorkedOut(invoice, currencies) {
+  const contract = contractOf(invoice);
+  let worked = invoice;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const updates = chargeUpdates(worked, contract, currencies);
+    if (!Object.keys(updates).length) break;
+    worked = { ...worked, ...updates };
+  }
+  return worked;
 }
 
 export default function useInvoiceCharges({ formData, setFormData, natureOfContract, currencies }) {

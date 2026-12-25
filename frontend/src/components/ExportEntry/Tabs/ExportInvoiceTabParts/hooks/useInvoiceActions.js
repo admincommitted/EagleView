@@ -8,6 +8,7 @@ import { buildInvoice, checkInvoice, invoiceNoOf, nextInvoiceId } from '../invoi
 const COPY_NO_ROOT_LENGTH = 13;
 
 // the button row of the Invoice tab: Save, Modify, Delete, Duplicate, Arrange, Update Exchange Rate, Other Details
+// (Delete Multiple Invoice, Copy Invoice from other job and Read Excel are in useInvoiceExtras)
 export default function useInvoiceActions(ctx) {
   const {
     exportData, invoices, currencies, setInvoices, repriceItems, askDelete, formData, setFormData, selectedId, selectInvoice, resetForm, keepInInvBase,
@@ -71,16 +72,6 @@ export default function useInvoiceActions(ctx) {
     if (!(await askDelete([invoice.id], `invoice ${invoiceNoOf(invoice) || index + 1}`))) return;
     if (selectedId === invoice.id) resetForm();
     toast.success('Invoice deleted');
-  };
-
-  const deleteAllInvoices = async () => {
-    if (!invoices.length) {
-      toast.error('No invoice to delete');
-      return;
-    }
-    if (!(await askDelete(invoices.map((invoice) => invoice.id), `all ${invoices.length} invoice(s)`))) return;
-    resetForm();
-    toast.success('All invoices deleted');
   };
 
   // the copy gets its own invoice no (the same no twice is refused) and is opened for editing
@@ -165,7 +156,7 @@ export default function useInvoiceActions(ctx) {
   };
 
   return {
-    saveInvoice, modifyInvoice, deleteInvoice, deleteListedInvoice, deleteAllInvoices, duplicateInvoice, arrangeSerials, updateExchangeRate,
+    saveInvoice, modifyInvoice, deleteInvoice, deleteListedInvoice, duplicateInvoice, arrangeSerials, updateExchangeRate,
     openOtherDetails, closeOtherDetails,
   };
 }
