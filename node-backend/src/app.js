@@ -21,6 +21,7 @@ import {
   trustProxySetting,
 } from './middlewares/security.middleware.js';
 import { apiNotFound, errorHandler } from './middlewares/errorHandler.middleware.js';
+import { compressAnswers } from './middlewares/compression.middleware.js';
 import { findMoved as findMovedEsanchitFile } from './utils/customs/esanchitArchive.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import fieldTrackingRoutes from './modules/field-tracking/fieldTracking.routes.js';
@@ -161,10 +162,11 @@ export async function initializeDatabase() {
   await prepareDatabase();
 }
 
-/** The Express app: security, uploads, public and protected API, then the frontend build. */
+/** The Express app: security, compression, uploads, public and protected API, then the frontend build. */
 export function createApp() {
   const app = express();
   useSecurity(app);
+  app.use(compressAnswers);
   useUploads(app);
   usePublicApi(app);
   useProtectedApi(app);

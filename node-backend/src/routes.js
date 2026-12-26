@@ -33,6 +33,7 @@ import warehouseBeRoutes from './modules/customs/warehouse-be/warehouseBe.routes
 import exportJobRoutes from './modules/customs/export-job/exportJob.routes.js';
 import exportDashboardRoutes from './modules/customs/export-dashboard/exportDashboard.routes.js';
 import importDashboardRoutes from './modules/customs/import-dashboard/importDashboard.routes.js';
+import { clearImportTrackingOnWrite } from './modules/customs/import-dashboard/importDashboard.controller.js';
 import assetsRoutes from './modules/purchase/assets/assets.routes.js';
 import statusRoutes from './modules/master/status/status.routes.js';
 import documentSeriesRoutes from './modules/account/document-series/documentSeries.routes.js';
@@ -135,9 +136,21 @@ const PROTECTED_ROUTES = [
   ['/chatbot', chatbotRoutes],
 ];
 
+// the calls that can change an import job; the import dashboard reads its kept figures again after any of them
+const IMPORT_JOB_WRITE_PATHS = [
+  '/import-jobs',
+  '/import-file',
+  '/icegate',
+  '/be-amendments',
+  '/warehouse-be',
+  '/job-files',
+  '/timeline',
+];
+
 /** The /api routes that need a login, mounted in their fixed order (app.js puts the login check in front). */
 export function createProtectedApiRouter() {
   const router = Router();
+  router.use(IMPORT_JOB_WRITE_PATHS, clearImportTrackingOnWrite);
   for (const [path, moduleRouter] of PROTECTED_ROUTES) router.use(path, moduleRouter);
   return router;
 }
