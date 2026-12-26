@@ -8,11 +8,14 @@ import {
   shipmentDifferences,
 } from '../src/modules/ai-search/ai-extractor/shipmentReaders.js';
 
-test('the reader is gemini unless the setting names claude or both', () => {
+test('the reader is claude unless the setting names gemini or both', () => {
   assert.equal(readerOf('Claude'), 'claude');
   assert.equal(readerOf('both'), 'both');
-  assert.equal(readerOf('gpt'), 'gemini');
-  assert.equal(readerOf(undefined), 'gemini');
+  assert.equal(readerOf('gpt'), 'claude');
+  assert.equal(readerOf(undefined), 'claude');
+  assert.equal(readerOf('GEMINI'), 'gemini');
+  // no setting and no Claude key: the papers are still read, by Gemini
+  assert.deepEqual(readerPlan(undefined, false).run, ['gemini']);
 });
 
 test('without a Claude key Gemini reads, and the screen is told why', () => {

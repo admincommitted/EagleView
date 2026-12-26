@@ -1,9 +1,9 @@
 // AI Read Documents > "From the mailbox": the mails of the office mailbox that carry invoice / packing list files.
 // Choosing one hands its files and its text to the AI Read Documents window. The mailbox is only read - no mail is
 // marked read, moved or deleted.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { Button, Modal, SelectBox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
+import { Button, Input, Modal, SelectBox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
 import { exportEntryApi } from '../exportEntryApi';
 
@@ -12,6 +12,15 @@ const DAY_CHOICES = [{ value: '1', label: 'Today and yesterday' }, { value: '2',
 const whenText = (isoDate) => {
   const date = isoDate ? new Date(isoDate) : null;
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+};
+
+const MAX_MAILS_TOGETHER = 5; // the server reads no more than this in one go
+
+// every word typed must be somewhere in the sender, the subject or a file name
+const matches = (mail, search) => {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const text = `${mail.from} ${mail.fromAddress} ${mail.subject} ${mail.files.join(' ')}`.toLowerCase();
+  return words.every((word) => text.includes(word));
 };
 
 // a file of the mail as the browser's own File, so it is read exactly like a file the operator adds
@@ -28,6 +37,22 @@ export default function MailPickWindow({ onPick, onClose }) {
   const [state, setState] = useState('loading');
   const [message, setMessage] = useState('');
   const [openingUid, setOpeningUid] = useState(null);
+  const [search, setSearch] = useState('');
+  const [isOwnOfficeHidden, setIsOwnOfficeHidden] = useState(true);
+  const [aloneUids, setAloneUids] = useState(() => new Set());
+
+  // the other mails of the same conversation that carry papers, newest first (the list is already in that order)
+  const othersOf = (mail) => (mail.conversation ? mails.filter((other) => other.uid !== mail.uid && other.conversation === mail.conversation).slice(0, MAX_MAILS_TOGETHER - 1) : []);
+  const ownOfficeCount = useMemo(() => mails.filter((mail) => mail.isOwnOffice).length, [mails]);
+  const shownMails = useMemo(
+    () => mails.filter((mail) => (!isOwnOfficeHidden || !mail.isOwnOffice) && matches(mail, search)),
+    [mails, isOwnOfficeHidden, search],
+  );
+  const setAlone = (uid, isAlone) => setAloneUids((current) => {
+    const next = new Set(current);
+    if (isAlone) next.add(uid); else next.delete(uid);
+    return next;
+  });
 
   const loadMails = async (boxId, dayCount) => {
     if (!boxId) return;
@@ -67,7 +92,8 @@ export default function MailPickWindow({ onPick, onClose }) {
     setOpeningUid(mail.uid);
     setMessage('');
     try {
-      const reply = await exportEntryApi.mailRead(mailboxId, mail.uid);
+      const others = aloneUids.has(mail.uid) ? [] : othersOf(mail).map((other) => other.uid);
+      const reply = await exportEntryApi.mailRead(mailboxId, mail.uid, others);
       const data = reply?.data || {};
       onPick({ ...data, files: (data.files || []).map(fileOf) });
     } catch (error) {
@@ -89,12 +115,22 @@ export default function MailPickWindow({ onPick, onClose }) {
           onValueChange={(value) => { setMailboxId(value); loadMails(value, days); }} />
         <SelectBox className="tw:w-[170px]" options={DAY_CHOICES} value={days} onValueChange={(value) => { setDays(value); loadMails(mailboxId, value); }} />
         <Button size="sm" disabled={state === 'loading' || !mailboxId} onClick={() => loadMails(mailboxId, days)}><RefreshCw /> Refresh</Button>
-        <span className="tw:ml-auto tw:text-muted-foreground">{state === 'ready' ? `${mails.length} mail(s)` : ''}</span>
+        <span className="tw:ml-auto tw:text-muted-foreground">{state === 'ready' ? `${shownMails.length} of ${mails.length} mail(s)` : ''}</span>
       </div>
+      {mails.length > 0 && (
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:text-[12px]">
+          <Input className="tw:w-[320px]" data-keep-case="" placeholder="Search: client, invoice number, file name" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <label className="tw:flex tw:items-center tw:gap-1.5">
+            <input type="checkbox" checked={isOwnOfficeHidden} onChange={(event) => setIsOwnOfficeHidden(event.target.checked)} />
+            Hide the mails written by our own office ({ownOfficeCount})
+          </label>
+        </div>
+      )}
       {message && <div role="alert" className="tw:rounded tw:border tw:border-destructive/30 tw:bg-destructive/5 tw:px-2.5 tw:py-2 tw:text-[12px] tw:text-destructive">{message}</div>}
       {state === 'loading' && <p className="tw:text-[12px] tw:text-muted-foreground">Reading the mailbox...</p>}
       {state === 'ready' && mails.length === 0 && <p className="tw:text-[12px] tw:text-muted-foreground">No mail with an invoice / packing list file in these days.</p>}
-      {mails.length > 0 && (
+      {mails.length > 0 && shownMails.length === 0 && <p className="tw:text-[12px] tw:text-muted-foreground">No mail fits the search. Clear it, or untick "Hide the mails written by our own office".</p>}
+      {shownMails.length > 0 && (
         <Table className="tw:text-[12px]" containerClassName="tw:max-h-[420px]">
           <TableHeader sticky>
             <TableRow>
@@ -106,13 +142,19 @@ export default function MailPickWindow({ onPick, onClose }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {mails.map((mail) => (
+            {shownMails.map((mail) => (
               <TableRow key={mail.uid}>
                 <TableCell>{whenText(mail.date)}</TableCell>
                 <TableCell className="tw:max-w-[180px] tw:truncate" title={mail.fromAddress}>{mail.from}</TableCell>
                 <TableCell className="tw:whitespace-normal tw:normal-case">
                   {mail.subject}
                   {mail.hasChecklist && <div className="tw:text-[11px] tw:text-amber-700">A checklist is attached too - this may be a reply about a job already made.</div>}
+                  {othersOf(mail).length > 0 && (
+                    <label className="tw:mt-0.5 tw:flex tw:items-center tw:gap-1.5 tw:text-[11px] tw:text-primary">
+                      <input type="checkbox" checked={!aloneUids.has(mail.uid)} onChange={(event) => setAlone(mail.uid, !event.target.checked)} />
+                      Take it together with {othersOf(mail).length} other mail(s) of this conversation that carry papers
+                    </label>
+                  )}
                 </TableCell>
                 <TableCell className="tw:whitespace-normal tw:normal-case">{mail.files.join(', ')}</TableCell>
                 <TableCell><Button size="sm" variant="default" disabled={openingUid !== null} onClick={() => openMail(mail)}>{openingUid === mail.uid ? 'Opening...' : 'Use'}</Button></TableCell>

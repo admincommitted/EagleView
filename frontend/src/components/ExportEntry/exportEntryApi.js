@@ -59,7 +59,8 @@ export const exportEntryApi = {
   // the office mailbox, read only: the mails that carry invoice / packing list files, and one mail with its files
   mailboxes: () => getData('/export-mail/mailboxes'),
   mailList: (mailboxId, days) => getData('/export-mail/list', { params: { mailboxId, days } }),
-  mailRead: (mailboxId, uid) => getData('/export-mail/read', { params: { mailboxId, uid } }),
+  // `others`: more mails of the same conversation, read together with this one
+  mailRead: (mailboxId, uid, others = []) => getData('/export-mail/read', { params: { mailboxId, uid, others: others.join(',') } }),
 };
 
 export { getData, postData, putData, deleteData };

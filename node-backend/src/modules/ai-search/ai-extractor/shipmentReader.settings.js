@@ -10,6 +10,7 @@ import {
   claudeAnswerJson,
   claudeContent,
   DEFAULT_CLAUDE_MODEL,
+  DEFAULT_READER,
   readerOf,
 } from './shipmentReaders.js';
 
@@ -21,7 +22,7 @@ const TEST_TIMEOUT_MS = 30000;
 const MODEL_NAME = /^[A-Za-z0-9._-]{3,80}$/;
 
 const ShipmentReaderSetting = sequelize.define('ShipmentReaderSetting', {
-  reader: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'gemini' },
+  reader: { type: DataTypes.STRING(10), allowNull: false, defaultValue: DEFAULT_READER },
   claudeModel: { type: DataTypes.STRING(80), allowNull: false, defaultValue: DEFAULT_CLAUDE_MODEL },
   claudeApiKey: secretField('claudeApiKey', { type: DataTypes.TEXT, allowNull: true }),
 });

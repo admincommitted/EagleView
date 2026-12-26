@@ -184,7 +184,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   const takeMail = (mail) => {
     setFiles((mail.files || []).slice(0, MAX_FILES));
     setMailText(mail.text || '');
-    setMailUsed({ from: mail.from, subject: mail.subject, left: mail.left || [] });
+    setMailUsed({ from: mail.from, subject: mail.subject, left: mail.left || [], mails: mail.mails || 1 });
     setShipment(null);
     setIsMailListOpen(false);
     toast.success(`${(mail.files || []).length} file(s) and the text of the mail are in the window - press Read`);
@@ -266,7 +266,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-[12px]">
           <Button size="sm" variant="default" onClick={() => setIsMailListOpen(true)}>From the mailbox</Button>
           {mailUsed
-            ? <span className="tw:normal-case">Mail of <b>{mailUsed.from}</b>: {mailUsed.subject}{mailUsed.left.length ? ` - not taken: ${mailUsed.left.join(', ')}` : ''}</span>
+            ? <span className="tw:normal-case">{mailUsed.mails > 1 ? `${mailUsed.mails} mails of ` : 'Mail of '}<b>{mailUsed.from}</b>: {mailUsed.subject}{mailUsed.left.length ? ` - not taken: ${mailUsed.left.join(', ')}` : ''}</span>
             : <span className="tw:text-muted-foreground">Take the files and the text straight from a mail of the office mailbox, or add them yourself below.</span>}
         </div>
         {isMailListOpen && <MailPickWindow onPick={takeMail} onClose={() => setIsMailListOpen(false)} />}

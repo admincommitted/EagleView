@@ -15,10 +15,11 @@ import {
   mailboxesFor,
   mailboxKeyOf,
   mailboxToKeep,
-  mailTextOf,
+  mailsAsOne,
   MAX_LISTED_MAILS,
   papersToSend,
   senderOf,
+  uidsToRead,
 } from './exportMail.rules.js';
 
 const { simpleParser } = mailparser;
@@ -218,6 +219,7 @@ export async function listMails({ mailboxId, days }, user) {
       subject: firstOf(header.subject),
       date: firstOf(header.date) || message.attributes.date,
       attachments: attachmentsOfStructure(message.attributes.struct),
+      mailbox: profile.imapEmail,
     });
     return row ? [row] : [];
   });
@@ -225,36 +227,57 @@ export async function listMails({ mailboxId, days }, user) {
   return { success: true, mailbox: profile.imapEmail, days: daysBack(days), data: rows.slice(0, MAX_LISTED_MAILS) };
 }
 
-/** GET /read: one mail - who sent it, its text and its invoice / packing list files (base64) for the screen. */
-export async function readMail({ mailboxId, uid }, user) {
+/**
+ * GET /read: one mail, or the mails of one conversation taken together (`others` = more uids) - who sent it, the
+ * text and the invoice / packing list files (base64) for the screen.
+ */
+export async function readMail({ mailboxId, uid, others }, user) {
   await mayRead(user, mailboxId);
-  const mailUid = parseInt(uid, 10);
-  if (!Number.isInteger(mailUid) || mailUid < 1) throw new BadRequestError('Choose a mail from the list.');
+  const uids = uidsToRead(uid, others);
+  if (!uids.length) throw new BadRequestError('Choose a mail from the list.');
   const profile = await mailboxProfile(mailboxId);
-  const messages = await withInbox(profile, (connection) =>
-    connection.search([['UID', String(mailUid)]], { bodies: [''], markSeen: false }),
-  );
-  const whole = messages && messages[0] && messages[0].parts.find((part) => part.which === '');
-  if (!whole || !whole.body) throw new BadRequestError('This mail is no longer in the mailbox. Refresh the list.');
-  const parsed = await simpleParser(whole.body);
-  const attachments = (parsed.attachments || []).map((attachment) => ({
-    filename: attachment.filename || '',
-    size: attachment.size,
-    inline: attachment.contentDisposition === 'inline' || attachment.related === true,
-    contentType: attachment.contentType,
-    content: attachment.content,
-  }));
-  const { sent, left } = papersToSend(attachments);
-  const sender = senderOf(parsed.from && parsed.from.text);
-  return {
-    success: true,
-    data: {
-      uid: mailUid,
+  // one mail at a time over the same connection: the search by a single UID is the form proven on the real mailbox
+  const bodies = await withInbox(profile, async (connection) => {
+    const found = [];
+    for (const mailUid of uids) {
+      const messages = await connection.search([['UID', String(mailUid)]], { bodies: [''], markSeen: false });
+      const whole = messages && messages[0] && messages[0].parts.find((part) => part.which === '');
+      if (whole && whole.body) found.push(whole.body);
+    }
+    return found;
+  });
+  if (!bodies.length) throw new BadRequestError('This mail is no longer in the mailbox. Refresh the list.');
+  const mails = [];
+  for (const body of bodies) {
+    const parsed = await simpleParser(body);
+    const sender = senderOf(parsed.from && parsed.from.text);
+    mails.push({
       from: sender.name || sender.address,
       fromAddress: sender.address,
       subject: parsed.subject || '',
       date: parsed.date ? parsed.date.toISOString() : '',
-      text: mailTextOf(parsed.text),
+      text: parsed.text,
+      attachments: (parsed.attachments || []).map((attachment) => ({
+        filename: attachment.filename || '',
+        size: attachment.size,
+        inline: attachment.contentDisposition === 'inline' || attachment.related === true,
+        contentType: attachment.contentType,
+        content: attachment.content,
+      })),
+    });
+  }
+  const { text, attachments, newest } = mailsAsOne(mails);
+  const { sent, left } = papersToSend(attachments);
+  return {
+    success: true,
+    data: {
+      uid: uids[0],
+      mails: mails.length,
+      from: newest.from,
+      fromAddress: newest.fromAddress,
+      subject: newest.subject,
+      date: newest.date,
+      text,
       files: sent.map((paper) => ({
         name: paper.filename,
         type: paper.contentType || '',

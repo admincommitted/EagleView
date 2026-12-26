@@ -97,7 +97,7 @@ export function daysBack(value) {
  * One mail as a row of the list, or null when it is not a mail with papers: sent by a machine, or with no invoice /
  * packing list file. `attachments` are { filename, size, inline } of the mail.
  */
-export function listedMail({ uid, from, subject, date, attachments }) {
+export function listedMail({ uid, from, subject, date, attachments, mailbox }) {
   const sender = senderOf(from);
   if (isAutomaticSender(sender.address)) return null;
   const papers = (attachments || []).filter(isPaper);
@@ -111,7 +111,71 @@ export function listedMail({ uid, from, subject, date, attachments }) {
     date: when && !Number.isNaN(when.getTime()) ? when.toISOString() : '',
     files: papers.map((paper) => String(paper.filename)),
     hasChecklist: (attachments || []).some((attachment) => isOurChecklist(attachment.filename)),
+    conversation: conversationOf(subject),
+    isOwnOffice: isSameOffice(sender.address, mailbox),
   };
+}
+
+const domainOf = (address) =>
+  String(address || '')
+    .trim()
+    .toLowerCase()
+    .split('@')[1] || '';
+
+/** A mail written by somebody of our own office (same mail domain as the mailbox), not by the client. */
+export const isSameOffice = (address, mailbox) => Boolean(domainOf(mailbox)) && domainOf(address) === domainOf(mailbox);
+
+/**
+ * What a mail and its replies have in common: the subject without "RE:", "FW:" and tags such as "[EXTERNAL]".
+ * The client's tax invoice often comes as a reply to the mail that carried the export invoice (seen 26-Dec-2026).
+ */
+export function conversationOf(subject) {
+  let text = String(subject || '').toUpperCase();
+  let before;
+  do {
+    before = text;
+    text = text.replace(/^\s*(?:(?:RE|FW|FWD)\s*:|\[[^\]]{1,30}\])\s*/, '');
+  } while (text !== before);
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+export const MAX_MAILS_TOGETHER = 5;
+const MAX_TEXT_OF_ONE_MAIL = 6000;
+
+/**
+ * The mails of one conversation as one: the oldest first, every file once (a reply often carries the same file
+ * again), the texts one under the other with a line saying whose mail each is. `mails` are
+ * { from, subject, date, text, attachments: [{ filename, size, ... }] }.
+ */
+export function mailsAsOne(mails) {
+  const ordered = [...(mails || [])].sort((first, second) => String(first.date).localeCompare(String(second.date)));
+  const seen = new Set();
+  const attachments = ordered
+    .flatMap((mail) => mail.attachments || [])
+    .filter((attachment) => {
+      const key = `${String(attachment.filename).toLowerCase()}|${attachment.size}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  const text =
+    ordered.length === 1
+      ? mailTextOf(ordered[0].text)
+      : ordered
+          .map((mail, index) => {
+            const body = mailTextOf(mail.text).slice(0, MAX_TEXT_OF_ONE_MAIL);
+            return `--- MAIL ${index + 1} OF ${ordered.length}, from ${mail.from || 'unknown'}, ${String(mail.date).slice(0, 16)} ---\n${body}`;
+          })
+          .join('\n\n');
+  return { text, attachments, newest: ordered[ordered.length - 1] || {} };
+}
+
+/** The mails to read together: the one chosen and up to four more of its conversation, each once. */
+export function uidsToRead(uid, others) {
+  const numbers = [uid, ...String(others || '').split(',')]
+    .map((value) => parseInt(value, 10))
+    .filter((value) => Number.isInteger(value) && value > 0);
+  return [...new Set(numbers)].slice(0, MAX_MAILS_TOGETHER);
 }
 
 /** The text of the mail for the AI: plain, without the blank runs mail programs leave, cut when very long. */

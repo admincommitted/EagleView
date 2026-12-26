@@ -18,13 +18,13 @@ const READER_CHOICES = [
 ];
 
 export default function ShipmentReaderCard() {
-  const [form, setForm] = useState({ reader: 'gemini', claudeModel: '', claudeApiKey: '' });
+  const [form, setForm] = useState({ reader: 'claude', claudeModel: '', claudeApiKey: '' });
   const [hasClaudeKey, setHasClaudeKey] = useState(false);
   const [busy, setBusy] = useState('');
   const [notice, showNotice] = useTimedNotice(TOAST_MS);
 
   const take = (data) => {
-    setForm({ reader: data?.reader || 'gemini', claudeModel: data?.claudeModel || '', claudeApiKey: '' });
+    setForm({ reader: data?.reader || 'claude', claudeModel: data?.claudeModel || '', claudeApiKey: '' });
     setHasClaudeKey(Boolean(data?.hasClaudeKey));
   };
   useEffect(() => {

@@ -8,9 +8,11 @@ export const CLAUDE_MAX_TOKENS = 8000;
 
 const PICTURE_TYPE = /^image\/(jpeg|png|webp|gif)$/;
 
-/** 'gemini' unless the setting names another reader. */
+export const DEFAULT_READER = 'claude';
+
+/** Claude unless the setting names another reader; without a Claude key the plan below still reads with Gemini. */
 export const readerOf = (value) =>
-  READERS.includes(String(value || '').toLowerCase()) ? String(value).toLowerCase() : 'gemini';
+  READERS.includes(String(value || '').toLowerCase()) ? String(value).toLowerCase() : DEFAULT_READER;
 
 /**
  * Which readers to run: the one asked for, and Gemini in place of Claude when there is no Claude key (`note` says

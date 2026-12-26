@@ -12,6 +12,10 @@ import {
   mailTextOf,
   papersToSend,
   senderOf,
+  conversationOf,
+  isSameOffice,
+  mailsAsOne,
+  uidsToRead,
 } from '../src/modules/customs/export-mail/exportMail.rules.js';
 
 test('invoice and packing list files are papers; checklists, logos and inline pictures are not', () => {
@@ -58,6 +62,8 @@ test('a client mail with an invoice is listed with its paper files only', () => 
     date: '2026-12-26T07:26:00.000Z',
     files: ['RX INV.pdf', 'RX INV.xlsx'],
     hasChecklist: false,
+    conversation: 'INVOICE FOR LENS WORLD',
+    isOwnOffice: false,
   });
 });
 
@@ -173,4 +179,66 @@ test('at most 8 papers go to the screen, and a file over 20 MB is left out and n
   ]);
   assert.equal(sent.length, 8);
   assert.deepEqual(left, ['huge.pdf', 'inv8.pdf', 'inv9.pdf']);
+});
+
+test('a mail and its replies are one conversation whatever stands in front of the subject', () => {
+  const first = conversationOf('UPS Invoices- Bolle Safety UK DT 26-12-2026 ERX/26/DEC/0511');
+  assert.equal(conversationOf('Re: UPS Invoices- Bolle  Safety UK DT 26-12-2026 ERX/26/DEC/0511'), first);
+  assert.equal(
+    conversationOf('RE: [EXTERNAL] FW: ups invoices- bolle safety uk dt 26-12-2026 erx/26/dec/0511 '),
+    first,
+  );
+  assert.notEqual(conversationOf('UPS Invoices- Bolle Safety UK DT 26-12-2026 ERX/26/DEC/0510'), first);
+  assert.equal(conversationOf(''), '');
+});
+
+test('a mail of our own office is told from a client mail by the mail domain of the mailbox', () => {
+  assert.equal(isSameOffice('delcare1@CommittedCargo.com', 'docs3@committedcargo.com'), true);
+  assert.equal(isSameOffice('tram@ups.com', 'docs3@committedcargo.com'), false);
+  assert.equal(isSameOffice('someone@x.com', ''), false);
+  const row = listedMail({
+    uid: 1,
+    from: 'A <a@committedcargo.com>',
+    subject: 'RE: Inv 5',
+    attachments: [{ filename: 'inv.pdf' }],
+    mailbox: 'docs3@committedcargo.com',
+  });
+  assert.equal(row.isOwnOffice, true);
+  assert.equal(row.conversation, 'INV 5');
+});
+
+test('the mails of a conversation become one: oldest first, every file once, each text under its own heading', () => {
+  const invoice = { filename: 'Export Invoice 0511.pdf', size: 900 };
+  const one = mailsAsOne([
+    {
+      from: 'Client',
+      date: '2026-12-26T09:00:00.000Z',
+      text: 'Please find the tax invoice.',
+      attachments: [
+        { filename: '0511.pdf', size: 400 },
+        { filename: 'export invoice 0511.PDF', size: 900 },
+      ],
+    },
+    {
+      from: 'Client',
+      date: '2026-12-26T07:00:00.000Z',
+      text: 'AD code 6680002. Export invoice attached.',
+      attachments: [invoice],
+    },
+  ]);
+  assert.deepEqual(
+    one.attachments.map((file) => file.filename),
+    ['Export Invoice 0511.pdf', '0511.pdf'],
+  );
+  assert.match(one.text, /^--- MAIL 1 OF 2, from Client, 2026-12-26T07:00 ---\nAD code 6680002/);
+  assert.match(one.text, /--- MAIL 2 OF 2[^\n]*\nPlease find the tax invoice\./);
+  assert.equal(one.newest.text, 'Please find the tax invoice.');
+  // a single mail keeps its text as it is, with no heading
+  assert.equal(mailsAsOne([{ text: 'Only this.', attachments: [] }]).text, 'Only this.');
+});
+
+test('the mail chosen and at most four more are read, each once and only real numbers', () => {
+  assert.deepEqual(uidsToRead('7', '9,7,x,12'), [7, 9, 12]);
+  assert.deepEqual(uidsToRead('7', '1,2,3,4,5,6'), [7, 1, 2, 3, 4]);
+  assert.deepEqual(uidsToRead('abc', ''), []);
 });
