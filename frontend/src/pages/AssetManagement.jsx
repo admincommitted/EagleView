@@ -114,14 +114,13 @@ export default function AssetManagement() {
     setCardId(asset.id);
   }, [assets]);
 
-  // every unit still to come on the PO line becomes its own asset
+  // Every unit still to come on the PO line becomes its own asset. The screen stays on Stock Inward: a PO has several
+  // lines, and the next one is received from the same list (the new assets are in the Asset Directory tab).
   const receiveItem = async ({ item, toReceive }) => {
     try {
       const reply = await purchaseApi.receiveAssetUnits(item.id);
-      toast.success(`${reply.created} unit(s) of ${item.itemName} added to stock (${reply.units} in all)`);
-      await loadAssets();
-      loadApprovedPOs();
-      setActiveTab('DIRECTORY');
+      toast.success(`${reply.created} unit(s) of ${item.itemName} added to stock (${reply.units} in all) - see Asset Directory`);
+      await Promise.all([loadAssets(), loadApprovedPOs()]);
     } catch (error) {
       toast.error(errorMessage(error) || `Could not add the ${toReceive} unit(s) to stock`);
     }
