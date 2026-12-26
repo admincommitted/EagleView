@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button, Modal, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
+import { repeatedBranchMessage } from '@/utils/partyBranch';
 import { adCodeOf, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, matchExporter, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
 import { getParties } from '@/utils/partiesCache';
 import askConfirm from '../../common/askConfirm';
@@ -175,7 +176,9 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   const chosen = useMemo(() => (shipment ? shipmentOfInvoice(shipment, invoiceIndex) : null), [shipment, invoiceIndex]);
   const mailAdCode = shipment ? adCodeOf(shipment.exporter?.adCode || shipment.adCode) : '';
   const savedAdCodes = (parties.find((party) => party.id === exporterMatch?.option.partyId)?.adCodes || []).map((entry) => adCodeOf(entry?.adCode ?? entry?.code ?? entry)).filter(Boolean);
+  const repeatedNote = exporterMatch && !dgftBranch ? repeatedBranchMessage(parties.find((party) => party.id === exporterMatch?.option.partyId)?.branches) : '';
   const extraWarnings = [
+    ...(repeatedNote ? [repeatedNote] : []),
     ...(partiesState === 'failed' ? ['The Party Master could not be read - choose the exporter yourself.'] : []),
     ...(pickExporter && mailAdCode && savedAdCodes.length && !savedAdCodes.includes(mailAdCode) ? [`AD code ${mailAdCode} of the papers is not among the AD codes of this exporter in the Party Master (${savedAdCodes.join(', ')}).`] : []),
   ];

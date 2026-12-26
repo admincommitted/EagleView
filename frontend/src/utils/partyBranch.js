@@ -178,3 +178,31 @@ export function adCodeChangeMessage(adCodes, codeOnJob) {
 
 // a long address goes on to a second line instead of making the list wider than the screen
 export const BRANCH_LIST_CLASS = 'tw:max-w-[min(92vw,640px)]';
+
+const addressKey = (branch) => [branch?.address1, branch?.city, branch?.pinCode].map((part) => String(part || '').toUpperCase().replace(/[^A-Z0-9]/g, '')).join('|');
+const MIN_ADDRESS_KEY = 8; // two bars and a few letters: an empty address repeats nothing
+
+/**
+ * The branches of a party whose address is already there under another serial number, as [first, repeat] pairs.
+ * Seen on the live Party Master (26-Dec-2026): 344 exporters have such repeats, and after a repeat the serial numbers
+ * no longer follow DGFT's branch codes (one exporter's Gurgaon unit was 14 here and 7 in DGFT).
+ */
+export function repeatedBranches(branches) {
+  const first = new Map();
+  const pairs = [];
+  for (const branch of branches || []) {
+    const key = addressKey(branch);
+    if (key.length < MIN_ADDRESS_KEY) continue;
+    if (first.has(key)) pairs.push([String(first.get(key)), String(branch.branchSrNo)]);
+    else first.set(key, branch.branchSrNo);
+  }
+  return pairs;
+}
+
+/** What the operator is told when the exporter picked has such repeats; '' when it has none. */
+export function repeatedBranchMessage(branches) {
+  const pairs = repeatedBranches(branches);
+  if (!pairs.length) return '';
+  const shown = pairs.slice(0, 3).map(([one, other]) => `${one} and ${other}`).join(', ');
+  return `This exporter has ${pairs.length} branch address(es) entered twice in the Party Master (branch ${shown}${pairs.length > 3 ? ' ...' : ''}), so its branch codes may not be DGFT's. Check the Branch Code with the DGFT button before filing.`;
+}

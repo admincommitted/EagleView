@@ -13,6 +13,8 @@ import {
   stateOfExporter,
   stateOfGstin,
   withStateOfOrigin,
+  repeatedBranches,
+  repeatedBranchMessage,
 } from '../../frontend/src/utils/partyBranch.js';
 
 const manesar = {
@@ -190,4 +192,29 @@ test('the operator is told when the AD code on the job was changed or removed', 
   assert.equal(adCodeChangeMessage([{ adCode: '6450006' }], '6450006'), '');
   assert.equal(adCodeChangeMessage([{ adCode: '6450006' }], ''), '');
   assert.equal(adCodeChangeMessage([{ adCode: 'A' }, { adCode: 'B' }], 'b'), '');
+});
+
+test('a branch address entered twice is found, and the operator is told to check the branch code with DGFT', () => {
+  // the exporter seen on 26-Dec-2026: every unit but the first and the last twice, so Gurgaon is 14 here and 7 in DGFT
+  const unit = (branchSrNo, address1, city, pinCode) => ({ branchSrNo, address1, city, pinCode });
+  const branches = [
+    unit('1', 'P-4, KASBA INDUSTRIAL ESTATE', 'KOLKATA, WEST BENGAL', '700107'),
+    unit('2', 'E-26, B/1 EXTENSION, MOHAN CO-OP', 'NEW DELHI', '110044'),
+    unit('3', 'E-26, B/1 Extension, Mohan Co-op', 'New Delhi', '110044'),
+    unit('4', 'VALLANKI TOWER,', 'COCHIN', '682035'),
+    unit('5', 'VALLANKI TOWER', 'COCHIN', '682035'),
+    unit('6', 'A 15, INFOCITY,', 'GURGAON, HARYANA', '122201'),
+  ];
+  assert.deepEqual(repeatedBranches(branches), [
+    ['2', '3'],
+    ['4', '5'],
+  ]);
+  assert.match(
+    repeatedBranchMessage(branches),
+    /^This exporter has 2 branch address\(es\) entered twice .*\(branch 2 and 3, 4 and 5\).*DGFT button/,
+  );
+  // different units, and branches with no address at all, raise nothing
+  assert.equal(repeatedBranchMessage(branches.filter((branch) => !['3', '5'].includes(branch.branchSrNo))), '');
+  assert.equal(repeatedBranchMessage([unit('1', '', '', ''), unit('2', '', '', '')]), '');
+  assert.equal(repeatedBranchMessage(undefined), '');
 });

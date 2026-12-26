@@ -6,7 +6,7 @@ import { gstnFieldsOf, partyClass, partyMerc } from './hooks/partyCodes';
 import { SB_HEADER_LIMITS, sbLimit } from '../../sbTextLimits';
 import { withFollowers } from './followFields';
 import { modeOfPort } from '@/utils/portMode';
-import { adCodeChangeMessage, adCodeForExporter, addressInTwoLines, addressLostMessage, branchAddressText } from '@/utils/partyBranch';
+import { adCodeChangeMessage, adCodeForExporter, addressInTwoLines, addressLostMessage, branchAddressText, repeatedBranchMessage } from '@/utils/partyBranch';
 import { countryByCode } from '@/utils/nameAndCode';
 import { includesText, PORT_LIST } from './headerLists';
 
@@ -163,12 +163,13 @@ export function pickedPartyFields(option, type, parties, previous, countries) {
 }
 
 // what the operator should know about the exporter just picked: a part of the address that had no room on the two
-// lines, an AD code that was changed or removed
+// lines, an AD code that was changed or removed, branch codes that may not be DGFT's
 export function exporterPickNotes(option, parties, job) {
   const party = parties.find((one) => one.id === option.partyId);
   return [
     addressLostMessage(addressInTwoLines(option.address1, option.address2).lost),
     adCodeChangeMessage(party?.adCodes, job.adCode),
+    repeatedBranchMessage(party?.branches),
   ].filter(Boolean);
 }
 
