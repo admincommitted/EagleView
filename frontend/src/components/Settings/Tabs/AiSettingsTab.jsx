@@ -4,6 +4,7 @@ import { Cpu, Loader, Play, Save } from 'lucide-react';
 import { Button, FileButton, Label } from '@/components/ui';
 import { settingsApi } from '../settingsApi';
 import { SettingsCard, SettingsHeading } from './SettingsParts/SettingsCard';
+import ShipmentReaderCard from './ShipmentReaderCard';
 import { SettingsFields } from './SettingsParts/SettingsFields';
 
 const DEFAULT_IMPORT_PROMPT = `You are an expert Indian Customs Clearance AI.
@@ -184,6 +185,8 @@ export default function AiSettingsTab() {
         )}>
         <SettingsFields fields={moduleFields(activeModule)} values={settings} onChange={changeSetting} className="tw:gap-6" />
       </SettingsCard>
+
+      <ShipmentReaderCard />
 
       <SettingsCard title="Test Configuration" className="tw:border-dashed tw:bg-page">
         <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-4">

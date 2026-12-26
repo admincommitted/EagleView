@@ -1,0 +1,192 @@
+// What the AI read from the papers of one export shipment (POST /ai-extractor/extract-shipment), turned into what
+// the Export screen holds. Only boxes that are still empty are filled; a box the operator typed is never replaced.
+// Parties, ports and countries are picked from their masters, so they are only shown for the operator to choose.
+
+const PLAIN_CHARACTERS = { '\u2018': "'", '\u2019': "'", '\u201C': '"', '\u201D': '"', '\u2013': '-', '\u2014': '-', '\u00A0': ' ' };
+const plain = (value) => String(value ?? '').replace(/[\u2018\u2019\u201C\u201D\u2013\u2014\u00A0]/g, (character) => PLAIN_CHARACTERS[character]).replace(/\s+/g, ' ').trim();
+const capitals = (value) => plain(value).toUpperCase();
+const numberOf = (value) => {
+  const number = parseFloat(String(value ?? '').replace(/,/g, ''));
+  return Number.isFinite(number) ? number : 0;
+};
+const figure = (value, decimals) => {
+  const number = numberOf(value);
+  return number ? String(Number(number.toFixed(decimals))) : '';
+};
+const isBlank = (value) => value === undefined || value === null || String(value).trim() === '' || numberOf(value) === 0 && /^[\d.\s]*$/.test(String(value));
+
+export const IGST_STATUS_OF_CODE = { P: 'Export Against Payment (P)', LUT: 'Export Under Bond (LUT)' };
+
+/** The cells of a sheet (a list of rows) as lines of text, " | " between the cells; empty cells and rows are left out. */
+export function sheetText(rows) {
+  return (rows || [])
+    .map((row) => (row || []).map((cell) => String(cell ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | '))
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** "6480003-2900009" or "AD Code 6680002 (JP Morgan)": the seven digits ICEGATE takes. */
+export const adCodeOf = (value) => (/\d{7}/.exec(String(value ?? '').replace(/\s/g, '')) || [''])[0];
+
+/** One invoice of the answer in the shape invoiceFromExtract takes (the consignee is the buyer of the old shape). */
+export function invoiceExtract(shipment, invoiceIndex = 0) {
+  const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
+  return { ...invoice, buyerName: shipment?.consignee?.name || '' };
+}
+
+/** What the invoice form gets on top of invoiceFromExtract: the commission asked for in the mail, the payment days. */
+export function invoiceExtras(shipment, invoiceIndex = 0) {
+  const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
+  const extras = {};
+  const commission = numberOf(shipment?.commissionPercent);
+  if (commission > 0 && commission < 100) {
+    extras.commissionRate = String(commission);
+    extras.commType = 'FOB';
+    extras.commissionCurr = capitals(invoice.currency).slice(0, 3);
+  }
+  const days = Math.round(numberOf(invoice.paymentDays));
+  if (days > 0) extras.pymtPeriod = String(days);
+  return extras;
+}
+
+/** What every item of the invoice gets: the IGST status and the end use the papers print. */
+export function itemExtras(shipment) {
+  const extras = {};
+  const status = IGST_STATUS_OF_CODE[capitals(shipment?.igstStatus)];
+  if (status) extras.igstPayStatus = status;
+  const endUse = capitals(shipment?.endUse).replace(/[^A-Z0-9]/g, '');
+  if (/^[A-Z]{3}\d{3}$/.test(endUse)) extras.endUse = endUse;
+  return extras;
+}
+
+const joined = (...parts) => parts.map(plain).filter(Boolean).join(', ');
+
+/**
+ * The header values read, as rows for the window: { label, value, key, state } where state is
+ *   'put'  - goes into the empty box `key` of the job
+ *   'kept' - the box already holds something, which stays (shown as `now`)
+ *   'show' - a party, port or country: the operator picks it from the master
+ * and `patch`, the boxes to fill.
+ */
+export function headerFromShipment(shipment, job = {}) {
+  const exporter = shipment?.exporter || {};
+  const consignee = shipment?.consignee || {};
+  const buyer = shipment?.buyer || {};
+  const rows = [];
+  const patch = {};
+  const show = (label, value) => { if (plain(value)) rows.push({ label, value: plain(value), state: 'show' }); };
+  const put = (label, key, value) => {
+    if (!plain(value)) return;
+    if (isBlank(job[key])) {
+      patch[key] = value;
+      rows.push({ label, value: plain(value), key, state: 'put' });
+    } else rows.push({ label, value: plain(value), key, state: 'kept', now: plain(job[key]) });
+  };
+
+  show('Exporter', exporter.name);
+  show('IEC', capitals(exporter.iec));
+  show('GSTIN', capitals(exporter.gstin));
+  show('Branch Code', exporter.branchCode);
+  show('State / District of origin', joined(exporter.state, exporter.district));
+  put('AD Code', 'adCode', adCodeOf(exporter.adCode || shipment?.adCode));
+  if (job.consigneeId) show('Consignee', consignee.name);
+  else put('Consignee', 'consigneeName', capitals(consignee.name).slice(0, 35));
+  show('Consignee address', joined(consignee.address, consignee.country));
+  show('Buyer (other than consignee)', joined(buyer.name, buyer.address));
+  show('Port of loading', shipment?.portOfLoading);
+  show('Port of discharge', shipment?.portOfDischarge);
+  show('Final destination', joined(shipment?.finalDestination, shipment?.destinationCountry));
+  put('Total Packages', 'autoField_14', figure(shipment?.packages, 0));
+  show('Kind of packages', capitals(shipment?.packageKind));
+  put('Gross Wt. (KGS)', 'autoField_18', figure(shipment?.grossWeightKg, 3));
+  put('Net Wt. (KGS)', 'autoField_19', figure(shipment?.netWeightKg, 3));
+  put('Marks No', 'autoField_16', capitals(shipment?.marks));
+  if ((patch.autoField_18 || patch.autoField_19) && isBlank(job.grWtUnit)) patch.grWtUnit = 'KGS';
+
+  const claims = shipment?.claims || {};
+  const claimed = [['rodtep', 'RoDTEP'], ['drawback', 'Drawback'], ['rosctl', 'RoSCTL']].filter(([key]) => claims[key] === true).map(([, name]) => name);
+  if (claimed.length) rows.push({ label: 'Claims', value: `${claimed.join(', ')} - set the scheme on the items`, state: 'show' });
+  return { rows, patch };
+}
+
+const letters = (value) => capitals(value).replace(/[^A-Z0-9]/g, '');
+const wordsOf = (value) => capitals(value).split(/[^A-Z0-9]+/).filter((word) => word.length > 2 && !ADDRESS_FILLERS.has(word));
+const ADDRESS_FILLERS = new Set(['PLOT', 'ROAD', 'SECTOR', 'INDIA', 'THE', 'AND', 'NEAR', 'OPP', 'DISTT', 'DIST', 'PVT', 'LTD', 'LIMITED', 'PRIVATE']);
+const digitsOf = (value) => String(value ?? '').replace(/\D/g, '');
+const WEAK_FIT = 20;
+const ONLY_ADDRESS = 'the only address of this exporter in the Party Master';
+
+// how well one saved address of the exporter fits the address printed on the invoice
+function addressFit(option, exporter) {
+  const reasons = [];
+  let score = 0;
+  const printedBranch = digitsOf(exporter.branchCode);
+  if (printedBranch && printedBranch === digitsOf(option.branchSrNo)) { score += 100; reasons.push(`same branch code ${printedBranch}`); }
+  const printedGstin = letters(exporter.gstin);
+  if (printedGstin && printedGstin === letters(option.gstin)) { score += 15; reasons.push('same GSTIN'); }
+  const printedAddress = capitals(`${exporter.address || ''} ${exporter.pinCode || ''}`);
+  const pin = digitsOf(option.pinCode);
+  if (pin.length === 6 && printedAddress.includes(pin)) { score += 40; reasons.push(`PIN ${pin}`); }
+  const savedWords = wordsOf(`${option.address1 || ''} ${option.address2 || ''} ${option.city || ''}`);
+  const printedWords = new Set(wordsOf(printedAddress));
+  const shared = savedWords.filter((word) => printedWords.has(word)).length;
+  if (savedWords.length && shared) {
+    score += Math.round((30 * shared) / savedWords.length);
+    if (shared / savedWords.length >= 0.5) reasons.push('the address lines match');
+  }
+  return { score, reasons };
+}
+
+/**
+ * The exporter of the papers among the saved exporters (`options`: one entry per address / branch of a party, as the
+ * Exporter box lists them). Found by IEC; without one by the PAN inside the GSTIN; never by name alone, because two
+ * companies can carry almost the same name. Among the addresses of that exporter the one printed on the invoice is
+ * chosen: by the branch code when the invoice prints it, else by PIN code and address words.
+ * Answers { option, sure, why, addresses } - sure is false when no address stands out (the operator picks the
+ * branch) - or null when the exporter is not in the Party Master.
+ */
+export function matchExporter(options, exporter = {}) {
+  const iec = letters(exporter.iec);
+  const pan = letters(exporter.gstin).slice(2, 12);
+  let found = iec.length === 10 ? (options || []).filter((option) => letters(option.taxId) === iec) : [];
+  if (!found.length && pan.length === 10) found = (options || []).filter((option) => letters(option.panNumber) === pan || letters(option.gstin).slice(2, 12) === pan);
+  if (!found.length) return null;
+  const ranked = found.map((option) => ({ option, ...addressFit(option, exporter) })).sort((a, b) => b.score - a.score);
+  const [best, next] = ranked;
+  if (ranked.length === 1) return { option: best.option, sure: true, why: best.reasons.join(', ') || ONLY_ADDRESS, addresses: 1 };
+  const standsOut = best.score >= 40 && best.score - next.score >= 15;
+  return { option: best.option, sure: standsOut, why: best.reasons.join(', '), addresses: ranked.length };
+}
+
+/**
+ * Among the branches DGFT lists for an IEC (branchCode, address1, address2, city, pinCode, gstin), the one the
+ * printed address points at: { index, sure, why }. index is -1 when nothing fits at all.
+ */
+export function bestDgftBranch(branches, printed = {}) {
+  const ranked = (branches || [])
+    .map((branch, index) => ({ index, ...addressFit({ ...branch, branchSrNo: branch.branchCode }, printed) }))
+    .sort((a, b) => b.score - a.score);
+  const [best, next] = ranked;
+  // one shared word (a city in a road name) is not a fit: nothing is offered rather than a guess
+  if (!best || best.score < WEAK_FIT) return { index: -1, sure: false, why: '' };
+  const sure = best.score >= 40 && (!next || best.score - next.score >= 15);
+  return { index: best.index, sure, why: best.reasons.join(', ') };
+}
+
+/** The lines the operator must read before the job is trusted: the model's own notes and what the figures show. */
+export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
+  const warnings = [...(shipment?.notes || [])];
+  const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
+  const items = invoice.items || [];
+  const itemsTotal = items.reduce((sum, item) => sum + (numberOf(item.amount) || numberOf(item.qty) * numberOf(item.unitPrice)), 0);
+  const stated = numberOf(invoice.totalValue);
+  if (stated && itemsTotal && Math.abs(stated - itemsTotal) > 0.05) warnings.push(`The items add up to ${itemsTotal.toFixed(2)} but the invoice total read is ${stated.toFixed(2)} - check the items.`);
+  if (!items.length) warnings.push('No item was read for this invoice.');
+  if (items.some((item) => String(item.ritc || '').replace(/\D/g, '').length !== 8)) warnings.push('An item has no 8 digit RITC - choose it on the Items tab.');
+  const terms = capitals(invoice.incoterm);
+  if (/^(DDP|DAP|DPU|DAT|DDU|CIF|CIP|C ?& ?F|CFR|CNF|CPT)/.test(terms) && !numberOf(invoice.freight)) warnings.push(`The terms are ${terms} but no freight is printed - enter the freight on the Invoices tab, or the FOB will be too high.`);
+  const iec = capitals(shipment?.exporter?.iec);
+  if (iec && job.shipperIec && capitals(job.shipperIec) !== iec) warnings.push(`The papers are of IEC ${iec}, the exporter on the job is ${capitals(job.shipperIec)}.`);
+  if ((shipment?.invoices || []).length > 1) warnings.push(`${shipment.invoices.length} invoices were read - a job takes the one you choose; read the papers again on a new job for the next one.`);
+  return warnings;
+}

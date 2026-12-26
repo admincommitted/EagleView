@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  daysBack,
+  isAdminUser,
+  mailboxesFor,
+  mailboxKeyOf,
+  mailboxToKeep,
+  isAutomaticSender,
+  isPaper,
+  listedMail,
+  mailTextOf,
+  papersToSend,
+  senderOf,
+} from '../src/modules/customs/export-mail/exportMail.rules.js';
+
+test('invoice and packing list files are papers; checklists, logos and inline pictures are not', () => {
+  assert.equal(isPaper({ filename: 'ADAREFORD INV 26.12.2026.pdf', size: 454914 }), true);
+  assert.equal(isPaper({ filename: '2800008532- International Motors, LLC- Air.xlsm', size: 61300 }), true);
+  assert.equal(isPaper({ filename: 'scan of invoice.JPG', size: 800000 }), true);
+  assert.equal(isPaper({ filename: 'Export CheckList JobNo 33275 Dt 26-Dec-2026.pdf', size: 207296 }), false);
+  assert.equal(isPaper({ filename: 'Export CheckList-EXP6566326-27-26-DEC-2026_08_08_AM.pdf' }), false);
+  assert.equal(isPaper({ filename: 'image001.png', size: 90000 }), false);
+  assert.equal(isPaper({ filename: 'logo.png', size: 4000 }), false);
+  assert.equal(isPaper({ filename: 'photo.png', size: 900000, inline: true }), false);
+  assert.equal(isPaper({ filename: 'notes.docx' }), false);
+  assert.equal(isPaper(), false);
+});
+
+test('the sender is read from the From line, and machines are known', () => {
+  assert.deepEqual(senderOf('"Kumar Sanjeev" <KumarSanjeev@Client.com>'), {
+    name: 'Kumar Sanjeev',
+    address: 'kumarsanjeev@client.com',
+  });
+  assert.deepEqual(senderOf('ops@client.com'), { name: '', address: 'ops@client.com' });
+  assert.equal(isAutomaticSender('noreply@icegate.gov.in'), true);
+  assert.equal(isAutomaticSender('no-reply@anything.com'), true);
+  assert.equal(isAutomaticSender('ops@client.com'), false);
+});
+
+test('a client mail with an invoice is listed with its paper files only', () => {
+  const row = listedMail({
+    uid: 41,
+    from: 'Kumar Sanjeev <ks@client.com>',
+    subject: ' INVOICE FOR LENS WORLD ',
+    date: 'Sat, 26 Dec 2026 12:56:00 +0530',
+    attachments: [
+      { filename: 'RX INV.pdf', size: 456713 },
+      { filename: 'RX INV.xlsx', size: 30000 },
+      { filename: 'image001.png', size: 2000, inline: true },
+    ],
+  });
+  assert.deepEqual(row, {
+    uid: 41,
+    from: 'Kumar Sanjeev',
+    fromAddress: 'ks@client.com',
+    subject: 'INVOICE FOR LENS WORLD',
+    date: '2026-12-26T07:26:00.000Z',
+    files: ['RX INV.pdf', 'RX INV.xlsx'],
+    hasChecklist: false,
+  });
+});
+
+test('ICEGATE mails and mails with only a checklist or no file are not listed', () => {
+  assert.equal(
+    listedMail({
+      uid: 1,
+      from: 'noreply@icegate.gov.in',
+      subject: 'Final OOC copy',
+      attachments: [{ filename: 'BE.pdf', size: 400000 }],
+    }),
+    null,
+  );
+  assert.equal(
+    listedMail({
+      uid: 2,
+      from: 'a@b.com',
+      subject: 'RE: checklist',
+      attachments: [{ filename: 'Export CheckList JobNo 33272.pdf', size: 200000 }],
+    }),
+    null,
+  );
+  assert.equal(listedMail({ uid: 3, from: 'a@b.com', subject: 'ok', attachments: [] }), null);
+  const withBoth = listedMail({
+    uid: 4,
+    from: 'a@b.com',
+    subject: 'x',
+    date: 'nonsense',
+    attachments: [
+      { filename: 'inv.pdf', size: 9 },
+      { filename: 'Checklist.pdf', size: 9 },
+    ],
+  });
+  assert.equal(withBoth.hasChecklist, true);
+  assert.equal(withBoth.date, '');
+});
+
+test('a mailbox typed in Settings is kept with Gmail defaults and its app password without spaces', () => {
+  const { mailbox, problems } = mailboxToKeep({ email: ' Docs3@Office.com ', appPassword: 'abcd efgh ijkl mnop' });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(mailbox, {
+    email: 'docs3@office.com',
+    host: 'imap.gmail.com',
+    port: 993,
+    appPassword: 'abcdefghijklmnop',
+  });
+});
+
+test('a mailbox without address or password is refused; a saved password may stay', () => {
+  assert.deepEqual(mailboxToKeep({ email: 'docs3', appPassword: '' }).problems, [
+    'Enter the mail address of the mailbox.',
+    'Enter the app password of the mailbox.',
+  ]);
+  const kept = mailboxToKeep(
+    { email: 'a@b.com', appPassword: '', host: 'imap.b.com', port: '143' },
+    { hasSavedPassword: true },
+  );
+  assert.deepEqual(kept.problems, []);
+  assert.deepEqual(kept.mailbox, { email: 'a@b.com', host: 'imap.b.com', port: 143 });
+  assert.deepEqual(mailboxToKeep({ email: 'a@b.com', appPassword: 'x', port: 'abc' }).problems, [
+    'The port must be a number (993 for Gmail).',
+  ]);
+});
+
+test('a mailbox is named m<id> (Settings) or p<id> (ICEGATE profile)', () => {
+  assert.deepEqual(mailboxKeyOf('m3'), { kind: 'settings', id: 3 });
+  assert.deepEqual(mailboxKeyOf('p12'), { kind: 'profile', id: 12 });
+  assert.equal(mailboxKeyOf('3'), null);
+  assert.equal(mailboxKeyOf(undefined), null);
+});
+
+test('an admin reads every mailbox; anyone else only the ones given, and none when none was given', () => {
+  const all = [
+    { id: 'm1', email: 'docs3@office.com' },
+    { id: 'm2', email: 'sea@office.com' },
+    { id: 'p4', email: 'cha@office.com' },
+  ];
+  assert.equal(isAdminUser({ role: 'Admin' }), true);
+  assert.equal(isAdminUser({ role: 'operator' }), false);
+  assert.equal(isAdminUser(undefined), false);
+  assert.deepEqual(mailboxesFor({ role: 'admin' }, all, []), all);
+  assert.deepEqual(
+    mailboxesFor({ role: 'operator' }, all, ['m2', 'p4']).map((mailbox) => mailbox.id),
+    ['m2', 'p4'],
+  );
+  assert.deepEqual(mailboxesFor({ role: 'operator' }, all, []), []);
+  assert.deepEqual(mailboxesFor({ role: 'operator' }, all, ['m9']), []);
+  assert.deepEqual(mailboxesFor(undefined, all, undefined), []);
+});
+
+test('the list goes 2 days back unless asked, never more than 7', () => {
+  assert.equal(daysBack(undefined), 2);
+  assert.equal(daysBack('5'), 5);
+  assert.equal(daysBack('30'), 7);
+  assert.equal(daysBack('0'), 2);
+});
+
+test('the mail text loses its blank runs and is cut when very long', () => {
+  assert.equal(
+    mailTextOf('Dear All,\r\n\r\n\r\n\r\nAD code 6680002   \r\nThanks'),
+    'Dear All,\n\nAD code 6680002\nThanks',
+  );
+  assert.equal(mailTextOf('x'.repeat(50000)).length, 20000);
+  assert.equal(mailTextOf(null), '');
+});
+
+test('at most 8 papers go to the screen, and a file over 20 MB is left out and named', () => {
+  const many = Array.from({ length: 10 }, (unused, index) => ({ filename: `inv${index}.pdf`, size: 1000 }));
+  const { sent, left } = papersToSend([
+    { filename: 'huge.pdf', size: 30 * 1024 * 1024 },
+    ...many,
+    { filename: 'image001.png', size: 100 },
+  ]);
+  assert.equal(sent.length, 8);
+  assert.deepEqual(left, ['huge.pdf', 'inv8.pdf', 'inv9.pdf']);
+});

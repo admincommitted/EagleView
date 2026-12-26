@@ -1,0 +1,140 @@
+// Who reads the papers of an export shipment (AI Read Documents): Gemini, Claude, or both. With both, the two answers
+// are compared and every value they disagree on is handed to the screen, so the operator knows where to look.
+// This file holds the parts with no network and no database in them.
+
+export const READERS = ['gemini', 'claude', 'both'];
+export const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-6';
+export const CLAUDE_MAX_TOKENS = 8000;
+
+const PICTURE_TYPE = /^image\/(jpeg|png|webp|gif)$/;
+
+/** 'gemini' unless the setting names another reader. */
+export const readerOf = (value) =>
+  READERS.includes(String(value || '').toLowerCase()) ? String(value).toLowerCase() : 'gemini';
+
+/**
+ * Which readers to run: the one asked for, and Gemini in place of Claude when there is no Claude key (`note` says
+ * so). With 'both' and no Claude key only Gemini runs.
+ */
+export function readerPlan(reader, hasClaudeKey) {
+  const wanted = readerOf(reader);
+  if (wanted === 'gemini') return { run: ['gemini'], note: '' };
+  if (!hasClaudeKey) return { run: ['gemini'], note: 'No Claude API key in Settings - read with Gemini.' };
+  return { run: wanted === 'both' ? ['gemini', 'claude'] : ['claude'], note: '' };
+}
+
+/** The papers as the content of one Claude message: every PDF / picture, then the text, then the instructions. */
+export function claudeContent(files, text, prompt) {
+  const blocks = (files || []).map((file) => {
+    const data = file.buffer.toString('base64');
+    return PICTURE_TYPE.test(file.mimetype || '')
+      ? { type: 'image', source: { type: 'base64', media_type: file.mimetype, data } }
+      : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } };
+  });
+  if (text) blocks.push({ type: 'text', text });
+  blocks.push({ type: 'text', text: prompt });
+  return blocks;
+}
+
+/** The JSON inside Claude's answer: its text blocks joined, a markdown fence or words around the object dropped. */
+export function claudeAnswerJson(answer) {
+  const text = ((answer && answer.content) || [])
+    .filter((block) => block && block.type === 'text')
+    .map((block) => block.text)
+    .join('')
+    .trim();
+  const from = text.indexOf('{');
+  const to = text.lastIndexOf('}');
+  if (from < 0 || to <= from) throw new Error('Claude did not answer with JSON');
+  return JSON.parse(text.slice(from, to + 1));
+}
+
+const lettersOf = (value) =>
+  String(value ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+const numberOf = (value) => {
+  const number = parseFloat(String(value ?? '').replace(/,/g, ''));
+  return Number.isFinite(number) ? number : null;
+};
+const isEmpty = (value) => value === undefined || value === null || value === '' || value === 0 || value === false;
+
+// two values read alike: both empty, the same figure to the paisa, or the same letters and digits
+function sameValue(first, second, numeric) {
+  if (isEmpty(first) && isEmpty(second)) return true;
+  if (numeric) {
+    const a = numberOf(first);
+    const b = numberOf(second);
+    return a !== null && b !== null && Math.abs(a - b) < 0.011;
+  }
+  return lettersOf(first) === lettersOf(second);
+}
+
+const HEADER_FIELDS = [
+  ['exporter.iec', 'IEC'],
+  ['exporter.gstin', 'GSTIN'],
+  ['exporter.branchCode', 'Branch code'],
+  ['exporter.adCode', 'AD code'],
+  ['consignee.name', 'Consignee'],
+  ['destinationCountry', 'Country of destination'],
+  ['portOfDischarge', 'Port of discharge'],
+  ['packages', 'Packages', true],
+  ['grossWeightKg', 'Gross weight', true],
+  ['netWeightKg', 'Net weight', true],
+  ['commissionPercent', 'Commission %', true],
+  ['igstStatus', 'IGST status'],
+  ['endUse', 'End use'],
+  ['marks', 'Marks & Numbers'],
+];
+const INVOICE_FIELDS = [
+  ['invoiceNo', 'number'],
+  ['invoiceDate', 'date'],
+  ['currency', 'currency'],
+  ['incoterm', 'terms'],
+  ['totalValue', 'total value', true],
+  ['freight', 'freight', true],
+  ['insurance', 'insurance', true],
+  ['paymentDays', 'payment days', true],
+];
+const ITEM_FIELDS = [
+  ['ritc', 'RITC'],
+  ['qty', 'quantity', true],
+  ['unitPrice', 'rate', true],
+  ['amount', 'amount', true],
+];
+
+const valueAt = (object, path) => path.split('.').reduce((value, key) => (value == null ? value : value[key]), object);
+const shown = (value) => (isEmpty(value) ? '(nothing)' : String(value));
+
+/**
+ * Where two readings of the same papers disagree: [{ field, first, second }], `first` being the reading the screen
+ * uses. Only the values that decide the Shipping Bill are compared; descriptions are not (two readers word them
+ * differently without either being wrong).
+ */
+export function shipmentDifferences(first, second) {
+  const differences = [];
+  const add = (field, a, b, numeric) => {
+    if (!sameValue(a, b, numeric)) differences.push({ field, first: shown(a), second: shown(b) });
+  };
+  for (const [path, label, numeric] of HEADER_FIELDS) add(label, valueAt(first, path), valueAt(second, path), numeric);
+  const firstInvoices = (first && first.invoices) || [];
+  const secondInvoices = (second && second.invoices) || [];
+  if (firstInvoices.length !== secondInvoices.length)
+    add('Number of invoices', firstInvoices.length, secondInvoices.length, true);
+  firstInvoices.forEach((invoice, index) => {
+    const other = secondInvoices[index];
+    if (!other) return;
+    const name = `Invoice ${index + 1}`;
+    for (const [key, label, numeric] of INVOICE_FIELDS) add(`${name} ${label}`, invoice[key], other[key], numeric);
+    const items = invoice.items || [];
+    const otherItems = other.items || [];
+    if (items.length !== otherItems.length) add(`${name} number of items`, items.length, otherItems.length, true);
+    items.forEach((item, itemIndex) => {
+      const otherItem = otherItems[itemIndex];
+      if (!otherItem) return;
+      for (const [key, label, numeric] of ITEM_FIELDS)
+        add(`${name} item ${itemIndex + 1} ${label}`, item[key], otherItem[key], numeric);
+    });
+  });
+  return differences;
+}

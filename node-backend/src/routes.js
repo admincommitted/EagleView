@@ -32,6 +32,7 @@ import importFileRoutes from './modules/customs/import-file/importFile.routes.js
 import warehouseBeRoutes from './modules/customs/warehouse-be/warehouseBe.routes.js';
 import exportJobRoutes from './modules/customs/export-job/exportJob.routes.js';
 import exportDashboardRoutes from './modules/customs/export-dashboard/exportDashboard.routes.js';
+import exportMailRoutes from './modules/customs/export-mail/exportMail.routes.js';
 import importDashboardRoutes from './modules/customs/import-dashboard/importDashboard.routes.js';
 import { clearImportTrackingOnWrite } from './modules/customs/import-dashboard/importDashboard.controller.js';
 import assetsRoutes from './modules/purchase/assets/assets.routes.js';
@@ -102,6 +103,7 @@ const PROTECTED_ROUTES = [
   ['/warehouse-be', warehouseBeRoutes],
   ['/export-jobs', exportJobRoutes],
   ['/export-dashboard', exportDashboardRoutes],
+  ['/export-mail', exportMailRoutes],
   ['/dashboard', importDashboardRoutes],
   ['/assets', assetsRoutes],
   ['/status-master', statusRoutes],

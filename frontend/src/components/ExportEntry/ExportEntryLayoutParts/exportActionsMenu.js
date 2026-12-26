@@ -10,6 +10,7 @@ export function exportActionsMenuItems({ loadingPreview, flatBusy, validating, i
     { label: 'Validate Job', icon: validating ? SpinningLoader : CheckCircle, tone: 'accent', onSelect: actions.validate },
     { label: 'Save Draft', icon: Save, tone: 'accent', onSelect: actions.saveDraft },
     { label: 'AI PDF EXTRACT', icon: isAiLoading ? SpinningLoader : UploadCloud, disabled: isAiLoading, onSelect: actions.aiExtract },
+    { label: 'AI Read Documents', icon: UploadCloud, onSelect: actions.readDocuments },
     {
       label: isSubmitting ? 'Submitting...' : 'Send to ICEGATE',
       icon: isSubmitting ? SpinningLoader : UploadCloud,

@@ -36,6 +36,7 @@ import { usePredictedJobNo } from './ExportEntryLayoutParts/usePredictedJobNo';
 import { useEnterMovesFocus, useSaveShortcuts } from './ExportEntryLayoutParts/useScreenShortcuts';
 import ExportHeaderBar from './ExportEntryLayoutParts/ExportHeaderBar';
 import ExportEntryTabStrip from './ExportEntryLayoutParts/ExportEntryTabStrip';
+import ReadDocumentsWindow from './ExportEntryLayoutParts/ReadDocumentsWindow';
 import SbJsonPreviewModal from './ExportEntryLayoutParts/SbJsonPreviewModal';
 
 function useAllowedTabs(activeTab, setActiveTab) {
@@ -81,6 +82,7 @@ function ExportEntryScreen() {
   const filing = useSbFiling({ screen, stopForUnsavedEdits, showValidation: setValidationResult, saveJob: saveDraft });
   const sbFiles = useSbFiles({ screen, showValidation: setValidationResult });
   const aiExtract = useAiPdfExtract({ exportData, items, setExportData, setItems });
+  const [isReadDocumentsOpen, setIsReadDocumentsOpen] = useState(false);
   const runAfterOpen = useRunAfterOpen(exportData, { startIcegateSend: filing.startIcegateSend, askIcegateId: sbFiles.askIcegateId });
   useSaveShortcuts(saveDraft);
 
@@ -141,6 +143,7 @@ function ExportEntryScreen() {
       validate: filing.validateJob,
       saveDraft,
       aiExtract: aiExtract.chooseInvoicePdf,
+      readDocuments: () => setIsReadDocumentsOpen(true),
       sendToIcegate: filing.startIcegateSend,
     },
   });
@@ -233,6 +236,10 @@ function ExportEntryScreen() {
 
       {importWindow.open && (
         <ImportFileModal type="sb" initialTab={importWindow.tab} onImport={applyImport} onClose={() => setImportWindow({ open: false, tab: null })} />
+      )}
+
+      {isReadDocumentsOpen && (
+        <ReadDocumentsWindow exportData={exportData} items={items} setExportData={setExportData} setItems={setItems} onClose={() => setIsReadDocumentsOpen(false)} />
       )}
 
       <ValidationResultModal result={validationResult} onClose={() => setValidationResult(null)} />

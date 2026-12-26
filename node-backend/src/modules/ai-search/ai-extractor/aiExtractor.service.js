@@ -1,6 +1,9 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { BadRequestError, InternalServerError } from '../../../core/http/index.js';
 import * as settingsStore from '../../../utils/common/settingsStore.js';
+import { SHIPMENT_PROMPT, shipmentTextPart, tidyShipment } from './shipmentDocuments.js';
+import { readWithClaude, shipmentReaderSetting } from './shipmentReader.settings.js';
+import { readerPlan, shipmentDifferences } from './shipmentReaders.js';
 
 // Gemini API model codes (ai.google.dev/models); the chosen model is tried first, then these, so a model Google has
 // switched off does not stop the extraction
@@ -66,12 +69,12 @@ async function geminiApiKey() {
   return savedKey && savedKey !== MASKED_KEY ? savedKey : process.env.GEMINI_API_KEY;
 }
 
-async function firstModelAnswer(genAI, modelNames, prompt, pdfPart) {
+async function firstModelAnswer(genAI, modelNames, prompt, documentParts) {
   let lastError = null;
   for (const modelName of modelNames) {
     if (!modelName) continue;
     try {
-      const result = await genAI.getGenerativeModel({ model: modelName }).generateContent([prompt, pdfPart]);
+      const result = await genAI.getGenerativeModel({ model: modelName }).generateContent([prompt, ...documentParts]);
       if (result) return result;
     } catch (error) {
       console.log(`Model ${modelName} failed:`, error.message);
@@ -90,16 +93,31 @@ function withoutCodeFence(answerText) {
   return text.trim();
 }
 
-async function extractDataWithGemini(pdfBuffer, modelName, prompt, onlyFallbackModels = false) {
+/** The model's JSON answer for the prompt and the document parts (files as inlineData, text as plain strings). */
+async function readWithGemini(documentParts, modelName, prompt, onlyFallbackModels = false) {
   const apiKey = await geminiApiKey();
   if (!apiKey) throw new Error('GEMINI_API_KEY is not configured in Settings or .env');
   const genAI = new GoogleGenerativeAI(apiKey);
-  const pdfPart = { inlineData: { data: pdfBuffer.toString('base64'), mimeType: 'application/pdf' } };
   const modelNames = [...new Set([...(onlyFallbackModels ? [] : [modelName]), ...FALLBACK_MODELS])];
-  const result = await firstModelAnswer(genAI, modelNames, prompt, pdfPart);
+  const result = await firstModelAnswer(genAI, modelNames, prompt, documentParts);
   const response = await result.response;
   return JSON.parse(withoutCodeFence(response.text()));
 }
+
+const extractDataWithGemini = (pdfBuffer, modelName, prompt, onlyFallbackModels = false) =>
+  readWithGemini(
+    [{ inlineData: { data: pdfBuffer.toString('base64'), mimeType: 'application/pdf' } }],
+    modelName,
+    prompt,
+    onlyFallbackModels,
+  );
+
+const filePart = (file) => ({
+  inlineData: {
+    data: file.buffer.toString('base64'),
+    mimeType: /^image\//.test(file.mimetype || '') ? file.mimetype : 'application/pdf',
+  },
+});
 
 const extractionFailure = (prefix, error) => {
   const message = prefix + error.message;
@@ -123,6 +141,65 @@ export async function extractInvoice(uploadedFile, formFields) {
   } catch (error) {
     console.error('AI Extraction Error:', error);
     throw extractionFailure('Failed to extract data using AI: ', error);
+  }
+}
+
+const namesOf = (readers) => readers.map((reader) => (reader === 'claude' ? 'Claude' : 'Gemini')).join(' and ');
+
+/**
+ * POST /extract-shipment: the papers of one export shipment read together - the invoice / packing list PDFs, the
+ * text of the Excel sheets and the text of the client's mail - by the reader of Settings (Gemini, Claude or both).
+ * With both, the answer carries where the two disagree. A reader that fails does not stop the other one.
+ * Nothing is saved; the screen shows what was read.
+ */
+export async function extractShipment(uploadedFiles, formFields) {
+  const files = uploadedFiles || [];
+  const text = shipmentTextPart(formFields || {});
+  if (!files.length && !text)
+    throw new BadRequestError('Add the invoice / packing list (PDF or Excel) or the text of the mail');
+  try {
+    const setting = await shipmentReaderSetting();
+    const plan = readerPlan(setting.reader, Boolean(setting.claudeApiKey));
+    const savedModel = (await settingsStore.getMany(['AI_MODEL_EXPORT'])).AI_MODEL_EXPORT;
+    const readers = {
+      gemini: () =>
+        readWithGemini(
+          [...files.map(filePart), ...(text ? [text] : [])],
+          savedModel || DEFAULT_MODEL,
+          SHIPMENT_PROMPT,
+          !savedModel,
+        ),
+      claude: () => readWithClaude(setting, files, text, SHIPMENT_PROMPT),
+    };
+    const results = await Promise.allSettled(plan.run.map((reader) => readers[reader]()));
+    let read = plan.run.flatMap((reader, index) =>
+      results[index].status === 'fulfilled' ? [{ reader, data: tidyShipment(results[index].value) }] : [],
+    );
+    const failed = plan.run.flatMap((reader, index) =>
+      results[index].status === 'rejected'
+        ? [`${namesOf([reader])} could not read the documents: ${results[index].reason.message}`]
+        : [],
+    );
+    // Claude alone was asked and failed: Gemini reads instead, and the screen is told
+    if (!read.length && !plan.run.includes('gemini')) {
+      read = [{ reader: 'gemini', data: tidyShipment(await readers.gemini()) }];
+      failed.push('Read with Gemini instead.');
+    }
+    if (!read.length) throw new Error(failed.join(' '));
+    // with both, Claude's reading is the one put on the screen and Gemini's is the second opinion
+    const main = read.find((one) => one.reader === 'claude') || read[0];
+    const other = read.find((one) => one !== main);
+    return {
+      success: true,
+      data: main.data,
+      readBy: namesOf(read.map((one) => one.reader)),
+      readerNotes: [plan.note, ...failed].filter(Boolean),
+      differences: other ? shipmentDifferences(main.data, other.data) : [],
+      comparedWith: other ? namesOf([other.reader]) : '',
+    };
+  } catch (error) {
+    console.error('AI Shipment Read Error:', error);
+    throw extractionFailure('Failed to read the documents using AI: ', error);
   }
 }
 

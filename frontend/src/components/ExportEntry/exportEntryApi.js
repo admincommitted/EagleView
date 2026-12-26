@@ -54,6 +54,12 @@ export const exportEntryApi = {
   itemTemplates: () => getData('/masters/itemtemplates'),
   addItemTemplate: (template) => postData('/masters/itemtemplates', template),
   updateItemTemplate: (id, template) => putData(`/masters/itemtemplates/${id}`, template),
+  // the papers of one shipment (PDFs, the text of Excel sheets, the text of the mail) read together by AI
+  extractShipment: (formData) => postData('/ai-extractor/extract-shipment', formData),
+  // the office mailbox, read only: the mails that carry invoice / packing list files, and one mail with its files
+  mailboxes: () => getData('/export-mail/mailboxes'),
+  mailList: (mailboxId, days) => getData('/export-mail/list', { params: { mailboxId, days } }),
+  mailRead: (mailboxId, uid) => getData('/export-mail/read', { params: { mailboxId, uid } }),
 };
 
 export { getData, postData, putData, deleteData };

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import toast from 'react-hot-toast';
 import { RefreshCw, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, ComboInput, DateInput, Field, Input, Section, SelectBox } from '@/components/ui';
@@ -6,6 +8,7 @@ import { FIELD_ROW, HALF_ROW, includesText, LEFT_LABEL, RIGHT_LABEL } from '../h
 import { isNfeiJob } from '@/utils/exportSchemeParts';
 import { BRANCH_LIST_CLASS, branchSelectOptions, stateOfExporter } from '@/utils/partyBranch';
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
+import ExporterDgftWindow, { jobFieldsOfDgftBranch } from './ExporterDgftWindow';
 
 const YES_NO = ['Y', 'N'];
 const NO_YES = ['No', 'Yes'];
@@ -143,10 +146,26 @@ export default function ExporterDetailsSection({ ctx }) {
     && !states.some((state) => String(state.stateCode || '').trim().toUpperCase() === typedState || String(state.stateName || '').trim().toUpperCase() === typedState);
   const selectCha = (chaNo) => setExportData((prev) => ({ ...prev, chaNo, ...chaFields(chas.find((cha) => cha.chaCode === chaNo)) }));
   const changeMoowr = (value) => setExportData((prev) => ({ ...prev, autoField_31: value, ...(value === 'Yes' ? { exBondJob: 'Y' } : {}) }));
+  // "DGFT": the IEC looked up at DGFT (the operator types the captcha) and one of its branches put on the job
+  const [isDgftOpen, setIsDgftOpen] = useState(false);
+  const canAskDgft = String(exportData.shipperIec || '').length === 10 && String(exportData.shipperName || '').trim().length >= 3;
+  const putDgftBranch = (branch, result) => {
+    setExportData((prev) => ({ ...prev, ...jobFieldsOfDgftBranch(branch) }));
+    setIsDgftOpen(false);
+    const status = result?.details?.['IEC Status'] || '';
+    toast.success(`Branch ${jobFieldsOfDgftBranch(branch).shipperBranchSrNo} of DGFT is on the job${status ? ` (IEC ${status})` : ''} - check the address and GSTIN`, { duration: 7000 });
+  };
   const branchPlaceholder = !selectedShipper ? '-- select exporter --' : shipperBranches.length ? '-- SELECT --' : '-- no branch in Party Master --';
 
   return (
     <Section variant="panel" title="Exporter Details">
+      {isDgftOpen && (
+        <ExporterDgftWindow
+          iec={exportData.shipperIec} name={exportData.shipperName} savedBranches={shipperBranches}
+          printed={{ branchCode: exportData.shipperBranchSrNo, gstin: exportData.shipperGstin, pinCode: exportData.shipperPin, address: [exportData.shipperAddress1, exportData.shipperAddress2, exportData.shipperCity].filter(Boolean).join(' ') }}
+          onUse={putDgftBranch} onClose={() => setIsDgftOpen(false)}
+        />
+      )}
       <div className={FIELD_ROW}>
         <Field label="Location (Port)" required labelWidth={LEFT_LABEL} className="tw:flex-1">
           <CustomsPortSelect ports={customsPorts} exportData={exportData} setExportData={setExportData} className="tw:w-[110px] tw:flex-none" />
@@ -168,6 +187,10 @@ export default function ExporterDetailsSection({ ctx }) {
         </Field>
         <div className={HALF_ROW}>
           <IecField exportData={exportData} setField={setField} />
+          <Button size="sm" disabled={!canAskDgft} onClick={() => setIsDgftOpen(true)}
+            title={canAskDgft ? 'Look this IEC up at DGFT: its status and branches (you type the DGFT captcha)' : 'Enter the exporter name and the 10 character IEC first'}>
+            DGFT
+          </Button>
           <Field label="Branch Sr. No" className="tw:flex-1">
             <SelectBox clearable clearLabel={branchPlaceholder} placeholder={branchPlaceholder} className="tw:w-full" contentClassName={BRANCH_LIST_CLASS}
               options={branchSelectOptions(shipperBranches, exportData.shipperBranchSrNo)} value={exportData.shipperBranchSrNo || ''} onValueChange={selectShipperBranch} />

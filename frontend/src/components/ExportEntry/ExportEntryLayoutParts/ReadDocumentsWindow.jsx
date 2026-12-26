@@ -1,0 +1,290 @@
+import { useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
+import { Button, Modal, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components/ui';
+import { errorMessage } from '@/services/axiosInstance';
+import { adCodeOf, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, matchExporter, sheetText, shipmentWarnings } from '@/utils/exportShipmentRead';
+import { getParties } from '@/utils/partiesCache';
+import askConfirm from '../../common/askConfirm';
+import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
+import { exportEntryApi } from '../exportEntryApi';
+import { exporterPickNotes, partyOptions, pickedPartyFields } from '../Tabs/ExportHeaderTabParts/helpers';
+import ExporterDgftWindow, { jobFieldsOfDgftBranch } from '../Tabs/ExportHeaderTabParts/sections/ExporterDgftWindow';
+import { invoiceFromExtract } from './aiExportInvoice';
+import MailPickWindow from './MailPickWindow';
+
+const MAX_FILES = 8;
+const ACCEPTED = '.pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xlsm,.xls';
+const isSheetFile = (file) => /\.(xlsx|xlsm|xls)$/i.test(file.name);
+const STATE_TEXT = { put: 'Goes into the job', kept: 'Box already filled - kept', show: 'Choose it yourself' };
+const STATE_CLASS = { put: 'tw:text-emerald-700', kept: 'tw:text-amber-700', show: 'tw:text-muted-foreground' };
+
+// the visible sheets of an Excel file as text; the server gets text, the workbook never leaves the browser
+async function sheetsOf(file) {
+  const XLSX = await import('xlsx');
+  const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const hidden = new Set((workbook.Workbook?.Sheets || []).filter((sheet) => sheet.Hidden).map((sheet) => sheet.name));
+  return workbook.SheetNames.filter((name) => !hidden.has(name)).map((name) => ({
+    name: `${file.name} / ${name}`,
+    text: sheetText(XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: '' })),
+  })).filter((sheet) => sheet.text);
+}
+
+function FileList({ files, onRemove }) {
+  if (!files.length) return <p className="tw:text-[12px] tw:text-muted-foreground">No file added yet.</p>;
+  return (
+    <ul className="tw:flex tw:flex-col tw:gap-1 tw:text-[12px]">
+      {files.map((file, index) => (
+        <li key={`${file.name}-${index}`} className="tw:flex tw:items-center tw:gap-2">
+          <span className="tw:min-w-0 tw:flex-1 tw:truncate" title={file.name}>{file.name}</span>
+          <span className="tw:text-muted-foreground">{isSheetFile(file) ? 'Excel' : 'PDF / picture'}</span>
+          <Button size="sm" onClick={() => onRemove(index)}>Remove</Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const addressLine = (option) => [option.address1, option.address2, option.city, option.pinCode].map((part) => String(part || '').trim()).filter(Boolean).join(', ');
+
+// The exporter of the papers looked up in the Party Master, as the first row of the result:
+//   state 'put' (the exporter and this address go on the job), 'kept' (the job has an exporter) or 'show'.
+function exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch) {
+  const printed = shipment.exporter || {};
+  const label = 'Exporter';
+  if (job.shipperId) return { label, value: printed.name || '', state: 'kept', now: job.shipperName || '' };
+  if (partiesState === 'loading') return { label, value: `${printed.name || ''} - looking in the Party Master...`, state: 'show' };
+  if (!exporterMatch) return { label, value: `${printed.name || ''} - not found in the Party Master by IEC / GSTIN: add the party, then choose it`, state: 'show' };
+  const { option, sure, why, addresses } = exporterMatch;
+  if (dgftBranch) return { label, value: `${option.partyName} (branch ${jobFieldsOfDgftBranch(dgftBranch).shipperBranchSrNo}, ${dgftBranch.address}) - branch chosen from DGFT`, state: 'put' };
+  const branch = option.branchSrNo ? `branch ${option.branchSrNo}, ` : '';
+  if (!sure) return { label, value: `${option.partyName} - found, but it has ${addresses} addresses and none fits the invoice clearly: choose the branch, or look it up at DGFT`, state: 'show' };
+  return { label, value: `${option.partyName} (${branch}${addressLine(option)}) - ${why}`, state: 'put' };
+}
+
+// who read the papers and, when two readers were asked, every value they read differently
+function ReadersLine({ reading }) {
+  const { readBy, notes, differences, comparedWith } = reading;
+  if (!readBy && !notes.length) return null;
+  return (
+    <div className="tw:flex tw:flex-col tw:gap-1.5 tw:text-[12px]">
+      <p className="tw:m-0 tw:text-muted-foreground">
+        Read by {readBy || 'AI'}.{notes.length ? ` ${notes.join(' ')}` : ''}
+        {comparedWith && differences.length === 0 ? ` ${comparedWith} read the same values.` : ''}
+      </p>
+      {differences.length > 0 && (
+        <div className="tw:rounded tw:border tw:border-red-300 tw:bg-red-50 tw:px-2.5 tw:py-1.5 tw:text-red-900">
+          <p className="tw:m-0 tw:font-semibold">{comparedWith} read {differences.length} value(s) differently - compare these with the papers first</p>
+          <ul className="tw:m-0 tw:list-disc tw:pl-4">
+            {differences.map((difference) => (
+              <li key={difference.field}>{difference.field}: <b>{difference.first}</b> (used) / <b>{difference.second}</b> ({comparedWith})</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatch, partiesState, extraWarnings, dgftBranch, onAskDgft }) {
+  const invoices = shipment.invoices || [];
+  const rows = [exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch), ...headerFromShipment(shipment, job).rows.filter((row) => row.label !== 'Exporter')];
+  const warnings = [...shipmentWarnings(shipment, invoiceIndex, job), ...extraWarnings];
+  return (
+    <div className="tw:flex tw:flex-col tw:gap-3 tw:text-[12px]">
+      <div>
+        <p className="tw:mb-1 tw:font-semibold">Invoices read</p>
+        {invoices.length === 0 && <p className="tw:text-red-700">No invoice was read from these papers.</p>}
+        {invoices.map((invoice, index) => (
+          <label key={`${invoice.invoiceNo}-${index}`} className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:py-0.5">
+            <input type="radio" name="invoice-read" checked={index === invoiceIndex} onChange={() => setInvoiceIndex(index)} />
+            <span className="tw:font-medium">{invoice.invoiceNo || '(no number)'}</span>
+            <span>{invoice.invoiceDate}</span>
+            <span>{invoice.currency} {invoice.totalValue}</span>
+            <span>{invoice.incoterm}</span>
+            <span className="tw:text-muted-foreground">{(invoice.items || []).length} item(s)</span>
+          </label>
+        ))}
+      </div>
+      {warnings.length > 0 && (
+        <div className="tw:rounded tw:border tw:border-amber-400 tw:bg-amber-50 tw:px-2.5 tw:py-1.5 tw:text-amber-900">
+          <p className="tw:font-semibold">Check before you save</p>
+          <ul className="tw:list-disc tw:pl-4">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+        </div>
+      )}
+      <Table className="tw:text-[12px]" containerClassName="tw:max-h-[260px]">
+        <TableHeader sticky>
+          <TableRow>
+            <TableHead className="tw:w-[190px]">Read from the papers</TableHead>
+            <TableHead>Value</TableHead>
+            <TableHead className="tw:w-[190px]">What happens</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.label}>
+              <TableCell>{row.label}</TableCell>
+              <TableCell className="tw:break-words">{row.value}{row.state === 'kept' ? <span className="tw:text-muted-foreground"> (job has: {row.now})</span> : null}</TableCell>
+              <TableCell className={STATE_CLASS[row.state]}>
+                {STATE_TEXT[row.state]}
+                {row.label === 'Exporter' && onAskDgft && <Button size="sm" className="tw:ml-2" onClick={onAskDgft}>DGFT</Button>}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+// "AI Read Documents": the papers of one shipment as they came by mail - invoice and packing list as PDF or Excel
+// and the text of the mail - are read together. The window shows what was read; nothing reaches the job until
+// "Put in the job", and nothing is saved until the operator saves the job.
+export default function ReadDocumentsWindow({ exportData, items, setExportData, setItems, onClose }) {
+  const [files, setFiles] = useState([]);
+  const [mailText, setMailText] = useState('');
+  const [isReading, setIsReading] = useState(false);
+  const [shipment, setShipment] = useState(null);
+  // who read the papers, what went differently than asked, and where two readers disagree
+  const [reading, setReading] = useState({ readBy: '', notes: [], differences: [], comparedWith: '' });
+  const [invoiceIndex, setInvoiceIndex] = useState(0);
+  // the exporters of the Party Master, to find the one of the papers and the address the invoice prints
+  const [parties, setParties] = useState([]);
+  const [partiesState, setPartiesState] = useState('loading');
+  useEffect(() => {
+    let isOpen = true;
+    getParties()
+      .then((list) => { if (isOpen) { setParties(Array.isArray(list) ? list : []); setPartiesState('ready'); } })
+      .catch(() => { if (isOpen) setPartiesState('failed'); });
+    return () => { isOpen = false; };
+  }, []);
+  const exporterOptions = useMemo(() => partyOptions(parties, 'SHIPPER'), [parties]);
+  const exporterMatch = useMemo(() => (shipment ? matchExporter(exporterOptions, shipment.exporter) : null), [exporterOptions, shipment]);
+  // a branch the operator chose from DGFT's list for this exporter (when the invoice address fits no saved branch)
+  const [dgftBranch, setDgftBranch] = useState(null);
+  const [isDgftOpen, setIsDgftOpen] = useState(false);
+  useEffect(() => { setDgftBranch(null); }, [shipment]);
+  const pickExporter = Boolean(exporterMatch && (exporterMatch.sure || dgftBranch) && !exportData.shipperId);
+  const canAskDgft = Boolean(exporterMatch && !exportData.shipperId);
+  const mailAdCode = shipment ? adCodeOf(shipment.exporter?.adCode || shipment.adCode) : '';
+  const savedAdCodes = (parties.find((party) => party.id === exporterMatch?.option.partyId)?.adCodes || []).map((entry) => adCodeOf(entry?.adCode ?? entry?.code ?? entry)).filter(Boolean);
+  const extraWarnings = [
+    ...(partiesState === 'failed' ? ['The Party Master could not be read - choose the exporter yourself.'] : []),
+    ...(pickExporter && mailAdCode && savedAdCodes.length && !savedAdCodes.includes(mailAdCode) ? [`AD code ${mailAdCode} of the papers is not among the AD codes of this exporter in the Party Master (${savedAdCodes.join(', ')}).`] : []),
+  ];
+
+  // "From the mailbox": the files and the text of a mail of the office mailbox take the place of what was added
+  const [isMailListOpen, setIsMailListOpen] = useState(false);
+  const [mailUsed, setMailUsed] = useState(null);
+  const takeMail = (mail) => {
+    setFiles((mail.files || []).slice(0, MAX_FILES));
+    setMailText(mail.text || '');
+    setMailUsed({ from: mail.from, subject: mail.subject, left: mail.left || [] });
+    setShipment(null);
+    setIsMailListOpen(false);
+    toast.success(`${(mail.files || []).length} file(s) and the text of the mail are in the window - press Read`);
+  };
+
+  const addFiles = (event) => {
+    const chosen = [...(event.target.files || [])];
+    event.target.value = '';
+    setFiles((current) => {
+      const next = [...current, ...chosen];
+      if (next.length > MAX_FILES) toast.error(`Only ${MAX_FILES} files are read together`);
+      return next.slice(0, MAX_FILES);
+    });
+  };
+
+  const readPapers = async () => {
+    setIsReading(true);
+    const toastId = toast.loading('Reading the documents with AI...');
+    try {
+      const formData = new FormData();
+      files.filter((file) => !isSheetFile(file)).forEach((file) => formData.append('pdf', file));
+      const sheets = (await Promise.all(files.filter(isSheetFile).map(sheetsOf))).flat();
+      formData.append('sheets', JSON.stringify(sheets));
+      formData.append('mailText', mailText);
+      const reply = await serverReply(exportEntryApi.extractShipment(formData));
+      if (!reply.success || !reply.data) {
+        toast.error(`AI could not read the documents: ${reply.error || 'no data'}`, { id: toastId });
+        return;
+      }
+      setShipment(reply.data);
+      setReading({ readBy: reply.readBy || '', notes: reply.readerNotes || [], differences: reply.differences || [], comparedWith: reply.comparedWith || '' });
+      setInvoiceIndex(0);
+      toast.success(`${(reply.data.invoices || []).length} invoice(s) read - check them below`, { id: toastId });
+    } catch (error) {
+      toast.error(`The documents were not read: ${errorMessage(error)}`, { id: toastId });
+    } finally {
+      setIsReading(false);
+    }
+  };
+
+  const putInJob = async () => {
+    if ((exportData.invoices || []).length || (items || []).length) {
+      const replace = await askConfirm({ title: 'Replace invoices and items?', message: 'Replace the invoices and items of this job with the ones read from the documents?', okLabel: 'Replace them', cancelLabel: 'Keep them' });
+      if (!replace) return;
+    }
+    const { invoice, items: readItems } = invoiceFromExtract(invoiceExtract(shipment, invoiceIndex));
+    const perItem = itemExtras(shipment);
+    const { patch } = headerFromShipment(shipment, exportData);
+    // the exporter goes on the job exactly as when the operator picks it in the Exporter box (address, GSTIN, PAN,
+    // drawback account); the AD code of the papers then wins over the one of the Party Master
+    if (pickExporter) exporterPickNotes(exporterMatch.option, parties, exportData).forEach((note) => toast(note, { icon: '⚠️', duration: 12000 }));
+    setExportData((current) => ({
+      ...current,
+      ...(pickExporter && !current.shipperId ? pickedPartyFields(exporterMatch.option, 'SHIPPER', parties, current) : {}),
+      ...(pickExporter && !current.shipperId && dgftBranch ? jobFieldsOfDgftBranch(dgftBranch) : {}),
+      ...patch,
+      invoices: [{ ...invoice, ...invoiceExtras(shipment, invoiceIndex) }],
+    }));
+    setItems(readItems.map((item) => ({ ...item, ...perItem })));
+    toast.success(`Invoice ${invoice.no || '(no number)'} with ${readItems.length} item(s) is on the job - check every tab, then save`, { duration: 7000 });
+    onClose();
+  };
+
+  const hasInvoice = Boolean(shipment && (shipment.invoices || []).length);
+  return (
+    <Modal
+      open title="AI Read Documents" width={900} closeOnOutside={false} onClose={onClose}
+      description="Add the invoice and packing list of ONE shipment (PDF, picture or Excel) and paste what the client wrote in the mail. Nothing is saved here."
+      footer={(
+        <>
+          <span className="tw:mr-auto tw:text-[12px] tw:text-muted-foreground">AI can misread - compare with the papers before you save the job.</span>
+          <Button onClick={onClose}>Close</Button>
+          <Button disabled={isReading || (!files.length && !mailText.trim())} onClick={readPapers}>{isReading ? 'Reading...' : shipment ? 'Read again' : 'Read'}</Button>
+          <Button variant="default" disabled={!hasInvoice || isReading} onClick={putInJob}>Put in the job</Button>
+        </>
+      )}
+    >
+      <div className="tw:flex tw:flex-col tw:gap-3">
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-[12px]">
+          <Button size="sm" variant="default" onClick={() => setIsMailListOpen(true)}>From the mailbox</Button>
+          {mailUsed
+            ? <span className="tw:normal-case">Mail of <b>{mailUsed.from}</b>: {mailUsed.subject}{mailUsed.left.length ? ` - not taken: ${mailUsed.left.join(', ')}` : ''}</span>
+            : <span className="tw:text-muted-foreground">Take the files and the text straight from a mail of the office mailbox, or add them yourself below.</span>}
+        </div>
+        {isMailListOpen && <MailPickWindow onPick={takeMail} onClose={() => setIsMailListOpen(false)} />}
+        <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:md:grid-cols-2">
+          <div className="tw:flex tw:flex-col tw:gap-1.5">
+            <p className="tw:text-[12px] tw:font-semibold">Documents ({files.length} of {MAX_FILES})</p>
+            <input type="file" multiple accept={ACCEPTED} aria-label="Add documents" className="tw:text-[12px]" onChange={addFiles} />
+            <FileList files={files} onRemove={(index) => setFiles((current) => current.filter((file, at) => at !== index))} />
+          </div>
+          <div className="tw:flex tw:flex-col tw:gap-1.5">
+            <p className="tw:text-[12px] tw:font-semibold">Text of the mail (AD code, commission, declaration for Marks No ...)</p>
+            <Textarea aria-label="Text of the mail" rows={6} className="tw:normal-case" value={mailText} onChange={(event) => setMailText(event.target.value)} placeholder="Paste the client's mail here" />
+          </div>
+        </div>
+        {shipment && <ReadersLine reading={reading} />}
+        {shipment && <ReadResult shipment={shipment} invoiceIndex={invoiceIndex} setInvoiceIndex={setInvoiceIndex} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
+        {isDgftOpen && exporterMatch && (
+          <ExporterDgftWindow
+            iec={exporterMatch.option.taxId} name={exporterMatch.option.partyName} printed={shipment.exporter}
+            savedBranches={parties.find((party) => party.id === exporterMatch.option.partyId)?.branches || []}
+            onUse={(branch) => { setDgftBranch(branch); setIsDgftOpen(false); }} onClose={() => setIsDgftOpen(false)}
+          />
+        )}
+      </div>
+    </Modal>
+  );
+}

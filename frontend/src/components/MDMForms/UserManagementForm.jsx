@@ -4,6 +4,7 @@ import UserDirectorySection from './UserManagementFormParts/sections/UserDirecto
 import UserProfileHeader from './UserManagementFormParts/sections/UserProfileHeader';
 import UserDetailsSection from './UserManagementFormParts/sections/UserDetailsSection';
 import SecuritySection from './UserManagementFormParts/sections/SecuritySection';
+import ExportMailboxAccessSection from './UserManagementFormParts/sections/ExportMailboxAccessSection';
 import PermissionsSection from './UserManagementFormParts/sections/PermissionsSection';
 import UserActionsBar from './UserManagementFormParts/sections/UserActionsBar';
 
@@ -18,6 +19,7 @@ export default function UserManagementForm() {
         <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:gap-2 tw:overflow-y-auto tw:px-3 tw:py-1.5">
           <UserDetailsSection ctx={ctx} />
           <SecuritySection ctx={ctx} />
+          <ExportMailboxAccessSection ctx={ctx} />
           <PermissionsSection ctx={ctx} />
         </div>
         <UserActionsBar ctx={ctx} />

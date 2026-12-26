@@ -1,7 +1,16 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { asyncHandler, BadRequestError } from '../../../core/http/index.js';
-import { extractInvoiceData, testModel } from './aiExtractor.controller.js';
+import { requireAdmin } from '../../../middlewares/auth.middleware.js';
+import {
+  extractInvoiceData,
+  extractShipmentData,
+  shipmentReaderRead,
+  shipmentReaderSave,
+  shipmentReaderTest,
+  testModel,
+} from './aiExtractor.controller.js';
+import { MAX_SHIPMENT_PDFS } from './shipmentDocuments.js';
 
 const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 
@@ -18,6 +27,11 @@ const documentUpload = multer({
 const router = Router();
 
 router.post('/extract-invoice', documentUpload.single('pdf'), asyncHandler(extractInvoiceData));
+router.post('/extract-shipment', documentUpload.array('pdf', MAX_SHIPMENT_PDFS), asyncHandler(extractShipmentData));
+// Settings > AI Configuration > Reader for export documents (Gemini / Claude / both, and the Claude API key)
+router.get('/shipment-reader', requireAdmin, asyncHandler(shipmentReaderRead));
+router.put('/shipment-reader', requireAdmin, asyncHandler(shipmentReaderSave));
+router.post('/shipment-reader/test', requireAdmin, asyncHandler(shipmentReaderTest));
 router.post('/test', documentUpload.single('pdf'), asyncHandler(testModel));
 
 export default router;

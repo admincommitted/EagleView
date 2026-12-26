@@ -96,7 +96,7 @@ const PARTY_ROLES = {
 };
 
 // one option per party branch (a party without branches is one option with its own address)
-const partyOptions = (parties, type) => parties.filter(PARTY_ROLES[type].isRole).flatMap((party) => {
+export const partyOptions = (parties, type) => parties.filter(PARTY_ROLES[type].isRole).flatMap((party) => {
   const common = { partyId: party.id, partyName: party.name, taxId: party.taxId, panNumber: party.panNumber, mercManuf: party.mercManuf, country: party.countryCode };
   if (!party.branches?.length) {
     return [{ ...common, branchSrNo: '', address1: party.street, address2: '', city: party.city, state: party.stateProvince, pinCode: party.zipPostcode, gstin: '' }];
@@ -136,7 +136,7 @@ function shipperFields(option, party, previous) {
   };
 }
 
-function pickedPartyFields(option, type, parties, previous, countries) {
+export function pickedPartyFields(option, type, parties, previous, countries) {
   if (type === 'SHIPPER') return shipperFields(option, parties.find((party) => party.id === option.partyId), previous);
   if (type === 'SUBAGENT') {
     return {
@@ -164,7 +164,7 @@ function pickedPartyFields(option, type, parties, previous, countries) {
 
 // what the operator should know about the exporter just picked: a part of the address that had no room on the two
 // lines, an AD code that was changed or removed
-function exporterPickNotes(option, parties, job) {
+export function exporterPickNotes(option, parties, job) {
   const party = parties.find((one) => one.id === option.partyId);
   return [
     addressLostMessage(addressInTwoLines(option.address1, option.address2).lost),

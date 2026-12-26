@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { adCodeOf, bestDgftBranch, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, sheetText, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
+
+// two real shipments of 26-Dec-2026 as the papers give them (figures only, as checked against the checklists)
+const LENSES = {
+  exporter: { name: 'Exporter One Pvt. Ltd.', iec: '0288049306', gstin: '06AABCG0673M2ZI', adCode: '6680002', state: 'Haryana', district: 'Gurugram' },
+  consignee: { name: 'Buyer Trading Ltd t/as Corr', address: 'Unit 58, Dublin 13', country: 'Ireland' },
+  portOfLoading: 'IGI Airport, New Delhi', portOfDischarge: 'Dublin', destinationCountry: 'Ireland',
+  packages: 4, packageKind: 'Cardboard Box', grossWeightKg: 50, netWeightKg: 46,
+  marks: '\u201CIncentive/Refund will be claimed (We Intent to Claim RODTEP Benefits)\u201D',
+  commissionPercent: 12.5, igstStatus: 'P', endUse: '', claims: { rodtep: true },
+  invoices: [{ invoiceNo: 'ERX/26/SYS/2160', invoiceDate: '2026-12-26', currency: 'EUR', incoterm: 'Ex- Works', totalValue: 3268.56, freight: 0, insurance: 0, paymentDays: 180,
+    items: [{ desc: 'Ophthalmic Lenses', ritc: '90015000', qty: 2280, unit: 'PCS', unitPrice: 1.43358, amount: 3268.56 }] }],
+  notes: [],
+};
+const HOSES = {
+  exporter: { iec: '0598003851', branchCode: '43', adCode: '6480003-2900009' },
+  consignee: { name: 'Warehouse Associates Inc.' }, buyer: { name: 'Cummins Inc' },
+  packages: 1, grossWeightKg: 147.08, netWeightKg: 119.95, igstStatus: 'P', endUse: 'GNX200', claims: { drawback: true, rodtep: true },
+  invoices: [{ invoiceNo: '2800008510', currency: 'USD', incoterm: 'DDP', totalValue: 4260.6, freight: 364.438, insurance: 0.591, paymentDays: 180,
+    items: [
+      { desc: 'TEFLON HOSE ASSY. PN 3685986', ritc: '84099990', qty: 75, unitPrice: 3.33, amount: 249.75 },
+      { desc: 'CONNECTION,TUR OIL DRAIN PN 3689146', ritc: '84099990', qty: 15, unitPrice: 22.99, amount: 344.85 },
+      { desc: 'TEFLON HOSE ASSY. PN 5335763', ritc: '84099990', qty: 300, unitPrice: 2.52, amount: 756 },
+      { desc: 'HOSE, FLEXIBLE PN 5253098', ritc: '84099990', qty: 500, unitPrice: 5.82, amount: 2910 },
+    ] }],
+  notes: [],
+};
+
+// the saved exporters as the Exporter box lists them: one entry per address
+const SAVED = [
+  { partyId: 1, partyName: 'AUTO PARTS LTD', taxId: '0598003851', panNumber: 'AAACI0645J', branchSrNo: '36', address1: 'PLOT NO.14/6, DELHI MATHURA ROAD', address2: '', city: 'FARIDABAD', pinCode: '121003', gstin: '06AAACI0645J1ZS' },
+  { partyId: 1, partyName: 'AUTO PARTS LTD', taxId: '0598003851', panNumber: 'AAACI0645J', branchSrNo: '43', address1: 'PLOT NO. 2,3 AND B-42, 49-50 KM STONE', address2: 'PRITHALA', city: 'PALWAL', pinCode: '121102', gstin: '06AAACI0645J1ZS' },
+  { partyId: 2, partyName: 'LENS LAB PRIVATE LIMITED', taxId: '0288049306', panNumber: 'AABCG0673M', branchSrNo: '7', address1: 'A 15, INFOCITY', address2: 'SECTOR 33-34', city: 'GURGAON', pinCode: '122201', gstin: '06AABCG0673M2ZI' },
+  { partyId: 3, partyName: 'LENS LAB TRADERS', taxId: '0511111111', panNumber: 'AAAAA1111A', branchSrNo: '', address1: 'KAROL BAGH', city: 'DELHI', pinCode: '110005', gstin: '' },
+];
+
+test('the exporter is found by IEC and its only address is taken', () => {
+  const match = matchExporter(SAVED, { name: 'Lens Lab Pvt. Ltd.', iec: '0288049306', address: 'Plot no A-15 Infocity Sector-34, Gurugram - 122001' });
+  assert.equal(match.option.partyId, 2);
+  assert.equal(match.sure, true);
+  assert.equal(match.addresses, 1);
+});
+
+test('among several addresses the branch code printed on the invoice decides', () => {
+  const palwal = matchExporter(SAVED, { iec: '0598003851', branchCode: 'BRANCH CODE-43', address: 'Plot No. 2,3 and B-42, Delhi Mathura Road, Prithala' });
+  assert.equal(palwal.option.branchSrNo, '43');
+  assert.equal(palwal.sure, true);
+  assert.match(palwal.why, /same branch code 43/);
+  assert.equal(matchExporter(SAVED, { iec: '0598003851', branchCode: '36' }).option.branchSrNo, '36');
+});
+
+test('without a branch code the PIN and the address words decide', () => {
+  const match = matchExporter(SAVED, { iec: '0598003851', address: 'PLOT NO. 14/6, Delhi Mathura Road, FARIDABAD, HARYANA-121003 (INDIA)' });
+  assert.equal(match.option.branchSrNo, '36');
+  assert.equal(match.sure, true);
+  assert.match(match.why, /PIN 121003/);
+});
+
+test('an address that fits no branch better than another is left to the operator', () => {
+  const match = matchExporter(SAVED, { iec: '0598003851', address: 'Regd. Office: Nehru Place, New Delhi' });
+  assert.equal(match.sure, false);
+  assert.equal(match.addresses, 2);
+});
+
+test('no IEC: the PAN inside the GSTIN finds the exporter; a name alone never does', () => {
+  assert.equal(matchExporter(SAVED, { gstin: '06AABCG0673M2ZI' }).option.partyId, 2);
+  assert.equal(matchExporter(SAVED, { name: 'LENS LAB TRADERS' }), null);
+  assert.equal(matchExporter(SAVED, { iec: '0999999999' }), null);
+  assert.equal(matchExporter([], { iec: '0288049306' }), null);
+});
+
+test('of the branches DGFT lists, the one the invoice address points at is offered first', () => {
+  const dgft = [
+    { branchCode: '36', address1: 'PLOT NO.14/6', address2: 'DELHI MATHURA ROAD', city: 'FARIDABAD', pinCode: '121003', gstin: '' },
+    { branchCode: '43', address1: 'PLOT NO. 2,3 AND B-42', address2: 'PRITHALA', city: 'PALWAL', pinCode: '121102', gstin: '' },
+  ];
+  assert.deepEqual(bestDgftBranch(dgft, { branchCode: '43' }), { index: 1, sure: true, why: 'same branch code 43' });
+  assert.equal(bestDgftBranch(dgft, { address: 'Plot 14/6 Delhi Mathura Road Faridabad 121003' }).index, 0);
+  assert.deepEqual(bestDgftBranch(dgft, { address: 'Nehru Place, New Delhi' }), { index: -1, sure: false, why: '' });
+  assert.equal(bestDgftBranch([], {}).index, -1);
+});
+
+test('a sheet becomes lines of text without its empty cells and rows', () => {
+  assert.equal(sheetText([['Invoice No', '', ' 25 '], [], [null, 'TOTAL', 100]]), 'Invoice No | 25\nTOTAL | 100');
+  assert.equal(sheetText(null), '');
+});
+
+test('the AD code is the seven digits, however the papers write it', () => {
+  assert.equal(adCodeOf('6480003-2900009'), '6480003');
+  assert.equal(adCodeOf('JP Morgan AD Code: 6680002'), '6680002');
+  assert.equal(adCodeOf('HSBC'), '');
+});
+
+test('an empty job gets the AD code, consignee, packages, weights and marks; parties and ports are only shown', () => {
+  const { rows, patch } = headerFromShipment(LENSES, {});
+  assert.deepEqual(patch, {
+    adCode: '6680002', consigneeName: 'BUYER TRADING LTD T/AS CORR', autoField_14: '4', autoField_18: '50', autoField_19: '46',
+    autoField_16: '"INCENTIVE/REFUND WILL BE CLAIMED (WE INTENT TO CLAIM RODTEP BENEFITS)"', grWtUnit: 'KGS',
+  });
+  assert.equal(rows.find((row) => row.label === 'IEC').state, 'show');
+  assert.equal(rows.find((row) => row.label === 'Port of discharge').value, 'Dublin');
+  assert.match(rows.find((row) => row.label === 'Claims').value, /^RoDTEP - /);
+});
+
+test('a box the operator filled stays as it is', () => {
+  const { rows, patch } = headerFromShipment(LENSES, { adCode: '1234567', autoField_18: '51.500', autoField_14: '0', consigneeId: 9 });
+  assert.equal(patch.adCode, undefined);
+  assert.equal(patch.autoField_18, undefined);
+  assert.equal(patch.autoField_14, '4');
+  assert.equal(patch.consigneeName, undefined);
+  assert.deepEqual(rows.find((row) => row.label === 'AD Code'), { label: 'AD Code', value: '6680002', key: 'adCode', state: 'kept', now: '1234567' });
+  assert.equal(rows.find((row) => row.label === 'Consignee').state, 'show');
+});
+
+test('the invoice gets the commission of the mail on FOB and the payment days', () => {
+  assert.deepEqual(invoiceExtras(LENSES), { commissionRate: '12.5', commType: 'FOB', commissionCurr: 'EUR', pymtPeriod: '180' });
+  assert.deepEqual(invoiceExtras(HOSES), { pymtPeriod: '180' });
+  assert.equal(invoiceExtract(LENSES).buyerName, 'Buyer Trading Ltd t/as Corr');
+  assert.equal(invoiceExtract(HOSES, 3).invoiceNo, undefined);
+});
+
+test('the items get the IGST status and an end use code that looks like one', () => {
+  assert.deepEqual(itemExtras(LENSES), { igstPayStatus: 'Export Against Payment (P)' });
+  assert.deepEqual(itemExtras(HOSES), { igstPayStatus: 'Export Against Payment (P)', endUse: 'GNX200' });
+  assert.deepEqual(itemExtras({ igstStatus: 'lut', endUse: 'general' }), { igstPayStatus: 'Export Under Bond (LUT)' });
+});
+
+test('the two real shipments read clean, and what is wrong is said', () => {
+  assert.deepEqual(shipmentWarnings(LENSES), []);
+  assert.deepEqual(shipmentWarnings(HOSES), []);
+  const noFreight = { ...HOSES, invoices: [{ ...HOSES.invoices[0], freight: 0, items: HOSES.invoices[0].items.slice(0, 3) }] };
+  const warnings = shipmentWarnings(noFreight, 0, { shipperIec: '0288049306' });
+  assert.equal(warnings.length, 3);
+  assert.match(warnings[0], /add up to 1350\.60 but the invoice total read is 4260\.60/);
+  assert.match(warnings[1], /terms are DDP but no freight/);
+  assert.match(warnings[2], /IEC 0598003851, the exporter on the job is 0288049306/);
+  assert.match(shipmentWarnings({ invoices: [{ items: [{ ritc: '9001' }] }, {}] }).join('|'), /no 8 digit RITC.*2 invoices were read/);
+});
