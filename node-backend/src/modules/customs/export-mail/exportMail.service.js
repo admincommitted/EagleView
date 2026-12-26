@@ -171,7 +171,8 @@ async function withInbox(profile, work) {
         port: profile.imapPort || DEFAULT_IMAP_PORT,
         tls: true,
         authTimeout: IMAP_AUTH_TIMEOUT_MS,
-        tlsOptions: { rejectUnauthorized },
+        // Without the server name in the TLS hello, Gmail hands back a self-signed certificate.
+        tlsOptions: { rejectUnauthorized, servername: profile.imapHost || DEFAULT_IMAP_HOST },
       },
     });
   } catch (error) {

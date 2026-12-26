@@ -176,7 +176,8 @@ const imapConfigOf = (profile) => ({
     port: profile.imapPort || DEFAULT_IMAP_PORT,
     tls: true,
     authTimeout: IMAP_AUTH_TIMEOUT_MS,
-    tlsOptions: { rejectUnauthorized },
+    // Without the server name in the TLS hello, Gmail hands back a self-signed certificate.
+    tlsOptions: { rejectUnauthorized, servername: profile.imapHost || DEFAULT_IMAP_HOST },
     keepalive: {
       interval: KEEPALIVE_INTERVAL_MS,
       idleInterval: KEEPALIVE_IDLE_INTERVAL_MS,
