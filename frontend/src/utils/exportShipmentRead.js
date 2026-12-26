@@ -176,6 +176,34 @@ export function bestDgftBranch(branches, printed = {}) {
   return { index: best.index, sure, why: best.reasons.join(', ') };
 }
 
+// a name for a party, any text for a box, any figure but 0 for a number
+const hasValue = (value) => (value && typeof value === 'object' ? Boolean(plain(value.name)) : Boolean(plain(value)) && plain(value) !== '0');
+const OF_ONE_INVOICE = ['consignee', 'buyer', 'portOfLoading', 'portOfDischarge', 'finalDestination', 'destinationCountry', 'shipmentMode', 'packages', 'packageKind', 'grossWeightKg', 'netWeightKg', 'commissionPercent', 'marks', 'igstStatus', 'endUse'];
+
+// the numbers an invoice is called by in a note: the whole number and, for a long one, its last four digits ("9580")
+const namesOf = (invoiceNo) => {
+  const whole = capitals(invoiceNo);
+  const digits = whole.replace(/\D/g, '');
+  return [whole, ...(digits.length >= 6 ? [digits.slice(-4)] : [])].filter(Boolean);
+};
+const speaksOf = (line, names) => names.some((name) => new RegExp(`(^|[^A-Z0-9])${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}($|[^A-Z0-9])`).test(capitals(line)));
+
+/**
+ * The shipment as the chosen invoice sees it. Papers with several invoices are several shipping bills: what an invoice
+ * says about itself (consignee, buyer, port, weights, commission) wins over the shipment's, its own notes are added,
+ * and a general note that only speaks of other invoices is left out (`hiddenNotes` counts those).
+ */
+export function shipmentOfInvoice(shipment, invoiceIndex = 0) {
+  const invoices = shipment?.invoices || [];
+  const invoice = invoices[invoiceIndex] || {};
+  const own = Object.fromEntries(OF_ONE_INVOICE.filter((key) => hasValue(invoice[key])).map((key) => [key, invoice[key]]));
+  const mine = namesOf(invoice.invoiceNo);
+  const others = invoices.filter((_, index) => index !== invoiceIndex).flatMap((other) => namesOf(other.invoiceNo)).filter((name) => !mine.includes(name));
+  const general = shipment?.notes || [];
+  const kept = invoices.length > 1 ? general.filter((note) => speaksOf(note, mine) || !speaksOf(note, others)) : general;
+  return { ...shipment, ...own, notes: [...kept, ...(invoice.notes || [])], hiddenNotes: general.length - kept.length };
+}
+
 /** The lines the operator must read before the job is trusted: the model's own notes and what the figures show. */
 export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
@@ -196,5 +224,6 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
   const iec = capitals(shipment?.exporter?.iec);
   if (iec && job.shipperIec && capitals(job.shipperIec) !== iec) warnings.push(`The papers are of IEC ${iec}, the exporter on the job is ${capitals(job.shipperIec)}.`);
   if ((shipment?.invoices || []).length > 1) warnings.push(`${shipment.invoices.length} invoices were read - a job takes the one you choose; read the papers again on a new job for the next one.`);
+  if (shipment?.hiddenNotes > 0) warnings.push(`${shipment.hiddenNotes} more line(s) are about the other invoices only - choose that invoice to see them.`);
   return warnings;
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button, Modal, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
-import { adCodeOf, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, matchExporter, sheetText, shipmentWarnings } from '@/utils/exportShipmentRead';
+import { adCodeOf, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, matchExporter, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
 import { getParties } from '@/utils/partiesCache';
 import askConfirm from '../../common/askConfirm';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
@@ -171,6 +171,8 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   useEffect(() => { setDgftBranch(null); }, [shipment]);
   const pickExporter = Boolean(exporterMatch && (exporterMatch.sure || dgftBranch) && !exportData.shipperId);
   const canAskDgft = Boolean(exporterMatch && !exportData.shipperId);
+  // several invoices are several shipping bills: everything below is read as the chosen invoice sees it
+  const chosen = useMemo(() => (shipment ? shipmentOfInvoice(shipment, invoiceIndex) : null), [shipment, invoiceIndex]);
   const mailAdCode = shipment ? adCodeOf(shipment.exporter?.adCode || shipment.adCode) : '';
   const savedAdCodes = (parties.find((party) => party.id === exporterMatch?.option.partyId)?.adCodes || []).map((entry) => adCodeOf(entry?.adCode ?? entry?.code ?? entry)).filter(Boolean);
   const extraWarnings = [
@@ -230,9 +232,9 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       const replace = await askConfirm({ title: 'Replace invoices and items?', message: 'Replace the invoices and items of this job with the ones read from the documents?', okLabel: 'Replace them', cancelLabel: 'Keep them' });
       if (!replace) return;
     }
-    const { invoice, items: readItems } = invoiceFromExtract(invoiceExtract(shipment, invoiceIndex));
-    const perItem = itemExtras(shipment, invoiceIndex);
-    const { patch } = headerFromShipment(shipment, exportData);
+    const { invoice, items: readItems } = invoiceFromExtract(invoiceExtract(chosen, invoiceIndex));
+    const perItem = itemExtras(chosen, invoiceIndex);
+    const { patch } = headerFromShipment(chosen, exportData);
     // the exporter goes on the job exactly as when the operator picks it in the Exporter box (address, GSTIN, PAN,
     // drawback account); the AD code of the papers then wins over the one of the Party Master
     if (pickExporter) exporterPickNotes(exporterMatch.option, parties, exportData).forEach((note) => toast(note, { icon: '⚠️', duration: 12000 }));
@@ -241,7 +243,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       ...(pickExporter && !current.shipperId ? pickedPartyFields(exporterMatch.option, 'SHIPPER', parties, current) : {}),
       ...(pickExporter && !current.shipperId && dgftBranch ? jobFieldsOfDgftBranch(dgftBranch) : {}),
       ...patch,
-      invoices: [{ ...invoice, ...invoiceExtras(shipment, invoiceIndex) }],
+      invoices: [{ ...invoice, ...invoiceExtras(chosen, invoiceIndex) }],
     }));
     setItems(readItems.map((item) => ({ ...item, ...perItem })));
     toast.success(`Invoice ${invoice.no || '(no number)'} with ${readItems.length} item(s) is on the job - check every tab, then save`, { duration: 7000 });
@@ -282,7 +284,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
           </div>
         </div>
         {shipment && <ReadersLine reading={reading} />}
-        {shipment && <ReadResult shipment={shipment} invoiceIndex={invoiceIndex} setInvoiceIndex={setInvoiceIndex} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
+        {shipment && <ReadResult shipment={chosen} invoiceIndex={invoiceIndex} setInvoiceIndex={setInvoiceIndex} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
         {isDgftOpen && exporterMatch && (
           <ExporterDgftWindow
             iec={exporterMatch.option.taxId} name={exporterMatch.option.partyName} printed={shipment.exporter}

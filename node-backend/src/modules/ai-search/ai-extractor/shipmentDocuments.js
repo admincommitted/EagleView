@@ -30,6 +30,10 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
       "incoterm": "delivery terms as printed (FOB, CIF, C&F, EX-WORKS, DDP ...)",
       "totalValue": 0, "gstAmount": 0, "freight": 0, "insurance": 0, "paymentDays": 0,
       "taxableValueInr": 0, "igstAmountInr": 0,
+      "consignee": { "name": "", "address": "", "country": "" }, "buyer": { "name": "", "address": "" },
+      "portOfDischarge": "", "finalDestination": "", "destinationCountry": "",
+      "packages": 0, "packageKind": "", "grossWeightKg": 0, "netWeightKg": 0, "commissionPercent": 0,
+      "notes": ["a doubt or instruction that is about THIS invoice only"],
       "items": [
         { "desc": "", "ritc": "8 digit HS / RITC code", "qty": 0, "unit": "", "unitPrice": 0, "amount": 0, "drawbackSerial": "" }
       ]
@@ -49,6 +53,12 @@ Rules:
 - An item's "amount" is its line value before tax.
 - "freight" and "insurance" only when the papers print them (for example the totals of the columns "Freight Value"
   and "Insurance Value"); otherwise 0. Never work them out.
+- Every invoice becomes its own shipping bill. With more than one invoice, fill the consignee, buyer, port of
+  discharge, destination, packages, weights and commission INSIDE each invoice, from that invoice's own papers; the
+  same boxes at the top are only for what is the same for every invoice. Never leave them empty because the invoices
+  differ.
+- A note about one invoice goes into that invoice's "notes" and starts with its invoice number; the "notes" at the top
+  are only for what concerns every invoice.
 - An item with a part number: end its "desc" with " PN <part number>".
 - What the mail text says (AD code, commission, declaration for Marks & Numbers) wins over the invoice.
 - A value that is not in the papers stays empty or 0. Never guess an IEC, a code or a figure.`;
@@ -143,6 +153,7 @@ export function tidyShipment(answer) {
     const { invoiceNo, invoiceDate, currency, incoterm, totalValue, freight, insurance, items } = data;
     invoices = [{ invoiceNo, invoiceDate, currency, incoterm, totalValue, freight, insurance, items }];
   }
+  const lines = (value) => (Array.isArray(value) ? value : []).map((line) => String(line || '').trim()).filter(Boolean);
   const corrections = [];
   invoices = invoices.map((read) => {
     const { invoice, correction } = invoiceWithoutTax({
@@ -150,9 +161,8 @@ export function tidyShipment(answer) {
       items: Array.isArray(read.items) ? read.items.map(asObject) : [],
     });
     if (correction) corrections.push(correction);
-    return invoice;
+    return { ...invoice, notes: lines(invoice.notes) };
   });
-  const lines = (value) => (Array.isArray(value) ? value : []).map((line) => String(line || '').trim()).filter(Boolean);
   return {
     ...data,
     exporter: asObject(data.exporter),

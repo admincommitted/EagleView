@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adCodeOf, bestDgftBranch, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, sheetText, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
+import { adCodeOf, bestDgftBranch, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, sheetText, shipmentOfInvoice, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
 
 // two real shipments of 26-Dec-2026 as the papers give them (figures only, as checked against the checklists)
 const LENSES = {
@@ -153,4 +153,45 @@ test('what the server set right is shown first, and a rupee invoice with IGST sa
   assert.equal(warnings.some((line) => /is in INR/.test(line)), true);
   assert.equal(itemExtras({ invoices: [{ igstAmountInr: 50 }] }).igstPayStatus, itemExtras({ igstStatus: 'P' }).igstPayStatus);
   assert.equal(itemExtras({ invoices: [{}] }).igstPayStatus, undefined);
+});
+
+test('with several invoices each one brings its own consignee, weights, commission and notes (seen 26-Dec-2026)', () => {
+  const shipment = {
+    exporter: { iec: '0598003851' },
+    consignee: { name: '' },
+    commissionPercent: 0,
+    packages: 11,
+    notes: [
+      'AD code is printed as 6480003-2900009; 6480003 is used.',
+      'Consignee for 9555 and 9576: TM Inc.',
+      '9580 amount in words reads USD 3,097.00.',
+      'Commission applies only to 9580, 9581, 9523 and 9583, not to 9555.',
+    ],
+    invoices: [
+      { invoiceNo: '2800009555', consignee: { name: 'TM INC' }, packages: 4, grossWeightKg: 210.5, notes: ['2800009555: port printed as LOWA.'] },
+      { invoiceNo: '2800009580', consignee: { name: 'WAREHOUSE ASSOCIATES' }, commissionPercent: 5.3, packages: 0 },
+    ],
+  };
+  const first = shipmentOfInvoice(shipment, 0);
+  assert.equal(first.consignee.name, 'TM INC');
+  assert.equal(first.packages, 4);
+  assert.equal(first.commissionPercent, 0);
+  assert.deepEqual(first.notes, [
+    'AD code is printed as 6480003-2900009; 6480003 is used.',
+    'Consignee for 9555 and 9576: TM Inc.',
+    'Commission applies only to 9580, 9581, 9523 and 9583, not to 9555.',
+    '2800009555: port printed as LOWA.',
+  ]);
+  assert.equal(first.hiddenNotes, 1);
+  const second = shipmentOfInvoice(shipment, 1);
+  assert.equal(second.consignee.name, 'WAREHOUSE ASSOCIATES');
+  assert.equal(second.commissionPercent, 5.3);
+  assert.equal(second.packages, 11); // the invoice gave none: the shipment's stays
+  assert.equal(second.notes.includes('Consignee for 9555 and 9576: TM Inc.'), false);
+  assert.equal(headerFromShipment(second, {}).patch.consigneeName, 'WAREHOUSE ASSOCIATES');
+  assert.equal(invoiceExtras(second, 1).commissionRate, '5.3');
+  assert.equal(shipmentWarnings(second, 1, {}).some((line) => /1 more line\(s\) are about the other invoices/.test(line)), true);
+  // one invoice: nothing is ever hidden
+  const single = shipmentOfInvoice({ notes: ['About 9999 only'], invoices: [{ invoiceNo: 'A1' }] }, 0);
+  assert.deepEqual([single.notes, single.hiddenNotes], [['About 9999 only'], 0]);
 });

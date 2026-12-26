@@ -94,3 +94,11 @@ test('a rupee invoice read the right way still gets its IGST box from the tax pr
   assert.equal(invoice.igstAmountInr, 50);
   assert.equal(correction, '');
 });
+
+test('the notes of an invoice come back as a clean list', () => {
+  const tidy = tidyShipment({
+    invoices: [{ invoiceNo: 'A1', notes: [' A1: check the port ', '', null] }, { invoiceNo: 'B2' }],
+  });
+  assert.deepEqual(tidy.invoices[0].notes, ['A1: check the port']);
+  assert.deepEqual(tidy.invoices[1].notes, []);
+});
