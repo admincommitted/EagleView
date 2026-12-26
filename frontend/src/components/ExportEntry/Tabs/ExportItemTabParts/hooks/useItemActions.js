@@ -1,5 +1,5 @@
 import toast from 'react-hot-toast';
-import askConfirm, { askText } from '@/components/common/askConfirm';
+import askConfirm from '@/components/common/askConfirm';
 import { asList } from '@/utils/asList';
 import { validateIcegateRules } from '@/utils/IcegateValidators';
 import { nfeiSchemeProblem, rodtepItemProblem } from '@/utils/exportSchemeParts';
@@ -134,30 +134,22 @@ export default function useItemActions(ctx) {
     toast.success('Item deleted');
   };
 
-  // the items of the chosen invoice, or all
-  const deleteMultipleItems = async () => {
-    if (!items.length) {
-      toast.error('No items');
-      return;
-    }
-    const invSr = parseInt(formData.invSr, 10) || 1;
-    const ofInvoice = items.filter((item) => invoiceSerialOf(item) === invSr).length;
-    const invoiceCount = (exportData?.invoices || []).length;
-    const choice = invoiceCount > 1
-      ? await askText({
-        title: 'Delete multiple items', message: 'Which items are deleted?', label: 'Delete', okLabel: 'Delete',
-        choices: [{ value: 'I', label: `Items of invoice ${invSr} (${ofInvoice})` }, { value: 'ALL', label: `ALL ${items.length} items of the job` }],
-      })
-      : ((await askConfirm({ title: 'Delete all items', message: `Delete all ${items.length} item(s)?`, okLabel: 'Delete all', cancelLabel: 'Keep them', tone: 'danger' })) ? 'ALL' : null);
-    if (!choice) return;
-    if (String(choice).toUpperCase() === 'ALL') {
-      putItems([]);
-      toast.success('All items deleted');
-    } else if (String(choice).toUpperCase() === 'I') {
-      putItems(renumberItems(items.filter((item) => invoiceSerialOf(item) !== invSr)));
-      toast.success(`${ofInvoice} item(s) of invoice ${invSr} deleted`);
-    }
-    clearForm(invSr);
+  // Delete Multiple Item: the items ticked in the list (DeleteItemsWindow) go together, after one question. Answers
+  // true when they were deleted, so the window knows to close.
+  const deleteTickedItems = async (ticked) => {
+    if (!ticked.length) return false;
+    const everyItem = ticked.length === items.length;
+    const sure = await askConfirm({
+      title: 'Delete multiple items',
+      message: everyItem ? `Delete ALL ${items.length} item(s) of the job?` : `Delete the ${ticked.length} ticked item(s)?`,
+      okLabel: everyItem ? 'Delete all' : 'Delete', cancelLabel: 'Keep them', tone: 'danger',
+    });
+    if (!sure) return false;
+    const gone = new Set(ticked);
+    putItems(renumberItems(items.filter((item) => !gone.has(item))));
+    toast.success(`${ticked.length} item(s) deleted`);
+    clearForm(parseInt(formData.invSr, 10) || 1);
+    return true;
   };
 
   const arrangeSerials = () => {
@@ -198,6 +190,6 @@ export default function useItemActions(ctx) {
   };
 
   return {
-    editing, saveItem, modifyItem, deleteItem, deleteMultipleItems, clearForm, arrangeSerials, duplicateItem, validateJob, addNewItem,
+    editing, saveItem, modifyItem, deleteItem, deleteTickedItems, clearForm, arrangeSerials, duplicateItem, validateJob, addNewItem,
   };
 }

@@ -1,15 +1,16 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { asList } from '@/utils/asList';
 import { igstBasisOf } from '@/utils/exportFob';
 import { isF7 } from '@/utils/f7Lookups';
-import { detailsLostWithN, indianStates, isListedUnit, stateByName, withSourceState, withTypedState } from '@/utils/exportItemForm';
+import { detailsLostWithN, indianStates, isListedUnit, manualPmvFill, rateForTotal, stateByName, withSourceState, withTypedState } from '@/utils/exportItemForm';
 import { isNfeiJob } from '@/utils/exportSchemeParts';
 import { Button, Checkbox, ComboInput, Field, Input, NumberInput, SelectBox } from '@/components/ui';
 import { PanelBand } from '../../ExportInvoiceTabParts/sections/FormPanel';
 import SegmentedChoice from '../../ExportInvoiceTabParts/sections/SegmentedChoice';
+import ArrangeDescWindow from './ArrangeDescWindow';
 import { districtsOf } from '../districtCodes';
 import { detailCount } from '../itemDetailWindows';
 import { FORM_TARGET } from '../hooks/useItemPopups';
@@ -65,7 +66,8 @@ function SearchButton({ title, onClick }) {
 }
 
 function ItemDetailsFields({ ctx }) {
-  const { exportData, formData, handleFormChange, schemesList, unitsMaster, openSchemeSearch, openRitcSearch, showCcr, editing, fillFromTemplate, nextItemSr } = ctx;
+  const { exportData, formData, setFormData, handleFormChange, schemesList, unitsMaster, openSchemeSearch, openRitcSearch, showCcr, editing, fillFromTemplate, nextItemSr } = ctx;
+  const [isArrangingDesc, setIsArrangingDesc] = useState(false);
   // the units of Masters > UQC that are in use, in the master's own order (KGS, PCS, NOS ... first)
   const unitOptions = useMemo(() => asList(unitsMaster).filter((unit) => unit.isActive !== false && unit.uqcCode)
     .map((unit) => ({ value: String(unit.uqcCode).toUpperCase(), label: unit.description || '' })), [unitsMaster]);
@@ -128,6 +130,32 @@ function ItemDetailsFields({ ctx }) {
   const numberBox = (key, extra = {}) => (
     <NumberInput align="right" value={formData[key] ?? ''} onValueChange={(value) => handleFormChange(key, value)} {...extra} />
   );
+  // A Total FC typed by hand works the Rate back from it (total x per / qty), as in iCAFFE; the Rate is kept whole so
+  // that qty x rate / per stays the typed total. Without a quantity there is nothing to work from and the total stays.
+  const typeTotalFc = (value) => setFormData((previous) => {
+    const rate = rateForTotal(value, previous.qty, previous.per);
+    return rate ? { ...previous, totalFc: value, rate } : { ...previous, totalFc: value };
+  });
+  // A quantity typed on a line that already has its Total FC keeps that total and works the Rate again, as iCAFFE
+  // does: the value of the line is what the invoice says, the quantity only spreads it. A new line has no total yet,
+  // so there the quantity is just a quantity and the total comes from qty x rate.
+  const typeQty = (value) => setFormData((previous) => {
+    const rate = rateForTotal(previous.totalFc, value, previous.per);
+    return rate ? { ...previous, qty: value, rate } : { ...previous, qty: value };
+  });
+  // As in iCAFFE: with "%" the percentage is typed and the two PMV figures are worked out (their boxes are locked);
+  // with "Manual" the figures are typed and the percentage box is locked. Leaving a typed figure fills the other one
+  // of the pair when it is still empty.
+  const pmvByPercent = formData.pmvOption === 'Percentage';
+  const pmvBoxProps = (key) => {
+    const locked = key === 'pmvPer' ? !pmvByPercent : pmvByPercent;
+    if (locked) return { readOnly: true, tabIndex: -1, title: key === 'pmvPer' ? 'PMV is typed by hand: choose % to work it out from a percentage' : 'Worked out from PMV %: choose Manual to type it' };
+    return key === 'pmvPer' ? {} : { onBlur: () => setFormData((previous) => ({ ...previous, ...manualPmvFill(previous) })) };
+  };
+  const quantityBoxProps = {
+    qty: { onValueChange: typeQty, title: 'On a line that has its Total FC, the total stays and the Rate is worked out again' },
+    totalFc: { decimals: 2, onValueChange: typeTotalFc, title: 'Typed here, the Rate is worked out from it (total x per / qty)' },
+  };
 
   return (
     <div className={BODY}>
@@ -157,14 +185,19 @@ function ItemDetailsFields({ ctx }) {
       <Field label="Description" labelWidth="86px">
         <Input data-allow-text="" {...sbLimit(SB_ITEM_LIMITS.desc, formData.desc ?? '')} className="tw:border-success tw:bg-success/10" value={formData.desc ?? ''} onChange={(event) => handleFormChange('desc', event.target.value)} />
         <Button tabIndex={-1} title="Fill this form from a saved item template" onClick={fillFromTemplate}>Templates</Button>
+        <Button tabIndex={-1} title="Type or paste a long description: 120 characters go to customs, the rest to the checklist" onClick={() => setIsArrangingDesc(true)}>Arrange Desc</Button>
       </Field>
+      {isArrangingDesc && (
+        <ArrangeDescWindow formData={formData} onClose={() => setIsArrangingDesc(false)}
+          onArranged={(arranged) => setFormData((previous) => ({ ...previous, ...arranged }))} />
+      )}
       <Field label="Checklist" labelWidth="86px">
         <Input data-allow-text="" placeholder="only printed on the checklist, not sent to customs" value={formData.chkDesc ?? ''} onChange={(event) => handleFormChange('chkDesc', event.target.value)} />
       </Field>
       <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:md:grid-cols-3 tw:xl:grid-cols-6">
         {QUANTITY_FIELDS.map(({ key, label, number, unitList, labelWidth = '62px', className }) => (
           <Field key={key} label={label} labelWidth={labelWidth}>
-            {number && numberBox(key, { className })}
+            {number && numberBox(key, { className, ...quantityBoxProps[key] })}
             {/* the unit boxes list the unit codes that begin with what is typed, as iCAFFE's Qty Unit box does */}
             {unitList && (
               <ComboInput upper {...sbLimit(SB_ITEM_LIMITS[key], formData[key] ?? '')} className={cn('tw:[&_input]:bg-success/10', className)} listClassName="tw:min-w-52"
@@ -178,7 +211,7 @@ function ItemDetailsFields({ ctx }) {
           <SegmentedChoice title="PMV as % of value or typed by hand (arrow keys / P / M)" value={formData.pmvOption} options={PMV_OPTIONS} onChange={(option) => handleFormChange('pmvOption', option)} />
         </Field>
         {PMV_FIELDS.map(({ key, label, labelWidth = '62px' }) => (
-          <Field key={key} label={label} labelWidth={labelWidth}>{numberBox(key)}</Field>
+          <Field key={key} label={label} labelWidth={labelWidth}>{numberBox(key, pmvBoxProps(key))}</Field>
         ))}
         <Field label="FOB ₹" labelWidth="62px" className="tw:sm:col-span-2">
           <Input readOnly tabIndex={-1} className="tw:text-right tw:font-bold" title="Item FOB (INR), worked out from the invoice" value={formData.itemFob ?? ''} />

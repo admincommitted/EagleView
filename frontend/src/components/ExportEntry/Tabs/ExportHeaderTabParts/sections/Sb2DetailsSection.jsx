@@ -7,6 +7,7 @@ import { FIELD_ROW, FIVE_COLUMNS, includesText, UQC_LIST } from '../headerLists'
 import { SB_HEADER_LIMITS, sbLimit } from '../../../sbTextLimits';
 import { PACKAGE_OPTIONS } from '@/utils/packageCodes';
 import { marksProblem, plainMarks } from '@/utils/exportMarks';
+import { netWeightProblem } from '@/utils/exportSb2Checks';
 
 const LABEL_WIDTH = '120px';
 const NO_YES = ['No', 'Yes'];
@@ -37,14 +38,14 @@ const isoDay = (value) => {
 const fieldsFor = (text) => [
   { name: 'autoField_17', label: 'Total Loose Pkgs', decimals: 0 },
   { name: 'autoField_18', label: 'Gross Wt.', decimals: 3 },
-  { name: 'autoField_19', label: 'Net Wt.', decimals: 3 },
+  { name: 'autoField_19', label: 'Net Wt.', decimals: 3, special: 'netWeight' },
   { name: 'grWtUnit', special: 'uqc' },
   { name: 'sealType', special: 'sealType' },
-  { name: 'autoField_20', label: text.units, decimals: 0 },
-  { name: 'autoField_21', label: text.unitPkgs },
-  { name: 'transshipperCode', label: 'TransShipper Cd', placeholder: 'TRANSSHIPPER CODE' },
+  { name: 'autoField_20', label: text.units, decimals: 0, maxLength: 2 },
+  { name: 'autoField_21', label: text.unitPkgs, decimals: 0, maxLength: 4 },
+  { name: 'transshipperCode', label: 'TransShipper Cd', placeholder: 'TRANSSHIPPER CODE', maxLength: 10 },
   { name: 'gatewayPort', special: 'gatewayPort' },
-  { name: 'warehouseCode', label: 'Warehouse Code', placeholder: 'WAREHOUSE CODE' },
+  { name: 'warehouseCode', label: 'Warehouse Code', placeholder: 'WAREHOUSE CODE', maxLength: 10 },
   { name: 'autoField_22', label: text.masterNo, placeholder: text.masterNo.toUpperCase() },
   { name: 'autoField_23', label: text.masterDate, special: 'date' },
   { name: 'autoField_24', label: text.houseNo, placeholder: text.houseNo.toUpperCase() },
@@ -52,16 +53,16 @@ const fieldsFor = (text) => [
   { name: 'carrierName', special: 'carrier' },
   { name: 'sbNumber', special: 'sbNumber' },
   { name: 'autoField_26', special: 'sbDate' },
-  { name: 'epCopyNo', label: 'EP Copy No', placeholder: 'EP COPY NO' },
+  { name: 'epCopyNo', label: 'EP Copy No', placeholder: 'EP COPY NO', maxLength: 20 },
   { name: 'autoField_27', label: 'EP Copy Date', special: 'date' },
-  { name: 'grnNo', label: 'GRN No', placeholder: 'GRN NO' },
-  { name: 'poNo', label: 'PO No.', placeholder: 'PO NO.' },
-  { name: 'serviceType', label: 'Service Type', placeholder: 'SERVICE TYPE' },
-  { name: 'headDesc', label: 'Head Desc', placeholder: 'HEAD DESC' },
-  { name: 'referenceNo1', label: 'Reference No1', placeholder: 'REFERENCE NO1' },
+  { name: 'grnNo', label: 'GRN No', placeholder: 'GRN NO', maxLength: 150 },
+  { name: 'poNo', label: 'PO No.', placeholder: 'PO NO.', maxLength: 150 },
+  { name: 'serviceType', label: 'Service Type', placeholder: 'SERVICE TYPE', maxLength: 1 },
+  { name: 'headDesc', label: 'Head Desc', placeholder: 'HEAD DESC', maxLength: 150 },
+  { name: 'referenceNo1', label: 'Reference No1', placeholder: 'REFERENCE NO1', maxLength: 50 },
   { name: 'packingDetails', special: 'packing' },
   { name: 'containerDetails', special: 'containers' },
-  { name: 'referenceNo2', label: 'Reference No2', placeholder: 'REFERENCE NO2' },
+  { name: 'referenceNo2', label: 'Reference No2', placeholder: 'REFERENCE NO2', maxLength: 50 },
   { name: 'etpDetails', special: 'etp' },
 ];
 
@@ -74,11 +75,12 @@ function WindowSwitch({ label, flag, onFlagChange, onOpen, buttonText, title }) 
   );
 }
 
-// a figure of the SB file: only digits can be typed, a pasted "1,250" becomes 1250
-function FigureField({ label, name, decimals, exportData, onChange }) {
+// a figure of the SB file: only digits can be typed, a pasted "1,250" becomes 1250. `maxLength` is the box's own
+// length where iCAFFE gives it one (No Of Containers 2, Total Pkgs in MBL 4); `note` is a line under the box
+function FigureField({ label, name, decimals, maxLength, note, exportData, onChange }) {
   return (
-    <Field label={label} labelWidth={LABEL_WIDTH}>
-      <NumberInput name={name} decimals={decimals} maxLength={decimals ? 14 : 8} value={exportData[name] || ''} onChange={onChange} />
+    <Field label={label} labelWidth={LABEL_WIDTH} note={note}>
+      <NumberInput name={name} decimals={decimals} maxLength={maxLength || (decimals ? 14 : 8)} value={exportData[name] || ''} onChange={onChange} />
     </Field>
   );
 }
@@ -101,7 +103,13 @@ function specialFieldsFor(ctx, text) {
   const isSea = shipmentMode === 'SEA';
   const carrierName = (carrier) => (isSea ? carrier.vesselName : carrier.name);
 
+  // iCAFFE says it while the weight is typed; the Shipping Bill check refuses it later all the same
+  const netProblem = netWeightProblem(exportData);
   return {
+    netWeight: (
+      <FigureField label="Net Wt." name="autoField_19" decimals={3} exportData={exportData} onChange={handleChange}
+        note={netProblem ? <WarningText>{netProblem}</WarningText> : null} />
+    ),
     uqc: <UqcField label="Unit" name="grWtUnit" ctx={ctx} />,
     sealType: (
       <Field label="Seal Type [A/S/W]" labelWidth={LABEL_WIDTH}>
@@ -135,7 +143,7 @@ function specialFieldsFor(ctx, text) {
     // one SB No for the whole system: SB Track / ICEGATE fill sbNo, the job list and dashboard read it
     sbNumber: (
       <Field label="SB Number" labelWidth={LABEL_WIDTH}>
-        <Input name="sbNumber" placeholder="SB NUMBER" maxLength={10} value={exportData.sbNo || exportData.sbNumber || ''}
+        <Input name="sbNumber" placeholder="SB NUMBER" maxLength={7} value={exportData.sbNo || exportData.sbNumber || ''}
           onChange={(event) => { const sbNo = event.target.value.replace(/\D/g, ''); setExportData((prev) => ({ ...prev, sbNo, sbNumber: sbNo })); }} />
       </Field>
     ),
@@ -172,7 +180,7 @@ function MarksRow({ exportData, items, setField, handleChange, setIsMarksNoModal
         <MarksTextMenu exportData={exportData} items={items} setMarks={setMarks} />
         <Button variant="default" onClick={() => setIsMarksNoModalOpen(true)}>Show Marks No</Button>
       </Field>
-      <Input name="thisDisplayOnlyInChecklistNotInCustomFlatFile" className="tw:flex-1 tw:text-muted-foreground" title="Shown only on the checklist, not sent to Customs"
+      <Input name="thisDisplayOnlyInChecklistNotInCustomFlatFile" maxLength={500} className="tw:flex-1 tw:text-muted-foreground" title="Shown only on the checklist, not sent to Customs"
         placeholder="Extra marks / note - checklist only, not sent to Customs" value={exportData.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''} onChange={handleChange} />
     </div>
   );

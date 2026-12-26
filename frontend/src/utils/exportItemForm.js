@@ -185,3 +185,47 @@ export function fieldsFromTemplate(jsonPayload) {
   const fields = Object.fromEntries(Object.entries(saved).filter(([key]) => known.has(key)));
   return Object.keys(fields).length ? fields : null;
 }
+
+// the Shipping Bill takes 120 characters of an item's description
+export const ITEM_DESCRIPTION_LENGTH = 120;
+export const ARRANGED_TEXT_LENGTH = 250;
+
+/**
+ * iCAFFE's "Arrange Desc": one long text of an item is cut into what goes to customs and what does not. The first 120
+ * characters are the description of the Shipping Bill; anything after them is kept for the checklist only. The lines
+ * of a pasted text are joined with one space. `chkDesc` is empty when the text fits the description.
+ */
+export function arrangeItemDescription(typed) {
+  const whole = text(typed).replace(/\s*[\r\n]+\s*/g, ' ');
+  return {
+    desc: whole.slice(0, ITEM_DESCRIPTION_LENGTH).trim(),
+    chkDesc: whole.slice(ITEM_DESCRIPTION_LENGTH).trim(),
+  };
+}
+
+/**
+ * The Rate a typed Total FC gives, as iCAFFE works it back: total x per / quantity, kept whole (not rounded), so that
+ * quantity x rate / per is the typed total again. Empty when there is no quantity or no total to work from.
+ */
+export function rateForTotal(totalFc, qty, per) {
+  const total = Number(text(totalFc).replace(/,/g, ''));
+  const quantity = Number(text(qty).replace(/,/g, ''));
+  const perUnits = Number(text(per).replace(/,/g, '')) || 1;
+  if (!(total > 0) || !(quantity > 0)) return '';
+  return String((total * perUnits) / quantity);
+}
+
+/**
+ * PMV typed by hand (PMV option "Manual"), as iCAFFE keeps the pair: leaving one of the two boxes fills the other when
+ * that one is still empty or 0 - Total PMV = PMV per unit x qty / per, PMV per unit = Total PMV / (qty / per). A box
+ * that has a figure is never changed, and without a quantity nothing is worked out. Answers the boxes to change.
+ */
+export function manualPmvFill(form) {
+  const amount = (value) => Number(text(value).replace(/,/g, '')) || 0;
+  const units = amount(form && form.qty) / (amount(form && form.per) || 1);
+  if (!(units > 0)) return {};
+  const perUnit = amount(form.pmv), total = amount(form.totalPmv);
+  if (!(perUnit > 0) && total > 0) return { pmv: (total / units).toFixed(2) };
+  if (!(total > 0) && perUnit > 0) return { totalPmv: (perUnit * units).toFixed(2) };
+  return {};
+}

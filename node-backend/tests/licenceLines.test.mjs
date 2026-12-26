@@ -15,6 +15,8 @@ import {
   licenceSearchRows,
   nextLicenceRow,
   pickedLicencePatch,
+  withInsertedLicenceRows,
+  withLicenceRowForItem,
 } from '../../frontend/src/components/ExportEntry/Tabs/Schemes/licenceLines.js';
 
 let passed = 0;
@@ -113,5 +115,41 @@ check('the balance left after the other jobs: 2250 - 2000 = 250, so 270 is too m
 check('within the balance, or a row not from the master: no warning', [
   licenceBalanceWarning({ ...filled, qty: '250' }), licenceBalanceOf({ qty: '5' }), licenceBalanceWarning({ qty: '5' }),
 ], ['', null, '']);
+
+// ---- Insert Multiple Rows / Copy Licence Item Wise (iCAFFE's two buttons over the licence grid)
+let made = 0;
+const idFor = (row) => `N${row.itemId}-${++made}`;
+const brief = (rows) => rows.map((row) => [row.id, row.itemNo, row.srNo, row.regNo, row.snE, row.snC, row.qty].join(' '));
+const grid = [
+  { id: 'a1', itemId: 11, invNo: '1', itemNo: '1', srNo: 1, regNo: 'R100', regDate: '2026-03-01', snE: '2', snC: '3', qty: '40', expQty: '100', uqc: 'KGS', impDesc: 'YARN', indImp: 'I', licNo: 'L77', licType: 'EPCG' },
+  { id: 'a2', itemId: 11, invNo: '1', itemNo: '1', srNo: 2, regNo: 'R100', snE: '2', snC: '9', qty: '5', expQty: '100' },
+  { id: 'b1', itemId: 12, invNo: '1', itemNo: '2', srNo: 1, regNo: '', snE: '', snC: '', qty: '', expQty: '50' },
+  { id: 'c1', itemId: 13, invNo: '2', itemNo: '1', srNo: 1, regNo: 'R200', snE: '1', snC: '1', qty: '7', expQty: '10' },
+];
+const inserted = withInsertedLicenceRows(grid, 'a1', 3, idFor);
+check('three rows under the picked one: the same licence, Sr No C 4, 5, 6; the item is numbered again; the mark moves to the last', [brief(inserted.rows), inserted.lastId], [[
+  'a1 1 1 R100 2 3 40', 'N11-1 1 2 R100 2 4 ', 'N11-2 1 3 R100 2 5 ', 'N11-3 1 4 R100 2 6 ', 'a2 1 5 R100 2 9 5', 'b1 2 1    ', 'c1 1 1 R200 1 1 7',
+], 'N11-3']);
+check('a new row keeps the licence and asks for its own import item', (({ regDate, licNo, licType, impDesc, indImp, uqc, expQty }) => ({ regDate, licNo, licType, impDesc, indImp, uqc, expQty }))(inserted.rows[1]),
+  { regDate: '2026-03-01', licNo: 'L77', licType: 'EPCG', impDesc: '', indImp: 'I', uqc: 'KGS', expQty: '100' });
+check('the list given is left as it was', brief(grid).length + ' ' + grid[0].srNo + ' ' + grid[1].srNo, '4 1 2');
+check('no row picked, a row that is gone, no count: nothing is done', [
+  withInsertedLicenceRows(grid, null, 2, idFor), withInsertedLicenceRows(grid, 'zz', 2, idFor), withInsertedLicenceRows(grid, 'a1', 0, idFor), withInsertedLicenceRows(grid, 'a1', '', idFor),
+], [null, null, null, null]);
+
+const shirts = { id: 11, invSr: 1, itemSr: 1, qty: '100', unit: 'PCS', desc: 'SHIRTS' };
+const shorts = { id: 12, invSr: '1', itemSr: '2', qty: '50', unit: 'PCS', desc: 'SHORTS' };
+const toEmpty = withLicenceRowForItem(grid, 'a1', shirts, shorts, idFor);
+check('copied to an item that has only its empty row: the copy takes that row, Exp Qty is the new item\'s and Qty follows the rate (40 per 100)', [
+  brief(toEmpty.rows), toEmpty.rows[2].expQty, toEmpty.rows[2].expDesc, toEmpty.rows[2].itemId, toEmpty.id === toEmpty.rows[2].id,
+], [['a1 1 1 R100 2 3 40', 'a2 1 2 R100 2 9 5', toEmpty.id + ' 2 1 R100 2 3 20', 'c1 1 1 R200 1 1 7'], '50', 'SHORTS', 12, true]);
+const jackets = { id: 13, invSr: '2', itemSr: '1', qty: '10', unit: 'KGS', desc: 'JACKETS' };
+const toFilled = withLicenceRowForItem(grid, 'a1', shirts, jackets, idFor);
+check('copied to an item that has licence rows: it goes under them; another unit, so Qty is left to be typed', [
+  brief(toFilled.rows).slice(-2), toFilled.rows.length,
+], [['c1 1 1 R200 1 1 7', toFilled.id + ' 1 2 R100 2 3 '], 5]);
+check('a row without a licence, or no row: said, nothing copied', [
+  withLicenceRowForItem(grid, 'b1', shorts, jackets, idFor).problem, withLicenceRowForItem(grid, null, shirts, shorts, idFor).problem,
+], ['The selected row has no licence yet: fill its Reg No first.', 'Please select a row.']);
 
 console.log('Licence lines: ' + passed + ' checks pass');

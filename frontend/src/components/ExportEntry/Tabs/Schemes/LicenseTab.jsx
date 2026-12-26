@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Copy, ListPlus, Plus, X } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { Button, DateInput, Input, NumberInput, SelectBox } from '@/components/ui';
 import { useExportContext } from '../../ExportContext';
@@ -9,7 +10,7 @@ import { SchemeGrid, StatusText } from './SchemeParts';
 import LicenceSearchWindow from './LicenceSearchWindow';
 import {
   earlierLicenceLine, licenceBalanceWarning, licenceLinePatch, masterLicenceOf, masterLicencePatch, nextLicenceRow, pickedLicencePatch, qtyAtRate,
-  indImpOf,
+  indImpOf, withInsertedLicenceRows, withLicenceRowForItem,
 } from './licenceLines';
 
 // Scheme > License (ICEGATE SB "LICENCE" table: registration no / date, item Sr in Part E and Part C, quantity,
@@ -20,6 +21,8 @@ const IND_IMP_OPTIONS = [{ value: 'M', label: 'M - Imp' }, { value: 'I', label: 
 const LICENCE_TYPES = ['DEEC', 'EPCG', 'DFIA'];
 const WARN_ROW = 'tw:bg-warning/10 tw:even:bg-warning/10';
 const MISSING_DATE = 'tw:[&_input]:border-destructive';
+const MAX_ROWS_AT_ONCE = 99;
+const onlyDigits = (typed, length) => String(typed).replace(/\D/g, '').slice(0, length);
 
 
 let sequence = 0;
@@ -74,6 +77,10 @@ export default function LicenseTab() {
   const [licences, setLicences] = useState([]); // the exporter's licences of the Licence master, with their items
   const [historyState, setHistoryState] = useState('loading');
   const [searchRow, setSearchRow] = useState(null); // the row whose F7 opened the Licence Details window
+  // iCAFFE's row mark and the boxes of its two buttons: Insert Multiple Rows, Copy Licence Item Wise
+  const [pickedId, setPickedId] = useState(null);
+  const [rowCount, setRowCount] = useState('');
+  const [copyTo, setCopyTo] = useState({ inv: '', item: '' });
   const licenceItems = useMemo(() => (items || []).map((item, index) => ({ item, index })).filter(({ item }) => isLicenceItem(item)), [items]);
 
   useEffect(() => {
@@ -122,12 +129,47 @@ export default function LicenseTab() {
     setSearchRow(null);
   };
   // leaving Sn C: the import item and Qty from the Licence master, else from the last use of this licence line
-  const fillFromEarlierLine = (row) => {
+  const earlierLinePatch = (row) => {
     const item = (items || []).find((one) => one.id === row.itemId);
     const expUnit = item && (item.unit || item.uqc);
-    const patch = masterLicencePatch(row, masterLicenceOf(licences, row), { expUnit })
+    return masterLicencePatch(row, masterLicenceOf(licences, row), { expUnit })
       || licenceLinePatch(row, earlierLicenceLine(history, row), { expUnit });
+  };
+  const fillFromEarlierLine = (row) => {
+    const patch = earlierLinePatch(row);
     if (patch) patchRow(row.id, patch);
+  };
+
+  // Insert Multiple Rows: that many rows under the marked row, each the next Sr No C of the one before. A row whose
+  // import item the Licence master (or an earlier job) knows comes filled, as if Sn C had been left by hand.
+  const insertRows = () => {
+    const count = Number(rowCount);
+    if (!(count >= 1)) { toast.error('Enter No of Rows to Insert.'); return; }
+    if (count > MAX_ROWS_AT_ONCE) { toast.error(`At most ${MAX_ROWS_AT_ONCE} rows at a time.`); return; }
+    const inserted = withInsertedLicenceRows(licenseItems, pickedId, count, (row) => newRowId(row.itemId));
+    if (!inserted) { toast.error('Please select a row.'); return; }
+    const known = new Set((licenseItems || []).map((row) => row.id));
+    setLicenseItems(inserted.rows.map((row) => (known.has(row.id) ? row : { ...row, ...earlierLinePatch(row) })));
+    setPickedId(inserted.lastId);
+    setRowCount('');
+    toast.success(`${count} row(s) inserted.`);
+  };
+
+  // Copy Licence Item Wise: the marked row becomes a licence row of the item typed in Inv No / Item No
+  const copyToItem = () => {
+    if (!(licenseItems || []).some((row) => row.id === pickedId)) { toast.error('Please select a row.'); return; }
+    if (!copyTo.item) { toast.error('Enter the Item No to copy the licence to.'); return; }
+    const inv = String(Number(copyTo.inv) || 1), itemNo = String(Number(copyTo.item));
+    const target = licenceItems.find(({ item, index }) => invOf(item) === inv && itemNoOf(item, index) === itemNo);
+    if (!target) { toast.error(`Item ${itemNo} of invoice ${inv} is not on this list: it has no licence scheme code.`); return; }
+    const picked = licenseItems.find((row) => row.id === pickedId);
+    if (picked.itemId === target.item.id) { toast.error('That is the item of the selected row: use + for another row of it.'); return; }
+    const source = (items || []).find((one) => one.id === picked.itemId);
+    const copied = withLicenceRowForItem(licenseItems, pickedId, source, { ...target.item, invSr: inv, itemSr: itemNo }, (row) => newRowId(row.itemId));
+    if (copied.problem) { toast.error(copied.problem); return; }
+    setLicenseItems(copied.rows);
+    setPickedId(copied.id);
+    toast.success(`Licence copied to item ${itemNo} of invoice ${inv}.`);
   };
   const itemKey = (row) => row.invNo + '/' + row.itemNo;
   const addRow = (row) => setLicenseItems((previous) => {
@@ -159,6 +201,10 @@ export default function LicenseTab() {
   );
 
   const columns = [
+    {
+      key: 'pick', header: '', align: 'center', width: 'tw:w-[26px]',
+      cell: (row) => <input type="radio" name="licence-row" aria-label={`Select row ${row.srNo} of item ${row.itemNo}`} checked={pickedId === row.id} onChange={() => setPickedId(row.id)} />,
+    },
     { key: 'invNo', header: 'Inv', align: 'center', width: 'tw:w-[40px]', className: 'tw:font-semibold tw:text-success', cell: (row) => row.invNo },
     { key: 'itemNo', header: 'Itm', align: 'center', width: 'tw:w-[40px]', className: 'tw:font-semibold tw:text-head', cell: (row) => row.itemNo },
     { key: 'srNo', header: 'Sr', align: 'center', width: 'tw:w-[34px]', cell: (row) => row.srNo },
@@ -210,6 +256,20 @@ export default function LicenseTab() {
   return (
     <div className="tw:flex tw:h-full tw:min-h-0 tw:flex-col tw:p-2">
       <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:border tw:border-border tw:bg-background">
+        {rows.length > 0 && (
+          <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:border-b tw:border-border tw:px-2 tw:py-1 tw:text-[11px]">
+            <span className="tw:text-muted-foreground">Select a row, then:</span>
+            <Input className="tw:w-[52px]" inputMode="numeric" placeholder="Rows" title="No of rows to insert under the selected row" value={rowCount}
+              onChange={(event) => setRowCount(onlyDigits(event.target.value, 2))} />
+            <Button size="sm" title="That many rows under the selected row: the same licence, the next Sn C each" onClick={insertRows}><ListPlus /> Insert Multiple Rows</Button>
+            <span className="tw:mx-1 tw:h-[18px] tw:w-px tw:bg-border" />
+            <Input className="tw:w-[52px]" inputMode="numeric" placeholder="Inv" title="Invoice Sr No of the item to copy to (empty = 1)" value={copyTo.inv}
+              onChange={(event) => setCopyTo((previous) => ({ ...previous, inv: onlyDigits(event.target.value, 3) }))} />
+            <Input className="tw:w-[52px]" inputMode="numeric" placeholder="Item" title="Item No to copy the selected licence row to" value={copyTo.item}
+              onChange={(event) => setCopyTo((previous) => ({ ...previous, item: onlyDigits(event.target.value, 3) }))} />
+            <Button size="sm" title="The selected licence row as a row of that item" onClick={copyToItem}><Copy /> Copy Licence Item Wise</Button>
+          </div>
+        )}
         <SchemeGrid
           className="tw:min-w-[1500px] tw:text-[11px]"
           columns={columns}
