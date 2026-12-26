@@ -18,6 +18,7 @@ import * as jobDuplicates from '../../../utils/customs/jobDuplicates.js';
 import * as esanchitArchive from '../../../utils/customs/esanchitArchive.js';
 import * as jobSequence from '../../../utils/common/jobSequence.js';
 import { readBackSavedJob, rollbackQuietly } from '../../../utils/customs/afterJobSave.js';
+import { isJobNoClash, jobNoClashMessage, stampJobYear } from '../../../utils/customs/jobYearRule.js';
 import { rank as stageRank } from '../../../utils/customs/exportStage.js';
 import { checkFiledSbIsUnlocked, recordSbUnlock, takeUnlockRequest } from './exportFiledLock.js';
 import { exportJobWithChildren, reviveItemLists, toScreenExportJob } from './exportJobRecord.js';
@@ -131,6 +132,7 @@ function newJobSeries(payload) {
     shipmentMode: payload.shipmentMode,
     side: 'EXPORT',
     financialYearId: payload.financialYearId,
+    jobDate: payload.jobDate,
   });
 }
 
@@ -350,6 +352,8 @@ async function writeJob(payload, user, transaction, { loadedStamp, series, unloc
   keepLaterStage(existingJob, payload);
   fillJobDate(existingJob, payload);
   const job = await writeJobRow(existingJob, payload, transaction);
+  // the database lets a job number be on one job only within a financial year; a clash here undoes this save
+  await stampJobYear(ExportJob, job, transaction);
 
   if (payload.invoices && Array.isArray(payload.invoices)) await writeInvoices(job, payload.invoices, transaction);
   if (payload.containers && Array.isArray(payload.containers))
@@ -390,6 +394,10 @@ export async function saveExportJob(payload, user) {
     await rollbackQuietly(transaction);
     // a refusal with its own answer (a stale screen) goes out as it is; any other failed save answers 500 { error }
     if (error instanceof ConflictError) throw error;
+    if (isJobNoClash(error)) {
+      const message = jobNoClashMessage(payload.jobNo);
+      throw new ConflictError(message, { body: { success: false, error: message } });
+    }
     throw new ApiError(500, error.message, { body: { error: error.message } });
   }
   // the job is saved from here on: whatever happens next, the answer must not say otherwise

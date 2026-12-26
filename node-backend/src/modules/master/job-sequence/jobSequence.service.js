@@ -4,10 +4,13 @@ import { ApiError } from '../../../core/http/index.js';
 import { ExportJob, ImportJob, JobSequence } from '../../../models/index.js';
 import * as jobSequence from '../../../utils/common/jobSequence.js';
 
-const DEFAULT_START_NUMBER = 1001;
+const DEFAULT_START_NUMBER = 1;
 const MAX_PREFIX_LENGTH = 20;
 const MAX_START_NUMBER = 99999999;
 const PREFIX_PATTERN = /^[A-Za-z0-9/\-_.{}]+$/;
+// every financial year starts again at 1, so the year has to be part of the number: without it the same job no would
+// come back each April, and accounts, freight and the job folders know a job by its number alone
+const YEAR_TOKEN = /\{(FY|YY)\}/i;
 
 const sequenceProblems = (status, errors) =>
   new ApiError(status, errors.join('; '), {
@@ -27,24 +30,25 @@ async function lastJobWithPrefix(jobMode, prefix) {
 }
 
 /**
- * GET /job-sequences/status?branchCode=DEL&financialYearId=3 - per job mode: the counter, the next job no (numbers
- * already used are skipped) and the last job no given with this prefix. Used by Settings > Sequence Config.
+ * GET /job-sequences/status?branchCode=DEL&financialYearId=3 - the Import and the Export counter of that financial
+ * year: prefix, the next job no (numbers already used are skipped) and the last job no given with this prefix.
+ * `configured` is false for a year whose counter is not made yet: it shows what its first job would get. Used by
+ * Settings > Sequence Config.
  */
 export async function jobSequenceStatus({ branchCode: requestedBranch, financialYearId }) {
   const branchCode = await jobSequence.branchCodeOf({ branchCode: requestedBranch });
-  const fy = await jobSequence.fyOf(financialYearId);
+  const fy = await jobSequence.fyForJob({ financialYearId });
   const modes = [];
   for (const jobMode of jobSequence.MODES) {
-    const row = await jobSequence.findRow(branchCode, jobMode, financialYearId);
-    const preview = await jobSequence.peek({ branchCode, jobMode, financialYearId });
+    const preview = await jobSequence.peek({ branchCode, jobMode, financialYearId: fy && fy.id });
     const renderedPrefix = jobSequence.render(preview.prefix, '', { branchCode, fy });
     const lastJob = await lastJobWithPrefix(jobMode, renderedPrefix);
     modes.push({
       jobMode,
-      configured: !!row,
-      legacy: !!(row && row.jobMode !== jobMode),
+      configured: preview.configured,
+      legacy: false,
       prefix: preview.prefix,
-      startNumber: row ? row.startNumber : DEFAULT_START_NUMBER,
+      startNumber: preview.configured ? preview.startNumber : DEFAULT_START_NUMBER,
       nextNumber: preview.nextNumber,
       nextJobNo: preview.nextJobNo,
       lastJobNo: lastJob ? lastJob.jobNo : null,
@@ -76,6 +80,8 @@ function cleanSequenceRow(row, errors) {
   else if (prefix.length > MAX_PREFIX_LENGTH) errors.push(`${jobMode}: prefix is longer than 20 characters`);
   else if (!PREFIX_PATTERN.test(prefix))
     errors.push(`${jobMode}: prefix can have only letters, numbers, / - _ . and {BR} {FY} {YY}`);
+  else if (!YEAR_TOKEN.test(prefix))
+    errors.push(`${jobMode}: put {FY} or {YY} in the prefix - every financial year starts again at 1`);
   if (!Number.isInteger(startNumber) || startNumber < 1 || startNumber > MAX_START_NUMBER) {
     errors.push(`${jobMode}: start number must be a whole number from 1 to 99999999`);
   }
@@ -97,12 +103,9 @@ function sameRenderedPrefixes(sequences, fy, errors) {
 async function startNumbersAlreadyUsed(sequences, fy, errors) {
   for (const sequence of sequences) {
     const context = { branchCode: sequence.branchCode, fy };
-    const current = await jobSequence.findRow(sequence.branchCode, sequence.jobMode, null);
+    const current = await jobSequence.findRow(sequence.branchCode, sequence.jobMode, fy && fy.id);
     const unchanged =
-      current &&
-      current.jobMode === sequence.jobMode &&
-      current.prefix === sequence.prefix &&
-      Number(current.startNumber) === sequence.startNumber;
+      current && current.prefix === sequence.prefix && Number(current.startNumber) === sequence.startNumber;
     // not changed: used numbers are skipped anyway
     if (unchanged) continue;
     const firstJobNo = jobSequence.render(sequence.prefix, sequence.startNumber, context);
@@ -114,13 +117,14 @@ async function startNumbersAlreadyUsed(sequences, fy, errors) {
 }
 
 /**
- * POST /job-sequences [{ branchCode, jobMode, prefix, startNumber }] (or { sequences: [...] }): every row is checked
- * first, then all are saved together.
+ * POST /job-sequences?financialYearId=3 [{ branchCode, jobMode, prefix, startNumber }] (or { sequences: [...] }): the
+ * Import / Export counters of that financial year. Every row is checked first, then all are saved together.
  */
 export async function saveJobSequences(list, financialYearId) {
   if (!list || !list.length)
     throw new ApiError(400, 'Nothing to save', { body: { success: false, message: 'Nothing to save' } });
-  const fy = await jobSequence.fyOf(financialYearId);
+  const fy = await jobSequence.fyForJob({ financialYearId });
+  const yearId = fy ? fy.id : null;
 
   const errors = [];
   const sequences = [];
@@ -136,12 +140,9 @@ export async function saveJobSequences(list, financialYearId) {
 
   await sequelize.transaction(async (transaction) => {
     for (const sequence of sequences) {
-      const row = await jobSequence.findRow(sequence.branchCode, sequence.jobMode, null, { transaction });
-      if (row && row.jobMode === sequence.jobMode) {
-        await row.update({ prefix: sequence.prefix, startNumber: sequence.startNumber }, { transaction });
-      } else {
-        await JobSequence.create(sequence, { transaction });
-      }
+      const row = await jobSequence.findRow(sequence.branchCode, sequence.jobMode, yearId, { transaction });
+      if (row) await row.update({ prefix: sequence.prefix, startNumber: sequence.startNumber }, { transaction });
+      else await JobSequence.create({ ...sequence, financialYearId: yearId }, { transaction });
     }
   });
   return { success: true, saved: sequences.length };
