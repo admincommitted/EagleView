@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { shipmentTextPart, tidyShipment } from '../src/modules/ai-search/ai-extractor/shipmentDocuments.js';
+import {
+  invoiceWithoutTax,
+  shipmentTextPart,
+  tidyShipment,
+} from '../src/modules/ai-search/ai-extractor/shipmentDocuments.js';
 
 test('the mail text and the Excel sheets become one block, the mail first', () => {
   const text = shipmentTextPart({
@@ -37,4 +41,56 @@ test('an answer in the one-invoice shape is taken as one invoice', () => {
   assert.equal(tidy.invoices.length, 1);
   assert.equal(tidy.invoices[0].invoiceNo, 'ERX/1');
   assert.equal(tidy.invoices[0].items[0].desc, 'LENS');
+});
+
+const item = (amount) => ({ desc: 'LENS', qty: 1, unitPrice: amount, amount });
+
+test('a total read with 5% IGST in it becomes the goods value, with the tax kept apart (seen on 26-Dec-2026)', () => {
+  const read = { invoiceNo: 'ERX/26/DEC/0510', currency: 'INR', totalValue: 967370, items: [item(921305)] };
+  const { invoice, correction } = invoiceWithoutTax(read);
+  assert.equal(invoice.totalValue, 921305);
+  assert.equal(invoice.igstAmountInr, 46065);
+  assert.equal(invoice.taxableValueInr, 921305);
+  assert.match(correction, /967370\.00, has 5% tax of 46065\.00/);
+  const tidy = tidyShipment({ invoices: [read], otherInstructions: [' use UPS account ', null] });
+  assert.equal(tidy.invoices[0].totalValue, 921305);
+  assert.equal(tidy.corrections.length, 1);
+  assert.deepEqual(tidy.otherInstructions, ['use UPS account']);
+});
+
+test('the tax printed on the invoice settles it even when it is not a round rate', () => {
+  const { invoice, correction } = invoiceWithoutTax({
+    currency: 'EUR',
+    totalValue: 1073.4,
+    gstAmount: 73.4,
+    items: [item(1000)],
+  });
+  assert.equal(invoice.totalValue, 1000);
+  assert.equal(invoice.igstAmountInr, undefined); // not a rupee invoice: the rupee boxes are left alone
+  assert.match(correction, /the tax printed of 73\.40/);
+});
+
+test('a total that is right, or differs for another reason, is left exactly as read', () => {
+  const right = { currency: 'USD', totalValue: 500, items: [item(200), item(300)] };
+  assert.deepEqual(invoiceWithoutTax(right), { invoice: right, correction: '' });
+  // freight of exactly 5% is freight, not tax
+  const cif = { currency: 'USD', totalValue: 1050, freight: 50, items: [item(1000)] };
+  assert.equal(invoiceWithoutTax(cif).invoice.totalValue, 1050);
+  // an odd gap is not explained by any rate: the operator gets the usual warning instead
+  const odd = { currency: 'USD', totalValue: 1077, items: [item(1000)] };
+  assert.equal(invoiceWithoutTax(odd).invoice.totalValue, 1077);
+  // items that add up to MORE than the total are never touched
+  const less = { currency: 'INR', totalValue: 900, items: [item(1000)] };
+  assert.equal(invoiceWithoutTax(less).invoice.totalValue, 900);
+});
+
+test('a rupee invoice read the right way still gets its IGST box from the tax printed', () => {
+  const { invoice, correction } = invoiceWithoutTax({
+    currency: 'INR',
+    totalValue: 1000,
+    gstAmount: 50,
+    items: [item(1000)],
+  });
+  assert.equal(invoice.igstAmountInr, 50);
+  assert.equal(correction, '');
 });

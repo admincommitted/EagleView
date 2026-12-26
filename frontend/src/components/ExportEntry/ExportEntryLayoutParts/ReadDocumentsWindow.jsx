@@ -111,6 +111,12 @@ function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatc
           <ul className="tw:list-disc tw:pl-4">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
         </div>
       )}
+      {(shipment.otherInstructions || []).length > 0 && (
+        <div className="tw:rounded tw:border tw:border-border tw:bg-muted/40 tw:px-2.5 tw:py-1.5 tw:text-foreground">
+          <p className="tw:font-semibold">Other instructions in the mail (not for the shipping bill)</p>
+          <ul className="tw:list-disc tw:pl-4">{shipment.otherInstructions.map((line) => <li key={line}>{line}</li>)}</ul>
+        </div>
+      )}
       <Table className="tw:text-[12px]" containerClassName="tw:max-h-[260px]">
         <TableHeader sticky>
           <TableRow>
@@ -225,7 +231,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       if (!replace) return;
     }
     const { invoice, items: readItems } = invoiceFromExtract(invoiceExtract(shipment, invoiceIndex));
-    const perItem = itemExtras(shipment);
+    const perItem = itemExtras(shipment, invoiceIndex);
     const { patch } = headerFromShipment(shipment, exportData);
     // the exporter goes on the job exactly as when the operator picks it in the Exporter box (address, GSTIN, PAN,
     // drawback account); the AD code of the papers then wins over the one of the Party Master

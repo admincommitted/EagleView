@@ -28,21 +28,25 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
     {
       "invoiceNo": "", "invoiceDate": "YYYY-MM-DD", "currency": "3 letters",
       "incoterm": "delivery terms as printed (FOB, CIF, C&F, EX-WORKS, DDP ...)",
-      "totalValue": 0, "freight": 0, "insurance": 0, "paymentDays": 0,
+      "totalValue": 0, "gstAmount": 0, "freight": 0, "insurance": 0, "paymentDays": 0,
       "taxableValueInr": 0, "igstAmountInr": 0,
       "items": [
         { "desc": "", "ritc": "8 digit HS / RITC code", "qty": 0, "unit": "", "unitPrice": 0, "amount": 0, "drawbackSerial": "" }
       ]
     }
   ],
-  "notes": ["one short English line for every instruction of the mail or doubt the operator must see"]
+  "notes": ["one short English line for every doubt, and for every instruction of the mail that changes a box of the shipping bill"],
+  "otherInstructions": ["one short English line for every other instruction of the mail: courier account, pick-up, transport, billing ..."]
 }
 Rules:
 - One entry in "invoices" for every commercial invoice number. A packing list or a GST tax invoice (e-invoice) of the
   same number is the same invoice: take weights and packages from the packing list, taxableValueInr and igstAmountInr
   from the GST tax invoice, and nothing else from them.
-- "totalValue" is the invoice total in the invoice currency as printed (for a DDP / CIF invoice the DDP / CIF total).
-  Never use a "FOB Value" column for it.
+- "totalValue" is the value of the goods in the invoice currency BEFORE any GST / IGST / tax (for a DDP / CIF invoice
+  the DDP / CIF total before tax). Never use a "FOB Value" column for it, and never a "Grand Total" / "Total Invoice
+  Value" that has tax added: on an invoice with IGST the total to take is the taxable value.
+- "gstAmount" is the GST / IGST printed on that invoice, in the invoice currency; 0 when no tax is printed.
+- An item's "amount" is its line value before tax.
 - "freight" and "insurance" only when the papers print them (for example the totals of the columns "Freight Value"
   and "Insurance Value"); otherwise 0. Never work them out.
 - An item with a part number: end its "desc" with " PN <part number>".
@@ -85,6 +89,51 @@ export function shipmentTextPart({ mailText, sheets } = {}) {
 
 const asObject = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 
+const amountOf = (value) => {
+  const number = Number(String(value ?? '').replace(/,/g, ''));
+  return Number.isFinite(number) ? number : 0;
+};
+const paise = (value) => Math.round(value * 100) / 100;
+const GST_RATES = [0.1, 0.25, 1.5, 3, 5, 12, 18, 28];
+const ROUNDING = 1; // invoices round the tax to the rupee
+const isRupee = (currency) => /^(INR|RS\.?|RUPEES?)?$/i.test(String(currency || '').trim());
+
+/**
+ * A model sometimes reads the tax-inclusive grand total as the invoice value even though it was told not to. When the
+ * items add up to less and the gap is exactly the tax printed (or exactly a GST rate on the items), the items' total is
+ * the invoice value and the gap is the tax. Returns the invoice as it should be used and a line that says what was done.
+ */
+export function invoiceWithoutTax(invoice) {
+  const items = Array.isArray(invoice.items) ? invoice.items : [];
+  const goods = paise(
+    items.reduce((sum, item) => sum + (amountOf(item.amount) || amountOf(item.qty) * amountOf(item.unitPrice)), 0),
+  );
+  const stated = amountOf(invoice.totalValue);
+  const rupee = isRupee(invoice.currency);
+  const printedTax = amountOf(invoice.gstAmount) || (rupee ? amountOf(invoice.igstAmountInr) : 0);
+  const filled = { ...invoice };
+  // a rupee invoice read the right way still owes its two tax boxes
+  if (rupee && printedTax && !amountOf(filled.igstAmountInr)) filled.igstAmountInr = printedTax;
+  const gap = paise(stated - goods);
+  if (!goods || gap <= ROUNDING) return { invoice: filled, correction: '' };
+  const charges = amountOf(invoice.freight) + amountOf(invoice.insurance);
+  if (charges && Math.abs(gap - charges) <= ROUNDING) return { invoice: filled, correction: '' };
+  const rate = GST_RATES.find((percent) => Math.abs(gap - (goods * percent) / 100) <= ROUNDING);
+  const isPrintedTax = printedTax > 0 && Math.abs(gap - printedTax) <= ROUNDING;
+  if (!isPrintedTax && rate === undefined) return { invoice: filled, correction: '' };
+  filled.totalValue = goods;
+  filled.gstAmount = gap;
+  if (rupee) {
+    filled.igstAmountInr = gap;
+    if (!amountOf(filled.taxableValueInr)) filled.taxableValueInr = goods;
+  }
+  const what = rate === undefined ? 'the tax printed' : `${rate}% tax`;
+  return {
+    invoice: filled,
+    correction: `Invoice ${invoice.invoiceNo || ''}: the total printed, ${stated.toFixed(2)}, has ${what} of ${gap.toFixed(2)} in it. The invoice value taken is ${goods.toFixed(2)} and the tax is kept apart - compare both with the paper.`,
+  };
+}
+
 /** The model's answer in the agreed shape whatever it left out: always an "invoices" list and a "notes" list. */
 export function tidyShipment(answer) {
   const data = asObject(answer);
@@ -94,10 +143,16 @@ export function tidyShipment(answer) {
     const { invoiceNo, invoiceDate, currency, incoterm, totalValue, freight, insurance, items } = data;
     invoices = [{ invoiceNo, invoiceDate, currency, incoterm, totalValue, freight, insurance, items }];
   }
-  invoices = invoices.map((invoice) => ({
-    ...invoice,
-    items: Array.isArray(invoice.items) ? invoice.items.map(asObject) : [],
-  }));
+  const corrections = [];
+  invoices = invoices.map((read) => {
+    const { invoice, correction } = invoiceWithoutTax({
+      ...read,
+      items: Array.isArray(read.items) ? read.items.map(asObject) : [],
+    });
+    if (correction) corrections.push(correction);
+    return invoice;
+  });
+  const lines = (value) => (Array.isArray(value) ? value : []).map((line) => String(line || '').trim()).filter(Boolean);
   return {
     ...data,
     exporter: asObject(data.exporter),
@@ -105,6 +160,8 @@ export function tidyShipment(answer) {
     buyer: asObject(data.buyer),
     claims: asObject(data.claims),
     invoices,
-    notes: (Array.isArray(data.notes) ? data.notes : []).map((note) => String(note || '').trim()).filter(Boolean),
+    notes: lines(data.notes),
+    otherInstructions: lines(data.otherInstructions),
+    corrections,
   };
 }

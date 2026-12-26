@@ -50,9 +50,12 @@ export function invoiceExtras(shipment, invoiceIndex = 0) {
 }
 
 /** What every item of the invoice gets: the IGST status and the end use the papers print. */
-export function itemExtras(shipment) {
+export function itemExtras(shipment, invoiceIndex = 0) {
   const extras = {};
-  const status = IGST_STATUS_OF_CODE[capitals(shipment?.igstStatus)];
+  const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
+  // an invoice that charges IGST is a supply with payment of tax even when nobody wrote the words
+  const chargesIgst = numberOf(invoice.igstAmountInr) > 0 || numberOf(invoice.gstAmount) > 0;
+  const status = IGST_STATUS_OF_CODE[capitals(shipment?.igstStatus)] || (chargesIgst ? IGST_STATUS_OF_CODE.P : '');
   if (status) extras.igstPayStatus = status;
   const endUse = capitals(shipment?.endUse).replace(/[^A-Z0-9]/g, '');
   if (/^[A-Z]{3}\d{3}$/.test(endUse)) extras.endUse = endUse;
@@ -175,12 +178,17 @@ export function bestDgftBranch(branches, printed = {}) {
 
 /** The lines the operator must read before the job is trusted: the model's own notes and what the figures show. */
 export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
-  const warnings = [...(shipment?.notes || [])];
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
+  // what the server set right comes first: it changed a figure, so it must be read
+  const ofThisInvoice = (line) => !invoice.invoiceNo || !/^Invoice /.test(line) || line.startsWith(`Invoice ${invoice.invoiceNo}:`);
+  const warnings = [...(shipment?.corrections || []).filter(ofThisInvoice), ...(shipment?.notes || [])];
   const items = invoice.items || [];
   const itemsTotal = items.reduce((sum, item) => sum + (numberOf(item.amount) || numberOf(item.qty) * numberOf(item.unitPrice)), 0);
   const stated = numberOf(invoice.totalValue);
   if (stated && itemsTotal && Math.abs(stated - itemsTotal) > 0.05) warnings.push(`The items add up to ${itemsTotal.toFixed(2)} but the invoice total read is ${stated.toFixed(2)} - check the items.`);
+  if (/^(INR|RS\.?|RUPEES?)$/.test(capitals(invoice.currency))) warnings.push('This invoice is in INR - if the export invoice of the shipment is in another currency, add that paper and read again.');
+  const igst = numberOf(invoice.igstAmountInr);
+  if (igst > 0) warnings.push(`The paper prints IGST ${igst.toFixed(2)}${numberOf(invoice.taxableValueInr) ? ` on a taxable value of ${numberOf(invoice.taxableValueInr).toFixed(2)}` : ''} - the Items tab works these out itself, compare them there.`);
   if (!items.length) warnings.push('No item was read for this invoice.');
   if (items.some((item) => String(item.ritc || '').replace(/\D/g, '').length !== 8)) warnings.push('An item has no 8 digit RITC - choose it on the Items tab.');
   const terms = capitals(invoice.incoterm);

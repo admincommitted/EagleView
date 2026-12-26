@@ -138,3 +138,19 @@ test('the two real shipments read clean, and what is wrong is said', () => {
   assert.match(warnings[2], /IEC 0598003851, the exporter on the job is 0288049306/);
   assert.match(shipmentWarnings({ invoices: [{ items: [{ ritc: '9001' }] }, {}] }).join('|'), /no 8 digit RITC.*2 invoices were read/);
 });
+
+test('what the server set right is shown first, and a rupee invoice with IGST says so', () => {
+  const shipment = {
+    corrections: ['Invoice A1: the total printed, 1050.00, has 5% tax of 50.00 in it.', 'Invoice B2: something else.'],
+    notes: ['AD code from the mail'],
+    invoices: [{ invoiceNo: 'A1', currency: 'INR', totalValue: 1000, igstAmountInr: 50, taxableValueInr: 1000, items: [{ ritc: '90015000', amount: 1000 }] }],
+  };
+  const warnings = shipmentWarnings(shipment, 0, {});
+  assert.match(warnings[0], /^Invoice A1:/);
+  assert.equal(warnings.some((line) => line.startsWith('Invoice B2')), false);
+  assert.equal(warnings.some((line) => /items add up/.test(line)), false);
+  assert.equal(warnings.some((line) => /IGST 50\.00 on a taxable value of 1000\.00/.test(line)), true);
+  assert.equal(warnings.some((line) => /is in INR/.test(line)), true);
+  assert.equal(itemExtras({ invoices: [{ igstAmountInr: 50 }] }).igstPayStatus, itemExtras({ igstStatus: 'P' }).igstPayStatus);
+  assert.equal(itemExtras({ invoices: [{}] }).igstPayStatus, undefined);
+});
