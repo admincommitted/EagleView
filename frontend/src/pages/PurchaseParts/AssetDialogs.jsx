@@ -6,7 +6,7 @@ import { purchaseApi } from './purchaseApi';
 import FilePicker from './FilePicker';
 import { ACTION_TEXT, poNumberOf, samePoAssets } from './assetStock';
 import { printHandoverSlip } from './assetPrint';
-import { ReceiveToStockDialog } from '../ConsumableParts/ConsumableDialogs';
+import { MoveToStockDialog, ReceiveToStockDialog } from '../ConsumableParts/ConsumableDialogs';
 import { BranchInput, ImportDialog, MoveBranchDialog, RepairBackDialog, RepairDialog, WarrantyMailDialog } from './AssetMoreDialogs';
 import { ukDate } from './purchaseFormat';
 
@@ -260,5 +260,6 @@ export default function AssetDialog({ dialog, allAssets = [], onClose, onSaved }
   if (kind === 'import') return <ImportDialog onClose={onClose} onSaved={onSaved} />;
   if (kind === 'warrantyMail') return <WarrantyMailDialog onClose={onClose} />;
   if (kind === 'receiveStock') return <ReceiveToStockDialog row={dialog.row} onClose={onClose} onSaved={onSaved} />;
+  if (kind === 'toStock') return <MoveToStockDialog assets={assets} onClose={onClose} onSaved={onSaved} />;
   return <HistoryDialog asset={asset} onClose={onClose} />;
 }

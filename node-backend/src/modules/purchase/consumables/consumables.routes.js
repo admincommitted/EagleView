@@ -23,6 +23,7 @@ router.post('/issue', asyncHandler(controller.issueStock));
 router.post('/transfer', asyncHandler(controller.transferStock));
 router.post('/adjust', asyncHandler(controller.adjustStock));
 router.post('/receive-po/:itemId', asyncHandler(controller.receivePoLine));
+router.post('/from-assets', asyncHandler(controller.moveAssetsToStock));
 router.delete('/slips/:refNo', asyncHandler(controller.deleteSlip));
 
 router.get('/low-stock-mail', asyncHandler(controller.lowStockMailSettings));

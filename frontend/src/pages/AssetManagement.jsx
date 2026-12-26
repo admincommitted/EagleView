@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Download, FileText, Mail, MapPin, Package, Plus, QrCode, RotateCcw, Search, Undo2, Upload, UserPlus, Wrench } from 'lucide-react';
+import { Download, FileText, Mail, MapPin, Package, PackageOpen, Plus, QrCode, RotateCcw, Search, Undo2, Upload, UserPlus, Wrench } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DateInput, Field, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
@@ -219,6 +219,10 @@ export default function AssetManagement() {
                 </Button>
                 <Button disabled={!tickedAssets.length} onClick={() => setDialog({ kind: 'move', assets: tickedAssets })}>
                   <MapPin className="tw:text-primary" /> Move Branch
+                </Button>
+                <Button disabled={!tickedAssets.length} title="Consumables taken in as assets by mistake: they become a count in consumable stock"
+                  onClick={() => setDialog({ kind: 'toStock', assets: tickedAssets })}>
+                  <PackageOpen className="tw:text-warning" /> Move to Consumables
                 </Button>
               </div>
             )}

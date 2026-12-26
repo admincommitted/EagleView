@@ -24,6 +24,7 @@ export const consumableApi = {
   saveSlip: (kind, body) => postData(`/consumables/${kind}`, body),
   deleteSlip: (refNo) => deleteData(`/consumables/slips/${encodeURIComponent(refNo)}`),
   receivePoLine: (poItemId, body) => postData(`/consumables/receive-po/${poItemId}`, body),
+  moveAssetsToStock: (body) => postData('/consumables/from-assets', body),
 
   lowStockMail: () => getData('/consumables/low-stock-mail'),
   saveLowStockMail: (body) => putData('/consumables/low-stock-mail', body),
