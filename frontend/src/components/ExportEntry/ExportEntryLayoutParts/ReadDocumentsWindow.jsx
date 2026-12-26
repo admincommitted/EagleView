@@ -3,17 +3,22 @@ import toast from 'react-hot-toast';
 import { Button, Modal, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
 import { repeatedBranchMessage } from '@/utils/partyBranch';
-import { adCodeOf, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, matchExporter, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
+import { adCodeOf, headerFromShipment, invoiceExtract, invoiceExtras, itemsForJob, matchExporter, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
+import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
 import askConfirm from '../../common/askConfirm';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
 import { exportEntryApi } from '../exportEntryApi';
 import { exporterPickNotes, partyOptions, pickedPartyFields } from '../Tabs/ExportHeaderTabParts/helpers';
 import ExporterDgftWindow, { jobFieldsOfDgftBranch } from '../Tabs/ExportHeaderTabParts/sections/ExporterDgftWindow';
+import { invoiceAsTyped } from '../Tabs/ExportInvoiceTabParts/hooks/useInvoiceCharges';
+import { headerTotals, repricedItems } from '../Tabs/ExportInvoiceTabParts/invoiceRules';
 import { invoiceFromExtract } from './aiExportInvoice';
 import MailPickWindow from './MailPickWindow';
 
 const MAX_FILES = 8;
+// a master comes as a list, or as { data: [...] }
+const listOf = (answer) => (Array.isArray(answer) ? answer : Array.isArray(answer?.data) ? answer.data : []);
 const ACCEPTED = '.pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xlsm,.xls';
 const isSheetFile = (file) => /\.(xlsx|xlsm|xls)$/i.test(file.name);
 const STATE_TEXT = { put: 'Goes into the job', kept: 'Box already filled - kept', show: 'Choose it yourself' };
@@ -157,6 +162,18 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   // the exporters of the Party Master, to find the one of the papers and the address the invoice prints
   const [parties, setParties] = useState([]);
   const [partiesState, setPartiesState] = useState('loading');
+  // the Currency master, for today's exchange rate of the invoice; without it the rate is left for the Invoices tab
+  const [currencies, setCurrencies] = useState([]);
+  const [schemes, setSchemes] = useState([]);
+  const [rodteps, setRodteps] = useState([]);
+  useEffect(() => {
+    let isOpen = true;
+    getMaster('/masters/currencies').then((list) => { if (isOpen && Array.isArray(list)) setCurrencies(list); }).catch(() => {});
+    // the scheme codes and the RoDTEP schedule, for the scheme and the RoDTEP flag of the items
+    getMaster('/masters/schemecodes').then((list) => { if (isOpen) setSchemes(listOf(list)); }).catch(() => {});
+    exportEntryApi.itemRodteps().then((list) => { if (isOpen) setRodteps(listOf(list)); }).catch(() => {});
+    return () => { isOpen = false; };
+  }, []);
   useEffect(() => {
     let isOpen = true;
     getParties()
@@ -236,8 +253,10 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       if (!replace) return;
     }
     const { invoice, items: readItems } = invoiceFromExtract(invoiceExtract(chosen, invoiceIndex));
-    const perItem = itemExtras(chosen, invoiceIndex);
     const { patch } = headerFromShipment(chosen, exportData);
+    // the invoice as the Invoices tab would have left it after typing: today's rate of the Currency master, the
+    // charges and the FOB worked out - so the items get their FOB and PMV here and now
+    const readInvoice = invoiceAsTyped({ ...invoice, ...invoiceExtras(chosen, invoiceIndex) }, currencies);
     // the exporter goes on the job exactly as when the operator picks it in the Exporter box (address, GSTIN, PAN,
     // drawback account); the AD code of the papers then wins over the one of the Party Master
     if (pickExporter) exporterPickNotes(exporterMatch.option, parties, exportData).forEach((note) => toast(note, { icon: '⚠️', duration: 12000 }));
@@ -246,9 +265,11 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       ...(pickExporter && !current.shipperId ? pickedPartyFields(exporterMatch.option, 'SHIPPER', parties, current) : {}),
       ...(pickExporter && !current.shipperId && dgftBranch ? jobFieldsOfDgftBranch(dgftBranch) : {}),
       ...patch,
-      invoices: [{ ...invoice, ...invoiceExtras(chosen, invoiceIndex) }],
+      invoices: [readInvoice],
+      ...headerTotals([readInvoice]),
     }));
-    setItems(readItems.map((item) => ({ ...item, ...perItem })));
+    const jobItems = itemsForJob({ shipment: chosen, invoiceIndex, items: readItems, schemes, rodteps, job: exportData });
+    setItems(repricedItems(jobItems, [readInvoice], currencies));
     toast.success(`Invoice ${invoice.no || '(no number)'} with ${readItems.length} item(s) is on the job - check every tab, then save`, { duration: 7000 });
     onClose();
   };

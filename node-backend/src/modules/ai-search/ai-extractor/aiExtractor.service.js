@@ -1,7 +1,8 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { BadRequestError, InternalServerError } from '../../../core/http/index.js';
 import * as settingsStore from '../../../utils/common/settingsStore.js';
-import { SHIPMENT_PROMPT, shipmentTextPart, tidyShipment } from './shipmentDocuments.js';
+import { Party } from '../../../models/index.js';
+import { clientRulesPrompt, SHIPMENT_PROMPT, shipmentTextPart, tidyShipment } from './shipmentDocuments.js';
 import { readWithClaude, shipmentReaderSetting } from './shipmentReader.settings.js';
 import { readerPlan, shipmentDifferences } from './shipmentReaders.js';
 
@@ -189,9 +190,17 @@ export async function extractShipment(uploadedFiles, formFields) {
     // with both, Claude's reading is the one put on the screen and Gemini's is the second opinion
     const main = read.find((one) => one.reader === 'claude') || read[0];
     const other = read.find((one) => one !== main);
+    // the office's standing instructions for this exporter, when the Party Master has any
+    const withRules = await withClientRules(main.data, (prompt) =>
+      main.reader === 'claude'
+        ? readWithClaude(setting, [], '', prompt)
+        : readWithGemini([prompt], savedModel || DEFAULT_MODEL, 'Answer with the JSON only.', !savedModel),
+    );
+    if (withRules.note) failed.push(withRules.note);
     return {
       success: true,
-      data: main.data,
+      data: withRules.data,
+      clientRulesOf: withRules.party,
       readBy: namesOf(read.map((one) => one.reader)),
       readerNotes: [plan.note, ...failed].filter(Boolean),
       differences: other ? shipmentDifferences(main.data, other.data) : [],
@@ -200,6 +209,43 @@ export async function extractShipment(uploadedFiles, formFields) {
   } catch (error) {
     console.error('AI Shipment Read Error:', error);
     throw extractionFailure('Failed to read the documents using AI: ', error);
+  }
+}
+
+const IEC_FORM = /^[A-Z0-9]{10}$/;
+
+/**
+ * The reading with the exporter's "Export AI Rules" of the Party Master applied. The exporter is found by the IEC
+ * read from the papers - never by name. Without rules, or when the second question fails, the reading comes back as
+ * it was (`note` says why it failed), so a broken rule never costs the operator the reading itself.
+ */
+async function withClientRules(reading, ask) {
+  const iec = String((reading.exporter && reading.exporter.iec) || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  if (!IEC_FORM.test(iec)) return { data: reading, party: '', note: '' };
+  let party = null;
+  try {
+    party = await Party.findOne({
+      where: { taxId: iec, isShipper: true },
+      attributes: ['id', 'name', 'aiExportRules'],
+    });
+  } catch (error) {
+    console.error('AI Shipment Read: the Party Master could not be read for the client rules:', error.message);
+  }
+  const rules = String((party && party.aiExportRules) || '').trim();
+  if (!rules) return { data: reading, party: '', note: '' };
+  try {
+    const changed = tidyShipment(await ask(clientRulesPrompt(reading, rules)));
+    // an answer that lost the invoices is not an answer
+    if (changed.invoices.length !== reading.invoices.length) throw new Error('the answer left invoices out');
+    return { data: changed, party: party.name, note: '' };
+  } catch (error) {
+    return {
+      data: reading,
+      party: '',
+      note: `The Export AI Rules of ${party.name} could not be applied (${error.message}) - apply them yourself.`,
+    };
   }
 }
 

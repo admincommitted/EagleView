@@ -7,7 +7,7 @@ import { copiedInvoices, copyProblem, INVOICE_SHEET_COLUMNS, INVOICE_SHEET_SAMPL
 import { currencyByCode } from '@/utils/nameAndCode';
 import { toIsoDate } from '../../Schemes/schemeUtils';
 import { ADD_FLAG_OF_CONTRACT, EMPTY_INVOICE_FORM, buildInvoice, checkInvoice, invoiceNoOf, nextInvoiceId } from '../invoiceRules';
-import { withChargesWorkedOut } from './useInvoiceCharges';
+import { withChargesWorkedOut, withMasterRate } from './useInvoiceCharges';
 
 const MAX_SKIPPED_SHOWN = 12;
 
@@ -19,16 +19,6 @@ export default function useInvoiceExtras(ctx) {
   const [extraWindow, setExtraWindow] = useState('');
   const [excelResult, setExcelResult] = useState(null);
   const closeExtraWindow = () => setExtraWindow('');
-
-  // the rate of the Currency master as it is today, which a newly typed invoice would get; a Non-std rate and a
-  // currency the master does not have are left as they came
-  const withMasterRate = (invoice) => {
-    if (invoice.nonStandardCurr === 'Y') return invoice;
-    const master = currencyByCode(currencies, String(invoice.currency || '').toUpperCase());
-    if (!master) return invoice;
-    const notation = toNotation(master.currencyCode, master.exportRate);
-    return { ...invoice, exchRate: notation.rate, exchangeRate: notation.rate, unitInRs: notation.unitInRs };
-  };
 
   const deleteInvoices = async (ids) => {
     if (!ids.length) {
@@ -58,7 +48,7 @@ export default function useInvoiceExtras(ctx) {
     });
     const added = copies.invoices.map((invoice) => {
       const asTyped = { ...invoice, exchRate: invoice.exchRate || invoice.exchangeRate || '', buyer: invoice.buyer || invoice.buyerName || '' };
-      const worked = withChargesWorkedOut(withMasterRate(asTyped), currencies);
+      const worked = withChargesWorkedOut(withMasterRate(asTyped, currencies), currencies);
       return { ...worked, exchangeRate: worked.exchRate };
     });
     const next = [...invoices, ...added];

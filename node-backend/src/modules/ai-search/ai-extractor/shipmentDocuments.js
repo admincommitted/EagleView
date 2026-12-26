@@ -7,6 +7,7 @@ export const MAX_SHIPMENT_PDFS = 8;
 const MAX_MAIL_TEXT = 20000;
 const MAX_SHEET_TEXT = 40000;
 const MAX_ALL_SHEETS_TEXT = 120000;
+const MAX_RULES_TEXT = 4000;
 
 export const SHIPMENT_PROMPT = `You are an expert Indian Customs (ICEGATE) export documentation clerk.
 You are given the papers of ONE export shipment: commercial invoice(s) and packing list(s) as PDF and / or as the text
@@ -22,7 +23,8 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
   "marks": "the exact wording the client asks to print in Marks & Numbers, else empty",
   "commissionPercent": 0,
   "igstStatus": "P when the supply is with payment of integrated tax, LUT when under bond / LUT, else empty",
-  "endUse": "end use code such as GNX100 or GNX200 if printed, else empty",
+  "endUse": "ICEGATE end use code of the goods, see the rules", "endUseReason": "one short line: why this code",
+  "isEou": false, "isReExport": false,
   "claims": { "rodtep": false, "drawback": false, "rosctl": false },
   "invoices": [
     {
@@ -65,9 +67,38 @@ Rules:
   differ.
 - A note about one invoice goes into that invoice's "notes" and starts with its invoice number; the "notes" at the top
   are only for what concerns every invoice.
+- "endUse" is always given, by the first of these that fits, and "endUseReason" says which:
+  1. a code printed on the papers or asked for in the mail (GNX100, GNX200 ...);
+  2. goods that go back or are re-exported (imported goods sent out again, repair and return, rejected goods): GNX600;
+  3. the papers or the mail say the goods are the exporter's own manufacture (manufacturer exporter, "manufactured
+     by us", own factory), or the goods are parts, components or materials for assembly or processing: GNX200;
+  4. goods for an exhibition or display: GNX700; samples for research and development: GNX810;
+  5. anything else - finished goods for sale: GNX100.
+- "isEou" is true when the papers say the export is made from an EOU (100% EOU unit). "isReExport" is true for
+  rule 2 above.
 - An item with a part number: end its "desc" with " PN <part number>".
 - What the mail text says (AD code, commission, declaration for Marks & Numbers) wins over the invoice.
 - A value that is not in the papers stays empty or 0. Never guess an IEC, a code or a figure.`;
+
+/**
+ * The second, text-only question: the reading and the standing instructions the office keeps for this exporter
+ * (Party Master > Export AI Rules). The model changes only what an instruction asks for and says what it changed.
+ */
+export const clientRulesPrompt = (
+  reading,
+  rules,
+) => `Below are (A) the JSON read from the papers of ONE export shipment and (B) the standing instructions an Indian customs broker keeps for this exporter.
+Apply the instructions to the JSON. Change only what an instruction asks for and leave every other value exactly as it is. An instruction that the papers already satisfy changes nothing.
+Add a list "rulesApplied" to the JSON with one short English line for every value you changed: the box, the new value and the instruction behind it.
+Return ONLY the changed JSON, in the same structure (no markdown, no comments).
+
+(A) THE JSON:
+${JSON.stringify(reading)}
+
+(B) THE STANDING INSTRUCTIONS OF THIS EXPORTER:
+${String(rules || '')
+  .trim()
+  .slice(0, MAX_RULES_TEXT)}`;
 
 const clipped = (text, limit) => {
   const plain = String(text || '')
@@ -196,6 +227,7 @@ export function tidyShipment(answer) {
     invoices,
     notes: lines(data.notes),
     otherInstructions: lines(data.otherInstructions),
+    rulesApplied: lines(data.rulesApplied),
     corrections,
   };
 }

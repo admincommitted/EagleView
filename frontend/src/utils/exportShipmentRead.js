@@ -3,6 +3,8 @@
 // Parties, ports and countries are picked from their masters, so they are only shown for the operator to choose.
 
 const PLAIN_CHARACTERS = { '\u2018': "'", '\u2019': "'", '\u201C': '"', '\u201D': '"', '\u2013': '-', '\u2014': '-', '\u00A0': ' ' };
+import { rodtepFlagFor } from './exportSchemeParts.js';
+
 const plain = (value) => String(value ?? '').replace(/[\u2018\u2019\u201C\u201D\u2013\u2014\u00A0]/g, (character) => PLAIN_CHARACTERS[character]).replace(/\s+/g, ' ').trim();
 const capitals = (value) => plain(value).toUpperCase();
 const numberOf = (value) => {
@@ -58,6 +60,8 @@ export function invoiceExtras(shipment, invoiceIndex = 0) {
   // (jobs 32962, 33298, 33300): EUR 974.52 of goods + 82 - 205 = FOB 851.52, and the PMV is 110% of (974.52 - 205).
   const total = numberOf(invoice.totalValue);
   if ((added > 0 || takenOff > 0) && total > 0) extras.value = (total - added + takenOff).toFixed(2);
+  // the taxable value and the IGST of the client's own tax invoice are typed figures, not worked out from the FOB
+  if (hasPaperTax(shipment, invoice)) extras.igstBasedOn = 'MANUAL';
   const days = Math.round(numberOf(invoice.paymentDays));
   if (days > 0) extras.pymtPeriod = String(days);
   return extras;
@@ -192,7 +196,7 @@ export function bestDgftBranch(branches, printed = {}) {
 
 // a name for a party, any text for a box, any figure but 0 for a number
 const hasValue = (value) => (value && typeof value === 'object' ? Boolean(plain(value.name)) : Boolean(plain(value)) && plain(value) !== '0');
-const OF_ONE_INVOICE = ['consignee', 'buyer', 'portOfLoading', 'portOfDischarge', 'finalDestination', 'destinationCountry', 'shipmentMode', 'packages', 'packageKind', 'grossWeightKg', 'netWeightKg', 'commissionPercent', 'marks', 'igstStatus', 'endUse'];
+const OF_ONE_INVOICE = ['consignee', 'buyer', 'portOfLoading', 'portOfDischarge', 'finalDestination', 'destinationCountry', 'shipmentMode', 'packages', 'packageKind', 'grossWeightKg', 'netWeightKg', 'commissionPercent', 'marks', 'igstStatus', 'endUse', 'endUseReason'];
 
 // the numbers an invoice is called by in a note: the whole number and, for a long one, its last four digits ("9580")
 const namesOf = (invoiceNo) => {
@@ -218,6 +222,74 @@ export function shipmentOfInvoice(shipment, invoiceIndex = 0) {
   return { ...shipment, ...own, notes: [...kept, ...(invoice.notes || [])], hiddenNotes: general.length - kept.length };
 }
 
+const paysIgstByPapers = (shipment, invoice) => capitals(shipment?.igstStatus) === 'P' || (!plain(shipment?.igstStatus) && (numberOf(invoice?.igstAmountInr) > 0 || numberOf(invoice?.gstAmount) > 0));
+const hasPaperTax = (shipment, invoice) => paysIgstByPapers(shipment, invoice) && numberOf(invoice?.taxableValueInr) > 0 && numberOf(invoice?.igstAmountInr) > 0;
+const GST_RATES = [0.1, 0.25, 1.5, 3, 5, 12, 18, 28];
+const cents = (value) => Math.round(value * 100) / 100;
+
+/** "Pcs", "Pieces", "Nos", "Each" are one unit to Customs: NOS (as on the office's checklists); KG / Kilos are KGS. */
+export function sbUnitOf(unit) {
+  const typed = capitals(unit).replace(/[^A-Z]/g, '');
+  if (/^(PCS?|PIECES?|NOS?|NUMBERS?|EA|EACH|UNITS?|U)$/.test(typed)) return 'NOS';
+  if (/^(KGS?|KILOGRAMS?|KILOS?)$/.test(typed)) return 'KGS';
+  return typed.slice(0, 3);
+}
+
+/**
+ * The taxable value and IGST of the tax invoice shared over the items by their value (one item gets all of it; the
+ * last item takes what is left, so the items add up to the paper to the paisa). Items come back untouched when the
+ * papers print no tax or the supply is under LUT.
+ */
+export function itemsWithPaperTax(shipment, invoiceIndex, items) {
+  const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
+  const list = items || [];
+  const worth = list.reduce((sum, item) => sum + numberOf(item.totalFc), 0);
+  if (!hasPaperTax(shipment, invoice) || !(worth > 0)) return list;
+  const taxable = numberOf(invoice.taxableValueInr);
+  const igst = numberOf(invoice.igstAmountInr);
+  const exact = (igst / taxable) * 100;
+  const rate = GST_RATES.find((percent) => Math.abs(percent - exact) <= 0.05) ?? cents(exact);
+  let taxableLeft = taxable;
+  let igstLeft = igst;
+  return list.map((item, index) => {
+    const isLast = index === list.length - 1;
+    const share = numberOf(item.totalFc) / worth;
+    const itemTaxable = isLast ? cents(taxableLeft) : cents(taxable * share);
+    const itemIgst = isLast ? cents(igstLeft) : cents(igst * share);
+    taxableLeft -= itemTaxable;
+    igstLeft -= itemIgst;
+    return { ...item, taxableValue: itemTaxable.toFixed(2), igstRate: String(rate), igstAmt: itemIgst.toFixed(2) };
+  });
+}
+
+/** The scheme code the papers themselves settle: 19 for an item with a drawback serial, 21 for a 100% EOU; else ''. */
+export function schemeCodeFromPapers(shipment, readItem) {
+  if (plain(readItem?.drawbackSerial)) return '19';
+  return shipment?.isEou === true ? '21' : '';
+}
+
+/**
+ * The items of the chosen invoice as they go on the job: the unit Customs takes, the IGST status and end use of the
+ * papers, the scheme the papers settle, RoDTEP by the same rule the Items tab uses (the RoDTEP schedule), and the tax
+ * of the client's tax invoice. `items` are the rows of invoiceFromExtract, `schemes` / `rodteps` the two masters.
+ */
+export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodteps, job }) {
+  const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
+  const perItem = itemExtras(shipment, invoiceIndex);
+  const dressed = (items || []).map((item, index) => {
+    const unit = sbUnitOf(item.unit);
+    const code = schemeCodeFromPapers(shipment, (invoice.items || [])[index]);
+    const master = (schemes || []).find((scheme) => plain(scheme.code) === code);
+    const scheme = code ? (master ? `${master.code} - ${master.desc}` : code) : item.scheme;
+    const flag = rodtepFlagFor({ scheme, ritc: item.ritc }, job, rodteps);
+    return {
+      ...item, ...perItem, unit, rateUnit: unit, scheme,
+      ...(flag ? { rodtep: flag, reward: flag, rewardItem: flag } : {}),
+    };
+  });
+  return itemsWithPaperTax(shipment, invoiceIndex, dressed);
+}
+
 /** The lines the operator must read before the job is trusted: the model's own notes and what the figures show. */
 export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
@@ -235,7 +307,14 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
   if (stated && itemsTotal && Math.abs(stated - due) > 0.05) warnings.push(`The items${added || takenOff ? ' with these lines' : ''} add up to ${due.toFixed(2)} but the invoice total read is ${stated.toFixed(2)} - check the items.`);
   if (/^(INR|RS\.?|RUPEES?)$/.test(capitals(invoice.currency))) warnings.push('This invoice is in INR - if the export invoice of the shipment is in another currency, add that paper and read again.');
   const igst = numberOf(invoice.igstAmountInr);
-  if (igst > 0) warnings.push(`The paper prints IGST ${igst.toFixed(2)}${numberOf(invoice.taxableValueInr) ? ` on a taxable value of ${numberOf(invoice.taxableValueInr).toFixed(2)}` : ''} - the Items tab works these out itself, compare them there.`);
+  if (igst > 0) warnings.push(`The paper prints IGST ${igst.toFixed(2)}${numberOf(invoice.taxableValueInr) ? ` on a taxable value of ${numberOf(invoice.taxableValueInr).toFixed(2)}` : ''} - ${hasPaperTax(shipment, invoice) ? 'both go on the item(s) as typed figures (IGST Based On: MANUAL)' : 'the supply is not with payment of IGST, so they are not put on the items'}.`);
+  if (/^[A-Z]{3}\d{3}$/.test(capitals(shipment?.endUse))) warnings.push(`End use ${capitals(shipment.endUse)}${plain(shipment.endUseReason) ? ` - ${plain(shipment.endUseReason)}` : ''}. Change it on the Items tab if the goods are used otherwise.`);
+  else warnings.push('No end use was read - enter it on the Items tab.');
+  const settled = [...new Set((invoice.items || []).map((item) => schemeCodeFromPapers(shipment, item)))];
+  if (settled.length === 1 && settled[0] === '21') warnings.push('The papers say 100% EOU - scheme 21 is put on the items.');
+  else if (settled.length === 1 && settled[0] === '19') warnings.push('The items have a drawback serial - scheme 19 is put on the items.');
+  else if (settled.includes('')) warnings.push('The papers do not settle the scheme code - choose it on the Items tab.');
+  (shipment?.rulesApplied || []).forEach((line) => warnings.push(`Export AI Rules of the exporter: ${line}`));
   if (!items.length) warnings.push('No item was read for this invoice.');
   if (items.some((item) => String(item.ritc || '').replace(/\D/g, '').length !== 8)) warnings.push('An item has no 8 digit RITC - choose it on the Items tab.');
   const terms = capitals(invoice.incoterm);

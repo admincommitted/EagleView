@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adCodeOf, bestDgftBranch, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, sheetText, shipmentOfInvoice, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
+import { adCodeOf, bestDgftBranch, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, itemsForJob, itemsWithPaperTax, sbUnitOf, schemeCodeFromPapers, sheetText, shipmentOfInvoice, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
 
 // two real shipments of 26-Dec-2026 as the papers give them (figures only, as checked against the checklists)
 const LENSES = {
@@ -128,10 +128,15 @@ test('the items get the IGST status and an end use code that looks like one', ()
 });
 
 test('the two real shipments read clean, and what is wrong is said', () => {
-  assert.deepEqual(shipmentWarnings(LENSES), []);
-  assert.deepEqual(shipmentWarnings(HOSES), []);
+  // what is always said: the end use (read or missing) and whether the papers settle the scheme
+  const standing = (line) => /^End use |^No end use was read|settle the scheme code|scheme (19|21) is put/.test(line);
+  const doubts = (shipment, ...rest) => shipmentWarnings(shipment, ...rest).filter((line) => !standing(line));
+  assert.deepEqual(doubts(LENSES), []);
+  assert.deepEqual(doubts(HOSES), []);
+  assert.deepEqual(shipmentWarnings(LENSES).filter(standing), ['No end use was read - enter it on the Items tab.', 'The papers do not settle the scheme code - choose it on the Items tab.']);
+  assert.match(shipmentWarnings(HOSES).filter(standing)[0], /^End use GNX200\. Change it on the Items tab/);
   const noFreight = { ...HOSES, invoices: [{ ...HOSES.invoices[0], freight: 0, items: HOSES.invoices[0].items.slice(0, 3) }] };
-  const warnings = shipmentWarnings(noFreight, 0, { shipperIec: '0288049306' });
+  const warnings = doubts(noFreight, 0, { shipperIec: '0288049306' });
   assert.equal(warnings.length, 3);
   assert.match(warnings[0], /add up to 1350\.60 but the invoice total read is 4260\.60/);
   assert.match(warnings[1], /terms are DDP but no freight/);
@@ -217,4 +222,49 @@ test('a service charge and "less imported frames" go to Pack Charge and Other De
   // lines that do not explain the total still raise the usual doubt
   const off = { ...invoice, totalValue: 900 };
   assert.equal(shipmentWarnings({ invoices: [off] }, 0, {}).some((line) => /with these lines add up to 851\.52 but the invoice total read is 900\.00/.test(line)), true);
+});
+
+test('the items go on the job as on the approved checklist 33300: NOS, scheme 21, RoDTEP and Reward Y, the tax of the tax invoice', () => {
+  const shipment = {
+    igstStatus: 'P', endUse: 'GNX100', endUseReason: 'finished goods for sale', isEou: true, claims: { rodtep: true },
+    invoices: [{ invoiceNo: 'ERX/26/DEC/0511', currency: 'EUR', totalValue: 851.52, taxableValueInr: 82451, igstAmountInr: 4123, items: [{ ritc: '90041000', qty: 41, unit: 'Pcs', amount: 974.52 }] }],
+  };
+  const read = [{ ritc: '90041000', qty: '41', unit: 'PCS', rateUnit: 'PCS', totalFc: '974.52', scheme: '' }];
+  const schemes = [{ code: '19', desc: 'DRAWBACK' }, { code: '21', desc: 'EOU/EPZ/SEZ/EHTP/STP' }];
+  const [item] = itemsForJob({ shipment, invoiceIndex: 0, items: read, schemes, rodteps: [{ tariffItem: '90041000', rate: 0.3 }], job: {} });
+  assert.deepEqual(
+    [item.unit, item.rateUnit, item.scheme, item.rodtep, item.reward, item.rewardItem, item.endUse, item.taxableValue, item.igstRate, item.igstAmt],
+    ['NOS', 'NOS', '21 - EOU/EPZ/SEZ/EHTP/STP', 'Y', 'Y', 'Y', 'GNX100', '82451.00', '5', '4123.00'],
+  );
+  assert.match(item.igstPayStatus, /\(P\)/);
+  assert.equal(invoiceExtras(shipment, 0).igstBasedOn, 'MANUAL');
+  // an RITC that is not in the RoDTEP schedule gets N, and a scheme the papers do not settle is left for the operator
+  const [other] = itemsForJob({ shipment: { ...shipment, isEou: false }, invoiceIndex: 0, items: read, schemes, rodteps: [{ tariffItem: '90041000' }], job: {} });
+  assert.deepEqual([other.scheme, other.rodtep], ['', undefined]);
+  const [barred] = itemsForJob({ shipment, invoiceIndex: 0, items: read, schemes, rodteps: [{ tariffItem: '11111111' }], job: {} });
+  assert.equal(barred.rodtep, 'N');
+  const warnings = shipmentWarnings(shipment, 0, {});
+  assert.equal(warnings.some((line) => /^End use GNX100 - finished goods for sale\./.test(line)), true);
+  assert.equal(warnings.some((line) => /100% EOU - scheme 21/.test(line)), true);
+});
+
+test('under LUT the tax of a tax invoice is not put on the items, and a drawback serial means scheme 19 (checklist 33318)', () => {
+  const shipment = { igstStatus: 'LUT', invoices: [{ currency: 'USD', taxableValueInr: 83393.1, igstAmountInr: 15010.58, items: [{ drawbackSerial: '8708B' }] }] };
+  const read = [{ totalFc: '1367.00', unit: 'NOS' }];
+  assert.deepEqual(itemsWithPaperTax(shipment, 0, read), read);
+  assert.equal(invoiceExtras(shipment, 0).igstBasedOn, undefined);
+  assert.equal(schemeCodeFromPapers(shipment, shipment.invoices[0].items[0]), '19');
+  assert.equal(schemeCodeFromPapers({ isEou: false }, {}), '');
+});
+
+test('the tax of the paper is shared over several items by their value and adds up to the paisa', () => {
+  const shipment = { igstStatus: 'P', invoices: [{ taxableValueInr: 1000.01, igstAmountInr: 180 }] };
+  const shared = itemsWithPaperTax(shipment, 0, [{ totalFc: '100' }, { totalFc: '200' }, { totalFc: '700' }]);
+  assert.deepEqual(shared.map((item) => item.taxableValue), ['100.00', '200.00', '700.01']);
+  assert.deepEqual(shared.map((item) => item.igstAmt), ['18.00', '36.00', '126.00']);
+  assert.equal(shared[0].igstRate, '18');
+});
+
+test('the units of an invoice become the units Customs takes', () => {
+  assert.deepEqual(['Pcs', 'PCS.', 'pieces', 'Nos', 'Each', 'Kg', 'kgs', 'MTR', ''].map(sbUnitOf), ['NOS', 'NOS', 'NOS', 'NOS', 'NOS', 'KGS', 'KGS', 'MTR', '']);
 });

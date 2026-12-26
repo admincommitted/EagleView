@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  clientRulesPrompt,
   invoiceWithoutTax,
   shipmentTextPart,
   tidyShipment,
@@ -124,4 +125,20 @@ test('charges added and amounts taken off are not mistaken for tax, and tax on t
   const taxed = invoiceWithoutTax({ ...tidy.invoices[0], totalValue: 894.1 });
   assert.equal(taxed.invoice.totalValue, 851.52);
   assert.match(taxed.correction, /has 5% tax of 42\.58/);
+});
+
+test('the question about the client rules carries the reading and the rules, and the answer keeps what was applied', () => {
+  const prompt = clientRulesPrompt(
+    { exporter: { iec: '0288049306' }, endUse: 'GNX200' },
+    '  End use is always GNX100.  ',
+  );
+  assert.match(prompt, /"iec":"0288049306"/);
+  assert.match(prompt, /THE STANDING INSTRUCTIONS OF THIS EXPORTER:\nEnd use is always GNX100\.$/);
+  const tidy = tidyShipment({
+    endUse: 'GNX100',
+    rulesApplied: [' End use GNX100 (rule: always GNX100) ', ''],
+    invoices: [],
+  });
+  assert.deepEqual(tidy.rulesApplied, ['End use GNX100 (rule: always GNX100)']);
+  assert.deepEqual(tidyShipment({}).rulesApplied, []);
 });

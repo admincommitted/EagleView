@@ -4,7 +4,7 @@
 
 export const READERS = ['gemini', 'claude', 'both'];
 export const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-6';
-export const CLAUDE_MAX_TOKENS = 8000;
+export const CLAUDE_MAX_TOKENS = 16000; // a mail with seven invoices is a long answer
 
 const PICTURE_TYPE = /^image\/(jpeg|png|webp|gif)$/;
 
