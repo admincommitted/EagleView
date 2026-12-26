@@ -34,6 +34,9 @@ export function invoiceExtract(shipment, invoiceIndex = 0) {
   return { ...invoice, buyerName: shipment?.consignee?.name || '' };
 }
 
+const moneyOf = (lines) => Math.round((Array.isArray(lines) ? lines : []).reduce((sum, line) => sum + Math.abs(numberOf(line?.amount)), 0) * 100) / 100;
+const namedLines = (lines) => (Array.isArray(lines) ? lines : []).filter((line) => numberOf(line?.amount)).map((line) => `${plain(line.label) || 'no name'} ${Math.abs(numberOf(line.amount)).toFixed(2)}`).join(', ');
+
 /** What the invoice form gets on top of invoiceFromExtract: the commission asked for in the mail, the payment days. */
 export function invoiceExtras(shipment, invoiceIndex = 0) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
@@ -44,6 +47,17 @@ export function invoiceExtras(shipment, invoiceIndex = 0) {
     extras.commType = 'FOB';
     extras.commissionCurr = capitals(invoice.currency).slice(0, 3);
   }
+  // what the invoice adds to its goods (service charge, packing) is the Pack Charge of the job, what it takes off
+  // ("Less imported frames") the Other Deduction - as on the office's own checklists of such invoices
+  const added = moneyOf(invoice.addedCharges);
+  if (added > 0) Object.assign(extras, { packingAmount: String(added), packingCurr: capitals(invoice.currency).slice(0, 3) });
+  const takenOff = moneyOf(invoice.deductions);
+  if (takenOff > 0) Object.assign(extras, { otherAmount: String(takenOff), otherCurr: capitals(invoice.currency).slice(0, 3) });
+  // The Invoice Value box is then the value of the goods themselves: the FOB is worked out from it as
+  // value + packing - deductions, which must come back to the total printed. Checked on three approved checklists
+  // (jobs 32962, 33298, 33300): EUR 974.52 of goods + 82 - 205 = FOB 851.52, and the PMV is 110% of (974.52 - 205).
+  const total = numberOf(invoice.totalValue);
+  if ((added > 0 || takenOff > 0) && total > 0) extras.value = (total - added + takenOff).toFixed(2);
   const days = Math.round(numberOf(invoice.paymentDays));
   if (days > 0) extras.pymtPeriod = String(days);
   return extras;
@@ -213,7 +227,12 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
   const items = invoice.items || [];
   const itemsTotal = items.reduce((sum, item) => sum + (numberOf(item.amount) || numberOf(item.qty) * numberOf(item.unitPrice)), 0);
   const stated = numberOf(invoice.totalValue);
-  if (stated && itemsTotal && Math.abs(stated - itemsTotal) > 0.05) warnings.push(`The items add up to ${itemsTotal.toFixed(2)} but the invoice total read is ${stated.toFixed(2)} - check the items.`);
+  const added = moneyOf(invoice.addedCharges);
+  const takenOff = moneyOf(invoice.deductions);
+  if (added) warnings.push(`The invoice adds ${namedLines(invoice.addedCharges)} - it goes into Pack Charge on the Invoices tab; the items keep their own values.`);
+  if (takenOff) warnings.push(`The invoice takes off ${namedLines(invoice.deductions)} - it goes into Other Deduction on the Invoices tab; the items keep their own values.`);
+  const due = itemsTotal + added - takenOff;
+  if (stated && itemsTotal && Math.abs(stated - due) > 0.05) warnings.push(`The items${added || takenOff ? ' with these lines' : ''} add up to ${due.toFixed(2)} but the invoice total read is ${stated.toFixed(2)} - check the items.`);
   if (/^(INR|RS\.?|RUPEES?)$/.test(capitals(invoice.currency))) warnings.push('This invoice is in INR - if the export invoice of the shipment is in another currency, add that paper and read again.');
   const igst = numberOf(invoice.igstAmountInr);
   if (igst > 0) warnings.push(`The paper prints IGST ${igst.toFixed(2)}${numberOf(invoice.taxableValueInr) ? ` on a taxable value of ${numberOf(invoice.taxableValueInr).toFixed(2)}` : ''} - the Items tab works these out itself, compare them there.`);

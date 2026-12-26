@@ -30,6 +30,8 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
       "incoterm": "delivery terms as printed (FOB, CIF, C&F, EX-WORKS, DDP ...)",
       "totalValue": 0, "gstAmount": 0, "freight": 0, "insurance": 0, "paymentDays": 0,
       "taxableValueInr": 0, "igstAmountInr": 0,
+      "addedCharges": [{ "label": "as printed, e.g. Service Charge", "amount": 0 }],
+      "deductions": [{ "label": "as printed, e.g. Less Imported Frames", "amount": 0 }],
       "consignee": { "name": "", "address": "", "country": "" }, "buyer": { "name": "", "address": "" },
       "portOfDischarge": "", "finalDestination": "", "destinationCountry": "",
       "packages": 0, "packageKind": "", "grossWeightKg": 0, "netWeightKg": 0, "commissionPercent": 0,
@@ -49,6 +51,10 @@ Rules:
 - "totalValue" is the value of the goods in the invoice currency BEFORE any GST / IGST / tax (for a DDP / CIF invoice
   the DDP / CIF total before tax). Never use a "FOB Value" column for it, and never a "Grand Total" / "Total Invoice
   Value" that has tax added: on an invoice with IGST the total to take is the taxable value.
+- Amounts printed between the items and the invoice total that are not freight, insurance or tax: a line that is added
+  (service charge, packing, handling) goes into "addedCharges", a line that is taken off ("Less ...") into
+  "deductions". The items keep the amounts printed on their own lines and "totalValue" stays the final total, so that
+  items + addedCharges - deductions = totalValue. Never spread such a line over the items.
 - "gstAmount" is the GST / IGST printed on that invoice, in the invoice currency; 0 when no tax is printed.
 - An item's "amount" is its line value before tax.
 - "freight" and "insurance" only when the papers print them (for example the totals of the columns "Freight Value"
@@ -113,34 +119,39 @@ const isRupee = (currency) => /^(INR|RS\.?|RUPEES?)?$/i.test(String(currency || 
  * items add up to less and the gap is exactly the tax printed (or exactly a GST rate on the items), the items' total is
  * the invoice value and the gap is the tax. Returns the invoice as it should be used and a line that says what was done.
  */
+const sumOf = (lines) =>
+  paise((Array.isArray(lines) ? lines : []).reduce((sum, line) => sum + amountOf(line && line.amount), 0));
+
 export function invoiceWithoutTax(invoice) {
   const items = Array.isArray(invoice.items) ? invoice.items : [];
   const goods = paise(
     items.reduce((sum, item) => sum + (amountOf(item.amount) || amountOf(item.qty) * amountOf(item.unitPrice)), 0),
   );
+  // what the invoice should come to: the items, plus the charges it adds, less what it takes off
+  const due = paise(goods + sumOf(invoice.addedCharges) - sumOf(invoice.deductions));
   const stated = amountOf(invoice.totalValue);
   const rupee = isRupee(invoice.currency);
   const printedTax = amountOf(invoice.gstAmount) || (rupee ? amountOf(invoice.igstAmountInr) : 0);
   const filled = { ...invoice };
   // a rupee invoice read the right way still owes its two tax boxes
   if (rupee && printedTax && !amountOf(filled.igstAmountInr)) filled.igstAmountInr = printedTax;
-  const gap = paise(stated - goods);
+  const gap = paise(stated - due);
   if (!goods || gap <= ROUNDING) return { invoice: filled, correction: '' };
   const charges = amountOf(invoice.freight) + amountOf(invoice.insurance);
   if (charges && Math.abs(gap - charges) <= ROUNDING) return { invoice: filled, correction: '' };
-  const rate = GST_RATES.find((percent) => Math.abs(gap - (goods * percent) / 100) <= ROUNDING);
+  const rate = GST_RATES.find((percent) => Math.abs(gap - (due * percent) / 100) <= ROUNDING);
   const isPrintedTax = printedTax > 0 && Math.abs(gap - printedTax) <= ROUNDING;
   if (!isPrintedTax && rate === undefined) return { invoice: filled, correction: '' };
-  filled.totalValue = goods;
+  filled.totalValue = due;
   filled.gstAmount = gap;
   if (rupee) {
     filled.igstAmountInr = gap;
-    if (!amountOf(filled.taxableValueInr)) filled.taxableValueInr = goods;
+    if (!amountOf(filled.taxableValueInr)) filled.taxableValueInr = due;
   }
   const what = rate === undefined ? 'the tax printed' : `${rate}% tax`;
   return {
     invoice: filled,
-    correction: `Invoice ${invoice.invoiceNo || ''}: the total printed, ${stated.toFixed(2)}, has ${what} of ${gap.toFixed(2)} in it. The invoice value taken is ${goods.toFixed(2)} and the tax is kept apart - compare both with the paper.`,
+    correction: `Invoice ${invoice.invoiceNo || ''}: the total printed, ${stated.toFixed(2)}, has ${what} of ${gap.toFixed(2)} in it. The invoice value taken is ${due.toFixed(2)} and the tax is kept apart - compare both with the paper.`,
   };
 }
 
@@ -154,6 +165,14 @@ export function tidyShipment(answer) {
     invoices = [{ invoiceNo, invoiceDate, currency, incoterm, totalValue, freight, insurance, items }];
   }
   const lines = (value) => (Array.isArray(value) ? value : []).map((line) => String(line || '').trim()).filter(Boolean);
+  // "Service Charge 82.00" lines: a label and an amount above zero, nothing else
+  const moneyLines = (value) =>
+    (Array.isArray(value) ? value : [])
+      .map((line) => ({
+        label: String((line && line.label) || '').trim(),
+        amount: Math.abs(amountOf(line && line.amount)),
+      }))
+      .filter((line) => line.amount > 0);
   const corrections = [];
   invoices = invoices.map((read) => {
     const { invoice, correction } = invoiceWithoutTax({
@@ -161,7 +180,12 @@ export function tidyShipment(answer) {
       items: Array.isArray(read.items) ? read.items.map(asObject) : [],
     });
     if (correction) corrections.push(correction);
-    return { ...invoice, notes: lines(invoice.notes) };
+    return {
+      ...invoice,
+      notes: lines(invoice.notes),
+      addedCharges: moneyLines(invoice.addedCharges),
+      deductions: moneyLines(invoice.deductions),
+    };
   });
   return {
     ...data,

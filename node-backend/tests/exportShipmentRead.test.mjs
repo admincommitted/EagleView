@@ -195,3 +195,26 @@ test('with several invoices each one brings its own consignee, weights, commissi
   const single = shipmentOfInvoice({ notes: ['About 9999 only'], invoices: [{ invoiceNo: 'A1' }] }, 0);
   assert.deepEqual([single.notes, single.hiddenNotes], [['About 9999 only'], 0]);
 });
+
+test('a service charge and "less imported frames" go to Pack Charge and Other Deduction, as on the approved checklists', () => {
+  // invoice ERX/26/DEC/0511 against checklist job 33300 (26-Dec-2026): item 974.52, FOB 851.52, pack 82, deduction 205
+  const invoice = {
+    invoiceNo: 'ERX/26/DEC/0511', currency: 'EUR', incoterm: 'Ex-Works', totalValue: 851.52, paymentDays: 180,
+    addedCharges: [{ label: 'Service Charge', amount: 82 }], deductions: [{ label: 'Less Imported Frames', amount: 205 }],
+    items: [{ ritc: '90041000', qty: 41, unitPrice: 23.76878, amount: 974.52 }],
+  };
+  const extras = invoiceExtras({ invoices: [invoice] }, 0);
+  assert.deepEqual(
+    [extras.value, extras.packingAmount, extras.packingCurr, extras.otherAmount, extras.otherCurr, extras.pymtPeriod],
+    ['974.52', '82', 'EUR', '205', 'EUR', '180'],
+  );
+  const warnings = shipmentWarnings({ invoices: [invoice] }, 0, {});
+  assert.equal(warnings.some((line) => /adds Service Charge 82\.00 - it goes into Pack Charge/.test(line)), true);
+  assert.equal(warnings.some((line) => /takes off Less Imported Frames 205\.00 - it goes into Other Deduction/.test(line)), true);
+  assert.equal(warnings.some((line) => /add up to/.test(line)), false);
+  // an invoice without such lines keeps the value read
+  assert.equal(invoiceExtras({ invoices: [{ currency: 'EUR', totalValue: 500 }] }, 0).value, undefined);
+  // lines that do not explain the total still raise the usual doubt
+  const off = { ...invoice, totalValue: 900 };
+  assert.equal(shipmentWarnings({ invoices: [off] }, 0, {}).some((line) => /with these lines add up to 851\.52 but the invoice total read is 900\.00/.test(line)), true);
+});

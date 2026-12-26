@@ -102,3 +102,26 @@ test('the notes of an invoice come back as a clean list', () => {
   assert.deepEqual(tidy.invoices[0].notes, ['A1: check the port']);
   assert.deepEqual(tidy.invoices[1].notes, []);
 });
+
+test('charges added and amounts taken off are not mistaken for tax, and tax on top of them is still found', () => {
+  const read = {
+    invoiceNo: 'ERX/26/DEC/0511',
+    currency: 'EUR',
+    totalValue: 851.52,
+    addedCharges: [
+      { label: 'Service Charge', amount: '82.00' },
+      { label: '', amount: 0 },
+    ],
+    deductions: [{ label: 'Less Imported Frames', amount: -205 }],
+    items: [{ qty: 41, unitPrice: 23.76878, amount: 974.52 }],
+  };
+  const tidy = tidyShipment({ invoices: [read] });
+  assert.equal(tidy.invoices[0].totalValue, 851.52);
+  assert.deepEqual(tidy.corrections, []);
+  assert.deepEqual(tidy.invoices[0].addedCharges, [{ label: 'Service Charge', amount: 82 }]);
+  assert.deepEqual(tidy.invoices[0].deductions, [{ label: 'Less Imported Frames', amount: 205 }]);
+  // the same invoice read with 5% tax on top
+  const taxed = invoiceWithoutTax({ ...tidy.invoices[0], totalValue: 894.1 });
+  assert.equal(taxed.invoice.totalValue, 851.52);
+  assert.match(taxed.correction, /has 5% tax of 42\.58/);
+});
