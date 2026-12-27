@@ -64,6 +64,11 @@ function normDoc(doc, index = 0) {
   };
 }
 
+// A job read from a Shipping Bill file keeps its invoice-level documents on the job, each with the invoice it
+// belongs to (_icegate). This window works on one item and the whole SB, so such a row stays as it was read: shown
+// here as "SB" it would be filed for the whole SB, and it could belong to another invoice than this item's.
+const isInvoiceRowOfFile = (doc) => Boolean(doc?._icegate && +doc._icegate.invoiceSerialNumber && !+doc._icegate.itemSerialNumber);
+
 // ICEGATE checks of one document (SUPPORTINGDOCS: IRN, doc code, issuing party, place and date of issue, beneficiary)
 function missingOf(doc) {
   const missing = [];
@@ -174,7 +179,7 @@ export default function ESanchitDocsModal({
   useEffect(() => {
     if (!open) return;
     const ownRows = asList(itemRows).map(normDoc);
-    const sbRows = asList(exportData?.eSanchitList).map((doc, index) => ({ ...normDoc(doc, index), docFor: 'SB' }));
+    const sbRows = asList(exportData?.eSanchitList).filter((doc) => !isInvoiceRowOfFile(doc)).map((doc, index) => ({ ...normDoc(doc, index), docFor: 'SB' }));
     setRows([...ownRows.filter((row) => row.docFor !== 'SB'), ...sbRows]);
     setForm(freshForm());
     setEditId(null);
@@ -426,7 +431,10 @@ export default function ESanchitDocsModal({
       note: 'ICEGATE rejects incomplete documents.',
       okLabel: 'Save anyway', cancelLabel: 'Go back', tone: 'warn',
     }))) return;
-    setExportData((previous) => ({ ...previous, eSanchitList: rows.filter((row) => row.docFor === 'SB').map((row) => ({ ...row, file: undefined })) }));
+    setExportData((previous) => ({
+      ...previous,
+      eSanchitList: [...asList(previous.eSanchitList).filter(isInvoiceRowOfFile), ...rows.filter((row) => row.docFor === 'SB').map((row) => ({ ...row, file: undefined }))],
+    }));
     onSave(rows.filter((row) => row.docFor !== 'SB').map((row) => ({ ...row, file: row.irn ? undefined : row.file })));
   };
 
@@ -477,6 +485,7 @@ export default function ESanchitDocsModal({
     },
   ];
 
+  const keptAsRead = asList(exportData?.eSanchitList).filter(isInvoiceRowOfFile).length;
   const signButtonTitle = signerTool
     ? 'Sign with the DSC token of this PC - EagleView Signer asks the PIN in its own window; the signed PDF is kept with the job. Then upload it on the e-Sanchit portal and enter the IRN'
     : 'Sign the attached PDFs with your DSC token (Local Signer, port 5050); the signed PDF is kept with the job. Then upload it on the e-Sanchit portal and enter the IRN';
@@ -501,7 +510,7 @@ export default function ESanchitDocsModal({
     <Modal
       open={open}
       title="e-Sanchit Supporting Documents"
-      description={`${itemLabel} · Job ${exportData?.jobNo || 'not saved'} · Exporter ${exportData?.shipperName || '-'}`}
+      description={`${itemLabel} · Job ${exportData?.jobNo || 'not saved'} · Exporter ${exportData?.shipperName || '-'}${keptAsRead ? ` · ${keptAsRead} invoice document(s) read from the SB file stay as read (not listed here)` : ''}`}
       width={1180}
       closeOnOutside={false}
       onClose={onClose}

@@ -12,6 +12,7 @@ import { ritcInfoRowOf } from './swInfoRitcRows.js';
 import { schemePartProblems } from './sbSchemeParts.js';
 import { fieldProblemsOf } from './sbFieldRules.js';
 import { CUSTOMS_UNITS } from './uqcLists.js';
+import { documentsWithoutIrn } from './sbDocumentChecks.js';
 
 const IEC = /^[A-Z0-9]{10}$/;
 const GSTIN = /^[0-9]{2}[A-Z0-9]{10}[0-9A-Z][Z1-9A-Z][0-9A-Z]$/;
@@ -1573,7 +1574,23 @@ function validateSB(json, opts = {}) {
     c.req(w, sd.documentReferenceNo, 'Document reference no', 17);
     c.req(w, sd.documentIssuingPartyNameAddress1, 'Issuing party address 1', 70);
     c.req(w, sd.documentBeneficiaryPartyNameAddress1, 'Beneficiary address 1', 70);
+    // the window says these too, but lets the operator save anyway: the file must not go out like that
+    if (future(sd.documentIssueDate)) c.err(w, 'Issue date is in the future');
+    if (
+      validDate(sd.documentExpiryDate) &&
+      validDate(sd.documentIssueDate) &&
+      +str(sd.documentExpiryDate) < +str(sd.documentIssueDate)
+    )
+      c.err(w, 'Expiry date is before the issue date');
+    if (str(sd.icegateId).length > 15)
+      c.warn(
+        w,
+        `ICEGATE ID "${str(sd.icegateId)}" is ${str(sd.icegateId).length} characters: the Shipping Bill flat file takes 15, the rest would be left out`,
+      );
   }
+  // a document with a PDF but no IRN is not in the file at all (opts.schemeParts carries the job and its items)
+  if (opts.schemeParts)
+    documentsWithoutIrn(opts.schemeParts.job, opts.schemeParts.items).forEach((line) => c.err('Documents', line));
   for (const [i, a] of (m.ar4Model || []).entries()) {
     const w = `AR4 ${i + 1} (inv ${num(a.invoiceSerialNumber) || 1} item ${num(a.itemSerialNumberInvoice)})`;
     c.req(w, a.ar4Number, 'AR4 No', 17);

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { validateIcegateJson } from '../src/utils/customs/icegateValidate.js';
 import { validateExportSave } from '../src/utils/customs/exportJobValidate.js';
 import { readShippingBill, writeFlat } from '../src/utils/customs/sbFileReader.js';
+import { documentsWithoutIrn } from '../src/utils/customs/sbDocumentChecks.js';
 
 let passed = 0;
 const check = (name, actual, expected) => {
@@ -125,6 +126,35 @@ has(
 const documentErrors = said({ supportingDocs: [{ imageReferenceNumber: '2026122100181159' }] });
 ['Document reference no', 'Issuing party address 1', 'Beneficiary address 1'].forEach((label) =>
   has('document', documentErrors, label),
+);
+
+// a document with wrong dates or a long ICEGATE ID; a PDF with no IRN yet is not in the file and is named
+const dated = (row, kind) => said({ supportingDocs: [{ imageReferenceNumber: '2026122100181159', ...row }] }, {}, kind);
+has('document', dated({ documentIssueDate: '20990101' }), 'Issue date is in the future');
+has(
+  'document',
+  dated({ documentIssueDate: '20261220', documentExpiryDate: '20260101' }),
+  'Expiry date is before the issue date',
+);
+hasNot('document', dated({ documentIssueDate: '20261220', documentExpiryDate: '20270131' }), 'Expiry date');
+has('document', dated({ icegateId: 'OTHERUSERIDLONGERTHAN15' }, 'warnings'), 'flat file takes 15');
+hasNot('document', dated({ icegateId: 'CCCPL1998' }, 'warnings'), 'flat file takes 15');
+const waiting = { docCode: '380000', fileName: 'invoice.pdf' };
+const itemsWithDocs = [
+  { invSr: 1, itemSr: 2, eSanchitList: JSON.stringify([waiting, { irn: '2026122100181159', docCode: '271000' }]) },
+  { invSr: 1, itemSr: 3, additionalData: { eSanchitList: [{ docCode: '331000', drn: 'DRN9', signedOnly: true }] } },
+];
+const jobWithDocs = { eSanchitList: [{ docCode: '740000' }, { _icegate: { imageReferenceNumber: '' } }] };
+check(
+  'documents without IRN',
+  documentsWithoutIrn(jobWithDocs, itemsWithDocs).map((line) => line.split(' has no IRN')[0]),
+  ['Invoice 1 item 2: 380000 invoice.pdf', 'Invoice 1 item 3: 331000 DRN9', 'Whole SB: 740000'],
+);
+check('documents all with IRN', documentsWithoutIrn({}, [{ eSanchitList: [{ irn: '2026122100181159' }] }]), []);
+has(
+  'document',
+  said({}, { schemeParts: { job: jobWithDocs, items: itemsWithDocs, unitCodes: [] } }),
+  'NOT in the Shipping Bill',
 );
 
 // dates and sizes
