@@ -1,51 +1,168 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { districtCodeFor, firstSwInfoRows } from '../../frontend/src/utils/swInfoFirstRows.js';
-import { adCodeOf, bestDgftBranch, buyerOfInvoice, countryOf, customsLocationOf, foreignPortOf, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, itemsForJob, nameInOneLine, packageCodeOf, itemsWithPaperTax, sbUnitOf, schemeCodeFromPapers, sheetText, shipmentOfInvoice, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
+import {
+  adCodeOf,
+  assumedPaymentNature,
+  bestDgftBranch,
+  buyerOfInvoice,
+  countryOf,
+  customsLocationOf,
+  foreignPortOf,
+  matchExporter,
+  headerFromShipment,
+  invoiceExtract,
+  invoiceExtras,
+  itemExtras,
+  itemsForJob,
+  nameInOneLine,
+  packageCodeOf,
+  itemsWithPaperTax,
+  sbUnitOf,
+  schemeCodeFromPapers,
+  sheetText,
+  shipmentOfInvoice,
+  shipmentWarnings,
+} from '../../frontend/src/utils/exportShipmentRead.js';
 
 // two real shipments of 26-Dec-2026 as the papers give them (figures only, as checked against the checklists)
 const LENSES = {
-  exporter: { name: 'Exporter One Pvt. Ltd.', iec: '0288049306', gstin: '06AABCG0673M2ZI', adCode: '6680002', state: 'Haryana', district: 'Gurugram' },
+  exporter: {
+    name: 'Exporter One Pvt. Ltd.',
+    iec: '0288049306',
+    gstin: '06AABCG0673M2ZI',
+    adCode: '6680002',
+    state: 'Haryana',
+    district: 'Gurugram',
+  },
   consignee: { name: 'Buyer Trading Ltd t/as Corr', address: 'Unit 58, Dublin 13', country: 'Ireland' },
-  portOfLoading: 'IGI Airport, New Delhi', portOfDischarge: 'Dublin', destinationCountry: 'Ireland',
-  packages: 4, packageKind: 'Cardboard Box', grossWeightKg: 50, netWeightKg: 46,
+  portOfLoading: 'IGI Airport, New Delhi',
+  portOfDischarge: 'Dublin',
+  destinationCountry: 'Ireland',
+  packages: 4,
+  packageKind: 'Cardboard Box',
+  grossWeightKg: 50,
+  netWeightKg: 46,
   marks: '\u201CIncentive/Refund will be claimed (We Intent to Claim RODTEP Benefits)\u201D',
-  commissionPercent: 12.5, igstStatus: 'P', endUse: '', claims: { rodtep: true },
-  invoices: [{ invoiceNo: 'ERX/26/SYS/2160', invoiceDate: '2026-12-26', currency: 'EUR', incoterm: 'Ex- Works', totalValue: 3268.56, freight: 0, insurance: 0, paymentDays: 180,
-    items: [{ desc: 'Ophthalmic Lenses', ritc: '90015000', qty: 2280, unit: 'PCS', unitPrice: 1.43358, amount: 3268.56 }] }],
+  commissionPercent: 12.5,
+  igstStatus: 'P',
+  endUse: '',
+  claims: { rodtep: true },
+  invoices: [
+    {
+      invoiceNo: 'ERX/26/SYS/2160',
+      invoiceDate: '2026-12-26',
+      currency: 'EUR',
+      incoterm: 'Ex- Works',
+      totalValue: 3268.56,
+      freight: 0,
+      insurance: 0,
+      paymentDays: 180,
+      items: [
+        { desc: 'Ophthalmic Lenses', ritc: '90015000', qty: 2280, unit: 'PCS', unitPrice: 1.43358, amount: 3268.56 },
+      ],
+    },
+  ],
   notes: [],
 };
 const HOSES = {
   exporter: { iec: '0598003851', branchCode: '43', adCode: '6480003-2900009' },
-  consignee: { name: 'Warehouse Associates Inc.' }, buyer: { name: 'Cummins Inc' },
-  packages: 1, grossWeightKg: 147.08, netWeightKg: 119.95, igstStatus: 'P', endUse: 'GNX200', claims: { drawback: true, rodtep: true },
-  invoices: [{ invoiceNo: '2800008510', currency: 'USD', incoterm: 'DDP', totalValue: 4260.6, freight: 364.438, insurance: 0.591, paymentDays: 180,
-    items: [
-      { desc: 'TEFLON HOSE ASSY. PN 3685986', ritc: '84099990', qty: 75, unitPrice: 3.33, amount: 249.75 },
-      { desc: 'CONNECTION,TUR OIL DRAIN PN 3689146', ritc: '84099990', qty: 15, unitPrice: 22.99, amount: 344.85 },
-      { desc: 'TEFLON HOSE ASSY. PN 5335763', ritc: '84099990', qty: 300, unitPrice: 2.52, amount: 756 },
-      { desc: 'HOSE, FLEXIBLE PN 5253098', ritc: '84099990', qty: 500, unitPrice: 5.82, amount: 2910 },
-    ] }],
+  consignee: { name: 'Warehouse Associates Inc.' },
+  buyer: { name: 'Cummins Inc' },
+  packages: 1,
+  grossWeightKg: 147.08,
+  netWeightKg: 119.95,
+  igstStatus: 'P',
+  endUse: 'GNX200',
+  claims: { drawback: true, rodtep: true },
+  invoices: [
+    {
+      invoiceNo: '2800008510',
+      currency: 'USD',
+      incoterm: 'DDP',
+      totalValue: 4260.6,
+      freight: 364.438,
+      insurance: 0.591,
+      paymentDays: 180,
+      items: [
+        { desc: 'TEFLON HOSE ASSY. PN 3685986', ritc: '84099990', qty: 75, unitPrice: 3.33, amount: 249.75 },
+        { desc: 'CONNECTION,TUR OIL DRAIN PN 3689146', ritc: '84099990', qty: 15, unitPrice: 22.99, amount: 344.85 },
+        { desc: 'TEFLON HOSE ASSY. PN 5335763', ritc: '84099990', qty: 300, unitPrice: 2.52, amount: 756 },
+        { desc: 'HOSE, FLEXIBLE PN 5253098', ritc: '84099990', qty: 500, unitPrice: 5.82, amount: 2910 },
+      ],
+    },
+  ],
   notes: [],
 };
 
 // the saved exporters as the Exporter box lists them: one entry per address
 const SAVED = [
-  { partyId: 1, partyName: 'AUTO PARTS LTD', taxId: '0598003851', panNumber: 'AAACI0645J', branchSrNo: '36', address1: 'PLOT NO.14/6, DELHI MATHURA ROAD', address2: '', city: 'FARIDABAD', pinCode: '121003', gstin: '06AAACI0645J1ZS' },
-  { partyId: 1, partyName: 'AUTO PARTS LTD', taxId: '0598003851', panNumber: 'AAACI0645J', branchSrNo: '43', address1: 'PLOT NO. 2,3 AND B-42, 49-50 KM STONE', address2: 'PRITHALA', city: 'PALWAL', pinCode: '121102', gstin: '06AAACI0645J1ZS' },
-  { partyId: 2, partyName: 'LENS LAB PRIVATE LIMITED', taxId: '0288049306', panNumber: 'AABCG0673M', branchSrNo: '7', address1: 'A 15, INFOCITY', address2: 'SECTOR 33-34', city: 'GURGAON', pinCode: '122201', gstin: '06AABCG0673M2ZI' },
-  { partyId: 3, partyName: 'LENS LAB TRADERS', taxId: '0511111111', panNumber: 'AAAAA1111A', branchSrNo: '', address1: 'KAROL BAGH', city: 'DELHI', pinCode: '110005', gstin: '' },
+  {
+    partyId: 1,
+    partyName: 'AUTO PARTS LTD',
+    taxId: '0598003851',
+    panNumber: 'AAACI0645J',
+    branchSrNo: '36',
+    address1: 'PLOT NO.14/6, DELHI MATHURA ROAD',
+    address2: '',
+    city: 'FARIDABAD',
+    pinCode: '121003',
+    gstin: '06AAACI0645J1ZS',
+  },
+  {
+    partyId: 1,
+    partyName: 'AUTO PARTS LTD',
+    taxId: '0598003851',
+    panNumber: 'AAACI0645J',
+    branchSrNo: '43',
+    address1: 'PLOT NO. 2,3 AND B-42, 49-50 KM STONE',
+    address2: 'PRITHALA',
+    city: 'PALWAL',
+    pinCode: '121102',
+    gstin: '06AAACI0645J1ZS',
+  },
+  {
+    partyId: 2,
+    partyName: 'LENS LAB PRIVATE LIMITED',
+    taxId: '0288049306',
+    panNumber: 'AABCG0673M',
+    branchSrNo: '7',
+    address1: 'A 15, INFOCITY',
+    address2: 'SECTOR 33-34',
+    city: 'GURGAON',
+    pinCode: '122201',
+    gstin: '06AABCG0673M2ZI',
+  },
+  {
+    partyId: 3,
+    partyName: 'LENS LAB TRADERS',
+    taxId: '0511111111',
+    panNumber: 'AAAAA1111A',
+    branchSrNo: '',
+    address1: 'KAROL BAGH',
+    city: 'DELHI',
+    pinCode: '110005',
+    gstin: '',
+  },
 ];
 
 test('the exporter is found by IEC and its only address is taken', () => {
-  const match = matchExporter(SAVED, { name: 'Lens Lab Pvt. Ltd.', iec: '0288049306', address: 'Plot no A-15 Infocity Sector-34, Gurugram - 122001' });
+  const match = matchExporter(SAVED, {
+    name: 'Lens Lab Pvt. Ltd.',
+    iec: '0288049306',
+    address: 'Plot no A-15 Infocity Sector-34, Gurugram - 122001',
+  });
   assert.equal(match.option.partyId, 2);
   assert.equal(match.sure, true);
   assert.equal(match.addresses, 1);
 });
 
 test('among several addresses the branch code printed on the invoice decides', () => {
-  const palwal = matchExporter(SAVED, { iec: '0598003851', branchCode: 'BRANCH CODE-43', address: 'Plot No. 2,3 and B-42, Delhi Mathura Road, Prithala' });
+  const palwal = matchExporter(SAVED, {
+    iec: '0598003851',
+    branchCode: 'BRANCH CODE-43',
+    address: 'Plot No. 2,3 and B-42, Delhi Mathura Road, Prithala',
+  });
   assert.equal(palwal.option.branchSrNo, '43');
   assert.equal(palwal.sure, true);
   assert.match(palwal.why, /same branch code 43/);
@@ -53,7 +170,10 @@ test('among several addresses the branch code printed on the invoice decides', (
 });
 
 test('without a branch code the PIN and the address words decide', () => {
-  const match = matchExporter(SAVED, { iec: '0598003851', address: 'PLOT NO. 14/6, Delhi Mathura Road, FARIDABAD, HARYANA-121003 (INDIA)' });
+  const match = matchExporter(SAVED, {
+    iec: '0598003851',
+    address: 'PLOT NO. 14/6, Delhi Mathura Road, FARIDABAD, HARYANA-121003 (INDIA)',
+  });
   assert.equal(match.option.branchSrNo, '36');
   assert.equal(match.sure, true);
   assert.match(match.why, /PIN 121003/);
@@ -74,8 +194,22 @@ test('no IEC: the PAN inside the GSTIN finds the exporter; a name alone never do
 
 test('of the branches DGFT lists, the one the invoice address points at is offered first', () => {
   const dgft = [
-    { branchCode: '36', address1: 'PLOT NO.14/6', address2: 'DELHI MATHURA ROAD', city: 'FARIDABAD', pinCode: '121003', gstin: '' },
-    { branchCode: '43', address1: 'PLOT NO. 2,3 AND B-42', address2: 'PRITHALA', city: 'PALWAL', pinCode: '121102', gstin: '' },
+    {
+      branchCode: '36',
+      address1: 'PLOT NO.14/6',
+      address2: 'DELHI MATHURA ROAD',
+      city: 'FARIDABAD',
+      pinCode: '121003',
+      gstin: '',
+    },
+    {
+      branchCode: '43',
+      address1: 'PLOT NO. 2,3 AND B-42',
+      address2: 'PRITHALA',
+      city: 'PALWAL',
+      pinCode: '121102',
+      gstin: '',
+    },
   ];
   assert.deepEqual(bestDgftBranch(dgft, { branchCode: '43' }), { index: 1, sure: true, why: 'same branch code 43' });
   assert.equal(bestDgftBranch(dgft, { address: 'Plot 14/6 Delhi Mathura Road Faridabad 121003' }).index, 0);
@@ -97,9 +231,18 @@ test('the AD code is the seven digits, however the papers write it', () => {
 test('an empty job gets the AD code, consignee and its address, packages, weights and marks; without the masters the places are only shown', () => {
   const { rows, patch } = headerFromShipment(LENSES, {});
   assert.deepEqual(patch, {
-    adCode: '6680002', consigneeName: 'BUYER TRADING LTD T/AS CORR', autoField_14: '4', autoField_18: '50', autoField_19: '46',
-    autoField_16: '"INCENTIVE/REFUND WILL BE CLAIMED (WE INTENT TO CLAIM RODTEP BENEFITS)"', grWtUnit: 'KGS',
-    consigneeAddress1: 'UNIT 58, DUBLIN 13', consigneeAddress2: '', consigneeAddress3: '', consigneeAddress4: '', pkgsUnit: 'BOX',
+    adCode: '6680002',
+    consigneeName: 'BUYER TRADING LTD T/AS CORR',
+    autoField_14: '4',
+    autoField_18: '50',
+    autoField_19: '46',
+    autoField_16: '"INCENTIVE/REFUND WILL BE CLAIMED (WE INTENT TO CLAIM RODTEP BENEFITS)"',
+    grWtUnit: 'KGS',
+    consigneeAddress1: 'UNIT 58, DUBLIN 13',
+    consigneeAddress2: '',
+    consigneeAddress3: '',
+    consigneeAddress4: '',
+    pkgsUnit: 'BOX',
   });
   assert.equal(rows.find((row) => row.label === 'IEC').state, 'show');
   assert.equal(rows.find((row) => row.label === 'Port of discharge').value, 'Dublin - choose it on the SB Header');
@@ -108,18 +251,32 @@ test('an empty job gets the AD code, consignee and its address, packages, weight
 });
 
 test('a box the operator filled stays as it is', () => {
-  const { rows, patch } = headerFromShipment(LENSES, { adCode: '1234567', autoField_18: '51.500', autoField_14: '0', consigneeId: 9 });
+  const { rows, patch } = headerFromShipment(LENSES, {
+    adCode: '1234567',
+    autoField_18: '51.500',
+    autoField_14: '0',
+    consigneeId: 9,
+  });
   assert.equal(patch.adCode, undefined);
   assert.equal(patch.autoField_18, undefined);
   assert.equal(patch.autoField_14, '4');
   assert.equal(patch.consigneeName, undefined);
-  assert.deepEqual(rows.find((row) => row.label === 'AD Code'), { label: 'AD Code', value: '6680002', key: 'adCode', state: 'kept', now: '1234567' });
+  assert.deepEqual(
+    rows.find((row) => row.label === 'AD Code'),
+    { label: 'AD Code', value: '6680002', key: 'adCode', state: 'kept', now: '1234567' },
+  );
   assert.equal(rows.find((row) => row.label === 'Consignee').state, 'show');
 });
 
-test('the invoice gets the commission of the mail on FOB and the payment days', () => {
-  assert.deepEqual(invoiceExtras(LENSES), { commissionRate: '12.5', commType: 'FOB', commissionCurr: 'EUR', pymtPeriod: '180' });
-  assert.deepEqual(invoiceExtras(HOSES), { pymtPeriod: '180' });
+test('the invoice gets the commission of the mail on FOB, the payment days and DP when the papers name no nature', () => {
+  assert.deepEqual(invoiceExtras(LENSES), {
+    commissionRate: '12.5',
+    commType: 'FOB',
+    commissionCurr: 'EUR',
+    pymtPeriod: '180',
+    pymtNature: 'DP',
+  });
+  assert.deepEqual(invoiceExtras(HOSES), { pymtPeriod: '180', pymtNature: 'DP' });
   assert.equal(invoiceExtract(LENSES).buyerName, 'Buyer Trading Ltd t/as Corr');
   assert.equal(invoiceExtract(HOSES, 3).invoiceNo, undefined);
 });
@@ -130,51 +287,115 @@ test('the items get the IGST status and an end use code that looks like one', ()
   assert.deepEqual(itemExtras({ igstStatus: 'lut', endUse: 'general' }), { igstPayStatus: 'Export Under Bond (LUT)' });
 });
 
-test('the nature of payment goes on the invoice only when the papers or the exporter\'s rules give it', () => {
+test("the nature of payment comes from the papers or the exporter's rules, else DP - or NA on an NFEI job", () => {
   const withNature = (more) => ({ invoices: [{ ...LENSES.invoices[0], ...more }] });
   const natureLine = (shipment) => shipmentWarnings(shipment).filter((line) => line.startsWith('Nature of Payment'));
   // read from the papers: it goes on the invoice and the operator is told where it came from
-  assert.equal(invoiceExtras(withNature({ paymentNature: 'dp', paymentTerms: 'Direct payment within 180 days', paymentNatureFrom: 'papers' })).pymtNature, 'DP');
-  assert.deepEqual(natureLine(withNature({ paymentNature: 'DP', paymentTerms: 'Direct payment within 180 days', paymentNatureFrom: 'papers' })), ['Nature of Payment DP is taken from the papers ("Direct payment within 180 days") - check it on the Invoices tab.']);
+  assert.equal(
+    invoiceExtras(
+      withNature({ paymentNature: 'dp', paymentTerms: 'Direct payment within 180 days', paymentNatureFrom: 'papers' }),
+    ).pymtNature,
+    'DP',
+  );
+  assert.deepEqual(
+    natureLine(
+      withNature({ paymentNature: 'DP', paymentTerms: 'Direct payment within 180 days', paymentNatureFrom: 'papers' }),
+    ),
+    [
+      'Nature of Payment DP is taken from the papers ("Direct payment within 180 days") - check it on the Invoices tab.',
+    ],
+  );
   // put by the Export AI Rules: on the invoice, and said by the rules' own line - not twice
   assert.equal(invoiceExtras(withNature({ paymentNature: 'AP', paymentNatureFrom: 'rules' })).pymtNature, 'AP');
   assert.deepEqual(natureLine(withNature({ paymentNature: 'AP', paymentNatureFrom: 'rules' })), []);
-  // a credit period alone, or a code the Invoices tab does not know, is no nature: the box stays for the operator
-  assert.equal('pymtNature' in invoiceExtras(withNature({ paymentTerms: '180 days from invoice date' })), false);
-  assert.equal('pymtNature' in invoiceExtras(withNature({ paymentNature: 'OPEN ACCOUNT' })), false);
-  assert.deepEqual(natureLine(withNature({ paymentTerms: '180 days from invoice date' })), ['Nature of Payment is not said on the papers ("180 days from invoice date") - choose it on the Invoices tab; the Shipping Bill is not filed without it.']);
+  // a credit period alone, or a code the Invoices tab does not know, is no nature: DP is put and the window says so
+  assert.equal(invoiceExtras(withNature({ paymentTerms: '180 days from invoice date' })).pymtNature, 'DP');
+  assert.equal(invoiceExtras(withNature({ paymentNature: 'OPEN ACCOUNT' })).pymtNature, 'DP');
+  assert.deepEqual(natureLine(withNature({ paymentTerms: '180 days from invoice date' })), [
+    'Nature of Payment is not said on the papers ("180 days from invoice date") - DP (direct payment) is put, as for every invoice that does not say it. Change it on the Invoices tab if the payment comes another way (AP, LC, DA).',
+  ]);
+  // an NFEI job brings no payment: NA, unless the papers do name a nature
+  const nfeiJob = { nfeiFlag: 'Yes' };
+  assert.equal(assumedPaymentNature(nfeiJob), 'NA');
+  assert.equal(assumedPaymentNature({ nfeiFlag: 'NO' }), 'DP');
+  assert.equal(invoiceExtras(withNature({}), 0, nfeiJob).pymtNature, 'NA');
+  assert.equal(
+    invoiceExtras(withNature({ paymentNature: 'AP', paymentNatureFrom: 'papers' }), 0, nfeiJob).pymtNature,
+    'AP',
+  );
+  assert.deepEqual(
+    shipmentWarnings(withNature({}), 0, nfeiJob).filter((line) => line.startsWith('Nature of Payment')),
+    [
+      'Nature of Payment is not said on the papers - NA is put, as the job is NFEI (no payment comes). Change it on the Invoices tab if that is not so.',
+    ],
+  );
 });
 
 test('the two real shipments read clean, and what is wrong is said', () => {
   // what is always said: the end use (read or missing), whether the papers settle the scheme, the nature of payment
-  const standing = (line) => /^End use |^No end use was read|settle the scheme code|scheme (19|21) is put|^Nature of Payment /.test(line);
+  const standing = (line) =>
+    /^End use |^No end use was read|settle the scheme code|scheme (19|21) is put|^Nature of Payment /.test(line);
   const doubts = (shipment, ...rest) => shipmentWarnings(shipment, ...rest).filter((line) => !standing(line));
   assert.deepEqual(doubts(LENSES), []);
   assert.deepEqual(doubts(HOSES), []);
-  assert.deepEqual(shipmentWarnings(LENSES).filter(standing), ['No end use was read - enter it on the Items tab.', 'The papers do not settle the scheme code - choose it on the Items tab.', 'Nature of Payment is not said on the papers - choose it on the Invoices tab; the Shipping Bill is not filed without it.']);
+  assert.deepEqual(shipmentWarnings(LENSES).filter(standing), [
+    'No end use was read - enter it on the Items tab.',
+    'The papers do not settle the scheme code - choose it on the Items tab.',
+    'Nature of Payment is not said on the papers - DP (direct payment) is put, as for every invoice that does not say it. Change it on the Invoices tab if the payment comes another way (AP, LC, DA).',
+  ]);
   assert.match(shipmentWarnings(HOSES).filter(standing)[0], /^End use GNX200\. Change it on the Items tab/);
-  const noFreight = { ...HOSES, invoices: [{ ...HOSES.invoices[0], freight: 0, items: HOSES.invoices[0].items.slice(0, 3) }] };
+  const noFreight = {
+    ...HOSES,
+    invoices: [{ ...HOSES.invoices[0], freight: 0, items: HOSES.invoices[0].items.slice(0, 3) }],
+  };
   const warnings = doubts(noFreight, 0, { shipperIec: '0288049306' });
   assert.equal(warnings.length, 3);
   assert.match(warnings[0], /add up to 1350\.60 but the invoice total read is 4260\.60/);
   assert.match(warnings[1], /terms are DDP but no freight/);
   assert.match(warnings[2], /IEC 0598003851, the exporter on the job is 0288049306/);
-  assert.match(shipmentWarnings({ invoices: [{ items: [{ ritc: '9001' }] }, {}] }).join('|'), /no 8 digit RITC.*2 invoices were read/);
+  assert.match(
+    shipmentWarnings({ invoices: [{ items: [{ ritc: '9001' }] }, {}] }).join('|'),
+    /no 8 digit RITC.*2 invoices were read/,
+  );
 });
 
 test('what the server set right is shown first, and a rupee invoice with IGST says so', () => {
   const shipment = {
     corrections: ['Invoice A1: the total printed, 1050.00, has 5% tax of 50.00 in it.', 'Invoice B2: something else.'],
     notes: ['AD code from the mail'],
-    invoices: [{ invoiceNo: 'A1', currency: 'INR', totalValue: 1000, igstAmountInr: 50, taxableValueInr: 1000, items: [{ ritc: '90015000', amount: 1000 }] }],
+    invoices: [
+      {
+        invoiceNo: 'A1',
+        currency: 'INR',
+        totalValue: 1000,
+        igstAmountInr: 50,
+        taxableValueInr: 1000,
+        items: [{ ritc: '90015000', amount: 1000 }],
+      },
+    ],
   };
   const warnings = shipmentWarnings(shipment, 0, {});
   assert.match(warnings[0], /^Invoice A1:/);
-  assert.equal(warnings.some((line) => line.startsWith('Invoice B2')), false);
-  assert.equal(warnings.some((line) => /items add up/.test(line)), false);
-  assert.equal(warnings.some((line) => /IGST 50\.00 on a taxable value of 1000\.00/.test(line)), true);
-  assert.equal(warnings.some((line) => /is in INR/.test(line)), true);
-  assert.equal(itemExtras({ invoices: [{ igstAmountInr: 50 }] }).igstPayStatus, itemExtras({ igstStatus: 'P' }).igstPayStatus);
+  assert.equal(
+    warnings.some((line) => line.startsWith('Invoice B2')),
+    false,
+  );
+  assert.equal(
+    warnings.some((line) => /items add up/.test(line)),
+    false,
+  );
+  assert.equal(
+    warnings.some((line) => /IGST 50\.00 on a taxable value of 1000\.00/.test(line)),
+    true,
+  );
+  assert.equal(
+    warnings.some((line) => /is in INR/.test(line)),
+    true,
+  );
+  assert.equal(
+    itemExtras({ invoices: [{ igstAmountInr: 50 }] }).igstPayStatus,
+    itemExtras({ igstStatus: 'P' }).igstPayStatus,
+  );
   assert.equal(itemExtras({ invoices: [{}] }).igstPayStatus, undefined);
 });
 
@@ -191,7 +412,13 @@ test('with several invoices each one brings its own consignee, weights, commissi
       'Commission applies only to 9580, 9581, 9523 and 9583, not to 9555.',
     ],
     invoices: [
-      { invoiceNo: '2800009555', consignee: { name: 'TM INC' }, packages: 4, grossWeightKg: 210.5, notes: ['2800009555: port printed as LOWA.'] },
+      {
+        invoiceNo: '2800009555',
+        consignee: { name: 'TM INC' },
+        packages: 4,
+        grossWeightKg: 210.5,
+        notes: ['2800009555: port printed as LOWA.'],
+      },
       { invoiceNo: '2800009580', consignee: { name: 'WAREHOUSE ASSOCIATES' }, commissionPercent: 5.3, packages: 0 },
     ],
   };
@@ -213,7 +440,10 @@ test('with several invoices each one brings its own consignee, weights, commissi
   assert.equal(second.notes.includes('Consignee for 9555 and 9576: TM Inc.'), false);
   assert.equal(headerFromShipment(second, {}).patch.consigneeName, 'WAREHOUSE ASSOCIATES');
   assert.equal(invoiceExtras(second, 1).commissionRate, '5.3');
-  assert.equal(shipmentWarnings(second, 1, {}).some((line) => /1 more line\(s\) are about the other invoices/.test(line)), true);
+  assert.equal(
+    shipmentWarnings(second, 1, {}).some((line) => /1 more line\(s\) are about the other invoices/.test(line)),
+    true,
+  );
   // one invoice: nothing is ever hidden
   const single = shipmentOfInvoice({ notes: ['About 9999 only'], invoices: [{ invoiceNo: 'A1' }] }, 0);
   assert.deepEqual([single.notes, single.hiddenNotes], [['About 9999 only'], 0]);
@@ -222,8 +452,13 @@ test('with several invoices each one brings its own consignee, weights, commissi
 test('a service charge and "less imported frames" go to Pack Charge and Other Deduction, as on the approved checklists', () => {
   // invoice ERX/26/DEC/0511 against checklist job 33300 (26-Dec-2026): item 974.52, FOB 851.52, pack 82, deduction 205
   const invoice = {
-    invoiceNo: 'ERX/26/DEC/0511', currency: 'EUR', incoterm: 'Ex-Works', totalValue: 851.52, paymentDays: 180,
-    addedCharges: [{ label: 'Service Charge', amount: 82 }], deductions: [{ label: 'Less Imported Frames', amount: 205 }],
+    invoiceNo: 'ERX/26/DEC/0511',
+    currency: 'EUR',
+    incoterm: 'Ex-Works',
+    totalValue: 851.52,
+    paymentDays: 180,
+    addedCharges: [{ label: 'Service Charge', amount: 82 }],
+    deductions: [{ label: 'Less Imported Frames', amount: 205 }],
     items: [{ ritc: '90041000', qty: 41, unitPrice: 23.76878, amount: 974.52 }],
   };
   const extras = invoiceExtras({ invoices: [invoice] }, 0);
@@ -232,42 +467,115 @@ test('a service charge and "less imported frames" go to Pack Charge and Other De
     ['974.52', '82', 'EUR', '205', 'EUR', '180'],
   );
   const warnings = shipmentWarnings({ invoices: [invoice] }, 0, {});
-  assert.equal(warnings.some((line) => /adds Service Charge 82\.00 - it goes into Pack Charge/.test(line)), true);
-  assert.equal(warnings.some((line) => /takes off Less Imported Frames 205\.00 - it goes into Other Deduction/.test(line)), true);
-  assert.equal(warnings.some((line) => /add up to/.test(line)), false);
+  assert.equal(
+    warnings.some((line) => /adds Service Charge 82\.00 - it goes into Pack Charge/.test(line)),
+    true,
+  );
+  assert.equal(
+    warnings.some((line) => /takes off Less Imported Frames 205\.00 - it goes into Other Deduction/.test(line)),
+    true,
+  );
+  assert.equal(
+    warnings.some((line) => /add up to/.test(line)),
+    false,
+  );
   // an invoice without such lines keeps the value read
   assert.equal(invoiceExtras({ invoices: [{ currency: 'EUR', totalValue: 500 }] }, 0).value, undefined);
   // lines that do not explain the total still raise the usual doubt
   const off = { ...invoice, totalValue: 900 };
-  assert.equal(shipmentWarnings({ invoices: [off] }, 0, {}).some((line) => /with these lines add up to 851\.52 but the invoice total read is 900\.00/.test(line)), true);
+  assert.equal(
+    shipmentWarnings({ invoices: [off] }, 0, {}).some((line) =>
+      /with these lines add up to 851\.52 but the invoice total read is 900\.00/.test(line),
+    ),
+    true,
+  );
 });
 
 test('the items go on the job as on the approved checklist 33300: NOS, scheme 21, RoDTEP and Reward Y, the tax of the tax invoice', () => {
   const shipment = {
-    igstStatus: 'P', endUse: 'GNX100', endUseReason: 'finished goods for sale', isEou: true, claims: { rodtep: true },
-    invoices: [{ invoiceNo: 'ERX/26/DEC/0511', currency: 'EUR', totalValue: 851.52, taxableValueInr: 82451, igstAmountInr: 4123, items: [{ ritc: '90041000', qty: 41, unit: 'Pcs', amount: 974.52 }] }],
+    igstStatus: 'P',
+    endUse: 'GNX100',
+    endUseReason: 'finished goods for sale',
+    isEou: true,
+    claims: { rodtep: true },
+    invoices: [
+      {
+        invoiceNo: 'ERX/26/DEC/0511',
+        currency: 'EUR',
+        totalValue: 851.52,
+        taxableValueInr: 82451,
+        igstAmountInr: 4123,
+        items: [{ ritc: '90041000', qty: 41, unit: 'Pcs', amount: 974.52 }],
+      },
+    ],
   };
   const read = [{ ritc: '90041000', qty: '41', unit: 'PCS', rateUnit: 'PCS', totalFc: '974.52', scheme: '' }];
-  const schemes = [{ code: '19', desc: 'DRAWBACK' }, { code: '21', desc: 'EOU/EPZ/SEZ/EHTP/STP' }];
-  const [item] = itemsForJob({ shipment, invoiceIndex: 0, items: read, schemes, rodteps: [{ tariffItem: '90041000', rate: 0.3 }], job: {} });
+  const schemes = [
+    { code: '19', desc: 'DRAWBACK' },
+    { code: '21', desc: 'EOU/EPZ/SEZ/EHTP/STP' },
+  ];
+  const [item] = itemsForJob({
+    shipment,
+    invoiceIndex: 0,
+    items: read,
+    schemes,
+    rodteps: [{ tariffItem: '90041000', rate: 0.3 }],
+    job: {},
+  });
   assert.deepEqual(
-    [item.unit, item.rateUnit, item.scheme, item.rodtep, item.reward, item.rewardItem, item.endUse, item.taxableValue, item.igstRate, item.igstAmt],
+    [
+      item.unit,
+      item.rateUnit,
+      item.scheme,
+      item.rodtep,
+      item.reward,
+      item.rewardItem,
+      item.endUse,
+      item.taxableValue,
+      item.igstRate,
+      item.igstAmt,
+    ],
     ['NOS', 'NOS', '21 - EOU/EPZ/SEZ/EHTP/STP', 'Y', 'Y', 'Y', 'GNX100', '82451.00', '5', '4123.00'],
   );
   assert.match(item.igstPayStatus, /\(P\)/);
   assert.equal(invoiceExtras(shipment, 0).igstBasedOn, 'MANUAL');
   // an RITC that is not in the RoDTEP schedule gets N, and a scheme the papers do not settle is left for the operator
-  const [other] = itemsForJob({ shipment: { ...shipment, isEou: false }, invoiceIndex: 0, items: read, schemes, rodteps: [{ tariffItem: '90041000' }], job: {} });
+  const [other] = itemsForJob({
+    shipment: { ...shipment, isEou: false },
+    invoiceIndex: 0,
+    items: read,
+    schemes,
+    rodteps: [{ tariffItem: '90041000' }],
+    job: {},
+  });
   assert.deepEqual([other.scheme, other.rodtep], ['', undefined]);
-  const [barred] = itemsForJob({ shipment, invoiceIndex: 0, items: read, schemes, rodteps: [{ tariffItem: '11111111' }], job: {} });
+  const [barred] = itemsForJob({
+    shipment,
+    invoiceIndex: 0,
+    items: read,
+    schemes,
+    rodteps: [{ tariffItem: '11111111' }],
+    job: {},
+  });
   assert.equal(barred.rodtep, 'N');
   const warnings = shipmentWarnings(shipment, 0, {});
-  assert.equal(warnings.some((line) => /^End use GNX100 - finished goods for sale\./.test(line)), true);
-  assert.equal(warnings.some((line) => /100% EOU - scheme 21/.test(line)), true);
+  assert.equal(
+    warnings.some((line) => /^End use GNX100 - finished goods for sale\./.test(line)),
+    true,
+  );
+  assert.equal(
+    warnings.some((line) => /100% EOU - scheme 21/.test(line)),
+    true,
+  );
 });
 
 test('under LUT the tax of a tax invoice is not put on the items, and a drawback serial means scheme 19 (checklist 33318)', () => {
-  const shipment = { igstStatus: 'LUT', invoices: [{ currency: 'USD', taxableValueInr: 83393.1, igstAmountInr: 15010.58, items: [{ drawbackSerial: '8708B' }] }] };
+  const shipment = {
+    igstStatus: 'LUT',
+    invoices: [
+      { currency: 'USD', taxableValueInr: 83393.1, igstAmountInr: 15010.58, items: [{ drawbackSerial: '8708B' }] },
+    ],
+  };
   const read = [{ totalFc: '1367.00', unit: 'NOS' }];
   assert.deepEqual(itemsWithPaperTax(shipment, 0, read), read);
   assert.equal(invoiceExtras(shipment, 0).igstBasedOn, undefined);
@@ -278,23 +586,47 @@ test('under LUT the tax of a tax invoice is not put on the items, and a drawback
 test('the tax of the paper is shared over several items by their value and adds up to the paisa', () => {
   const shipment = { igstStatus: 'P', invoices: [{ taxableValueInr: 1000.01, igstAmountInr: 180 }] };
   const shared = itemsWithPaperTax(shipment, 0, [{ totalFc: '100' }, { totalFc: '200' }, { totalFc: '700' }]);
-  assert.deepEqual(shared.map((item) => item.taxableValue), ['100.00', '200.00', '700.01']);
-  assert.deepEqual(shared.map((item) => item.igstAmt), ['18.00', '36.00', '126.00']);
+  assert.deepEqual(
+    shared.map((item) => item.taxableValue),
+    ['100.00', '200.00', '700.01'],
+  );
+  assert.deepEqual(
+    shared.map((item) => item.igstAmt),
+    ['18.00', '36.00', '126.00'],
+  );
   assert.equal(shared[0].igstRate, '18');
 });
 
 test('the units of an invoice become the units Customs takes', () => {
-  assert.deepEqual(['Pcs', 'PCS.', 'pieces', 'Nos', 'Each', 'Kg', 'kgs', 'MTR', ''].map(sbUnitOf), ['NOS', 'NOS', 'NOS', 'NOS', 'NOS', 'KGS', 'KGS', 'MTR', '']);
+  assert.deepEqual(['Pcs', 'PCS.', 'pieces', 'Nos', 'Each', 'Kg', 'kgs', 'MTR', ''].map(sbUnitOf), [
+    'NOS',
+    'NOS',
+    'NOS',
+    'NOS',
+    'NOS',
+    'KGS',
+    'KGS',
+    'MTR',
+    '',
+  ]);
 });
 
 test('a buyer that is not the consignee goes into the buyer boxes of the invoice (checklist 33300)', () => {
   const shipment = {
     consignee: { name: 'Adam Fletcher / Avery Stephen C/O UPS' },
-    buyer: { name: 'Bolle UK', address: 'Unit C83 Barwell Business Park Leatherrhead Road, Chessington Surrey, KT9 2NY' },
+    buyer: {
+      name: 'Bolle UK',
+      address: 'Unit C83 Barwell Business Park Leatherrhead Road, Chessington Surrey, KT9 2NY',
+    },
   };
   assert.deepEqual(buyerOfInvoice(shipment), {
-    consigneeSame: 'N', buyer: 'BOLLE UK', buyerName: 'BOLLE UK',
-    buyerAddress1: 'UNIT C83 BARWELL BUSINESS PARK', buyerAddress2: 'LEATHERRHEAD ROAD', buyerAddress3: 'CHESSINGTON SURREY, KT9 2NY', buyerAddress4: '',
+    consigneeSame: 'N',
+    buyer: 'BOLLE UK',
+    buyerName: 'BOLLE UK',
+    buyerAddress1: 'UNIT C83 BARWELL BUSINESS PARK',
+    buyerAddress2: 'LEATHERRHEAD ROAD',
+    buyerAddress3: 'CHESSINGTON SURREY, KT9 2NY',
+    buyerAddress4: '',
   });
   // the same party written a little differently, or no buyer at all, leaves the invoice to follow the SB Header
   assert.deepEqual(buyerOfInvoice({ consignee: { name: 'BOLLE U.K.' }, buyer: { name: 'Bolle UK' } }), {});
@@ -302,67 +634,147 @@ test('a buyer that is not the consignee goes into the buyer boxes of the invoice
 });
 
 test('a new item starts with the six SW Info rows of the item form, RoDTEP claim included (checklist 33300)', () => {
-  const rows = firstSwInfoRows({ item: { qty: '41', unit: 'NOS', rodtep: 'Y' }, stateCode: '06', districtCode: '62', tariffUnit: 'NOS', scheduleUnit: '', firstId: 1 });
+  const rows = firstSwInfoRows({
+    item: { qty: '41', unit: 'NOS', rodtep: 'Y' },
+    stateCode: '06',
+    districtCode: '62',
+    tariffUnit: 'NOS',
+    scheduleUnit: '',
+    firstId: 1,
+  });
   assert.deepEqual(
     rows.map((one) => [one.swInfoField1, one.swInfoField2, one.swInfoField3, one.swInfoField5, one.swInfoField6]),
-    [['ORC', 'STO', '06', '', ''], ['ORC', 'DOO', '62', '', ''], ['ORC', 'EPT', 'NCPTI', '', ''], ['DTY', 'GCESS', '', '0', 'INR'], ['CHR', 'SQC', '', '41', 'NOS'], ['DTY', 'RDT', 'RODTEPY', '41', 'NOS']],
+    [
+      ['ORC', 'STO', '06', '', ''],
+      ['ORC', 'DOO', '62', '', ''],
+      ['ORC', 'EPT', 'NCPTI', '', ''],
+      ['DTY', 'GCESS', '', '0', 'INR'],
+      ['CHR', 'SQC', '', '41', 'NOS'],
+      ['DTY', 'RDT', 'RODTEPY', '41', 'NOS'],
+    ],
   );
   // an item invoiced in NOS whose RITC is counted in KGS: the quantity is left for the operator (checklist 33318)
-  const inKgs = firstSwInfoRows({ item: { qty: '100', unit: 'NOS', rodtep: 'Y' }, stateCode: '06', districtCode: '', tariffUnit: 'KGS', firstId: 1 });
-  assert.deepEqual([inKgs[4].msr, inKgs[4].uqc, inKgs[5].code, inKgs[5].msr, inKgs[5].uqc], ['', 'KGS', 'RODTEPY', '', 'KGS']);
+  const inKgs = firstSwInfoRows({
+    item: { qty: '100', unit: 'NOS', rodtep: 'Y' },
+    stateCode: '06',
+    districtCode: '',
+    tariffUnit: 'KGS',
+    firstId: 1,
+  });
+  assert.deepEqual(
+    [inKgs[4].msr, inKgs[4].uqc, inKgs[5].code, inKgs[5].msr, inKgs[5].uqc],
+    ['', 'KGS', 'RODTEPY', '', 'KGS'],
+  );
   assert.equal(firstSwInfoRows({ item: { qty: '5', unit: 'NOS', rodtep: 'N' }, firstId: 1 })[5].code, 'RODTEPN');
 });
 
 test('the district of the papers is found in the list of the state, by its present name too', () => {
-  const haryana = [['60', 'FARIDABAD'], ['62', 'GURUGRAM'], ['619', 'PALWAL']];
+  const haryana = [
+    ['60', 'FARIDABAD'],
+    ['62', 'GURUGRAM'],
+    ['619', 'PALWAL'],
+  ];
   assert.equal(districtCodeFor(haryana, 'Gurgaon', 'Plot no A-15 Infocity Sector-34'), '62');
   assert.equal(districtCodeFor(haryana, '', 'PLOT NO.39, SECTOR-68, IMT FARIDABAD'), '60');
   assert.equal(districtCodeFor(haryana, 'Rohtak', 'somewhere'), '');
-  assert.equal(districtCodeFor([['255', 'IMPHAL EAST'], ['256', 'IMPHAL WEST']], 'Imphal West'), '256');
+  assert.equal(
+    districtCodeFor(
+      [
+        ['255', 'IMPHAL EAST'],
+        ['256', 'IMPHAL WEST'],
+      ],
+      'Imphal West',
+    ),
+    '256',
+  );
   assert.equal(districtCodeFor(undefined, 'Gurgaon'), '');
 });
 
 test('the exporter of the real mail is found by the only address that carries its GSTIN (27-Dec-2026)', () => {
   // the Party Master has the Gurgaon unit under an old spelling and another PIN than the invoice prints
-  const unit = (branchSrNo, address1, address2, city, pinCode, gstin) => ({ partyId: 24729, partyName: 'VISION RX LAB PRIVATE LIMITED', taxId: '0288049306', branchSrNo, address1, address2, city, pinCode, gstin });
+  const unit = (branchSrNo, address1, address2, city, pinCode, gstin) => ({
+    partyId: 24729,
+    partyName: 'VISION RX LAB PRIVATE LIMITED',
+    taxId: '0288049306',
+    branchSrNo,
+    address1,
+    address2,
+    city,
+    pinCode,
+    gstin,
+  });
   const options = [
     unit('1', 'P-4, KASBA INDUSTRIAL ESTATE', '', 'KOLKATA, WEST BENGAL', '700107', '19AABCG0673M1ZC'),
     unit('2', 'E-26, B/1 EXTENSION, MOHAN CO-OP', '', 'NEW DELHI', '110044', ''),
     unit('14', 'A 15, INFOCITY,', 'SECTOR 33-34,', 'GURGAON, HARYANA', '122201', '06AABCG0673M2ZI'),
   ];
-  const printed = { name: 'Vision Rx Lab Pvt. Ltd.', iec: '0288049306', gstin: '06AABCG0673M2ZI', address: 'Plot no A-15 Infocity Sector-34 Gurugram', pinCode: '122001' };
+  const printed = {
+    name: 'Vision Rx Lab Pvt. Ltd.',
+    iec: '0288049306',
+    gstin: '06AABCG0673M2ZI',
+    address: 'Plot no A-15 Infocity Sector-34 Gurugram',
+    pinCode: '122001',
+  };
   const match = matchExporter(options, printed);
   assert.equal(match.option.branchSrNo, '14');
   assert.equal(match.sure, true);
   assert.match(match.why, /the only address with this GSTIN/);
   // two addresses under the same GSTIN and nothing else to tell them apart: the operator chooses
-  const twice = matchExporter([...options, unit('15', 'B 7, UDYOG VIHAR', '', 'GURGAON', '122016', '06AABCG0673M2ZI')], { ...printed, address: 'Haryana', pinCode: '' });
+  const twice = matchExporter(
+    [...options, unit('15', 'B 7, UDYOG VIHAR', '', 'GURGAON', '122016', '06AABCG0673M2ZI')],
+    { ...printed, address: 'Haryana', pinCode: '' },
+  );
   assert.equal(twice.sure, false);
 });
 
 test('a long name is fitted on its line the way the office types it, and never cut inside a word', () => {
   assert.equal(nameInOneLine('Adam Fletcher / Avery Stephen C/O UPS'), 'ADAM FLETCHER/AVERY STEPHEN C/O UPS');
   assert.equal(nameInOneLine('Demo Buyer'), 'DEMO BUYER');
-  assert.equal(nameInOneLine('International Motors Limited Liability Company of Illinois'), 'INTERNATIONAL MOTORS LIMITED');
-  assert.equal(headerFromShipment({ consignee: { name: 'Adam Fletcher / Avery Stephen C/O UPS' } }, {}).patch.consigneeName, 'ADAM FLETCHER/AVERY STEPHEN C/O UPS');
+  assert.equal(
+    nameInOneLine('International Motors Limited Liability Company of Illinois'),
+    'INTERNATIONAL MOTORS LIMITED',
+  );
+  assert.equal(
+    headerFromShipment({ consignee: { name: 'Adam Fletcher / Avery Stephen C/O UPS' } }, {}).patch.consigneeName,
+    'ADAM FLETCHER/AVERY STEPHEN C/O UPS',
+  );
 });
 
 test('the places of the SB Header are filled from the papers as on checklist 33300 (seen empty on 27-Dec-2026)', () => {
   const masters = {
-    countries: [{ code: 'GB', name: 'UNITED KINGDOM' }, { code: 'FR', name: 'FRANCE' }, { code: 'US', name: 'UNITED STATES OF AMERICA' }],
-    customsPorts: [{ portCode: 'INDEL4', portName: 'DELHI AIR CARGO ACC' }, { portCode: 'INBOM4', portName: 'MUMBAI AIR CARGO' }],
+    countries: [
+      { code: 'GB', name: 'UNITED KINGDOM' },
+      { code: 'FR', name: 'FRANCE' },
+      { code: 'US', name: 'UNITED STATES OF AMERICA' },
+    ],
+    customsPorts: [
+      { portCode: 'INDEL4', portName: 'DELHI AIR CARGO ACC' },
+      { portCode: 'INBOM4', portName: 'MUMBAI AIR CARGO' },
+    ],
     // as the live lists have them (27-Dec-2026): seven airports under LONDON, one of them the city code
     foreignPorts: [
-      { portCode: 'GBLHR', portName: 'LONDON - LONDON HEATHROW', countryCode: 'GB', category: 'AIR' }, { portCode: 'GBLGW', portName: 'LONDON - GATWICK AIRPORT', countryCode: 'GB', category: 'AIR' },
-      { portCode: 'GBLON', portName: 'LONDON - ALL AIRPORTS (CITY CODE)', countryCode: 'GB', category: 'AIR' }, { portCode: 'GBLCT', portName: 'LONDON CITY AIRPORT', countryCode: 'GB', category: 'PORT' },
-      { portCode: 'GBLTP', portName: 'LONDON THAMESPORT', countryCode: 'GB', category: 'PORT' }, { portCode: 'CAYXU', portName: 'LONDON - LONDON AIRPORT', countryCode: 'CA', category: 'AIR' },
-      { portCode: 'FRLYN', portName: 'LYON - LYON-BRON AIRPORT', countryCode: 'FR', category: 'AIR' }, { portCode: 'FRLYS', portName: 'LYON-SATOLAS APT', countryCode: 'FR', category: 'PORT' },
+      { portCode: 'GBLHR', portName: 'LONDON - LONDON HEATHROW', countryCode: 'GB', category: 'AIR' },
+      { portCode: 'GBLGW', portName: 'LONDON - GATWICK AIRPORT', countryCode: 'GB', category: 'AIR' },
+      { portCode: 'GBLON', portName: 'LONDON - ALL AIRPORTS (CITY CODE)', countryCode: 'GB', category: 'AIR' },
+      { portCode: 'GBLCT', portName: 'LONDON CITY AIRPORT', countryCode: 'GB', category: 'PORT' },
+      { portCode: 'GBLTP', portName: 'LONDON THAMESPORT', countryCode: 'GB', category: 'PORT' },
+      { portCode: 'CAYXU', portName: 'LONDON - LONDON AIRPORT', countryCode: 'CA', category: 'AIR' },
+      { portCode: 'FRLYN', portName: 'LYON - LYON-BRON AIRPORT', countryCode: 'FR', category: 'AIR' },
+      { portCode: 'FRLYS', portName: 'LYON-SATOLAS APT', countryCode: 'FR', category: 'PORT' },
       { portCode: 'FRLIO', portName: 'LYON', countryCode: 'FR', category: 'PORT' },
     ],
   };
   const shipment = {
-    consignee: { name: 'Adam Fletcher / Avery Stephen C/O UPS', address: 'Lower Farm Road, Northampton - NN3 6XF, United Kingdom', country: 'United Kingdom' },
-    portOfLoading: 'IGI Airport, New Delhi', portOfDischarge: 'London', finalDestination: 'Northampton, UK', destinationCountry: 'United Kingdom', shipmentMode: 'AIR',
+    consignee: {
+      name: 'Adam Fletcher / Avery Stephen C/O UPS',
+      address: 'Lower Farm Road, Northampton - NN3 6XF, United Kingdom',
+      country: 'United Kingdom',
+    },
+    portOfLoading: 'IGI Airport, New Delhi',
+    portOfDischarge: 'London',
+    finalDestination: 'Northampton, UK',
+    destinationCountry: 'United Kingdom',
+    shipmentMode: 'AIR',
   };
   const { patch, rows } = headerFromShipment(shipment, {}, masters);
   assert.deepEqual(
@@ -373,40 +785,89 @@ test('the places of the SB Header are filled from the papers as on checklist 333
     [patch.consigneeAddress1, patch.consigneeAddress2, patch.consigneeCountry, patch.consigneeCountryCode],
     ['LOWER FARM ROAD', 'NORTHAMPTON - NN3 6XF', 'UNITED KINGDOM', 'GB'],
   );
-  assert.deepEqual([patch.destCountryName, patch.destCountryCode, patch.destPortName, patch.destPortCode], ['UNITED KINGDOM', 'GB', 'LONDON - ALL AIRPORTS (CITY CODE)', 'GBLON']);
-  assert.match(rows.find((row) => row.label === 'Destination / discharge port').value, /^GBLON - LONDON - ALL AIRPORTS \(CITY CODE\) \(for "London"\)$/);
+  assert.deepEqual(
+    [patch.destCountryName, patch.destCountryCode, patch.destPortName, patch.destPortCode],
+    ['UNITED KINGDOM', 'GB', 'LONDON - ALL AIRPORTS (CITY CODE)', 'GBLON'],
+  );
+  assert.match(
+    rows.find((row) => row.label === 'Destination / discharge port').value,
+    /^GBLON - LONDON - ALL AIRPORTS \(CITY CODE\) \(for "London"\)$/,
+  );
   // Lyon has an airport in each list (LYN and LYS): nothing is chosen, the operator does
   const lyon = headerFromShipment({ ...shipment, portOfDischarge: 'Lyon', destinationCountry: 'France' }, {}, masters);
   assert.equal(lyon.patch.destPortCode, undefined);
   assert.equal(lyon.rows.find((row) => row.label === 'Port of discharge').value, 'Lyon - choose it on the SB Header');
   // by sea the port is the one whose name is exactly the name read
-  assert.equal(headerFromShipment({ ...shipment, shipmentMode: 'SEA', portOfLoading: 'Nhava Sheva', portOfDischarge: 'Lyon', destinationCountry: 'France' }, {}, masters).patch.destPortCode, 'FRLIO');
+  assert.equal(
+    headerFromShipment(
+      {
+        ...shipment,
+        shipmentMode: 'SEA',
+        portOfLoading: 'Nhava Sheva',
+        portOfDischarge: 'Lyon',
+        destinationCountry: 'France',
+      },
+      {},
+      masters,
+    ).patch.destPortCode,
+    'FRLIO',
+  );
   assert.equal(rows.find((row) => row.label === 'Location (Port)').state, 'put');
   // boxes the operator already filled are kept, and a port that several airports share is left to choose
-  const kept = headerFromShipment({ ...shipment, portOfDischarge: 'Paris', destinationCountry: 'France' }, { customsPortCode: 'INBOM4', consigneeAddress1: 'TYPED' }, masters);
-  assert.deepEqual([kept.patch.customsPortCode, kept.patch.consigneeAddress1, kept.patch.destPortCode, kept.patch.destCountryCode], [undefined, undefined, undefined, 'FR']);
+  const kept = headerFromShipment(
+    { ...shipment, portOfDischarge: 'Paris', destinationCountry: 'France' },
+    { customsPortCode: 'INBOM4', consigneeAddress1: 'TYPED' },
+    masters,
+  );
+  assert.deepEqual(
+    [kept.patch.customsPortCode, kept.patch.consigneeAddress1, kept.patch.destPortCode, kept.patch.destCountryCode],
+    [undefined, undefined, undefined, 'FR'],
+  );
   assert.match(kept.rows.find((row) => row.label === 'Port of discharge').value, /^Paris - choose it/);
 });
 
 test('countries, the Delhi air cargo location and foreign ports are found only when they are certain', () => {
-  const countries = [{ code: 'GB', name: 'UNITED KINGDOM' }, { code: 'US', name: 'UNITED STATES OF AMERICA' }, { code: 'AE', name: 'UNITED ARAB EMIRATES' }];
-  assert.deepEqual(['UK', 'u.k.', 'USA', 'United States', 'GB', 'UAE', 'Atlantis', ''].map((name) => countryOf(countries, name)?.code), ['GB', 'GB', 'US', 'US', 'GB', 'AE', undefined, undefined]);
+  const countries = [
+    { code: 'GB', name: 'UNITED KINGDOM' },
+    { code: 'US', name: 'UNITED STATES OF AMERICA' },
+    { code: 'AE', name: 'UNITED ARAB EMIRATES' },
+  ];
+  assert.deepEqual(
+    ['UK', 'u.k.', 'USA', 'United States', 'GB', 'UAE', 'Atlantis', ''].map((name) => countryOf(countries, name)?.code),
+    ['GB', 'GB', 'US', 'US', 'GB', 'AE', undefined, undefined],
+  );
   const ours = [{ portCode: 'INDEL4', portName: 'DELHI AIR CARGO' }];
-  assert.equal(customsLocationOf({ portOfLoading: '', shipmentMode: '' }, { shipmentMode: 'AIR' }, ours).portCode, 'INDEL4');
+  assert.equal(
+    customsLocationOf({ portOfLoading: '', shipmentMode: '' }, { shipmentMode: 'AIR' }, ours).portCode,
+    'INDEL4',
+  );
   assert.equal(customsLocationOf({ portOfLoading: 'Any Indian Airport' }, {}, ours), null);
   assert.equal(customsLocationOf({ portOfLoading: 'Nhava Sheva', shipmentMode: 'SEA' }, {}, ours), null);
   assert.equal(customsLocationOf({ portOfLoading: 'ICD Tughlakabad, New Delhi', shipmentMode: 'SEA' }, {}, ours), null);
   assert.equal(customsLocationOf({ portOfLoading: 'IGI Airport' }, { customsPortCode: 'INBOM4' }, ours), null);
-  const lyon = [{ portCode: 'FRLYS', portName: 'Lyon - Saint Exupery', countryCode: 'FR', category: 'AIR' }, { portCode: 'FRLYN', portName: 'Lyon - Bron', countryCode: 'FR', category: 'AIR' }];
+  const lyon = [
+    { portCode: 'FRLYS', portName: 'Lyon - Saint Exupery', countryCode: 'FR', category: 'AIR' },
+    { portCode: 'FRLYN', portName: 'Lyon - Bron', countryCode: 'FR', category: 'AIR' },
+  ];
   assert.equal(foreignPortOf(lyon, 'Lyon', 'FR'), null);
   assert.equal(foreignPortOf(lyon.slice(0, 1), 'Lyon', 'FR').portCode, 'FRLYS');
   assert.equal(foreignPortOf(lyon, '', 'FR'), null);
   // a town that only begins like the city is not the city
-  assert.equal(foreignPortOf([{ portCode: 'FRLYO', portName: 'LYONS LA FORET APT', countryCode: 'FR', category: 'PORT' }], 'Lyon', 'FR'), null);
+  assert.equal(
+    foreignPortOf(
+      [{ portCode: 'FRLYO', portName: 'LYONS LA FORET APT', countryCode: 'FR', category: 'PORT' }],
+      'Lyon',
+      'FR',
+    ),
+    null,
+  );
 });
 
 test('the kind of package of the papers becomes the package code of the Shipping Bill', () => {
-  assert.deepEqual(['02 Cardboard Box', 'Cartons', 'Wooden Crate', 'Pallets', 'Wooden pallet boxes', 'Loose', ''].map(packageCodeOf), ['BOX', 'CTN', 'CRT', 'PLT', 'PLT', 'PKG', '']);
+  assert.deepEqual(
+    ['02 Cardboard Box', 'Cartons', 'Wooden Crate', 'Pallets', 'Wooden pallet boxes', 'Loose', ''].map(packageCodeOf),
+    ['BOX', 'CTN', 'CRT', 'PLT', 'PLT', 'PKG', ''],
+  );
   assert.equal(headerFromShipment({ packages: 2, packageKind: 'Cardboard Box' }, {}).patch.pkgsUnit, 'BOX');
   assert.equal(headerFromShipment({ packageKind: 'Cardboard Box' }, { pkgsUnit: 'CTN' }).patch.pkgsUnit, undefined);
 });

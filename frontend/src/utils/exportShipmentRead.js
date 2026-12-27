@@ -45,9 +45,16 @@ const paymentNatureOf = (invoice) => {
   const code = capitals(invoice?.paymentNature).slice(0, 2);
   return PAYMENT_NATURES_READ.includes(code) ? code : '';
 };
+// An invoice that does not say how it is paid: the office files it as DP (direct payment) - most invoices print only
+// a credit period ("180 Days"). A job with NFEI = Yes brings no payment at all, so its invoices are NA.
+const isNfei = (job) => /^y/i.test(plain(job?.nfeiFlag));
+export const assumedPaymentNature = (job) => (isNfei(job) ? 'NA' : 'DP');
 
-/** What the invoice form gets on top of invoiceFromExtract: the commission asked for in the mail, the payment days. */
-export function invoiceExtras(shipment, invoiceIndex = 0) {
+/**
+ * What the invoice form gets on top of invoiceFromExtract: the commission asked for in the mail, the payment days and
+ * the nature of payment. `job` is the job on the screen (its NFEI box decides the nature when the papers say none).
+ */
+export function invoiceExtras(shipment, invoiceIndex = 0, job = {}) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
   const extras = {};
   const commission = numberOf(shipment?.commissionPercent);
@@ -71,9 +78,9 @@ export function invoiceExtras(shipment, invoiceIndex = 0) {
   if (hasPaperTax(shipment, invoice)) extras.igstBasedOn = 'MANUAL';
   const days = Math.round(numberOf(invoice.paymentDays));
   if (days > 0) extras.pymtPeriod = String(days);
-  // the nature of payment the papers state (or the exporter's Export AI Rules give); never guessed from the days
-  const nature = paymentNatureOf(invoice);
-  if (nature) extras.pymtNature = nature;
+  // the nature of payment the papers state (or the exporter's Export AI Rules give); when they say none, the
+  // office's own choice for such an invoice - the Read window says so, for the operator to check
+  extras.pymtNature = paymentNatureOf(invoice) || assumedPaymentNature(job);
   return extras;
 }
 
@@ -490,11 +497,16 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
   if (settled.length === 1 && settled[0] === '21') warnings.push('The papers say 100% EOU - scheme 21 is put on the items.');
   else if (settled.length === 1 && settled[0] === '19') warnings.push('The items have a drawback serial - scheme 19 is put on the items.');
   else if (settled.includes('')) warnings.push('The papers do not settle the scheme code - choose it on the Items tab.');
-  // the nature of payment: where it came from, or that the box is still to be chosen (the SB is not filed without it)
+  // the nature of payment: where it came from, or what is put when the papers say none
   const nature = paymentNatureOf(invoice);
   const printedTerms = plain(invoice.paymentTerms);
-  if (nature && invoice.paymentNatureFrom !== 'rules') warnings.push(`Nature of Payment ${nature} is taken from the papers${printedTerms ? ` ("${printedTerms}")` : ''} - check it on the Invoices tab.`);
-  if (!nature && items.length) warnings.push(`Nature of Payment is not said on the papers${printedTerms ? ` ("${printedTerms}")` : ''} - choose it on the Invoices tab; the Shipping Bill is not filed without it.`);
+  const quotedTerms = printedTerms ? ` ("${printedTerms}")` : '';
+  if (nature && invoice.paymentNatureFrom !== 'rules') warnings.push(`Nature of Payment ${nature} is taken from the papers${quotedTerms} - check it on the Invoices tab.`);
+  if (!nature && items.length) {
+    warnings.push(assumedPaymentNature(job) === 'NA'
+      ? `Nature of Payment is not said on the papers${quotedTerms} - NA is put, as the job is NFEI (no payment comes). Change it on the Invoices tab if that is not so.`
+      : `Nature of Payment is not said on the papers${quotedTerms} - DP (direct payment) is put, as for every invoice that does not say it. Change it on the Invoices tab if the payment comes another way (AP, LC, DA).`);
+  }
   (shipment?.rulesApplied || []).forEach((line) => warnings.push(`Export AI Rules of the exporter: ${line}`));
   if (!items.length) warnings.push('No item was read for this invoice.');
   if (items.some((item) => String(item.ritc || '').replace(/\D/g, '').length !== 8)) warnings.push('An item has no 8 digit RITC - choose it on the Items tab.');

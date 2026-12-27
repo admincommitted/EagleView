@@ -356,7 +356,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     const { patch } = headerFromShipment(chosen, exportData, places);
     // the invoice as the Invoices tab would have left it after typing: today's rate of the Currency master, the
     // charges and the FOB worked out - so the items get their FOB and PMV here and now
-    const readInvoice = invoiceAsTyped({ ...invoice, ...invoiceExtras(chosen, invoiceIndex), ...buyerOfInvoice(chosen) }, currencies);
+    const readInvoice = invoiceAsTyped({ ...invoice, ...invoiceExtras(chosen, invoiceIndex, exportData), ...buyerOfInvoice(chosen) }, currencies);
     // the exporter goes on the job exactly as when the operator picks it in the Exporter box (address, GSTIN, PAN,
     // drawback account); the AD code of the papers then wins over the one of the Party Master
     if (pickExporter) exporterPickNotes(exporterMatch.option, parties, exportData).forEach((note) => toast(note, { icon: '⚠️', duration: 12000 }));
