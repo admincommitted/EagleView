@@ -424,6 +424,16 @@ export function itemsWithPaperTax(shipment, invoiceIndex, items) {
   });
 }
 
+/**
+ * The one scheme code the papers settle for every item of the invoice ('' when they settle none, or not the same for
+ * all): what the "Scheme for all items" box of the Read window starts from.
+ */
+export function settledSchemeCode(shipment, invoiceIndex = 0) {
+  const items = ((shipment?.invoices || [])[invoiceIndex] || {}).items || [];
+  const codes = [...new Set(items.map((item) => schemeCodeFromPapers(shipment, item)))];
+  return codes.length === 1 ? codes[0] : '';
+}
+
 /** The scheme code the papers themselves settle: 19 for an item with a drawback serial, 21 for a 100% EOU; else ''. */
 export function schemeCodeFromPapers(shipment, readItem) {
   if (plain(readItem?.drawbackSerial)) return '19';
@@ -435,12 +445,13 @@ export function schemeCodeFromPapers(shipment, readItem) {
  * papers, the scheme the papers settle, RoDTEP by the same rule the Items tab uses (the RoDTEP schedule), and the tax
  * of the client's tax invoice. `items` are the rows of invoiceFromExtract, `schemes` / `rodteps` the two masters.
  */
-export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodteps, job }) {
+export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodteps, job, schemeForAll = '' }) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
   const perItem = itemExtras(shipment, invoiceIndex);
   const dressed = (items || []).map((item, index) => {
     const unit = sbUnitOf(item.unit);
-    const code = schemeCodeFromPapers(shipment, (invoice.items || [])[index]);
+    // the scheme the operator chose for the whole invoice wins over what the papers settle for one item
+    const code = plain(schemeForAll) || schemeCodeFromPapers(shipment, (invoice.items || [])[index]);
     const master = (schemes || []).find((scheme) => plain(scheme.code) === code);
     const scheme = code ? (master ? `${master.code} - ${master.desc}` : code) : item.scheme;
     const flag = rodtepFlagFor({ scheme, ritc: item.ritc }, job, rodteps);
@@ -486,7 +497,7 @@ export function buyerOfInvoice(shipment) {
 }
 
 /** The lines the operator must read before the job is trusted: the model's own notes and what the figures show. */
-export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
+export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}, { schemeForAll = '' } = {}) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
   // what the server set right comes first: it changed a figure, so it must be read
   const ofThisInvoice = (line) => !invoice.invoiceNo || !/^Invoice /.test(line) || line.startsWith(`Invoice ${invoice.invoiceNo}:`);
@@ -506,9 +517,12 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
   if (/^[A-Z]{3}\d{3}$/.test(capitals(shipment?.endUse))) warnings.push(`End use ${capitals(shipment.endUse)}${plain(shipment.endUseReason) ? ` - ${plain(shipment.endUseReason)}` : ''}. Change it on the Items tab if the goods are used otherwise.`);
   else warnings.push('No end use was read - enter it on the Items tab.');
   const settled = [...new Set((invoice.items || []).map((item) => schemeCodeFromPapers(shipment, item)))];
-  if (settled.length === 1 && settled[0] === '21') warnings.push('The papers say 100% EOU - scheme 21 is put on the items.');
+  // a scheme chosen in the Read window for the whole invoice is what goes on the items, whatever the papers settle
+  const chosenScheme = plain(schemeForAll);
+  if (chosenScheme && !(settled.length === 1 && settled[0] === chosenScheme)) warnings.push(`Scheme ${chosenScheme} is put on every item of this invoice, as chosen here. Change single items on the Items tab (Change Scheme/RITC Code).`);
+  else if (settled.length === 1 && settled[0] === '21') warnings.push('The papers say 100% EOU - scheme 21 is put on the items.');
   else if (settled.length === 1 && settled[0] === '19') warnings.push('The items have a drawback serial - scheme 19 is put on the items.');
-  else if (settled.includes('')) warnings.push('The papers do not settle the scheme code - choose it on the Items tab.');
+  else if (settled.includes('')) warnings.push('The papers do not settle the scheme code - choose it above (Scheme for all items) or on the Items tab.');
   if (officeMarksFor(shipment)) warnings.push(`Marks & Numbers: the papers give no wording - the office's ${claimedMarks(shipment).map((entry) => entry.label).join(' and ')} line is put. Change it on the SB Header if the client wants other words.`);
   // the nature of payment: where it came from, or what is put when the papers say none
   const nature = paymentNatureOf(invoice);

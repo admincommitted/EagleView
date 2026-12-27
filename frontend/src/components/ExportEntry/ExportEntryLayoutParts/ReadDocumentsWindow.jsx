@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Loader2 } from 'lucide-react';
-import { Button, Modal, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components/ui';
+import { Button, Modal, SearchSelect, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
 import { repeatedBranchMessage, stateOfExporter } from '@/utils/partyBranch';
 import { districtCodeFor, firstSwInfoRows } from '@/utils/swInfoFirstRows';
-import { adCodeOf, buyerOfInvoice, headerFromShipment, invoiceExtract, invoiceExtras, itemsForJob, matchExporter, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
+import { adCodeOf, buyerOfInvoice, headerFromShipment, invoiceExtract, invoiceExtras, itemsForJob, matchExporter, settledSchemeCode, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
+import { isNfeiJob } from '@/utils/exportSchemeParts';
 import { loadForeignPorts } from '@/utils/foreignPorts';
 import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
@@ -120,10 +121,29 @@ function ReadersLine({ reading }) {
   );
 }
 
-function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatch, partiesState, extraWarnings, places, dgftBranch, onAskDgft }) {
+// One scheme code for every item of the invoice: an invoice of a hundred items is one scheme nearly always, and the
+// operator should not have to set it a hundred times. The box starts from what the papers settle (19, 21) and can be
+// changed or emptied; an NFEI job is scheme 99 throughout.
+const NFEI_SCHEME_CODE = '99';
+function SchemeForAll({ schemes, value, onChange, isNfei, itemCount }) {
+  const options = useMemo(() => (schemes || []).filter((scheme) => scheme && scheme.code).map((scheme) => ({ value: String(scheme.code), label: `${scheme.code} - ${scheme.desc || ''}` })), [schemes]);
+  let hint = 'Empty: each item keeps what the papers settle for it; the rest is chosen on the Items tab.';
+  if (isNfei) hint = 'NFEI job: every item is scheme 99.';
+  else if (value) hint = `Goes on all ${itemCount} item(s) of this invoice when you press "Put in the job".`;
+  return (
+    <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+      <label htmlFor="scheme-for-all" className="tw:font-semibold">Scheme for all items</label>
+      <SearchSelect id="scheme-for-all" className="tw:w-[340px] tw:flex-none" placeholder="As the papers say, item by item" options={options}
+        value={value} onValueChange={onChange} disabled={isNfei} />
+      <span className="tw:text-muted-foreground">{hint}</span>
+    </div>
+  );
+}
+
+function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatch, partiesState, extraWarnings, places, dgftBranch, onAskDgft, schemes, schemeForAll, setSchemeForAll, isNfei }) {
   const invoices = shipment.invoices || [];
   const rows = [exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch), ...headerFromShipment(shipment, job, places).rows.filter((row) => row.label !== 'Exporter')];
-  const warnings = [...shipmentWarnings(shipment, invoiceIndex, job), ...extraWarnings];
+  const warnings = [...shipmentWarnings(shipment, invoiceIndex, job, { schemeForAll }), ...extraWarnings];
   return (
     <div className="tw:flex tw:flex-col tw:gap-3 tw:text-[12px]">
       <div>
@@ -140,6 +160,9 @@ function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatc
           </label>
         ))}
       </div>
+      {invoices.length > 0 && (
+        <SchemeForAll schemes={schemes} value={schemeForAll} onChange={setSchemeForAll} isNfei={isNfei} itemCount={((invoices[invoiceIndex] || {}).items || []).length} />
+      )}
       {warnings.length > 0 && (
         <div className="tw:rounded tw:border tw:border-amber-400 tw:bg-amber-50 tw:px-2.5 tw:py-1.5 tw:text-amber-900">
           <p className="tw:font-semibold">Check before you save</p>
@@ -256,6 +279,11 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   const canAskDgft = Boolean(exporterMatch && !exportData.shipperId);
   // several invoices are several shipping bills: everything below is read as the chosen invoice sees it
   const chosen = useMemo(() => (shipment ? shipmentOfInvoice(shipment, invoiceIndex) : null), [shipment, invoiceIndex]);
+  // the scheme for every item of the chosen invoice: it starts from what the papers settle and is the operator's to change
+  const [schemeForAll, setSchemeForAll] = useState('');
+  useEffect(() => { setSchemeForAll(shipment ? settledSchemeCode(shipment, invoiceIndex) : ''); }, [shipment, invoiceIndex]);
+  const isNfei = isNfeiJob(exportData);
+  const schemeOnItems = isNfei ? NFEI_SCHEME_CODE : schemeForAll;
   const mailAdCode = shipment ? adCodeOf(shipment.exporter?.adCode || shipment.adCode) : '';
   const savedAdCodes = (parties.find((party) => party.id === exporterMatch?.option.partyId)?.adCodes || []).map((entry) => adCodeOf(entry?.adCode ?? entry?.code ?? entry)).filter(Boolean);
   const repeatedNote = exporterMatch && !dgftBranch ? repeatedBranchMessage(parties.find((party) => party.id === exporterMatch?.option.partyId)?.branches) : '';
@@ -380,7 +408,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       invoices: [readInvoice],
       ...headerTotals([readInvoice]),
     }));
-    setItems(repricedItems(await withOriginAndSwInfo(itemsForJob({ shipment: chosen, invoiceIndex, items: readItems, schemes, rodteps, job: exportData }), origin), [readInvoice], currencies));
+    setItems(repricedItems(await withOriginAndSwInfo(itemsForJob({ shipment: chosen, invoiceIndex, items: readItems, schemes, rodteps, job: exportData, schemeForAll: schemeOnItems }), origin), [readInvoice], currencies));
     toast.success(`Invoice ${invoice.no || '(no number)'} with ${readItems.length} item(s) is on the job - check every tab, then save`, { duration: 7000 });
     onClose();
   };
@@ -429,7 +457,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
           </div>
         </div>
         {shipment && <ReadersLine reading={reading} />}
-        {shipment && <ReadResult shipment={chosen} invoiceIndex={invoiceIndex} setInvoiceIndex={setInvoiceIndex} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} places={places} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
+        {shipment && <ReadResult shipment={chosen} invoiceIndex={invoiceIndex} setInvoiceIndex={setInvoiceIndex} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} schemes={schemes} schemeForAll={schemeOnItems} setSchemeForAll={setSchemeForAll} isNfei={isNfei} places={places} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
         {isDgftOpen && exporterMatch && (
           <ExporterDgftWindow
             iec={exporterMatch.option.taxId} name={exporterMatch.option.partyName} printed={shipment.exporter}

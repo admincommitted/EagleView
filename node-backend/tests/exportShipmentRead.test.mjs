@@ -10,6 +10,7 @@ import {
   customsLocationOf,
   foreignPortOf,
   matchExporter,
+  settledSchemeCode,
   officeMarksFor,
   headerFromShipment,
   invoiceExtract,
@@ -344,7 +345,7 @@ test('the two real shipments read clean, and what is wrong is said', () => {
   assert.deepEqual(doubts(HOSES), []);
   assert.deepEqual(shipmentWarnings(LENSES).filter(standing), [
     'No end use was read - enter it on the Items tab.',
-    'The papers do not settle the scheme code - choose it on the Items tab.',
+    'The papers do not settle the scheme code - choose it above (Scheme for all items) or on the Items tab.',
     'Nature of Payment is not said on the papers - DP (direct payment) is put, as for every invoice that does not say it. Change it on the Invoices tab if the payment comes another way (AP, LC, DA).',
   ]);
   assert.match(shipmentWarnings(HOSES).filter(standing)[0], /^End use GNX200\. Change it on the Items tab/);
@@ -934,4 +935,54 @@ test("words the client wants after the consignee's name open the address, not th
   };
   assert.equal(shipmentOfInvoice(twoInvoices, 0).consignee.afterName, consignee.afterName);
   assert.equal(shipmentOfInvoice(twoInvoices, 1).consignee.afterName, undefined);
+});
+
+test('one scheme for every item of the invoice: what the papers settle, or what the operator chooses in the Read window', () => {
+  const item = (more) => ({ desc: 'GASKET', ritc: '84841010', qty: 1, unit: 'PCS', unitPrice: 1, amount: 1, ...more });
+  const papers = (more, items) => ({ ...more, invoices: [{ invoiceNo: 'GST/1', items }] });
+  // the box starts from the papers: 21 for an EOU, 19 when every item has a drawback serial, empty otherwise
+  assert.equal(settledSchemeCode(papers({ isEou: true }, [item(), item()])), '21');
+  assert.equal(
+    settledSchemeCode(papers({}, [item({ drawbackSerial: '8484B' }), item({ drawbackSerial: '401699B' })])),
+    '19',
+  );
+  assert.equal(settledSchemeCode(papers({}, [item({ drawbackSerial: '8484B' }), item()])), '');
+  assert.equal(settledSchemeCode(papers({}, [item(), item()])), '');
+  // chosen for all: every item gets it, also the one the papers settled otherwise, with the name of the scheme master
+  const shipment = papers({}, [item({ drawbackSerial: '8484B' }), item(), item()]);
+  const rows = [
+    { desc: 'A', ritc: '84841010' },
+    { desc: 'B', ritc: '84841010' },
+    { desc: 'C', ritc: '84841010' },
+  ];
+  const schemes = [
+    { code: '19', desc: 'DRAWBACK' },
+    { code: '60', desc: 'DRAWBACK AND ROSCTL' },
+  ];
+  const all = itemsForJob({ shipment, items: rows, schemes, rodteps: [], job: {}, schemeForAll: '60' });
+  assert.deepEqual(
+    all.map((row) => row.scheme),
+    ['60 - DRAWBACK AND ROSCTL', '60 - DRAWBACK AND ROSCTL', '60 - DRAWBACK AND ROSCTL'],
+  );
+  // left empty: each item keeps what the papers settle for it
+  const asRead = itemsForJob({ shipment, items: rows, schemes, rodteps: [], job: {} });
+  assert.deepEqual(
+    asRead.map((row) => row.scheme),
+    ['19 - DRAWBACK', undefined, undefined],
+  );
+  // the window says what will happen
+  const said = (choice) => shipmentWarnings(shipment, 0, {}, choice).filter((line) => /scheme/i.test(line));
+  assert.deepEqual(said({ schemeForAll: '60' }), [
+    'Scheme 60 is put on every item of this invoice, as chosen here. Change single items on the Items tab (Change Scheme/RITC Code).',
+  ]);
+  assert.deepEqual(said({}), [
+    'The papers do not settle the scheme code - choose it above (Scheme for all items) or on the Items tab.',
+  ]);
+  // a choice that is what the papers say anyway keeps the papers' own line
+  assert.deepEqual(
+    shipmentWarnings(papers({ isEou: true }, [item()]), 0, {}, { schemeForAll: '21' }).filter((line) =>
+      /scheme/i.test(line),
+    ),
+    ['The papers say 100% EOU - scheme 21 is put on the items.'],
+  );
 });
