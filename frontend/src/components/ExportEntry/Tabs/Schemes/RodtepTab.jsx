@@ -5,7 +5,7 @@ import { asList } from '../../../../utils/asList';
 import { measureUnitOf } from '../../../../utils/swInfoRules';
 import { useTariffUnits } from '../ExportItemTabParts/tariffLines';
 import { useExportContext } from '../../ExportContext';
-import { useMasterList } from '../../useExportCalc';
+import { useMasterListState } from '../../useExportCalc';
 import {
   num, r2, isRodtepItem, isRosctlItem, claimsRodtep, invOf, itemNoOf, itemFobInr, rodtepAmount, CAP_NEEDS_QTY, rodtepRowOf,
   rodtepRateOf, rodtepQtyOf, isAppendix4RE, RDT_QTY_NEEDED,
@@ -29,7 +29,7 @@ const rdtInfoRow = ({ code, msr, uqc }) => ({
 
 export default function RodtepTab() {
   const { items, setItems, exportData, setExportData } = useExportContext();
-  const master = useMasterList('/masters/rodteps');
+  const { list: master, state: masterState } = useMasterListState('/masters/rodteps');
   const [showAll, setShowAll] = useState(false);
   const showAllId = useId();
   const jobInfoRows = asList(exportData && exportData._infoTypes);
@@ -103,11 +103,15 @@ export default function RodtepTab() {
   // amount is null when the cap is per unit and the quantity is not keyed yet - such a row is counted, not guessed
   const total = claimedRows.reduce((sum, row) => sum + (row.amount !== null ? row.amount : 0), 0);
   const pending = claimedRows.filter((row) => row.rate && row.amount === null).length;
-  const noRate = claimedRows.filter((row) => !row.rate).length;
+  // "no rate" is only true once the master is here; until then the rate is not known yet
+  const isMasterReady = masterState === 'ready';
+  const noRate = isMasterReady ? claimedRows.filter((row) => !row.rate).length : 0;
   const noQty = claimedRows.filter((row) => row.rate && row.quantity.from === 'NONE').length;
   const at4RE = rows.filter(({ item }) => isAppendix4RE(item)).length;
 
   const rateText = ({ rate }) => {
+    if (!rate && masterState === 'loading') return <span className="tw:text-muted-foreground" title="The RoDTEP master is being read">...</span>;
+    if (!rate && masterState === 'failed') return <span className="tw:text-warning" title="The RoDTEP master could not be read">?</span>;
     if (!rate) return <span className="tw:text-warning" title="RITC not in the RoDTEP master">n/a</span>;
     if (rate.rsPerUqc && !rate.rate) return `Rs ${rate.rsPerUqc}/${rate.uqc}`;
     return <>{num(rate.rate)}{rate.appendix === '4RE' && <sup className="tw:text-muted-foreground"> 4RE</sup>}</>;
@@ -173,6 +177,8 @@ export default function RodtepTab() {
       >
         <span>Claimed: <b>{claimedRows.length}</b> of {rows.length}</span>
         <span>Estimated RoDTEP ₹ <b className="tw:text-success">{r2(total)}</b></span>
+        {masterState === 'loading' && <SummaryNote tone="muted">Reading the RoDTEP master - the rates come in a moment</SummaryNote>}
+        {masterState === 'failed' && <SummaryNote tone="warn">The RoDTEP master could not be read - no rate or estimate can be shown; open the tab again</SummaryNote>}
         {noRate > 0 && <SummaryNote tone="warn">{noRate} claimed item(s) have no rate in the RoDTEP master</SummaryNote>}
         {pending > 0 && <SummaryNote tone="warn" title={CAP_NEEDS_QTY}>{pending} claimed item(s) not worked out - quantity needed (the cap is per unit)</SummaryNote>}
         {noQty > 0 && <SummaryNote tone="warn" title={RDT_QTY_NEEDED}>{noQty} item(s): key the RoDTEP qty in the unit of the RITC</SummaryNote>}

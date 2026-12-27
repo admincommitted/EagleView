@@ -12,6 +12,21 @@ import { dbkUnitFor, isDbkInItemUnit } from '../../utils/dbkRowRules';
 
 const listOf = (reply) => (Array.isArray(reply) ? reply : (reply && Array.isArray(reply.data) ? reply.data : []));
 
+// the same list with how far it is: 'loading', 'ready' or 'failed' - for a screen that must not say "not in the
+// master" while the master is still on its way, or could not be read at all
+export function useMasterListState(url) {
+  const [answer, setAnswer] = useState({ list: [], state: 'loading' });
+  useEffect(() => {
+    let live = true;
+    setAnswer({ list: [], state: 'loading' });
+    getMaster(url)
+      .then((reply) => { if (live) setAnswer({ list: listOf(reply), state: 'ready' }); })
+      .catch(() => { if (live) setAnswer({ list: [], state: 'failed' }); });
+    return () => { live = false; };
+  }, [url]);
+  return answer;
+}
+
 // a master list shared by every part of the screen (one fetch per list, see utils/masterCache)
 export function useMasterList(url, enabled = true) {
   const [list, setList] = useState([]);
