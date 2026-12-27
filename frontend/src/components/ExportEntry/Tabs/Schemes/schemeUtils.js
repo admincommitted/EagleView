@@ -137,9 +137,13 @@ export const toIsoDate = (value) => {
 // RoSCTL: % of FOB, limited by the cap per unit (same rule as RoDTEP)
 export const rosctlAmount = rodtepAmount;
 
-// Exports under Advance Authorisation / EOU / SEZ claim RoDTEP at the Appendix 4RE rates (lower), DTA exports at the
-// Appendix 4R rates (iCAFFE 16518, scheme 03: 29372200 at 0.4% (4RE), not 0.7% (4R)).
-const SCHEMES_4RE = new Set(['01', '02', '03', '04', '05', '16', '17', '34', '35', '39', '41', '44', '46', '63']);
+// Exports under Advance Authorisation, DFIA or by an EOU / SEZ unit claim RoDTEP at the Appendix 4RE rates (lower),
+// every other export at the Appendix 4R rates. The codes are the ones seen to take the lower rate, 27-Dec-2026:
+//   iCAFFE   - scheme 03 (job 16518: 29372200 at 0.4%, not 0.7%) and scheme 21 (job 33300: 90041000 at 0.3%, not 0.5%)
+//   Logi-Sys - every scheme code tried on its Product screen with 90041000, 84713010 and 03045200: these eighteen
+//              took the lower rate (and its lower cap); 04, 05, 25, 44, 46 and 63 took the full one.
+// 16, 34, 35 and 39 used to be here: an export licence and three reward scrips, none of them AA / EOU / SEZ.
+const SCHEMES_4RE = new Set(['01', '02', '03', '17', '21', '26', '41', '49', '50', '56', '59', '62', '64', '65', '71', '79', '80', '81']);
 export const isAppendix4RE = (item) => SCHEMES_4RE.has(schemeCodeOf(item));
 export const rodtepRowOf = (master, item) => {
   const ritc = String((item && (item.ritc || item.hsnCode)) || '').replace(/\D/g, '');

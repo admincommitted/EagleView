@@ -1,7 +1,7 @@
 // The S/B checklist as one Excel sheet - the same values as the checklist on the screen.
 import { hidesInsurance, igstPayStatusOf } from './checklistData';
 import {
-  LICENCE_HEADINGS, exporterClassText, headerExtrasOf, invoiceExtrasOf, licenceCells, licencesOf, sampleAccompanied, thirdPartyLinesOf,
+  LICENCE_HEADINGS, eouUnitRowsOf, exporterClassText, headerExtrasOf, invoiceExtrasOf, licenceCells, licencesOf, sampleAccompanied, thirdPartyLinesOf,
 } from './checklistExtras';
 
 const ITEM_HEADINGS = ['INV SR', 'INV NO', 'ITEM NO', 'RITC', 'DESCRIPTION', 'QTY', 'UNIT', 'RATE', 'RATE PER', 'TOTAL VALUE', 'FOB (FC)', 'FOB (INR)', 'SCHEME', 'REWARD', 'RODTEP',
@@ -49,6 +49,7 @@ const block = (title, headings, lines, totalLine) => (lines.length ? [[], [title
 export function checklistSheetRows({ exportData, containers, licenseItems, checklist, singleWindow, extraSections, sbRead, totals, infoCodeText, docTypeText }) {
   const job = exportData || {};
   const { statements, infos, docs } = singleWindow;
+  const eouUnit = eouUnitRowsOf(job, checklist.schemes, checklist);
   return [
     ['INDIAN CUSTOM EDI SYSTEM/EXPORT (ICES/E)'],
     ['SHIPPING BILL FOR EXPORT'],
@@ -86,6 +87,7 @@ export function checklistSheetRows({ exportData, containers, licenseItems, check
     ...headerExtrasOf(job).map(([label, value]) => [label.toUpperCase(), value]),
     ['MARKS & NO.', `${job.autoField_16 || ''}\n${job.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''}`.trim()],
     ['TOTAL TAXABLE VALUE', totals.taxable, 'TOTAL IGST AMT', totals.igst],
+    ...(eouUnit.length ? [[], ['EOU DETAILS'], ...eouUnit.map(([label, value]) => [label.toUpperCase(), value])] : []),
     ...checklist.invoices.flatMap((invoice) => invoiceBlock(invoice, checklist.invoices.length)),
     [],
     ['ITEM DETAILS'],

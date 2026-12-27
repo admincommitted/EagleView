@@ -2,7 +2,7 @@
 import { Fragment } from 'react';
 import { ReportBody, ReportRow, ReportTableHeader } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
 import { hidesInsurance } from '../checklistData';
-import { exporterClassText, headerExtrasOf, invoiceExtrasOf, thirdPartyLinesOf } from '../checklistExtras';
+import { eouUnitRowsOf, exporterClassText, headerExtrasOf, invoiceExtrasOf, thirdPartyLinesOf } from '../checklistExtras';
 import { CheckCell, CheckFieldTable, CheckHeadCell, CheckRule, CheckSectionTitle, CheckTable, KEEP_TOGETHER } from '../checklistParts';
 
 const GSTIN_TYPE_CODES = { GSTIN: 'GSN' };
@@ -82,6 +82,7 @@ export default function IndianCustomEdiSection({ ctx }) {
   const { checklist, chaDisplayName, containers, totals, exportData } = ctx;
   const job = exportData || {};
   const isSea = (job.shipmentMode || 'AIR') === 'SEA';
+  const eouUnit = eouUnitRowsOf(job, checklist.schemes, checklist);
   const dbkOfInvoice = (index) => checklist.dbkRows
     .filter((row) => String(row.invNo || row.invSr || 1) === String(index + 1))
     .reduce((sum, row) => sum + (row.amt || 0), 0);
@@ -160,6 +161,14 @@ export default function IndianCustomEdiSection({ ctx }) {
       />
 
       <CheckRule />
+
+      {eouUnit.length > 0 && (
+        <div className={KEEP_TOGETHER}>
+          <CheckSectionTitle>EOU Details</CheckSectionTitle>
+          <CheckFieldTable rows={[[eouUnit[0][0], eouUnit[0][1], eouUnit[2][0], eouUnit[2][1]], [eouUnit[1][0], eouUnit[1][1], eouUnit[3][0], eouUnit[3][1]]]} />
+          <CheckRule />
+        </div>
+      )}
 
       {checklist.invoices.length === 0 && <div className="tw:p-[6px]">No invoice in this job</div>}
       {checklist.invoices.map((invoiceRow) => (

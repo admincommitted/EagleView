@@ -183,7 +183,7 @@ export default function RodtepTab() {
         {pending > 0 && <SummaryNote tone="warn" title={CAP_NEEDS_QTY}>{pending} claimed item(s) not worked out - quantity needed (the cap is per unit)</SummaryNote>}
         {noQty > 0 && <SummaryNote tone="warn" title={RDT_QTY_NEEDED}>{noQty} item(s): key the RoDTEP qty in the unit of the RITC</SummaryNote>}
         {at4RE > 0 && (
-          <SummaryNote tone="muted" title="Exports under Advance Authorisation / EOU / SEZ (scheme 01-05, 16, 17, 34, 35, 39, 41, 44, 46, 63)">
+          <SummaryNote tone="muted" title="Exports under Advance Authorisation, DFIA or by an EOU / SEZ unit (scheme 01, 02, 03, 17, 21, 26, 41, 49, 50, 56, 59, 62, 64, 65, 71, 79, 80, 81)">
             {at4RE} item(s) at Appendix 4RE rates
           </SummaryNote>
         )}

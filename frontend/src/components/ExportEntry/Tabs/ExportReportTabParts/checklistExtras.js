@@ -98,6 +98,20 @@ export const exporterClassText = (job) => {
   return EXPORTER_CLASSES[code] ? `${code} - ${EXPORTER_CLASSES[code]}` : code;
 };
 
+// "EOU Details" of the checklist, as iCAFFE prints it under the shipment facts when an item goes under an EOU scheme
+// (21, or 49 Drawback and EOU): the unit is the exporter itself, so its IEC, branch, name and address are shown.
+// The examination at the unit (Scheme > EOU) is another block, printed further down when it is filled.
+const EOU_SCHEMES = ['21', '49'];
+const schemeCodeOfText = (text) => String(text ?? '').trim().split(/[\s-]/)[0];
+/** [label, value] rows of that block, or [] when no item of the job is under an EOU scheme. schemes: "21 - EOU/..." */
+export const eouUnitRowsOf = (exportData, schemes, exporter = {}) => {
+  const job = exportData || {};
+  if (!(schemes || []).some((scheme) => EOU_SCHEMES.includes(schemeCodeOfText(scheme)))) return [];
+  // an address line often ends in a comma of its own
+  const address = joined([joined([job.shipperAddress1, job.shipperAddress2], ' '), joined([job.shipperCity, job.shipperState, job.shipperPin], ' ')], ', ').replace(/,\s*,/g, ',');
+  return [['IEC Code', exporter.iec || job.shipperIec || ''], ['Br. Code', exporter.branch ?? job.shipperBranchSrNo ?? ''], ['Name', job.shipperName || ''], ['Address', address]];
+};
+
 // SB Header boxes most jobs leave empty: [label, value], only the filled ones
 export const headerExtrasOf = (exportData) => {
   const job = exportData || {};
