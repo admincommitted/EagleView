@@ -11,19 +11,28 @@ const SHORTEST_NUMBER = 3;
 
 const lettersOf = (value) => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-// what the files of one invoice usually share: the longest number in the name ("Export Invoice 0511.pdf", "0511.pdf",
-// "Packing List 0511.xlsx" -> 0511); a name without such a number stands alone
-const numberIn = (name) => {
-  const numbers = String(name || '').replace(/\.[a-z0-9]+$/i, '').match(/\d+/g) || [];
-  const longest = numbers.reduce((best, number) => (number.length > best.length ? number : best), '');
-  return longest.length >= SHORTEST_NUMBER ? longest : '';
-};
+// the numbers of three digits or more in a file name, each once, in the order they stand
+const numbersIn = (name) => [...new Set((String(name || '').replace(/\.[a-z0-9]+$/i, '').match(/\d+/g) || []).filter((number) => number.length >= SHORTEST_NUMBER))];
+
+/**
+ * What ties each file to the other files of its invoice: the number in its name that the fewest other files share
+ * ("Export Invoice 0511.pdf", "0511.pdf", "Packing List 0511.xlsx" -> 0511). A number only this file has ties it to
+ * nothing, and one that more files carry than a reading takes is no invoice number (a date, a booking number: on a
+ * real mail every packing list carried "IBR5770628" next to its own "E237"). Gives '' for a file that stands alone.
+ */
+function tiesOfFiles(names, size) {
+  const count = new Map();
+  for (const name of names) for (const number of numbersIn(name)) count.set(number, (count.get(number) || 0) + 1);
+  return names.map((name) => numbersIn(name)
+    .filter((number) => count.get(number) >= 2 && count.get(number) <= size)
+    .reduce((best, number) => (!best || count.get(number) < count.get(best) ? number : best), ''));
+}
 
 // a paper that speaks for every invoice of the mail: an SLI (Shipper's Letter of Instruction), a shipping
 // instruction or an annexure whose name carries no invoice number
 const SHARED_PAPER = /(^| )(sli|shippers? letter|shipping instructions?|instructions?|annexure)( |$)/i;
 const MOST_SHARED_PAPERS = 3;
-export const isSharedPaper = (name) => !numberIn(name) && SHARED_PAPER.test(String(name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[^a-z]+/gi, ' ').trim());
+export const isSharedPaper = (name) => !numbersIn(name).length && SHARED_PAPER.test(String(name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[^a-z]+/gi, ' ').trim());
 
 /**
  * The files (by name) in parts of at most `size`: lists of their positions, in the order they came. Files that share
@@ -38,10 +47,11 @@ export function readingParts(names, size = FILES_OF_ONE_READING) {
   if (shared.length && room >= 2) return readingParts(all.map((name, position) => (shared.includes(position) ? null : name)), room).map((part) => [...part, ...shared]);
   const groups = [];
   const groupOfNumber = new Map();
+  const ties = tiesOfFiles(all, size);
   all.forEach((name, position) => {
     // a place left empty belongs to a shared paper, which is added to every part by the call above
     if (name === null) return;
-    const number = numberIn(name);
+    const number = ties[position];
     const group = number ? groupOfNumber.get(number) : null;
     if (group) group.push(position);
     else {
@@ -61,6 +71,32 @@ export function readingParts(names, size = FILES_OF_ONE_READING) {
     }
   }
   return parts;
+}
+
+/**
+ * Which file is which paper, as one line: "EXP 22.pdf (commercial invoice, packing list), SLI.pdf (SLI)". A file
+ * that holds several papers is named once. `papers` are [{ file, kind }], as the AI gives them.
+ */
+export function papersLine(papers) {
+  const kindsOfFile = new Map();
+  for (const paper of papers || []) {
+    if (!paper || !paper.file) continue;
+    const kinds = kindsOfFile.get(paper.file) || [];
+    if (paper.kind && !kinds.includes(paper.kind)) kinds.push(paper.kind);
+    kindsOfFile.set(paper.file, kinds);
+  }
+  return [...kindsOfFile].map(([file, kinds]) => `${file}${kinds.length ? ` (${kinds.join(', ')})` : ''}`).join(', ');
+}
+
+/**
+ * The line for an invoice whose papers hold no invoice at all - only a courier's waybill, a packing list, a
+ * declaration: its value and items cannot come from them (27-Dec-2026: a mail of fifteen UPS waybills gave fifteen
+ * invoice numbers and nothing else). '' when an invoice is among the papers, or when the AI named no papers.
+ */
+export function noInvoiceNote(papers) {
+  const named = (papers || []).filter((paper) => paper && paper.file);
+  if (!named.length || named.some((paper) => /invoice/i.test(paper.kind || ''))) return '';
+  return `None of the papers of this invoice is an invoice (${papersLine(named)}), so its value and items are not here. Read the client's mail that carries the invoice - together with these papers if they belong to it.`;
 }
 
 /** What the AI is told in front of the mail text when the papers are read in parts; '' for a single reading. */

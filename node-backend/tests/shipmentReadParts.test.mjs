@@ -10,6 +10,8 @@ import {
   keptReadingOf,
   markInvoicePut,
   nextInvoiceToPut,
+  noInvoiceNote,
+  papersLine,
   partNote,
   readingParts,
 } from '../../frontend/src/utils/shipmentReadParts.js';
@@ -171,4 +173,48 @@ test('an SLI without an invoice number is read with every part, so each invoice 
   assert.deepEqual(readingParts(names, 8), [[0, 1, 2, 3, 4, 5]]);
   // an SLI with the invoice number stays with its invoice
   assert.deepEqual(readingParts(['inv 101.pdf', 'inv 102.pdf', 'SLI 102.pdf', 'inv 103.pdf'], 2), [[0], [1, 2], [3]]);
+});
+
+test('an invoice and its packing list stay together when the packing lists also carry one booking number', () => {
+  // the real mail of 26-Dec-2026: "E237 ... Invoice 21 Boxes" and "E237 ... Packing List IBR5770628", fifteen pairs
+  const names = [237, 238, 239, 240, 241, 242, 243, 244, 245, 246].flatMap((number) => [
+    `E${number} US TikTok Invoice 21 Boxes.pdf`,
+    `E${number} US TikTok Packing List IBR5770628.pdf`,
+  ]);
+  const parts = readingParts(names);
+  assert.deepEqual(parts, [
+    [0, 1, 2, 3, 4, 5, 6, 7],
+    [8, 9, 10, 11, 12, 13, 14, 15],
+    [16, 17, 18, 19],
+  ]);
+  // a pair is never cut: every part holds the invoice and the packing list of the same number
+  for (const part of parts) assert.equal(part.length % 2, 0);
+  // the number two files share wins over one that only stands in a single name
+  assert.deepEqual(
+    readingParts(['INV 500 ref 99123.pdf', 'PL 500.pdf', 'INV 501 ref 99124.pdf', 'PL 501.pdf', 'x.pdf'], 2),
+    [[0, 1], [2, 3], [4]],
+  );
+});
+
+test('the papers of an invoice are one line, a file named once; and an invoice with no invoice among them is said', () => {
+  const papers = [
+    { file: 'EXP 22.pdf', kind: 'commercial invoice' },
+    { file: 'EXP 22.pdf', kind: 'packing list' },
+    { file: 'EXP 22.pdf', kind: 'packing list' },
+    { file: 'SLI.pdf', kind: 'SLI' },
+    { file: 'scan.jpeg', kind: '' },
+    { kind: 'no file' },
+  ];
+  assert.equal(papersLine(papers), 'EXP 22.pdf (commercial invoice, packing list), SLI.pdf (SLI), scan.jpeg');
+  assert.equal(papersLine([]), '');
+  assert.equal(papersLine(undefined), '');
+  assert.equal(noInvoiceNote(papers), '');
+  assert.equal(noInvoiceNote([{ file: '2161SYS.pdf', kind: 'GST tax invoice (e-invoice)' }]), '');
+  assert.equal(
+    noInvoiceNote([{ file: '0503.pdf', kind: 'UPS waybill' }]),
+    "None of the papers of this invoice is an invoice (0503.pdf (UPS waybill)), so its value and items are not here. Read the client's mail that carries the invoice - together with these papers if they belong to it.",
+  );
+  // no papers named by the AI: nothing is claimed
+  assert.equal(noInvoiceNote([]), '');
+  assert.equal(noInvoiceNote(undefined), '');
 });

@@ -11,7 +11,7 @@ import { loadForeignPorts } from '@/utils/foreignPorts';
 import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
 import { elapsedText, waitForShipmentRead } from '@/utils/shipmentReadJob';
-import { FILES_OF_ONE_READING, MAX_FILES_OF_A_MAIL, forgetReading, invoicesOfParts, isSharedPaper, keepReading, keptReadingOf, markInvoicePut, nextInvoiceToPut, partNote, readingParts } from '@/utils/shipmentReadParts';
+import { FILES_OF_ONE_READING, MAX_FILES_OF_A_MAIL, forgetReading, invoicesOfParts, isSharedPaper, keepReading, noInvoiceNote, papersLine, keptReadingOf, markInvoicePut, nextInvoiceToPut, partNote, readingParts } from '@/utils/shipmentReadParts';
 import { tokenClaims } from '@/store/authStore';
 import askConfirm from '../../common/askConfirm';
 import { exportEntryApi } from '../exportEntryApi';
@@ -61,15 +61,14 @@ async function sheetsOf(file) {
 // Which file is which paper, as the AI says it: the papers used for the chosen invoice (invoice, packing list, tax
 // invoice, SLI ...) and the files that belong to no invoice (purchase bills, an e-way bill). A paper that is missing
 // here was not read for this invoice.
-const papersText = (papers) => papers.map((paper) => `${paper.file}${paper.kind ? ` (${paper.kind})` : ''}`).join(', ');
 function PapersLine({ invoice, others }) {
   const papers = (invoice && invoice.papers) || [];
   const rest = others || [];
   if (!papers.length && !rest.length) return null;
   return (
     <div className="tw:text-[12px] tw:normal-case">
-      {papers.length > 0 && <p className="tw:m-0"><b>Papers of this invoice:</b> {papersText(papers)}</p>}
-      {rest.length > 0 && <p className="tw:m-0 tw:text-muted-foreground"><b>Of no invoice:</b> {papersText(rest)}</p>}
+      {papers.length > 0 && <p className="tw:m-0"><b>Papers of this invoice:</b> {papersLine(papers)}</p>}
+      {rest.length > 0 && <p className="tw:m-0 tw:text-muted-foreground"><b>Of no invoice:</b> {papersLine(rest)}</p>}
     </div>
   );
 }
@@ -350,7 +349,10 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   const originRow = originOfGoods
     ? { label: 'State / District of origin', value: `${originOfGoods.sourceState}, ${originOfGoods.district.name || '-'} (${DISTRICT_SOURCE[originOfGoods.district.from]})`, state: originOfGoods.district.code ? 'put' : 'show' }
     : null;
+  // an invoice number read off a waybill or a packing list alone has no value and no items to give
+  const withoutInvoice = chosenRow && shipment ? noInvoiceNote(((shipment.invoices || [])[invoiceIndex] || {}).papers) : '';
   const partNotes = [
+    ...(withoutInvoice ? [withoutInvoice] : []),
     ...(readInfo && readInfo.unread && readInfo.unread.length ? [`Not read, as a part failed: ${readInfo.unread.join(', ')}. Read these files again.`] : []),
     ...(readInfo && readInfo.partCount > 1 ? [`The ${readInfo.fileCount} files were read in ${readInfo.partCount} parts of up to ${FILES_OF_ONE_READING}. Papers of one invoice that were in different parts (the invoice here, its packing list or tax invoice there) are not joined - when the weights, packages or tax of this invoice are missing, read its files together.`] : []),
   ];
