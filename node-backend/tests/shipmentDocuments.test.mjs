@@ -172,3 +172,22 @@ test('the question about the client rules carries the reading and the rules, and
   assert.deepEqual(tidy.rulesApplied, ['End use GNX100 (rule: always GNX100)']);
   assert.deepEqual(tidyShipment({}).rulesApplied, []);
 });
+
+// The rules the reading got after 15 jobs were set against their iCAFFE checklists (27-Dec-2026).
+test("the reading is told the office's way for the end use, the marks, the consignee and the HS code", () => {
+  // GNX200 only when the papers say what the goods are for: being a manufacturer or an EOU is no reason
+  assert.match(SHIPMENT_PROMPT, /for manufacture, for actual use/);
+  assert.match(
+    SHIPMENT_PROMPT,
+    /That the exporter is a manufacturer, an EOU or made the goods\s+itself says nothing about their use/,
+  );
+  assert.doesNotMatch(SHIPMENT_PROMPT, /exporter's own manufacture \(manufacturer exporter/);
+  // the marks hold the declaration alone; words for the consignee's name have a box of their own
+  assert.match(
+    SHIPMENT_PROMPT,
+    /An instruction about the commission, the AD code or the bank, and words\s+meant to follow the consignee's name, are not marks/,
+  );
+  assert.match(SHIPMENT_PROMPT, /"afterName"/);
+  // an HS code that differs between the two invoices: the GST tax invoice's is taken, and a note says so
+  assert.match(SHIPMENT_PROMPT, /take the code of the GST tax invoice/);
+});

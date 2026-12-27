@@ -4,6 +4,7 @@
 
 const PLAIN_CHARACTERS = { '\u2018': "'", '\u2019': "'", '\u201C': '"', '\u201D': '"', '\u2013': '-', '\u2014': '-', '\u00A0': ' ' };
 import { rodtepFlagFor } from './exportSchemeParts.js';
+import { MARKS_TEXTS } from './exportMarks.js';
 
 const plain = (value) => String(value ?? '').replace(/[\u2018\u2019\u201C\u201D\u2013\u2014\u00A0]/g, (character) => PLAIN_CHARACTERS[character]).replace(/\s+/g, ' ').trim();
 const capitals = (value) => plain(value).toUpperCase();
@@ -29,6 +30,11 @@ export function sheetText(rows) {
 
 /** "6480003-2900009" or "AD Code 6680002 (JP Morgan)": the seven digits ICEGATE takes. */
 export const adCodeOf = (value) => (/\d{7}/.exec(String(value ?? '').replace(/\s/g, '')) || [''])[0];
+
+// Papers that claim RoDTEP / RoSCTL but give no wording for Marks & Numbers get the office's own line (the ready
+// texts of the Marks box) - the checklists of such jobs carry it
+const claimedMarks = (shipment) => MARKS_TEXTS.filter((entry) => shipment?.claims?.[entry.key] === true);
+export const officeMarksFor = (shipment) => (plain(shipment?.marks) ? '' : claimedMarks(shipment).map((entry) => entry.text).join(', '));
 
 /** One invoice of the answer in the shape invoiceFromExtract takes (the consignee is the buyer of the old shape). */
 export function invoiceExtract(shipment, invoiceIndex = 0) {
@@ -230,7 +236,9 @@ export function headerFromShipment(shipment, job = {}, masters = {}) {
   else put('Consignee', 'consigneeName', nameInOneLine(consignee.name));
   // the consignee's address over the four lines of the job, and its country from the Country master
   const country = countryOf(masters.countries, consignee.country) || countryOf(masters.countries, shipment?.destinationCountry);
-  const street = withoutCountry(consignee.address, [consignee.country, country?.name]);
+  // words the client wants after the consignee's name ("Subsidiary of Holding Company's Holding Company") open the
+  // address, as the office types them: the name box itself has no room for them
+  const street = [plain(consignee.afterName), withoutCountry(consignee.address, [consignee.country, country?.name])].filter(Boolean).join(', ');
   const hasAddress = ['consigneeAddress1', 'consigneeAddress2', 'consigneeAddress3', 'consigneeAddress4'].some((key) => !isBlank(job[key]));
   if (job.consigneeId || hasAddress) show('Consignee address', joined(street, consignee.country));
   else if (plain(street)) {
@@ -263,7 +271,7 @@ export function headerFromShipment(shipment, job = {}, masters = {}) {
   put('Kind of packages', 'pkgsUnit', packageCodeOf(shipment?.packageKind));
   put('Gross Wt. (KGS)', 'autoField_18', figure(shipment?.grossWeightKg, 3));
   put('Net Wt. (KGS)', 'autoField_19', figure(shipment?.netWeightKg, 3));
-  put('Marks No', 'autoField_16', capitals(shipment?.marks));
+  put('Marks No', 'autoField_16', capitals(shipment?.marks) || officeMarksFor(shipment));
   if ((patch.autoField_18 || patch.autoField_19) && isBlank(job.grWtUnit)) patch.grWtUnit = 'KGS';
 
   const claims = shipment?.claims || {};
@@ -369,6 +377,10 @@ export function shipmentOfInvoice(shipment, invoiceIndex = 0) {
   const others = invoices.filter((_, index) => index !== invoiceIndex).flatMap((other) => namesOf(other.invoiceNo)).filter((name) => !mine.includes(name));
   const general = shipment?.notes || [];
   const kept = invoices.length > 1 ? general.filter((note) => speaksOf(note, mine) || !speaksOf(note, others)) : general;
+  // words to follow the consignee's name are usually said once, in the mail: they stay with an invoice that names
+  // the same consignee without them
+  const afterName = plain(shipment?.consignee?.afterName);
+  if (afterName && own.consignee && !plain(own.consignee.afterName) && sameParty(own.consignee.name, shipment.consignee.name)) own.consignee = { ...own.consignee, afterName };
   return { ...shipment, ...own, notes: [...kept, ...(invoice.notes || [])], hiddenNotes: general.length - kept.length };
 }
 
@@ -497,6 +509,7 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
   if (settled.length === 1 && settled[0] === '21') warnings.push('The papers say 100% EOU - scheme 21 is put on the items.');
   else if (settled.length === 1 && settled[0] === '19') warnings.push('The items have a drawback serial - scheme 19 is put on the items.');
   else if (settled.includes('')) warnings.push('The papers do not settle the scheme code - choose it on the Items tab.');
+  if (officeMarksFor(shipment)) warnings.push(`Marks & Numbers: the papers give no wording - the office's ${claimedMarks(shipment).map((entry) => entry.label).join(' and ')} line is put. Change it on the SB Header if the client wants other words.`);
   // the nature of payment: where it came from, or what is put when the papers say none
   const nature = paymentNatureOf(invoice);
   const printedTerms = plain(invoice.paymentTerms);

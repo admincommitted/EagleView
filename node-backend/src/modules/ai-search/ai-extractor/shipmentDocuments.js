@@ -15,12 +15,12 @@ of Excel sheets, and possibly the text of the client's mail.
 Return ONLY a valid JSON object of this structure (no markdown, no comments):
 {
   "exporter": { "name": "", "address": "the exporter's address as printed on the invoice, on one line", "pinCode": "6 digits", "iec": "10 characters", "gstin": "", "branchCode": "branch code / branch serial number if printed", "adCode": "7 digit AD code", "state": "", "district": "" },
-  "consignee": { "name": "", "address": "", "country": "" },
+  "consignee": { "name": "", "afterName": "words the client asks to print after the consignee's name, else empty", "address": "", "country": "" },
   "buyer": { "name": "", "address": "" },
   "portOfLoading": "", "portOfDischarge": "", "finalDestination": "", "destinationCountry": "",
   "shipmentMode": "AIR or SEA, empty when the papers do not say",
   "packages": 0, "packageKind": "BOX, CARTON, PALLET ...", "grossWeightKg": 0, "netWeightKg": 0,
-  "marks": "the exact wording the client asks to print in Marks & Numbers, else empty",
+  "marks": "the declaration the client wants printed in Marks & Numbers and nothing else - see the rules; else empty",
   "commissionPercent": 0,
   "igstStatus": "P when the supply is with payment of integrated tax, LUT when under bond / LUT, else empty",
   "endUse": "ICEGATE end use code of the goods, see the rules", "endUseReason": "one short line: why this code",
@@ -36,7 +36,7 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
       "taxableValueInr": 0, "igstAmountInr": 0,
       "addedCharges": [{ "label": "as printed, e.g. Service Charge", "amount": 0 }],
       "deductions": [{ "label": "as printed, e.g. Less Imported Frames", "amount": 0 }],
-      "consignee": { "name": "", "address": "", "country": "" }, "buyer": { "name": "", "address": "" },
+      "consignee": { "name": "", "afterName": "", "address": "", "country": "" }, "buyer": { "name": "", "address": "" },
       "portOfDischarge": "", "finalDestination": "", "destinationCountry": "",
       "packages": 0, "packageKind": "", "grossWeightKg": 0, "netWeightKg": 0, "commissionPercent": 0,
       "notes": ["a doubt or instruction that is about THIS invoice only"],
@@ -51,7 +51,10 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
 Rules:
 - One entry in "invoices" for every commercial invoice number. A packing list or a GST tax invoice (e-invoice) of the
   same number is the same invoice: take weights and packages from the packing list, taxableValueInr and igstAmountInr
-  from the GST tax invoice, and nothing else from them.
+  from the GST tax invoice, and nothing else from them - but for an item's HS code, as said in the next rule.
+- An item's "ritc" is the 8 digit code of the commercial invoice. When the GST tax invoice prints another 8 digit
+  HSN for the same goods, take the code of the GST tax invoice (it is the one declared to GST and the one the office
+  files) and add a note to that invoice naming both codes.
 - "totalValue" is the value of the goods in the invoice currency BEFORE any GST / IGST / tax (for a DDP / CIF invoice
   the DDP / CIF total before tax). Never use a "FOB Value" column for it, and never a "Grand Total" / "Total Invoice
   Value" that has tax added: on an invoice with IGST the total to take is the taxable value.
@@ -72,8 +75,9 @@ Rules:
 - "endUse" is always given, by the first of these that fits, and "endUseReason" says which:
   1. a code printed on the papers or asked for in the mail (GNX100, GNX200 ...);
   2. goods that go back or are re-exported (imported goods sent out again, repair and return, rejected goods): GNX600;
-  3. the papers or the mail say the goods are the exporter's own manufacture (manufacturer exporter, "manufactured
-     by us", own factory), or the goods are parts, components or materials for assembly or processing: GNX200;
+  3. the papers or the mail say in words what the goods are for - for manufacture, for actual use, for further
+     processing or assembly by the buyer: GNX200. That the exporter is a manufacturer, an EOU or made the goods
+     itself says nothing about their use, and neither does the kind of goods (parts, components): these are rule 5;
   4. goods for an exhibition or display: GNX700; samples for research and development: GNX810;
   5. anything else - finished goods for sale: GNX100.
 - "isEou" is true when the papers say the export is made from an EOU (100% EOU unit). "isReExport" is true for
@@ -86,6 +90,12 @@ Rules:
   DP = documents against payment or direct payment (D/P, CAD, cash against documents, direct payment / TT after shipment).
   A credit period alone ("180 days", "net 30 days") does not say which: leave "paymentNature" empty and give the days
   in "paymentDays". "paymentTerms" is the wording as printed, whatever it says.
+- "marks" is only the declaration the client wants printed in Marks & Numbers - usually the RoDTEP / incentive
+  sentence the mail gives as a special instruction, also when the mail does not name the box. Take that sentence as
+  written, without quotation marks around it. An instruction about the commission, the AD code or the bank, and words
+  meant to follow the consignee's name, are not marks.
+- "afterName" of the consignee: words the client asks to show after the consignee's name on the shipping bill (for
+  example "Subsidiary of Holding Company's Holding Company"). Keep them out of "name", "address" and "marks".
 - What the mail text says (AD code, commission, declaration for Marks & Numbers) wins over the invoice.
 - A value that is not in the papers stays empty or 0. Never guess an IEC, a code or a figure.`;
 

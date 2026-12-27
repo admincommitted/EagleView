@@ -10,6 +10,7 @@ import {
   customsLocationOf,
   foreignPortOf,
   matchExporter,
+  officeMarksFor,
   headerFromShipment,
   invoiceExtract,
   invoiceExtras,
@@ -332,9 +333,12 @@ test("the nature of payment comes from the papers or the exporter's rules, else 
 });
 
 test('the two real shipments read clean, and what is wrong is said', () => {
-  // what is always said: the end use (read or missing), whether the papers settle the scheme, the nature of payment
+  // what is always said: the end use (read or missing), whether the papers settle the scheme, the nature of payment,
+  // and the office's own line for Marks & Numbers when the papers give none
   const standing = (line) =>
-    /^End use |^No end use was read|settle the scheme code|scheme (19|21) is put|^Nature of Payment /.test(line);
+    /^End use |^No end use was read|settle the scheme code|scheme (19|21) is put|^Nature of Payment |^Marks & Numbers: /.test(
+      line,
+    );
   const doubts = (shipment, ...rest) => shipmentWarnings(shipment, ...rest).filter((line) => !standing(line));
   assert.deepEqual(doubts(LENSES), []);
   assert.deepEqual(doubts(HOSES), []);
@@ -870,4 +874,64 @@ test('the kind of package of the papers becomes the package code of the Shipping
   );
   assert.equal(headerFromShipment({ packages: 2, packageKind: 'Cardboard Box' }, {}).patch.pkgsUnit, 'BOX');
   assert.equal(headerFromShipment({ packageKind: 'Cardboard Box' }, { pkgsUnit: 'CTN' }).patch.pkgsUnit, undefined);
+});
+
+// What 15 jobs read on 27-Dec-2026 showed against their iCAFFE checklists.
+test("papers that claim RoDTEP but give no wording for the marks get the office's own line", () => {
+  const RODTEP_LINE = 'WE INTEND TO CLAIM REWARDS UNDER REMISSION ON DUTY OR TAXES ON EXPORT PRODUCTS (RODTEP)';
+  assert.equal(officeMarksFor({ claims: { rodtep: true } }), RODTEP_LINE);
+  assert.equal(officeMarksFor({ claims: { rodtep: true }, marks: 'Incentive/Refund will be claimed' }), '');
+  assert.equal(officeMarksFor({ claims: { drawback: true } }), '');
+  assert.match(officeMarksFor({ claims: { rodtep: true, rosctl: true } }), /\(RODTEP\), WE INTEND .*\(ROSCTL\)$/);
+  // on the job: the client's own words when there are some, else the office's line - and the window says so
+  assert.equal(headerFromShipment({ claims: { rodtep: true } }, {}).patch.autoField_16, RODTEP_LINE);
+  assert.equal(
+    headerFromShipment({ claims: { rodtep: true }, marks: 'We intend to claim RoDTEP benefits' }, {}).patch
+      .autoField_16,
+    'WE INTEND TO CLAIM RODTEP BENEFITS',
+  );
+  assert.equal(
+    headerFromShipment({ claims: { rodtep: true } }, { autoField_16: 'TYPED BY HAND' }).patch.autoField_16,
+    undefined,
+  );
+  const said = (shipment) => shipmentWarnings(shipment).filter((line) => line.startsWith('Marks & Numbers'));
+  const papers = {
+    claims: { rodtep: true },
+    invoices: [{ invoiceNo: '1', items: [{ desc: 'TOOLS', ritc: '82075000', qty: 1 }] }],
+  };
+  assert.equal(said(papers).length, 1);
+  assert.match(said(papers)[0], /the office's RoDTEP line is put/);
+  assert.deepEqual(said({ ...papers, marks: 'Incentive/Refund will be claimed' }), []);
+});
+
+test("words the client wants after the consignee's name open the address, not the name or the marks", () => {
+  const consignee = {
+    name: 'Nika Optics Gmbh',
+    afterName: "Subsidiary of Holding Company's Holding Company",
+    address: 'Auf dem Meer 1, 56333 Winningen, Germany',
+    country: 'Germany',
+  };
+  const { patch } = headerFromShipment({ consignee }, {});
+  const address = [
+    patch.consigneeAddress1,
+    patch.consigneeAddress2,
+    patch.consigneeAddress3,
+    patch.consigneeAddress4,
+  ].join(' | ');
+  assert.equal(patch.consigneeName, 'NIKA OPTICS GMBH');
+  assert.match(address, /^SUBSIDIARY OF HOLDING COMPANY'S/);
+  assert.match(address, /HOLDING COMPANY.*AUF DEM MEER 1.*56333 WINNINGEN/);
+  // said once in the mail, it stays with the invoice that names the same consignee without it
+  const twoInvoices = {
+    consignee,
+    invoices: [
+      {
+        invoiceNo: 'A/1',
+        consignee: { name: 'NIKA OPTICS GMBH', address: 'Auf dem Meer 1, 56333 Winningen', country: 'Germany' },
+      },
+      { invoiceNo: 'A/2', consignee: { name: 'Another Buyer Ltd', address: '1 High Street, London', country: 'UK' } },
+    ],
+  };
+  assert.equal(shipmentOfInvoice(twoInvoices, 0).consignee.afterName, consignee.afterName);
+  assert.equal(shipmentOfInvoice(twoInvoices, 1).consignee.afterName, undefined);
 });
