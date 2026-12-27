@@ -1,6 +1,7 @@
 // AI Read Documents > "From the mailbox": the mails of the office mailbox that carry invoice / packing list files.
-// Choosing one hands its files and its text to the AI Read Documents window. The mailbox is only read - no mail is
-// marked read, moved or deleted.
+// Choosing one hands its files and its text to the AI Read Documents window, with the replies of its conversation
+// that carry no papers (the client often writes the AD code or "hold this invoice" in such a reply): each is a line
+// under the mail and can be left out. The mailbox is only read - no mail is marked read, moved or deleted.
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Button, Input, Modal, SelectBox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
@@ -40,6 +41,14 @@ export default function MailPickWindow({ onPick, onClose }) {
   const [search, setSearch] = useState('');
   const [isOwnOfficeHidden, setIsOwnOfficeHidden] = useState(true);
   const [aloneUids, setAloneUids] = useState(() => new Set());
+  // the replies without papers the operator left out, as "<mail uid>:<reply uid>" - a reply is left out of one mail
+  const [leftOutReplies, setLeftOutReplies] = useState(() => new Set());
+  const isReplyTaken = (mail, reply) => !leftOutReplies.has(`${mail.uid}:${reply.uid}`);
+  const setReplyTaken = (mail, reply, isTaken) => setLeftOutReplies((current) => {
+    const next = new Set(current);
+    if (isTaken) next.delete(`${mail.uid}:${reply.uid}`); else next.add(`${mail.uid}:${reply.uid}`);
+    return next;
+  });
 
   // the other mails of the same conversation that carry papers, newest first (the list is already in that order)
   const othersOf = (mail) => (mail.conversation ? mails.filter((other) => other.uid !== mail.uid && other.conversation === mail.conversation).slice(0, MAX_MAILS_TOGETHER - 1) : []);
@@ -93,7 +102,8 @@ export default function MailPickWindow({ onPick, onClose }) {
     setMessage('');
     try {
       const others = aloneUids.has(mail.uid) ? [] : othersOf(mail).map((other) => other.uid);
-      const reply = await exportEntryApi.mailRead(mailboxId, mail.uid, others);
+      const replies = (mail.replies || []).filter((written) => isReplyTaken(mail, written)).map((written) => written.uid);
+      const reply = await exportEntryApi.mailRead(mailboxId, mail.uid, others, replies);
       const data = reply?.data || {};
       onPick({ ...data, files: (data.files || []).map(fileOf) });
     } catch (error) {
@@ -155,6 +165,12 @@ export default function MailPickWindow({ onPick, onClose }) {
                       Take it together with {othersOf(mail).length} other mail(s) of this conversation that carry papers
                     </label>
                   )}
+                  {(mail.replies || []).map((written) => (
+                    <label key={written.uid} className="tw:mt-0.5 tw:flex tw:items-center tw:gap-1.5 tw:text-[11px] tw:text-muted-foreground" title={written.fromAddress}>
+                      <input type="checkbox" checked={isReplyTaken(mail, written)} onChange={(event) => setReplyTaken(mail, written, event.target.checked)} />
+                      Read also the reply without files of {written.from}, {whenText(written.date)}{written.isOwnOffice ? ' (our own office)' : ''}
+                    </label>
+                  ))}
                 </TableCell>
                 <TableCell className="tw:whitespace-normal tw:normal-case">{mail.files.join(', ')}</TableCell>
                 <TableCell><Button size="sm" variant="default" disabled={openingUid !== null} onClick={() => openMail(mail)}>{openingUid === mail.uid ? 'Opening...' : 'Use'}</Button></TableCell>

@@ -65,8 +65,9 @@ export const exportEntryApi = {
   mailboxes: () => getData('/export-mail/mailboxes'),
   // fresh: ask the mailbox itself (Refresh); otherwise the server may answer with the list it read a moment ago
   mailList: (mailboxId, days, fresh = false) => getData('/export-mail/list', { params: { mailboxId, days, ...(fresh ? { fresh: 1 } : {}) } }),
-  // `others`: more mails of the same conversation, read together with this one
-  mailRead: (mailboxId, uid, others = []) => getData('/export-mail/read', { params: { mailboxId, uid, others: others.join(',') } }),
+  // `others`: more mails of the same conversation, read together with this one; `replies`: its replies without
+  // papers, of which only the writer's own words are taken
+  mailRead: (mailboxId, uid, others = [], replies = []) => getData('/export-mail/read', { params: { mailboxId, uid, others: others.join(','), replies: replies.join(',') } }),
 };
 
 export { getData, postData, putData, deleteData };

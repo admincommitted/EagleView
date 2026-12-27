@@ -97,6 +97,12 @@ Rules:
 - "afterName" of the consignee: words the client asks to show after the consignee's name on the shipping bill (for
   example "Subsidiary of Holding Company's Holding Company"). Keep them out of "name", "address" and "marks".
 - What the mail text says (AD code, commission, declaration for Marks & Numbers) wins over the invoice.
+- The mail text can hold several mails of one conversation, each under a line "--- MAIL n OF m, from ..., date ---",
+  the oldest first. Where two mails disagree, the later mail's own words win, and what a mail quotes from an earlier
+  mail is as old as that earlier mail; say in "notes" what the later mail changed ("AD code: 6680002 in the mail of
+  26 Dec, changed to 0510005 by the mail of 27 Dec"). A mail whose heading says "written by OUR OWN OFFICE" is a
+  colleague's, not the client's: use what it says, and say in "notes" that the instruction is the office's own.
+  An instruction to hold, stop or cancel the shipment goes first in "notes".
 - A value that is not in the papers stays empty or 0. Never guess an IEC, a code or a figure.`;
 
 /**

@@ -116,6 +116,48 @@ export function listedMail({ uid, from, subject, date, attachments, mailbox }) {
   };
 }
 
+/**
+ * A mail without papers as a line under the mails of its conversation that carry them: who wrote it and when. Null
+ * for a machine's mail and for a mail that has papers (that one is a row of the list itself). The client often
+ * writes the AD code, the scheme or "hold this invoice" in such a reply (27-Dec-2026).
+ */
+export function listedReply({ uid, from, subject, date, attachments, mailbox }) {
+  const sender = senderOf(from);
+  if (isAutomaticSender(sender.address) || (attachments || []).some(isPaper)) return null;
+  const conversation = conversationOf(subject);
+  if (!conversation) return null;
+  const when = date ? new Date(date) : null;
+  return {
+    uid,
+    from: sender.name || sender.address,
+    fromAddress: sender.address,
+    date: when && !Number.isNaN(when.getTime()) ? when.toISOString() : '',
+    conversation,
+    isOwnOffice: isSameOffice(sender.address, mailbox),
+  };
+}
+
+export const MAX_REPLIES_TOGETHER = 5;
+
+/** Every listed mail with `replies`: the newest five mails without papers of its conversation, newest first. */
+export function withReplies(rows, replies) {
+  const byConversation = new Map();
+  const newestFirst = [...(replies || [])].sort((first, second) =>
+    String(second.date).localeCompare(String(first.date)),
+  );
+  for (const reply of newestFirst) {
+    const sameTalk = byConversation.get(reply.conversation) || [];
+    if (sameTalk.length < MAX_REPLIES_TOGETHER) sameTalk.push(reply);
+    byConversation.set(reply.conversation, sameTalk);
+  }
+  return (rows || []).map((row) => ({
+    ...row,
+    replies: ((row.conversation && byConversation.get(row.conversation)) || []).map(
+      ({ uid, from, fromAddress, date, isOwnOffice }) => ({ uid, from, fromAddress, date, isOwnOffice }),
+    ),
+  }));
+}
+
 const domainOf = (address) =>
   String(address || '')
     .trim()
@@ -141,14 +183,55 @@ export function conversationOf(subject) {
 
 export const MAX_MAILS_TOGETHER = 5;
 const MAX_TEXT_OF_ONE_MAIL = 6000;
+const ROOM_OF_A_HEADING = 150;
+
+const IS_FORWARD = /^\s*(?:\[[^\]]{1,30}\]\s*)*(?:FW|FWD)\s*:/i;
+const OUTLOOK_HEADER_LINE = /^\*?(?:Sent|Date|To|Subject)\*?\s*:/i;
+const LINES_OF_AN_OUTLOOK_HEADER = 4;
+
+// where the mail starts to repeat the mail it answers: Gmail's "On ... wrote:" (often broken over two lines),
+// Outlook's "From: / Sent:" block or its ruled line, and "-----Original Message-----"
+function startsQuote(lines, index) {
+  const line = lines[index].trim();
+  if (/^-{2,}\s*Original Message\s*-{2,}/i.test(line) || /^_{8,}$/.test(line)) return true;
+  if (/^On\s.{8,}/i.test(line) && (/wrote:$/i.test(line) || /wrote:$/i.test(String(lines[index + 1] || '').trim())))
+    return true;
+  if (!/^\*?From\*?\s*:\s*\S/i.test(line)) return false;
+  return lines
+    .slice(index + 1, index + 1 + LINES_OF_AN_OUTLOOK_HEADER)
+    .some((next) => OUTLOOK_HEADER_LINE.test(next.trim()));
+}
+
+/**
+ * What the writer of a reply wrote himself: the text above the mail he answers, without the lines quoted with ">".
+ * A forward ("FW:") is kept whole - there the forwarded text is the message.
+ */
+export function ownWordsOf(text, subject = '') {
+  const plain = mailTextOf(text);
+  if (IS_FORWARD.test(String(subject || ''))) return plain;
+  const lines = plain.split('\n');
+  const quoteAt = lines.findIndex((_, index) => startsQuote(lines, index));
+  return mailTextOf((quoteAt < 0 ? lines : lines.slice(0, quoteAt)).filter((line) => !/^\s*>/.test(line)).join('\n'));
+}
 
 /**
  * The mails of one conversation as one: the oldest first, every file once (a reply often carries the same file
  * again), the texts one under the other with a line saying whose mail each is. `mails` are
- * { from, subject, date, text, attachments: [{ filename, size, ... }] }.
+ * { from, subject, date, text, attachments: [{ filename, size, ... }], isReply, isOwnOffice }.
+ * A mail with `isReply` is one without papers: only what its writer wrote himself is taken, none of its files, and
+ * it is left out when he wrote nothing of his own. All the texts together stay within what the AI reads of a mail,
+ * so the newest mail is never the one cut off.
  */
 export function mailsAsOne(mails) {
-  const ordered = [...(mails || [])].sort((first, second) => String(first.date).localeCompare(String(second.date)));
+  const ordered = [...(mails || [])]
+    .map((mail) => (mail.isReply ? { ...mail, text: ownWordsOf(mail.text, mail.subject), attachments: [] } : mail))
+    .filter((mail) => !mail.isReply || mail.text)
+    .sort((first, second) => String(first.date).localeCompare(String(second.date)));
+  const roomOfOne = Math.min(
+    MAX_TEXT_OF_ONE_MAIL,
+    Math.floor(MAX_MAIL_TEXT / Math.max(ordered.length, 1)) - ROOM_OF_A_HEADING,
+  );
+  const withPapers = ordered.filter((mail) => !mail.isReply);
   const seen = new Set();
   const attachments = ordered
     .flatMap((mail) => mail.attachments || [])
@@ -163,11 +246,28 @@ export function mailsAsOne(mails) {
       ? mailTextOf(ordered[0].text)
       : ordered
           .map((mail, index) => {
-            const body = mailTextOf(mail.text).slice(0, MAX_TEXT_OF_ONE_MAIL);
-            return `--- MAIL ${index + 1} OF ${ordered.length}, from ${mail.from || 'unknown'}, ${String(mail.date).slice(0, 16)} ---\n${body}`;
+            const body = mailTextOf(mail.text).slice(0, roomOfOne);
+            const kind = `${mail.isReply ? ', a reply without files' : ''}${mail.isOwnOffice ? ', written by OUR OWN OFFICE' : ''}`;
+            return `--- MAIL ${index + 1} OF ${ordered.length}, from ${mail.from || 'unknown'}, ${String(mail.date).slice(0, 16)}${kind} ---\n${body}`;
           })
           .join('\n\n');
-  return { text, attachments, newest: ordered[ordered.length - 1] || {} };
+  // the mail the screen names is the newest one that carries papers - the one the operator chose from the list
+  return {
+    text,
+    attachments,
+    newest: withPapers[withPapers.length - 1] || ordered[ordered.length - 1] || {},
+    replies: ordered.length - withPapers.length,
+  };
+}
+
+/** The replies without papers to read with the mails: at most five, each once, none that is read as a mail already. */
+export function repliesToRead(replies, uids) {
+  const taken = new Set(uids || []);
+  const numbers = String(replies || '')
+    .split(',')
+    .map((value) => parseInt(value, 10))
+    .filter((value) => Number.isInteger(value) && value > 0 && !taken.has(value));
+  return [...new Set(numbers)].slice(0, MAX_REPLIES_TOGETHER);
 }
 
 /** The mails to read together: the one chosen and up to four more of its conversation, each once. */

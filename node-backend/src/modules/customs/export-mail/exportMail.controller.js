@@ -44,6 +44,6 @@ export async function accessSave(req, res) {
 }
 
 export async function mailRead(req, res) {
-  const { mailboxId, uid, others } = req.query;
-  res.json(await readMail({ mailboxId, uid, others }, req.user));
+  const { mailboxId, uid, others, replies } = req.query;
+  res.json(await readMail({ mailboxId, uid, others, replies }, req.user));
 }

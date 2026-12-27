@@ -11,15 +11,19 @@ import { exportMailboxAccess, exportMailboxes } from './exportMailbox.model.js';
 import {
   daysBack,
   isAdminUser,
+  isSameOffice,
   listedMail,
+  listedReply,
   mailboxesFor,
   mailboxKeyOf,
   mailboxToKeep,
   mailsAsOne,
   MAX_LISTED_MAILS,
   papersToSend,
+  repliesToRead,
   senderOf,
   uidsToRead,
+  withReplies,
 } from './exportMail.rules.js';
 
 const { simpleParser } = mailparser;
@@ -217,39 +221,48 @@ export async function listMails({ mailboxId, days, fresh }, user) {
   const messages = await withInbox(profile, (connection) =>
     connection.search([['SINCE', since]], { bodies: [LIST_HEADERS], struct: true, markSeen: false }),
   );
-  const rows = (messages || []).flatMap((message) => {
+  const rows = [];
+  // the mails without papers: not rows of the list, but shown under the mails of their conversation
+  const replies = [];
+  for (const message of messages || []) {
     const headerBody = (message.parts.find((part) => part.which === LIST_HEADERS) || {}).body || {};
     // the library hands the header over already read; an older one handed over its text
     const header = typeof headerBody === 'string' ? imaps.parseHeader(headerBody) : headerBody;
-    const row = listedMail({
+    const mail = {
       uid: message.attributes.uid,
       from: firstOf(header.from),
       subject: firstOf(header.subject),
       date: firstOf(header.date) || message.attributes.date,
       attachments: attachmentsOfStructure(message.attributes.struct),
       mailbox: profile.imapEmail,
-    });
-    return row ? [row] : [];
-  });
+    };
+    const row = listedMail(mail);
+    const reply = row ? null : listedReply(mail);
+    if (row) rows.push(row);
+    if (reply) replies.push(reply);
+  }
   rows.sort((first, second) => String(second.date).localeCompare(String(first.date)));
   const answer = {
     success: true,
     mailbox: profile.imapEmail,
     days: daysBack(days),
-    data: rows.slice(0, MAX_LISTED_MAILS),
+    data: withReplies(rows.slice(0, MAX_LISTED_MAILS), replies),
   };
   keptLists.set(listKey, { at: Date.now(), answer });
   return answer;
 }
 
 /**
- * GET /read: one mail, or the mails of one conversation taken together (`others` = more uids) - who sent it, the
+ * GET /read: one mail, or the mails of one conversation taken together (`others` = more uids with papers,
+ * `replies` = uids of replies without papers, of which only the writer's own words are taken) - who sent it, the
  * text and the invoice / packing list files (base64) for the screen.
  */
-export async function readMail({ mailboxId, uid, others }, user) {
+export async function readMail({ mailboxId, uid, others, replies }, user) {
   await mayRead(user, mailboxId);
-  const uids = uidsToRead(uid, others);
-  if (!uids.length) throw new BadRequestError('Choose a mail from the list.');
+  const paperUids = uidsToRead(uid, others);
+  if (!paperUids.length) throw new BadRequestError('Choose a mail from the list.');
+  const replyUids = new Set(repliesToRead(replies, paperUids));
+  const uids = [...paperUids, ...replyUids];
   const profile = await mailboxProfile(mailboxId);
   // one mail at a time over the same connection: the search by a single UID is the form proven on the real mailbox
   const bodies = await withInbox(profile, async (connection) => {
@@ -257,18 +270,21 @@ export async function readMail({ mailboxId, uid, others }, user) {
     for (const mailUid of uids) {
       const messages = await connection.search([['UID', String(mailUid)]], { bodies: [''], markSeen: false });
       const whole = messages && messages[0] && messages[0].parts.find((part) => part.which === '');
-      if (whole && whole.body) found.push(whole.body);
+      if (whole && whole.body) found.push({ body: whole.body, isReply: replyUids.has(mailUid) });
     }
     return found;
   });
-  if (!bodies.length) throw new BadRequestError('This mail is no longer in the mailbox. Refresh the list.');
+  if (!bodies.some((found) => !found.isReply))
+    throw new BadRequestError('This mail is no longer in the mailbox. Refresh the list.');
   const mails = [];
-  for (const body of bodies) {
+  for (const { body, isReply } of bodies) {
     const parsed = await simpleParser(body);
     const sender = senderOf(parsed.from && parsed.from.text);
     mails.push({
       from: sender.name || sender.address,
       fromAddress: sender.address,
+      isReply,
+      isOwnOffice: isSameOffice(sender.address, profile.imapEmail),
       subject: parsed.subject || '',
       date: parsed.date ? parsed.date.toISOString() : '',
       text: parsed.text,
@@ -281,13 +297,15 @@ export async function readMail({ mailboxId, uid, others }, user) {
       })),
     });
   }
-  const { text, attachments, newest } = mailsAsOne(mails);
+  const { text, attachments, newest, replies: repliesTaken } = mailsAsOne(mails);
   const { sent, left } = papersToSend(attachments);
   return {
     success: true,
     data: {
-      uid: uids[0],
-      mails: mails.length,
+      uid: paperUids[0],
+      // how many mails the text is of, and how many of them are replies without papers
+      mails: mails.filter((mail) => !mail.isReply).length + repliesTaken,
+      replies: repliesTaken,
       from: newest.from,
       fromAddress: newest.fromAddress,
       subject: newest.subject,

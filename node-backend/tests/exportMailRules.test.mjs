@@ -16,6 +16,10 @@ import {
   isSameOffice,
   mailsAsOne,
   uidsToRead,
+  listedReply,
+  withReplies,
+  ownWordsOf,
+  repliesToRead,
 } from '../src/modules/customs/export-mail/exportMail.rules.js';
 
 test('invoice and packing list files are papers; checklists, logos and inline pictures are not', () => {
@@ -241,4 +245,175 @@ test('the mail chosen and at most four more are read, each once and only real nu
   assert.deepEqual(uidsToRead('7', '9,7,x,12'), [7, 9, 12]);
   assert.deepEqual(uidsToRead('7', '1,2,3,4,5,6'), [7, 1, 2, 3, 4]);
   assert.deepEqual(uidsToRead('abc', ''), []);
+});
+
+test('a mail without papers is a reply of its conversation, shown under the mails that carry the papers', () => {
+  const mailbox = 'docs3@committedcargo.com';
+  const reply = listedReply({
+    uid: 31,
+    from: 'Asha <asha@client.com>',
+    subject: 'RE: [EXTERNAL] Inv 5',
+    date: '2026-12-27T05:00:00Z',
+    attachments: [{ filename: 'image001.png', size: 900, inline: true }],
+    mailbox,
+  });
+  assert.deepEqual(reply, {
+    uid: 31,
+    from: 'Asha',
+    fromAddress: 'asha@client.com',
+    date: '2026-12-27T05:00:00.000Z',
+    conversation: 'INV 5',
+    isOwnOffice: false,
+  });
+  // a machine's mail, a mail with papers (a row itself) and a mail with no subject are not replies
+  assert.equal(
+    listedReply({ uid: 32, from: 'noreply@icegate.gov.in', subject: 'RE: Inv 5', attachments: [], mailbox }),
+    null,
+  );
+  assert.equal(
+    listedReply({
+      uid: 33,
+      from: 'asha@client.com',
+      subject: 'RE: Inv 5',
+      attachments: [{ filename: 'inv.pdf', size: 9000 }],
+      mailbox,
+    }),
+    null,
+  );
+  assert.equal(listedReply({ uid: 34, from: 'asha@client.com', subject: '', attachments: [], mailbox }), null);
+  // every listed mail gets the replies of its own conversation, newest first, five at most
+  const many = [1, 2, 3, 4, 5, 6, 7].map((day) => ({
+    uid: 40 + day,
+    from: 'Asha',
+    fromAddress: 'asha@client.com',
+    date: `2026-12-2${day}T05:00:00.000Z`,
+    conversation: 'INV 5',
+    isOwnOffice: false,
+  }));
+  const other = {
+    uid: 60,
+    from: 'Ravi',
+    fromAddress: 'ravi@committedcargo.com',
+    date: '2026-12-27T06:00:00.000Z',
+    conversation: 'INV 9',
+    isOwnOffice: true,
+  };
+  const rows = withReplies(
+    [
+      { uid: 1, conversation: 'INV 5' },
+      { uid: 2, conversation: 'INV 9' },
+      { uid: 3, conversation: 'INV 77' },
+      { uid: 4, conversation: '' },
+    ],
+    [...many, other],
+  );
+  assert.deepEqual(
+    rows[0].replies.map((written) => written.uid),
+    [47, 46, 45, 44, 43],
+  );
+  assert.deepEqual(rows[1].replies, [
+    {
+      uid: 60,
+      from: 'Ravi',
+      fromAddress: 'ravi@committedcargo.com',
+      date: '2026-12-27T06:00:00.000Z',
+      isOwnOffice: true,
+    },
+  ]);
+  assert.deepEqual(rows[2].replies, []);
+  assert.deepEqual(rows[3].replies, []);
+});
+
+test("of a reply only the writer's own words are taken; a forward is kept whole", () => {
+  const gmail =
+    'Please use AD code 0510005 now.\n\nRegards\nAsha\n\nOn Sat, 26 Dec 2026 at 10:15, Docs <docs3@committedcargo.com>\nwrote:\n> Checklist attached.\n> AD code 6680002';
+  assert.equal(ownWordsOf(gmail, 'Re: Inv 5'), 'Please use AD code 0510005 now.\n\nRegards\nAsha');
+  const outlook =
+    'Hold this invoice.\n\nFrom: Docs <docs3@committedcargo.com>\nSent: 26 December 2026 10:15\nTo: Asha\nSubject: RE: Inv 5\n\nChecklist attached.';
+  assert.equal(ownWordsOf(outlook, 'RE: Inv 5'), 'Hold this invoice.');
+  assert.equal(ownWordsOf('Noted.\n-----Original Message-----\nold text', 'RE: x'), 'Noted.');
+  assert.equal(ownWordsOf('Ok\n________________________________\nFrom: a\nold', 'RE: x'), 'Ok');
+  // a line that only starts like a heading is the writer's own
+  assert.equal(
+    ownWordsOf('From: tomorrow we ship by sea.\nOn Monday the goods are ready.', 'RE: x'),
+    'From: tomorrow we ship by sea.\nOn Monday the goods are ready.',
+  );
+  // a reply that only quotes says nothing
+  assert.equal(ownWordsOf('On Sat, 26 Dec 2026 at 10:15, Docs <d@c.com> wrote:\n> hello', 'RE: x'), '');
+  // in a forward the forwarded text is the message
+  assert.equal(
+    ownWordsOf('FYI\n\nFrom: Asha\nSent: today\n\nAD code 0510005', 'FW: Inv 5'),
+    'FYI\n\nFrom: Asha\nSent: today\n\nAD code 0510005',
+  );
+});
+
+test('replies without papers join the conversation with their own words only, and never their files', () => {
+  const papers = {
+    from: 'Asha',
+    date: '2026-12-26T07:00:00.000Z',
+    subject: 'Inv 5',
+    text: 'AD code 6680002. Invoice attached.',
+    attachments: [{ filename: 'inv5.pdf', size: 900 }],
+  };
+  const reply = {
+    from: 'Asha',
+    date: '2026-12-27T05:00:00.000Z',
+    subject: 'RE: Inv 5',
+    isReply: true,
+    text: 'Please use AD code 0510005 now.\n\nOn Sat, 26 Dec 2026 at 12:30, Asha <asha@client.com> wrote:\n> AD code 6680002. Invoice attached.',
+    attachments: [{ filename: 'other.pdf', size: 500 }],
+  };
+  const ours = {
+    from: 'Ravi',
+    date: '2026-12-26T09:00:00.000Z',
+    subject: 'RE: Inv 5',
+    isReply: true,
+    isOwnOffice: true,
+    text: 'Checklist will follow.',
+    attachments: [],
+  };
+  const quoteOnly = {
+    from: 'Asha',
+    date: '2026-12-27T06:00:00.000Z',
+    subject: 'RE: Inv 5',
+    isReply: true,
+    text: '> AD code 6680002',
+    attachments: [],
+  };
+  const one = mailsAsOne([reply, papers, ours, quoteOnly]);
+  assert.deepEqual(
+    one.attachments.map((file) => file.filename),
+    ['inv5.pdf'],
+  );
+  assert.equal(
+    one.text,
+    [
+      '--- MAIL 1 OF 3, from Asha, 2026-12-26T07:00 ---\nAD code 6680002. Invoice attached.',
+      '--- MAIL 2 OF 3, from Ravi, 2026-12-26T09:00, a reply without files, written by OUR OWN OFFICE ---\nChecklist will follow.',
+      '--- MAIL 3 OF 3, from Asha, 2026-12-27T05:00, a reply without files ---\nPlease use AD code 0510005 now.',
+    ].join('\n\n'),
+  );
+  // the screen names the mail with the papers, and knows how many replies were taken
+  assert.equal(one.newest.subject, 'Inv 5');
+  assert.equal(one.replies, 2);
+  // a reply that says nothing leaves the mail as a single mail, with no heading
+  assert.equal(mailsAsOne([papers, quoteOnly]).text, 'AD code 6680002. Invoice attached.');
+  // ten mails together still fit in what the AI reads of a mail, and the newest is whole
+  const long = (index) => ({
+    from: 'Asha',
+    date: `2026-12-2${index}T07:00:00.000Z`,
+    subject: 'Inv 5',
+    text: `${'word '.repeat(2000)}END${index}`,
+    attachments: [],
+  });
+  const ten = mailsAsOne([0, 1, 2, 3, 4, 5, 6, 7, 8].map(long).concat({ ...reply, date: '2026-12-29T09:00:00.000Z' }));
+  assert.ok(ten.text.length <= 20000);
+  assert.match(ten.text, /Please use AD code 0510005 now\.$/);
+});
+
+test('the replies read with the mails: five at most, each once, none that is read as a mail already', () => {
+  assert.deepEqual(repliesToRead('9,7,x,12,9', [7]), [9, 12]);
+  assert.deepEqual(repliesToRead('1,2,3,4,5,6,7', [70]), [1, 2, 3, 4, 5]);
+  assert.deepEqual(repliesToRead('', [7]), []);
+  assert.deepEqual(repliesToRead(undefined, [7]), []);
 });
