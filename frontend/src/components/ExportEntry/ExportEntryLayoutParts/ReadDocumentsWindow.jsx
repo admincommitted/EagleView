@@ -66,6 +66,16 @@ function FileList({ files, onRemove }) {
 
 const addressLine = (option) => [option.address1, option.address2, option.city, option.pinCode].map((part) => String(part || '').trim()).filter(Boolean).join(', ');
 
+// Why the exporter boxes stay empty after "Put in the job" - said out loud, so nobody saves a job without one.
+// '' when the exporter goes on the job or the job already has one.
+function exporterNotPutNote(job, exporterMatch, partiesState, dgftBranch) {
+  if (job.shipperId) return '';
+  if (partiesState === 'failed') return 'The exporter was not put: the Party Master could not be read. Choose the exporter on the SB Header.';
+  if (!exporterMatch) return 'The exporter was not put: it is not in the Party Master by IEC / GSTIN. Add the party, then choose it on the SB Header.';
+  if (!exporterMatch.sure && !dgftBranch) return `The exporter was not put: ${exporterMatch.option.partyName} has ${exporterMatch.addresses} addresses and none fits the invoice clearly. Choose the exporter and its branch on the SB Header.`;
+  return '';
+}
+
 // The exporter of the papers looked up in the Party Master, as the first row of the result:
 //   state 'put' (the exporter and this address go on the job), 'kept' (the job has an exporter) or 'show'.
 function exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch) {
@@ -304,6 +314,8 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     // the exporter goes on the job exactly as when the operator picks it in the Exporter box (address, GSTIN, PAN,
     // drawback account); the AD code of the papers then wins over the one of the Party Master
     if (pickExporter) exporterPickNotes(exporterMatch.option, parties, exportData).forEach((note) => toast(note, { icon: '⚠️', duration: 12000 }));
+    const notPut = exporterNotPutNote(exportData, exporterMatch, partiesState, dgftBranch);
+    if (notPut) toast.error(notPut, { duration: 15000 });
     // where the goods come from: the exporter's state (by its GSTIN when the State box is no state), and the district
     // the papers name; both go on the items and into their SW Info rows
     const printed = chosen.exporter || {};
@@ -328,6 +340,9 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   };
 
   const hasInvoice = Boolean(shipment && (shipment.invoices || []).length);
+  // the Party Master is long and can come after the read: until it is here the exporter cannot be looked up, so
+  // the job is not filled yet (a job that already has its exporter does not wait)
+  const isWaitingForParties = partiesState === 'loading' && !exportData.shipperId;
   return (
     <Modal
       open title="AI Read Documents" width={900} closeOnOutside={false} onClose={onClose}
@@ -337,7 +352,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
           <span className="tw:mr-auto tw:text-[12px] tw:text-muted-foreground">AI can misread - compare with the papers before you save the job.</span>
           <Button onClick={onClose}>Close</Button>
           <Button disabled={isReading || (!files.length && !mailText.trim())} onClick={readPapers}>{isReading ? 'Reading...' : shipment ? 'Read again' : 'Read'}</Button>
-          <Button variant="default" disabled={!hasInvoice || isReading || isPutting} onClick={() => { setIsPutting(true); putInJob().catch((error) => toast.error(errorMessage(error))).finally(() => setIsPutting(false)); }}>{isPutting ? 'Putting...' : 'Put in the job'}</Button>
+          <Button variant="default" disabled={!hasInvoice || isReading || isPutting || isWaitingForParties} onClick={() => { setIsPutting(true); putInJob().catch((error) => toast.error(errorMessage(error))).finally(() => setIsPutting(false)); }}>{isPutting ? 'Putting...' : hasInvoice && isWaitingForParties ? 'Reading the Party Master...' : 'Put in the job'}</Button>
         </>
       )}
     >
