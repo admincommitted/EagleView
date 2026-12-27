@@ -130,13 +130,28 @@ test('the items get the IGST status and an end use code that looks like one', ()
   assert.deepEqual(itemExtras({ igstStatus: 'lut', endUse: 'general' }), { igstPayStatus: 'Export Under Bond (LUT)' });
 });
 
+test('the nature of payment goes on the invoice only when the papers or the exporter\'s rules give it', () => {
+  const withNature = (more) => ({ invoices: [{ ...LENSES.invoices[0], ...more }] });
+  const natureLine = (shipment) => shipmentWarnings(shipment).filter((line) => line.startsWith('Nature of Payment'));
+  // read from the papers: it goes on the invoice and the operator is told where it came from
+  assert.equal(invoiceExtras(withNature({ paymentNature: 'dp', paymentTerms: 'Direct payment within 180 days', paymentNatureFrom: 'papers' })).pymtNature, 'DP');
+  assert.deepEqual(natureLine(withNature({ paymentNature: 'DP', paymentTerms: 'Direct payment within 180 days', paymentNatureFrom: 'papers' })), ['Nature of Payment DP is taken from the papers ("Direct payment within 180 days") - check it on the Invoices tab.']);
+  // put by the Export AI Rules: on the invoice, and said by the rules' own line - not twice
+  assert.equal(invoiceExtras(withNature({ paymentNature: 'AP', paymentNatureFrom: 'rules' })).pymtNature, 'AP');
+  assert.deepEqual(natureLine(withNature({ paymentNature: 'AP', paymentNatureFrom: 'rules' })), []);
+  // a credit period alone, or a code the Invoices tab does not know, is no nature: the box stays for the operator
+  assert.equal('pymtNature' in invoiceExtras(withNature({ paymentTerms: '180 days from invoice date' })), false);
+  assert.equal('pymtNature' in invoiceExtras(withNature({ paymentNature: 'OPEN ACCOUNT' })), false);
+  assert.deepEqual(natureLine(withNature({ paymentTerms: '180 days from invoice date' })), ['Nature of Payment is not said on the papers ("180 days from invoice date") - choose it on the Invoices tab; the Shipping Bill is not filed without it.']);
+});
+
 test('the two real shipments read clean, and what is wrong is said', () => {
-  // what is always said: the end use (read or missing) and whether the papers settle the scheme
-  const standing = (line) => /^End use |^No end use was read|settle the scheme code|scheme (19|21) is put/.test(line);
+  // what is always said: the end use (read or missing), whether the papers settle the scheme, the nature of payment
+  const standing = (line) => /^End use |^No end use was read|settle the scheme code|scheme (19|21) is put|^Nature of Payment /.test(line);
   const doubts = (shipment, ...rest) => shipmentWarnings(shipment, ...rest).filter((line) => !standing(line));
   assert.deepEqual(doubts(LENSES), []);
   assert.deepEqual(doubts(HOSES), []);
-  assert.deepEqual(shipmentWarnings(LENSES).filter(standing), ['No end use was read - enter it on the Items tab.', 'The papers do not settle the scheme code - choose it on the Items tab.']);
+  assert.deepEqual(shipmentWarnings(LENSES).filter(standing), ['No end use was read - enter it on the Items tab.', 'The papers do not settle the scheme code - choose it on the Items tab.', 'Nature of Payment is not said on the papers - choose it on the Invoices tab; the Shipping Bill is not filed without it.']);
   assert.match(shipmentWarnings(HOSES).filter(standing)[0], /^End use GNX200\. Change it on the Items tab/);
   const noFreight = { ...HOSES, invoices: [{ ...HOSES.invoices[0], freight: 0, items: HOSES.invoices[0].items.slice(0, 3) }] };
   const warnings = doubts(noFreight, 0, { shipperIec: '0288049306' });

@@ -31,6 +31,8 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
       "invoiceNo": "", "invoiceDate": "YYYY-MM-DD", "currency": "3 letters",
       "incoterm": "delivery terms as printed (FOB, CIF, C&F, EX-WORKS, DDP ...)",
       "totalValue": 0, "gstAmount": 0, "freight": 0, "insurance": 0, "paymentDays": 0,
+      "paymentTerms": "the payment terms as printed on the invoice or asked for in the mail, else empty",
+      "paymentNature": "AP, LC, DA or DP - see the rules; empty when the papers do not say",
       "taxableValueInr": 0, "igstAmountInr": 0,
       "addedCharges": [{ "label": "as printed, e.g. Service Charge", "amount": 0 }],
       "deductions": [{ "label": "as printed, e.g. Less Imported Frames", "amount": 0 }],
@@ -77,6 +79,13 @@ Rules:
 - "isEou" is true when the papers say the export is made from an EOU (100% EOU unit). "isReExport" is true for
   rule 2 above.
 - An item with a part number: end its "desc" with " PN <part number>".
+- "paymentNature" is how the buyer pays, and only when the invoice or the mail says it:
+  AP = advance payment (advance, TT in advance, prepaid, payment before shipment);
+  LC = letter of credit (L/C, at sight or usance);
+  DA = documents against acceptance (D/A, "... days DA", bill of exchange accepted by the buyer);
+  DP = documents against payment or direct payment (D/P, CAD, cash against documents, direct payment / TT after shipment).
+  A credit period alone ("180 days", "net 30 days") does not say which: leave "paymentNature" empty and give the days
+  in "paymentDays". "paymentTerms" is the wording as printed, whatever it says.
 - What the mail text says (AD code, commission, declaration for Marks & Numbers) wins over the invoice.
 - A value that is not in the papers stays empty or 0. Never guess an IEC, a code or a figure.`;
 
@@ -186,6 +195,33 @@ export function invoiceWithoutTax(invoice) {
   };
 }
 
+// The natures of payment a paper can state (the Invoices tab has NA as well, which nobody prints on an invoice).
+const PAYMENT_NATURES = ['AP', 'LC', 'DA', 'DP'];
+const paymentNatureOf = (value) => {
+  const code = String(value || '')
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .slice(0, 2);
+  return PAYMENT_NATURES.includes(code) ? code : '';
+};
+
+/**
+ * Says for every invoice where its nature of payment comes from, for the line the screen shows: 'papers' when the
+ * first reading had it, 'rules' when the exporter's Export AI Rules put or changed it, '' when there is none.
+ * `read` is the reading of the papers, `final` the same reading after the rules.
+ */
+export function withPaymentSource(read, final) {
+  const before = (read && read.invoices) || [];
+  return {
+    ...final,
+    invoices: ((final && final.invoices) || []).map((invoice, index) => {
+      const first = paymentNatureOf(before[index] && before[index].paymentNature);
+      const now = paymentNatureOf(invoice.paymentNature);
+      return { ...invoice, paymentNatureFrom: !now ? '' : now === first ? 'papers' : 'rules' };
+    }),
+  };
+}
+
 /** The model's answer in the agreed shape whatever it left out: always an "invoices" list and a "notes" list. */
 export function tidyShipment(answer) {
   const data = asObject(answer);
@@ -213,6 +249,9 @@ export function tidyShipment(answer) {
     if (correction) corrections.push(correction);
     return {
       ...invoice,
+      // a nature of payment the Invoices tab does not know is no nature at all - the box then stays for the operator
+      paymentNature: paymentNatureOf(invoice.paymentNature),
+      paymentTerms: String(invoice.paymentTerms || '').trim(),
       notes: lines(invoice.notes),
       addedCharges: moneyLines(invoice.addedCharges),
       deductions: moneyLines(invoice.deductions),

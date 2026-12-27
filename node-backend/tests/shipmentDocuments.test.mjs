@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   clientRulesPrompt,
+  SHIPMENT_PROMPT,
+  withPaymentSource,
   invoiceWithoutTax,
   shipmentTextPart,
   tidyShipment,
@@ -35,6 +37,34 @@ test('an answer always comes back with invoices, items and notes as lists', () =
   assert.deepEqual(tidy.invoices[0].items, []);
   assert.deepEqual(tidy.notes, ['check AD code']);
   assert.deepEqual(tidyShipment('nonsense').invoices, []);
+});
+
+test('the nature of payment is one of AP / LC / DA / DP or nothing, and says where it came from', () => {
+  const read = tidyShipment({
+    invoices: [
+      { invoiceNo: 'A1', paymentNature: ' d/p ', paymentTerms: ' D/P at sight ' },
+      { invoiceNo: 'A2', paymentNature: 'open account', paymentTerms: '180 days' },
+      { invoiceNo: 'A3' },
+    ],
+  });
+  assert.deepEqual(
+    read.invoices.map((invoice) => [invoice.paymentNature, invoice.paymentTerms]),
+    [
+      ['DP', 'D/P at sight'],
+      ['', '180 days'],
+      ['', ''],
+    ],
+  );
+  // the exporter's rules gave the second invoice its nature and left the first as the papers had it
+  const afterRules = {
+    ...read,
+    invoices: read.invoices.map((invoice, index) => (index === 1 ? { ...invoice, paymentNature: 'DP' } : invoice)),
+  };
+  assert.deepEqual(
+    withPaymentSource(read, afterRules).invoices.map((invoice) => invoice.paymentNatureFrom),
+    ['papers', 'rules', ''],
+  );
+  assert.match(SHIPMENT_PROMPT, /"paymentNature"/);
 });
 
 test('an answer in the one-invoice shape is taken as one invoice', () => {

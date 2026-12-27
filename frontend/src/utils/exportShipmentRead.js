@@ -39,6 +39,13 @@ export function invoiceExtract(shipment, invoiceIndex = 0) {
 const moneyOf = (lines) => Math.round((Array.isArray(lines) ? lines : []).reduce((sum, line) => sum + Math.abs(numberOf(line?.amount)), 0) * 100) / 100;
 const namedLines = (lines) => (Array.isArray(lines) ? lines : []).filter((line) => numberOf(line?.amount)).map((line) => `${plain(line.label) || 'no name'} ${Math.abs(numberOf(line.amount)).toFixed(2)}`).join(', ');
 
+// AP / LC / DA / DP as the reading gives it; anything else is no nature
+const PAYMENT_NATURES_READ = ['AP', 'LC', 'DA', 'DP'];
+const paymentNatureOf = (invoice) => {
+  const code = capitals(invoice?.paymentNature).slice(0, 2);
+  return PAYMENT_NATURES_READ.includes(code) ? code : '';
+};
+
 /** What the invoice form gets on top of invoiceFromExtract: the commission asked for in the mail, the payment days. */
 export function invoiceExtras(shipment, invoiceIndex = 0) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
@@ -64,6 +71,9 @@ export function invoiceExtras(shipment, invoiceIndex = 0) {
   if (hasPaperTax(shipment, invoice)) extras.igstBasedOn = 'MANUAL';
   const days = Math.round(numberOf(invoice.paymentDays));
   if (days > 0) extras.pymtPeriod = String(days);
+  // the nature of payment the papers state (or the exporter's Export AI Rules give); never guessed from the days
+  const nature = paymentNatureOf(invoice);
+  if (nature) extras.pymtNature = nature;
   return extras;
 }
 
@@ -480,6 +490,11 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
   if (settled.length === 1 && settled[0] === '21') warnings.push('The papers say 100% EOU - scheme 21 is put on the items.');
   else if (settled.length === 1 && settled[0] === '19') warnings.push('The items have a drawback serial - scheme 19 is put on the items.');
   else if (settled.includes('')) warnings.push('The papers do not settle the scheme code - choose it on the Items tab.');
+  // the nature of payment: where it came from, or that the box is still to be chosen (the SB is not filed without it)
+  const nature = paymentNatureOf(invoice);
+  const printedTerms = plain(invoice.paymentTerms);
+  if (nature && invoice.paymentNatureFrom !== 'rules') warnings.push(`Nature of Payment ${nature} is taken from the papers${printedTerms ? ` ("${printedTerms}")` : ''} - check it on the Invoices tab.`);
+  if (!nature && items.length) warnings.push(`Nature of Payment is not said on the papers${printedTerms ? ` ("${printedTerms}")` : ''} - choose it on the Invoices tab; the Shipping Bill is not filed without it.`);
   (shipment?.rulesApplied || []).forEach((line) => warnings.push(`Export AI Rules of the exporter: ${line}`));
   if (!items.length) warnings.push('No item was read for this invoice.');
   if (items.some((item) => String(item.ritc || '').replace(/\D/g, '').length !== 8)) warnings.push('An item has no 8 digit RITC - choose it on the Items tab.');

@@ -2,7 +2,13 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { BadRequestError, InternalServerError } from '../../../core/http/index.js';
 import * as settingsStore from '../../../utils/common/settingsStore.js';
 import { Party } from '../../../models/index.js';
-import { clientRulesPrompt, SHIPMENT_PROMPT, shipmentTextPart, tidyShipment } from './shipmentDocuments.js';
+import {
+  clientRulesPrompt,
+  SHIPMENT_PROMPT,
+  shipmentTextPart,
+  tidyShipment,
+  withPaymentSource,
+} from './shipmentDocuments.js';
 import { readWithClaude, shipmentReaderSetting } from './shipmentReader.settings.js';
 import { readerPlan, shipmentDifferences, tokensUsed } from './shipmentReaders.js';
 
@@ -218,7 +224,7 @@ export async function extractShipment(uploadedFiles, formFields, onStep = () => 
     if (withRules.note) failed.push(withRules.note);
     return {
       success: true,
-      data: withRules.data,
+      data: withPaymentSource(main.data, withRules.data),
       clientRulesOf: withRules.party,
       claudeTokens: claudeUsages.length ? tokensUsed(claudeUsages) : null,
       readBy: namesOf(read.map((one) => one.reader)),
