@@ -15,6 +15,7 @@ import { districtsOf } from '../districtCodes';
 import { detailCount } from '../itemDetailWindows';
 import { FORM_TARGET } from '../hooks/useItemPopups';
 import ItemSwitch from './ItemSwitch';
+import MustFill from '../../../MustFill';
 import ItemActionsBar from './ItemActionsBar';
 import ItemDetailWindow from './ItemDetailWindow';
 import { SB_ITEM_LIMITS, sbLimit } from '../../../sbTextLimits';
@@ -36,11 +37,11 @@ const IGST_STATUSES = ['Select', 'Not Applicable (NA)', 'Export Under Bond (LUT)
 const PMV_OPTIONS = [['Percentage', '%'], ['Manual', 'Manual']];
 const BODY = 'tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5 tw:px-2.5 tw:py-1.5';
 const QUANTITY_FIELDS = [
-  { key: 'qty', label: 'Qty', number: true },
-  { key: 'unit', label: 'Qty Unit', className: 'tw:bg-success/10', unitList: true },
-  { key: 'per', label: 'Per', number: true },
-  { key: 'rate', label: 'Rate', number: true },
-  { key: 'rateUnit', label: 'Rate UQC', className: 'tw:bg-success/10', unitList: true },
+  { key: 'qty', label: 'Qty', number: true, mustFill: true },
+  { key: 'unit', label: 'Qty Unit', className: 'tw:bg-success/10', unitList: true, mustFill: true },
+  { key: 'per', label: 'Per', number: true, mustFill: true },
+  { key: 'rate', label: 'Rate', number: true, mustFill: true },
+  { key: 'rateUnit', label: 'Rate UQC', className: 'tw:bg-success/10', unitList: true, mustFill: true },
   { key: 'totalFc', label: 'Total FC', number: true, labelWidth: '70px', className: 'tw:font-bold' },
 ];
 const PMV_FIELDS = [
@@ -65,6 +66,11 @@ function SearchButton({ title, onClick }) {
   return <Button variant="ghost" size="icon-sm" tabIndex={-1} title={title} aria-label={title} onClick={onClick}><Info className="tw:text-primary" /></Button>;
 }
 
+// The must-fill boxes of the item are marked while they are empty (MustFill). A blank form for a new item stays
+// quiet; the marks come once a saved item is opened or the new one is begun.
+const BEGUN_BY = ['scheme', 'ritc', 'desc', 'qty', 'rate'];
+const marksAreOn = (ctx) => Boolean(ctx.editing) || BEGUN_BY.some((key) => String(ctx.formData[key] ?? '').trim() !== '');
+
 function ItemDetailsFields({ ctx }) {
   const { exportData, formData, setFormData, handleFormChange, schemesList, unitsMaster, openSchemeSearch, openRitcSearch, showCcr, editing, fillFromTemplate, nextItemSr } = ctx;
   const [isArrangingDesc, setIsArrangingDesc] = useState(false);
@@ -87,6 +93,7 @@ function ItemDetailsFields({ ctx }) {
   };
   const ritcWhenEntered = useRef(null);
   const nfei = isNfeiJob(exportData);
+  const marked = marksAreOn(ctx);
   const invoices = exportData?.invoices || [];
   const invoiceOptions = invoices.length
     ? invoices.map((invoice, index) => ({ value: String(index + 1), label: `${index + 1} - ${invoice.no || 'NEW'}` }))
@@ -166,27 +173,27 @@ function ItemDetailsFields({ ctx }) {
         <Field label="Item Sr" labelWidth="46px">
           <Input readOnly={!editing} title={editing ? 'Item serial in this invoice' : 'A new item gets the next serial'} value={editing ? formData.itemSr ?? '' : nextItemSr(formData.invSr)} onChange={(event) => handleFormChange('itemSr', event.target.value)} />
         </Field>
-        <Field label="Scheme" labelWidth="54px">
+        <MustFill on={marked}><Field label="Scheme" labelWidth="54px">
           <Input data-allow-text="" className="tw:w-[82px] tw:flex-none" value={schemeCodeOf(formData.scheme)} readOnly={nfei}
             title={nfei ? 'NFEI is Yes on the SB Header: every item is scheme 99' : 'F7: search the scheme codes'}
             onKeyDown={(event) => f7Opens(event, () => { if (!nfei) openSchemeSearch(FORM_TARGET); })}
             onChange={(event) => handleFormChange('scheme', event.target.value)} onBlur={completeScheme} />
           {!nfei && <SearchButton title="Search scheme codes" onClick={() => openSchemeSearch(FORM_TARGET)} />}
           <Input readOnly tabIndex={-1} title="Scheme description" value={schemeDescriptionOf(formData.scheme)} />
-        </Field>
-        <Field label="RITC" labelWidth="34px">
+        </Field></MustFill>
+        <MustFill on={marked}><Field label="RITC" labelWidth="34px">
           <Input maxLength={8} title="F7: search the RITC codes (type at least 2 digits first)" value={formData.ritc || ''} onChange={(event) => handleFormChange('ritc', event.target.value)}
             onKeyDown={(event) => f7Opens(event, searchRitc)}
             onFocus={() => { ritcWhenEntered.current = String(formData.ritc || '').replace(/\D/g, ''); }} onBlur={completeRitc} />
           <SearchButton title="Search RITC" onClick={searchRitc} />
           <Button variant="warning" tabIndex={-1} title="Compulsory compliance requirements of this RITC" onClick={() => showCcr(formData)}>CCRs</Button>
-        </Field>
+        </Field></MustFill>
       </div>
-      <Field label="Description" labelWidth="86px">
+      <MustFill on={marked}><Field label="Description" labelWidth="86px">
         <Input data-allow-text="" {...sbLimit(SB_ITEM_LIMITS.desc, formData.desc ?? '')} className="tw:border-success tw:bg-success/10" value={formData.desc ?? ''} onChange={(event) => handleFormChange('desc', event.target.value)} />
         <Button tabIndex={-1} title="Fill this form from a saved item template" onClick={fillFromTemplate}>Templates</Button>
         <Button tabIndex={-1} title="Type or paste a long description: 120 characters go to customs, the rest to the checklist" onClick={() => setIsArrangingDesc(true)}>Arrange Desc</Button>
-      </Field>
+      </Field></MustFill>
       {isArrangingDesc && (
         <ArrangeDescWindow formData={formData} onClose={() => setIsArrangingDesc(false)}
           onArranged={(arranged) => setFormData((previous) => ({ ...previous, ...arranged }))} />
@@ -195,8 +202,8 @@ function ItemDetailsFields({ ctx }) {
         <Input data-allow-text="" placeholder="only printed on the checklist, not sent to customs" value={formData.chkDesc ?? ''} onChange={(event) => handleFormChange('chkDesc', event.target.value)} />
       </Field>
       <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:md:grid-cols-3 tw:xl:grid-cols-6">
-        {QUANTITY_FIELDS.map(({ key, label, number, unitList, labelWidth = '62px', className }) => (
-          <Field key={key} label={label} labelWidth={labelWidth}>
+        {QUANTITY_FIELDS.map(({ key, label, number, unitList, mustFill, labelWidth = '62px', className }) => (
+          <MustFill key={key} on={Boolean(marked && mustFill)} number={number}><Field label={label} labelWidth={labelWidth}>
             {number && numberBox(key, { className, ...quantityBoxProps[key] })}
             {/* the unit boxes list the unit codes that begin with what is typed, as iCAFFE's Qty Unit box does */}
             {unitList && (
@@ -205,7 +212,7 @@ function ItemDetailsFields({ ctx }) {
                 onFocus={() => { unitAtFocus.current[key] = unitOf(key); }} onBlur={() => leaveUnitBox(key)} />
             )}
             {!number && !unitList && <Input data-allow-text="" {...sbLimit(SB_ITEM_LIMITS[key], formData[key] ?? '')} className={className} value={formData[key] ?? ''} onChange={(event) => handleFormChange(key, event.target.value)} />}
-          </Field>
+          </Field></MustFill>
         ))}
         <Field label="PMV" labelWidth="62px">
           <SegmentedChoice title="PMV as % of value or typed by hand (arrow keys / P / M)" value={formData.pmvOption} options={PMV_OPTIONS} onChange={(option) => handleFormChange('pmvOption', option)} />
@@ -226,6 +233,7 @@ function GstOriginFields({ ctx }) {
   const igstPaid = /\(P\)/.test(String(formData.igstPayStatus || ''));
   const districtOptions = districtsOf(formData.stateCode).map(([code, name]) => ({ value: code, label: `${name} (${code})` }));
   const districtPrompt = formData.stateCode ? 'Select district' : 'Pick state first';
+  const marked = marksAreOn(ctx);
   const pickState = (state) => setFormData((previous) => withSourceState(previous, state, districtsOf(state.taxCode)));
   const typeState = (name) => setFormData((previous) => withTypedState(previous, name, states, districtsOf));
   // the start of a name is enough when only one state begins with it
@@ -247,27 +255,27 @@ function GstOriginFields({ ctx }) {
 
   return (
     <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:px-2.5 tw:py-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-4">
-      <Field label="End Use" labelWidth="86px">
+      <MustFill on={marked}><Field label="End Use" labelWidth="86px">
         <ComboInput upper placeholder="e.g. GNX100" {...sbLimit(SB_ITEM_LIMITS.endUse, formData.endUse || '')} listClassName="tw:min-w-80" options={END_USE_OPTIONS}
           value={formData.endUse || ''} onValueChange={(code) => handleFormChange('endUse', code.toUpperCase())} />
-      </Field>
-      <Field label="IGST Status" labelWidth="86px">
+      </Field></MustFill>
+      <MustFill on={marked}><Field label="IGST Status" labelWidth="86px">
         <SelectBox options={IGST_STATUSES} value={formData.igstPayStatus} onValueChange={(status) => handleFormChange('igstPayStatus', status)} />
-      </Field>
+      </Field></MustFill>
       <Field label="Taxable ₹" labelWidth="86px">{igstBox('taxableValue', { readOnly: taxableWorkedOut, tabIndex: taxableWorkedOut ? -1 : undefined, title: taxableTitle })}</Field>
       <Field label="IGST % / ₹" labelWidth="86px">
         {igstBox('igstRate', { className: 'tw:w-[30%] tw:flex-none', title: 'IGST rate %' })}
         {igstBox('igstAmt', { title: 'IGST amount (INR)' })}
       </Field>
-      <Field label="Source State" labelWidth="86px">
+      <MustFill on={marked}><Field label="Source State" labelWidth="86px">
         <ComboInput placeholder="State Name" options={indianStates(states)} getValue={(state) => state.stateName} filter={stateMatches} renderOption={stateOption}
           value={formData.sourceState} onValueChange={typeState} onSelect={pickState} onBlur={completeState} />
         <Input readOnly tabIndex={-1} className="tw:w-10 tw:flex-none tw:text-center" title="State code" value={formData.stateCode || ''} />
-      </Field>
-      <Field label="District" labelWidth="86px">
+      </Field></MustFill>
+      <MustFill on={marked}><Field label="District" labelWidth="86px">
         <SelectBox clearable clearLabel={districtPrompt} placeholder={districtPrompt} options={districtOptions}
           value={formData.districtCode || ''} onValueChange={(code) => handleFormChange('districtCode', code)} />
-      </Field>
+      </Field></MustFill>
       <Field label="HAWB No" labelWidth="86px">
         <Input data-allow-text="" {...sbLimit(SB_ITEM_LIMITS.hawb, formData.hawb || '')} value={formData.hawb || ''} onChange={(event) => handleFormChange('hawb', event.target.value.toUpperCase())} />
       </Field>

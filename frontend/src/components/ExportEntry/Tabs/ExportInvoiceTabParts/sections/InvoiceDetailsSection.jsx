@@ -131,7 +131,9 @@ export default function InvoiceDetailsSection({ ctx }) {
       note={selectedId ? `editing invoice ${serial || ''} (${formData.no || ''}) - Save / Modify keep the changes (Clear for a new one)` : 'new invoice - Save adds it'}
       noteClassName={selectedId ? 'tw:text-warning' : 'tw:text-success'}
     >
-      <div className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-4">
+      {/* a blank form for a new invoice is not marked for its empty must-fill boxes until it is begun */}
+      <div data-missing-quiet={!selectedId && !String(formData.no || '').trim() && !String(formData.value || '').trim() ? '' : undefined}
+        className="tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:md:grid-cols-2 tw:lg:grid-cols-4">
         <Field label="Invoice No" required labelWidth={LABEL_WIDTH}>
           <Input data-allow-text="" required {...sbLimit(SB_INVOICE_LIMITS.no, formData.no || '')} value={formData.no || ''} onChange={(event) => setField('no', event.target.value.toUpperCase())} onBlur={checkInvoiceNo} />
         </Field>

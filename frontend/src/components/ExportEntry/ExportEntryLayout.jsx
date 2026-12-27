@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import ExportQueryTab from './Tabs/ExportQueryTab';
@@ -36,6 +36,9 @@ import { usePredictedJobNo } from './ExportEntryLayoutParts/usePredictedJobNo';
 import { useEnterMovesFocus, useSaveShortcuts } from './ExportEntryLayoutParts/useScreenShortcuts';
 import ExportHeaderBar from './ExportEntryLayoutParts/ExportHeaderBar';
 import ExportEntryTabStrip from './ExportEntryLayoutParts/ExportEntryTabStrip';
+import { useMissingBoxMarks } from './ExportEntryLayoutParts/useMissingBoxMarks';
+import { missingBoxes } from '@/utils/exportMissingBoxes';
+import { formFromItem } from './Tabs/ExportItemTabParts/itemForm';
 import ReadDocumentsWindow from './ExportEntryLayoutParts/ReadDocumentsWindow';
 import SbJsonPreviewModal from './ExportEntryLayoutParts/SbJsonPreviewModal';
 
@@ -185,7 +188,11 @@ function ExportEntryScreen() {
     if (reply.state !== 'pending') filing.setIcegateState((state) => ({ ...state, result: null }));
   };
 
-  const tabs = exportEntryTabs({ invoiceCount: exportData.invoices?.length || 0, itemCount: items?.length || 0 })
+  // the must-fill boxes that are still empty: marked on the screen, and counted on the tabs
+  const screenRef = useRef(null);
+  useMissingBoxMarks(screenRef);
+  const missing = useMemo(() => missingBoxes(exportData, items, (item) => formFromItem(item, exportData, [])), [exportData, items]);
+  const tabs = exportEntryTabs({ invoiceCount: exportData.invoices?.length || 0, itemCount: items?.length || 0, missing })
     .filter((tab) => allowedTabs.includes(tab.key));
 
   return (
@@ -210,7 +217,7 @@ function ExportEntryScreen() {
         </IcegateBanner>
       )}
 
-      <div className="glass-panel entry-lg tw:flex tw:flex-1 tw:flex-col tw:overflow-hidden tw:rounded-t-none tw:p-0">
+      <div ref={screenRef} className="glass-panel entry-lg tw:flex tw:flex-1 tw:flex-col tw:overflow-hidden tw:rounded-t-none tw:p-0">
         <ExportEntryTabStrip tabs={tabs} activeTab={activeTab} onTabChange={changeTab} onShowTimeline={() => openTimeline()} />
 
         <div className="entry-lg-body tw:min-w-0 tw:flex-1 tw:overflow-y-auto tw:p-2 tw:md:p-4">

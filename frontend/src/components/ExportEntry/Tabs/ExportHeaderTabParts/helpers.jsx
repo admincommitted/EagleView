@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { ComboInput, Field, Input } from '@/components/ui';
 import { gstnFieldsOf, partyClass, partyMerc } from './hooks/partyCodes';
 import { SB_HEADER_LIMITS, sbLimit } from '../../sbTextLimits';
+import MustFill from '../../MustFill';
 import { withFollowers } from './followFields';
 import { modeOfPort } from '@/utils/portMode';
 import { adCodeChangeMessage, adCodeForExporter, addressInTwoLines, addressLostMessage, branchAddressText, repeatedBranchMessage } from '@/utils/partyBranch';
@@ -28,11 +29,14 @@ export function TextField({ label, name, exportData, onChange, required, labelWi
 
 // a name box with a type-ahead list and the code box beside it
 export function NameCodeField({ label, labelWidth, required, className, code, ...combo }) {
+  // the name box has no red border of its own; while a must-fill pair is empty, both its boxes are marked
   return (
-    <Field label={label} labelWidth={labelWidth} required={required} className={cn('tw:flex-1', className)}>
-      <ComboInput {...combo} />
-      {code}
-    </Field>
+    <MustFill on={Boolean(required)}>
+      <Field label={label} labelWidth={labelWidth} required={required} className={cn('tw:flex-1', className)}>
+        <ComboInput {...combo} />
+        {code}
+      </Field>
+    </MustFill>
   );
 }
 

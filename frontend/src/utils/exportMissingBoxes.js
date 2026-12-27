@@ -1,0 +1,99 @@
+// Which must-fill boxes of an export job are still empty, tab by tab - the number on the tab strip and its tooltip.
+// A tab that is not open has no boxes on the screen, so this is read from the job itself. It follows the boxes the
+// screen marks as must-fill on every job: the SB Header's and the invoice form's red boxes, and the item form's own
+// must-fill list. Boxes that are must-fill only on some jobs (NFEI category, Drawback A/C No, the ETP window) are
+// marked on the screen but not counted here. It points to where to look; VALIDATE JOB stays the full check.
+
+const isBlank = (value) => String(value ?? '').trim() === '';
+const isZero = (value) => !(parseFloat(value) > 0);
+
+// the SB Header. A name-and-code pair is one line, and it is the code that counts: the code is what goes to customs,
+// and a name typed without one (a port that is not in the list) still has its code to fill.
+const HEADER_BOXES = [
+  ['Location (Port)', 'customsPortCode'],
+  ['CHA No.', 'chaNo'],
+  ['Exporter', 'shipperName'],
+  ['GSTIN No', 'shipperGstin'],
+  ['Exporter Address 1', 'shipperAddress1'],
+  ['Exporter PinCode', 'shipperPin'],
+  ['Consignee Name', 'consigneeName'],
+  ['Consignee Address 1', 'consigneeAddress1'],
+  ['Loading Port', 'loadingPortCode'],
+  ['Country Of Destination', 'destCountryCode'],
+  ['Destination Port', 'destPortCode'],
+  ['State Origin', 'stateOriginCode'],
+  ['Country Of Discharge', 'discCountryCode'],
+  ['Discharge Port', 'discPortCode'],
+  ['Nature Of Cargo', 'natureOfCargo'],
+];
+
+const emptyHeaderBoxes = (job) => HEADER_BOXES.filter(([, key]) => isBlank(job[key])).map(([label]) => label);
+
+function emptyInvoiceBoxes(invoice) {
+  const empty = [];
+  if (isBlank(invoice.no || invoice.invoiceNo)) empty.push('Invoice No');
+  if (isBlank(invoice.date || invoice.invoiceDate)) empty.push('Invoice Date');
+  if (isZero(invoice.value || invoice.invoiceValue)) empty.push('Inv. Value');
+  if (isBlank(invoice.currency) || isZero(invoice.exchRate || invoice.exchangeRate)) empty.push('Curr / Rate');
+  if (isBlank(invoice.pymtNature)) empty.push('Pymt. Nature');
+  return empty;
+}
+
+// the item form's must-fill boxes; "number" ones need more than 0, and IGST Status still on "Select" is not chosen
+export const ITEM_MUST_FILL = [
+  { key: 'scheme', label: 'Scheme' },
+  { key: 'ritc', label: 'RITC' },
+  { key: 'desc', label: 'Description' },
+  { key: 'qty', label: 'Qty', number: true },
+  { key: 'unit', label: 'Qty Unit' },
+  { key: 'per', label: 'Per', number: true },
+  { key: 'rate', label: 'Rate', number: true },
+  { key: 'rateUnit', label: 'Rate UQC' },
+  { key: 'endUse', label: 'End Use' },
+  { key: 'igstPayStatus', label: 'IGST Status' },
+  { key: 'stateCode', label: 'Source State' },
+  { key: 'districtCode', label: 'District' },
+];
+
+const isEmptyItemBox = ({ key, number }, form) => {
+  if (number) return isZero(form[key]);
+  return isBlank(form[key]) || (key === 'igstPayStatus' && form[key] === 'Select');
+};
+
+export const NO_INVOICE = 'No invoice yet';
+export const NO_ITEM = 'No item yet';
+
+/** the labels of the must-fill boxes of an item (as the item form holds it) that are still empty */
+export const emptyItemBoxes = (form) => ITEM_MUST_FILL.filter((box) => isEmptyItemBox(box, form || {})).map((box) => box.label);
+
+/**
+ * { header, invoices, items }: for each tab the list of its empty must-fill boxes, by name. `formOf(item)` turns a
+ * row of the item list into what the item form holds (formFromItem); without it the rows are read as they are.
+ */
+export function missingBoxes(exportData, items, formOf = (item) => item) {
+  const job = exportData || {};
+  const invoices = Array.isArray(job.invoices) ? job.invoices : [];
+  const rows = Array.isArray(items) ? items : [];
+  // a job with no invoice or no item has that still to do: the blank form of a new one is not marked on the screen
+  return {
+    header: emptyHeaderBoxes(job),
+    invoices: invoices.length
+      ? invoices.flatMap((invoice, index) => emptyInvoiceBoxes(invoice || {}).map((label) => `Invoice ${index + 1}: ${label}`))
+      : [NO_INVOICE],
+    items: rows.length
+      ? rows.flatMap((item) => {
+        const form = formOf(item || {}) || {};
+        return emptyItemBoxes(form).map((label) => `Item ${form.invSr || 1}/${form.itemSr || '?'}: ${label}`);
+      })
+      : [NO_ITEM],
+  };
+}
+
+const SHOWN_IN_TOOLTIP = 12;
+
+/** the tooltip of a tab's number: the first names, then how many more */
+export function missingTooltip(names) {
+  if (!names.length) return '';
+  const more = names.length - SHOWN_IN_TOOLTIP;
+  return ['Still to fill:', ...names.slice(0, SHOWN_IN_TOOLTIP), ...(more > 0 ? [`+ ${more} more`] : [])].join('\n');
+}
