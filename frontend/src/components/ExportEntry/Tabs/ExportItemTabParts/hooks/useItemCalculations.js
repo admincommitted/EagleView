@@ -65,7 +65,11 @@ export default function useItemCalculations({ formData, setFormData, exportData,
       const igstRate = parseFloat(formData.igstRate) || 0;
       if (igstRate > 0 && taxableValue > 0) {
         const igstAmount = roundTo2((taxableValue * igstRate) / 100);
-        if (parseFloat(formData.igstAmt) !== igstAmount) updates.igstAmt = igstAmount.toFixed(2);
+        // a tax invoice prints its IGST in whole rupees (4122.55 as 4123.00, as on the approved checklists): with a
+        // typed taxable value (MANUAL) that printed figure is the one to file, so it is not worked out again
+        const typedAmount = parseFloat(formData.igstAmt);
+        const isPrintedFigure = basis === 'MANUAL' && Number.isInteger(typedAmount) && typedAmount === Math.round(igstAmount);
+        if (!isPrintedFigure && typedAmount !== igstAmount) updates.igstAmt = igstAmount.toFixed(2);
       }
     }
 

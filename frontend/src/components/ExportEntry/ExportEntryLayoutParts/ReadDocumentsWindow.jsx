@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button, Modal, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
-import { repeatedBranchMessage } from '@/utils/partyBranch';
-import { adCodeOf, headerFromShipment, invoiceExtract, invoiceExtras, itemsForJob, matchExporter, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
+import { repeatedBranchMessage, stateOfExporter } from '@/utils/partyBranch';
+import { districtCodeFor, firstSwInfoRows } from '@/utils/swInfoFirstRows';
+import { adCodeOf, buyerOfInvoice, headerFromShipment, invoiceExtract, invoiceExtras, itemsForJob, matchExporter, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
 import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
 import askConfirm from '../../common/askConfirm';
@@ -13,6 +14,8 @@ import { exporterPickNotes, partyOptions, pickedPartyFields } from '../Tabs/Expo
 import ExporterDgftWindow, { jobFieldsOfDgftBranch } from '../Tabs/ExportHeaderTabParts/sections/ExporterDgftWindow';
 import { invoiceAsTyped } from '../Tabs/ExportInvoiceTabParts/hooks/useInvoiceCharges';
 import { headerTotals, repricedItems } from '../Tabs/ExportInvoiceTabParts/invoiceRules';
+import { districtsOf } from '../Tabs/ExportItemTabParts/districtCodes';
+import { tariffLineOf } from '../Tabs/ExportItemTabParts/tariffLines';
 import { invoiceFromExtract } from './aiExportInvoice';
 import MailPickWindow from './MailPickWindow';
 
@@ -166,12 +169,15 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   const [currencies, setCurrencies] = useState([]);
   const [schemes, setSchemes] = useState([]);
   const [rodteps, setRodteps] = useState([]);
+  const [states, setStates] = useState([]);
+  const [isPutting, setIsPutting] = useState(false);
   useEffect(() => {
     let isOpen = true;
     getMaster('/masters/currencies').then((list) => { if (isOpen && Array.isArray(list)) setCurrencies(list); }).catch(() => {});
     // the scheme codes and the RoDTEP schedule, for the scheme and the RoDTEP flag of the items
     getMaster('/masters/schemecodes').then((list) => { if (isOpen) setSchemes(listOf(list)); }).catch(() => {});
     exportEntryApi.itemRodteps().then((list) => { if (isOpen) setRodteps(listOf(list)); }).catch(() => {});
+    getMaster('/masters/states').then((list) => { if (isOpen) setStates(listOf(list)); }).catch(() => {});
     return () => { isOpen = false; };
   }, []);
   useEffect(() => {
@@ -247,6 +253,15 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     }
   };
 
+  // every item with its state and district of origin and the six SW Info rows the item form would make; the unit
+  // of the quantity rows comes from the Tariff master (asked per RITC), the RoDTEP schedule's when it has no line
+  const withOriginAndSwInfo = (jobItems, origin) => Promise.all(jobItems.map(async (item, index) => {
+    const line = await tariffLineOf(item.ritc).catch(() => null);
+    const schedule = rodteps.find((one) => String(one.tariffItem || '') === String(item.ritc || ''));
+    const placed = { ...item, ...(origin || {}) };
+    return { ...placed, swInfo: 'Y', swInfos: firstSwInfoRows({ item: placed, stateCode: origin?.stateCode, districtCode: origin?.districtCode, tariffUnit: line?.uqc, scheduleUnit: schedule?.uqc, firstId: Date.now() + index * 10 }) };
+  }));
+
   const putInJob = async () => {
     if ((exportData.invoices || []).length || (items || []).length) {
       const replace = await askConfirm({ title: 'Replace invoices and items?', message: 'Replace the invoices and items of this job with the ones read from the documents?', okLabel: 'Replace them', cancelLabel: 'Keep them' });
@@ -256,20 +271,27 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     const { patch } = headerFromShipment(chosen, exportData);
     // the invoice as the Invoices tab would have left it after typing: today's rate of the Currency master, the
     // charges and the FOB worked out - so the items get their FOB and PMV here and now
-    const readInvoice = invoiceAsTyped({ ...invoice, ...invoiceExtras(chosen, invoiceIndex) }, currencies);
+    const readInvoice = invoiceAsTyped({ ...invoice, ...invoiceExtras(chosen, invoiceIndex), ...buyerOfInvoice(chosen) }, currencies);
     // the exporter goes on the job exactly as when the operator picks it in the Exporter box (address, GSTIN, PAN,
     // drawback account); the AD code of the papers then wins over the one of the Party Master
     if (pickExporter) exporterPickNotes(exporterMatch.option, parties, exportData).forEach((note) => toast(note, { icon: '⚠️', duration: 12000 }));
+    // where the goods come from: the exporter's state (by its GSTIN when the State box is no state), and the district
+    // the papers name; both go on the items and into their SW Info rows
+    const printed = chosen.exporter || {};
+    const state = stateOfExporter(states, printed.state, printed.gstin || (pickExporter ? exporterMatch.option.gstin : '') || exportData.gstnId);
+    const origin = state
+      ? { sourceState: state.stateName, stateCode: state.taxCode, districtCode: districtCodeFor(districtsOf(state.taxCode), printed.district, printed.address) }
+      : null;
     setExportData((current) => ({
       ...current,
+      ...(origin && !current.stateOriginCode ? { stateOriginCode: origin.stateCode, stateOriginName: origin.sourceState } : {}),
       ...(pickExporter && !current.shipperId ? pickedPartyFields(exporterMatch.option, 'SHIPPER', parties, current) : {}),
       ...(pickExporter && !current.shipperId && dgftBranch ? jobFieldsOfDgftBranch(dgftBranch) : {}),
       ...patch,
       invoices: [readInvoice],
       ...headerTotals([readInvoice]),
     }));
-    const jobItems = itemsForJob({ shipment: chosen, invoiceIndex, items: readItems, schemes, rodteps, job: exportData });
-    setItems(repricedItems(jobItems, [readInvoice], currencies));
+    setItems(repricedItems(await withOriginAndSwInfo(itemsForJob({ shipment: chosen, invoiceIndex, items: readItems, schemes, rodteps, job: exportData }), origin), [readInvoice], currencies));
     toast.success(`Invoice ${invoice.no || '(no number)'} with ${readItems.length} item(s) is on the job - check every tab, then save`, { duration: 7000 });
     onClose();
   };
@@ -284,7 +306,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
           <span className="tw:mr-auto tw:text-[12px] tw:text-muted-foreground">AI can misread - compare with the papers before you save the job.</span>
           <Button onClick={onClose}>Close</Button>
           <Button disabled={isReading || (!files.length && !mailText.trim())} onClick={readPapers}>{isReading ? 'Reading...' : shipment ? 'Read again' : 'Read'}</Button>
-          <Button variant="default" disabled={!hasInvoice || isReading} onClick={putInJob}>Put in the job</Button>
+          <Button variant="default" disabled={!hasInvoice || isReading || isPutting} onClick={() => { setIsPutting(true); putInJob().catch((error) => toast.error(errorMessage(error))).finally(() => setIsPutting(false)); }}>{isPutting ? 'Putting...' : 'Put in the job'}</Button>
         </>
       )}
     >

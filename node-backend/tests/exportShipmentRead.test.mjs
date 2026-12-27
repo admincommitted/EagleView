@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adCodeOf, bestDgftBranch, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, itemsForJob, itemsWithPaperTax, sbUnitOf, schemeCodeFromPapers, sheetText, shipmentOfInvoice, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
+import { districtCodeFor, firstSwInfoRows } from '../../frontend/src/utils/swInfoFirstRows.js';
+import { adCodeOf, bestDgftBranch, buyerOfInvoice, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, itemsForJob, itemsWithPaperTax, sbUnitOf, schemeCodeFromPapers, sheetText, shipmentOfInvoice, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
 
 // two real shipments of 26-Dec-2026 as the papers give them (figures only, as checked against the checklists)
 const LENSES = {
@@ -267,4 +268,39 @@ test('the tax of the paper is shared over several items by their value and adds 
 
 test('the units of an invoice become the units Customs takes', () => {
   assert.deepEqual(['Pcs', 'PCS.', 'pieces', 'Nos', 'Each', 'Kg', 'kgs', 'MTR', ''].map(sbUnitOf), ['NOS', 'NOS', 'NOS', 'NOS', 'NOS', 'KGS', 'KGS', 'MTR', '']);
+});
+
+test('a buyer that is not the consignee goes into the buyer boxes of the invoice (checklist 33300)', () => {
+  const shipment = {
+    consignee: { name: 'Adam Fletcher / Avery Stephen C/O UPS' },
+    buyer: { name: 'Bolle UK', address: 'Unit C83 Barwell Business Park Leatherrhead Road, Chessington Surrey, KT9 2NY' },
+  };
+  assert.deepEqual(buyerOfInvoice(shipment), {
+    consigneeSame: 'N', buyer: 'BOLLE UK', buyerName: 'BOLLE UK',
+    buyerAddress1: 'UNIT C83 BARWELL BUSINESS PARK', buyerAddress2: 'LEATHERRHEAD ROAD, CHESSINGTON', buyerAddress3: 'SURREY, KT9 2NY', buyerAddress4: '',
+  });
+  // the same party written a little differently, or no buyer at all, leaves the invoice to follow the SB Header
+  assert.deepEqual(buyerOfInvoice({ consignee: { name: 'BOLLE U.K.' }, buyer: { name: 'Bolle UK' } }), {});
+  assert.deepEqual(buyerOfInvoice({ consignee: { name: 'X' }, buyer: {} }), {});
+});
+
+test('a new item starts with the six SW Info rows of the item form, RoDTEP claim included (checklist 33300)', () => {
+  const rows = firstSwInfoRows({ item: { qty: '41', unit: 'NOS', rodtep: 'Y' }, stateCode: '06', districtCode: '62', tariffUnit: 'NOS', scheduleUnit: '', firstId: 1 });
+  assert.deepEqual(
+    rows.map((one) => [one.swInfoField1, one.swInfoField2, one.swInfoField3, one.swInfoField5, one.swInfoField6]),
+    [['ORC', 'STO', '06', '', ''], ['ORC', 'DOO', '62', '', ''], ['ORC', 'EPT', 'NCPTI', '', ''], ['DTY', 'GCESS', '', '0', 'INR'], ['CHR', 'SQC', '', '41', 'NOS'], ['DTY', 'RDT', 'RODTEPY', '41', 'NOS']],
+  );
+  // an item invoiced in NOS whose RITC is counted in KGS: the quantity is left for the operator (checklist 33318)
+  const inKgs = firstSwInfoRows({ item: { qty: '100', unit: 'NOS', rodtep: 'Y' }, stateCode: '06', districtCode: '', tariffUnit: 'KGS', firstId: 1 });
+  assert.deepEqual([inKgs[4].msr, inKgs[4].uqc, inKgs[5].code, inKgs[5].msr, inKgs[5].uqc], ['', 'KGS', 'RODTEPY', '', 'KGS']);
+  assert.equal(firstSwInfoRows({ item: { qty: '5', unit: 'NOS', rodtep: 'N' }, firstId: 1 })[5].code, 'RODTEPN');
+});
+
+test('the district of the papers is found in the list of the state, by its present name too', () => {
+  const haryana = [['60', 'FARIDABAD'], ['62', 'GURUGRAM'], ['619', 'PALWAL']];
+  assert.equal(districtCodeFor(haryana, 'Gurgaon', 'Plot no A-15 Infocity Sector-34'), '62');
+  assert.equal(districtCodeFor(haryana, '', 'PLOT NO.39, SECTOR-68, IMT FARIDABAD'), '60');
+  assert.equal(districtCodeFor(haryana, 'Rohtak', 'somewhere'), '');
+  assert.equal(districtCodeFor([['255', 'IMPHAL EAST'], ['256', 'IMPHAL WEST']], 'Imphal West'), '256');
+  assert.equal(districtCodeFor(undefined, 'Gurgaon'), '');
 });

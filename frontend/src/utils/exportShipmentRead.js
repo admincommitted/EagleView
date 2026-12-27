@@ -290,6 +290,33 @@ export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodtep
   return itemsWithPaperTax(shipment, invoiceIndex, dressed);
 }
 
+const sameParty = (one, other) => capitals(one).replace(/[^A-Z0-9]/g, '') === capitals(other).replace(/[^A-Z0-9]/g, '');
+const SB_LINE = 35; // a name or an address line of the Shipping Bill
+
+// the text over lines of 35 characters, whole words at a time
+function inLines(value, count) {
+  const lines = [];
+  capitals(value).replace(/\s+/g, ' ').split(' ').filter(Boolean).forEach((word) => {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && `${last} ${word}`.length <= SB_LINE) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word.slice(0, SB_LINE));
+  });
+  return [...lines.slice(0, count - 1), lines.slice(count - 1).join(' ').slice(0, SB_LINE)].filter(Boolean);
+}
+
+/**
+ * The buyer boxes of the invoice when the papers name a buyer that is not the consignee (goods delivered to a
+ * warehouse or a courier, billed to the buyer): Consignee Same = N, the name and the address over four lines.
+ * {} when the buyer is the consignee or no buyer is named - the invoice then follows the SB Header, as always.
+ */
+export function buyerOfInvoice(shipment) {
+  const buyer = shipment?.buyer || {};
+  if (!plain(buyer.name) || sameParty(buyer.name, shipment?.consignee?.name)) return {};
+  const name = capitals(buyer.name).slice(0, SB_LINE);
+  const [line1 = '', line2 = '', line3 = '', line4 = ''] = inLines(buyer.address, 4);
+  return { consigneeSame: 'N', buyer: name, buyerName: name, buyerAddress1: line1, buyerAddress2: line2, buyerAddress3: line3, buyerAddress4: line4 };
+}
+
 /** The lines the operator must read before the job is trusted: the model's own notes and what the figures show. */
 export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
