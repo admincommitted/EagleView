@@ -21,7 +21,11 @@ call npm install || (popd & goto :fail)
 call npm run build || (popd & goto :fail)
 popd
 
-call pm2 startOrReload ecosystem.config.cjs || goto :fail
+REM The app is taken out of PM2 and started again from ecosystem.config.cjs, so that a changed setting of that file
+REM (memory ceiling, log files) is really in force: a reload keeps the settings the app was first started with.
+REM Nothing is lost by it - with one process a reload stops and starts the server just the same.
+call pm2 delete eagleview >nul 2>&1
+call pm2 start ecosystem.config.cjs || goto :fail
 call pm2 save || goto :fail
 
 echo.

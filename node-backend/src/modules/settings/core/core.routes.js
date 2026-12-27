@@ -36,6 +36,8 @@ router.post(
 );
 
 router.get('/security-check', coreController.securityCheck);
+// since when the server process runs and how much memory it holds (utils/serverHealth.js)
+router.get('/server-health', requireAdmin, coreController.serverHealthRead);
 
 router.post(
   '/test-sftp',

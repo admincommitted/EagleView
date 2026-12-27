@@ -2,6 +2,7 @@ import { ApiResponse } from '../../../core/http/index.js';
 import { extractInvoice, extractShipment, testExtraction } from './aiExtractor.service.js';
 import { readerSettingForScreen, saveReaderSetting, testClaudeKey } from './shipmentReader.settings.js';
 import { readJobFor, SERVER_STARTED_AT, startReadJob } from './shipmentReadJobs.js';
+import { memoryLine } from '../../../utils/serverHealth.js';
 
 export const extractInvoiceData = async (req, res) => {
   ApiResponse.send(res, await extractInvoice(req.file, req.body));
@@ -17,8 +18,10 @@ const userOf = (req) => req.user && req.user.id;
 // the job; GET /shipment-read/:jobId says how far it is and, at the end, what was read.
 export const startShipmentRead = async (req, res) => {
   const files = req.files || [];
+  // the memory before and after every reading goes to the log (utils/serverHealth.js says why)
+  console.log(memoryLine(`AI reading of ${files.length} file(s) starts`));
   const job = startReadJob(userOf(req), 'The papers reached the server', (setStep) =>
-    extractShipment(files, req.body, setStep),
+    extractShipment(files, req.body, setStep).finally(() => console.log(memoryLine('AI reading ended'))),
   );
   res.status(202).json({ success: true, jobId: job.id, serverStartedAt: SERVER_STARTED_AT });
 };

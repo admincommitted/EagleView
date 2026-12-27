@@ -1,5 +1,6 @@
 import { isOfficeIp, normIp, publicBase, trustProxySetting } from '../../../utils/security/webSecurity.js';
 import * as coreService from './core.service.js';
+import { serverHealth } from '../../../utils/serverHealth.js';
 
 export async function getPublicSettings(req, res) {
   res.json(await coreService.getPublicSettings());
@@ -14,6 +15,11 @@ export async function saveSetting(req, res) {
 export async function saveSettings(req, res) {
   await coreService.saveSettings(req.body.settings);
   res.json({ success: true, message: 'Settings updated successfully' });
+}
+
+/** Since when the server process runs, the memory it holds and the ceiling PM2 restarts it at - for an admin. */
+export function serverHealthRead(req, res) {
+  res.json({ success: true, data: serverHealth() });
 }
 
 /** How this server sees the caller - for the Security tab. */
