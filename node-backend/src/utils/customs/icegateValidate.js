@@ -1081,6 +1081,10 @@ function validateSB(json, opts = {}) {
   const mode = str(opts.mode).toUpperCase().slice(0, 1); // A / S / L (screen Shipment Mode)
   const W = 'Exporter';
   c.req(W, sb.chaLicenseNumber, 'CHA Licence No', 15);
+  // with no CHA chosen the file would carry the ICEGATE ID in the CHA's place and look complete (opts.chaTyped is
+  // the CHA No box of the SB Header, given by the filing screen)
+  if ('chaTyped' in opts && !str(opts.chaTyped))
+    c.err(W, 'CHA No is not chosen on the SB Header - the ICEGATE ID would go to Customs in its place');
   if (c.req(W, sb.importerExporterCode, 'IEC Code') && !IEC.test(str(sb.importerExporterCode).toUpperCase()))
     c.err(W, 'IEC Code must be 10 letters/digits');
   if (!/^\d{1,3}$/.test(str(sb.branchSrNoOfExporter))) c.err(W, 'Branch Sr. No. is mandatory (0 - 999, as in the IEC)');

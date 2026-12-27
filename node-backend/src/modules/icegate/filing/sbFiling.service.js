@@ -112,6 +112,7 @@ async function checkJobCanBeSent({ exportData, amendment, resendOk }) {
 const screenChecks = (exportData, invoices) => ({
   mode: exportData.shipmentMode,
   epzTyped: exportData.autoField_11,
+  chaTyped: exportData.chaNo || exportData.chaCode || '',
   containersTyped: /^LAND$/i.test(exportData.shipmentMode || '') ? 0 : exportData.autoField_20,
   invoices: invoices || [],
   typedNumbers: Object.fromEntries(Object.entries(SB2_NUMBERS).map(([key, label]) => [label, exportData[key]])),

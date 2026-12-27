@@ -157,6 +157,11 @@ has(
   'NOT in the Shipping Bill',
 );
 
+// the CHA No box of the SB Header must be filled: the file would otherwise carry the ICEGATE ID as the CHA
+has('CHA', said({}, { chaTyped: '' }), 'CHA No is not chosen');
+hasNot('CHA', said({}, { chaTyped: 'AAACC1234ACH001' }), 'CHA No is not chosen');
+hasNot('CHA', said({}), 'CHA No is not chosen');
+
 // dates and sizes
 has('31 February', said({ ar4Model: [{ ar4Date: '20260231' }] }), '"20260231" is not a valid date');
 has('words for a date', said({ licenceModel: [{ registrationDate: 'abc' }] }), '"abc" is not a valid date');
