@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Box, Eye, EyeOff, Lock, ShieldCheck, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { startSession } from '@/services/session';
+import { markExchangeNoticeDue } from '@/utils/exchangeRateNoticeMark';
 import { Button, Checkbox, Input, Label } from '@/components/ui';
 import { authApi } from './authApi';
 
@@ -108,6 +109,8 @@ export default function Login() {
     startSession(answer.data ? answer.data.accessToken : answer.token, user);
     if (rememberMe) localStorage.setItem(REMEMBERED_USER_KEY, userId);
     else localStorage.removeItem(REMEMBERED_USER_KEY);
+    // the first screen after login shows the customs exchange rates in force (ExchangeRateNotice)
+    markExchangeNoticeDue();
     // a Director (PO approver) lands on the POs waiting for his approval
     window.location.href = String(user?.role || '').toLowerCase() === 'director' ? '/purchase-management' : '/dashboard';
   };

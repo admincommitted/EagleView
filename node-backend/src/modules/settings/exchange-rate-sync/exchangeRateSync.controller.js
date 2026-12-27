@@ -6,6 +6,10 @@ export async function status(req, res) {
   res.json(await exchangeRateSyncService.syncStatus());
 }
 
+export async function notice(req, res) {
+  res.json(await exchangeRateSyncService.loginNotice());
+}
+
 export async function save(req, res) {
   res.json(await exchangeRateSyncService.saveSchedule(req.body || {}));
 }

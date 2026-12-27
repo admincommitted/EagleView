@@ -45,6 +45,35 @@ export async function syncStatus() {
   };
 }
 
+// the currencies most of the office's invoices are in, in the order the popup lists them
+const NOTICE_CURRENCIES = ['USD', 'EUR', 'GBP', 'AED', 'JPY', 'CNY', 'SGD', 'AUD', 'CAD', 'CHF'];
+
+/**
+ * What the popup after login shows: the CBIC notification whose rates are in the Currency master, since when they are
+ * in force, the rates of the main currencies, and the next notification when one is already published. Open to every
+ * signed-in user - it needs no right on the Exchange Rate Sync screen.
+ */
+export async function loginNotice() {
+  const [master, next, read] = await Promise.all([
+    cbicRates.lastSync(),
+    cbicRates.nextNotification(),
+    cbicRates.lastRead(),
+  ]);
+  if (!master) return { success: true, master: null, next: null, tooOld: false, rates: [] };
+  const rows = await Currency.findAll({
+    where: { notificationNo: `CBIC ${master.number}`, currencyCode: NOTICE_CURRENCIES },
+  });
+  const place = (row) => NOTICE_CURRENCIES.indexOf(row.currencyCode);
+  return {
+    success: true,
+    master: { number: master.number, effective: master.effective, syncedAt: master.syncedAt || null },
+    next: next ? { number: next.number, effective: next.effective } : null,
+    // ICEGATE was not read for two days: a newer notification may be in force
+    tooOld: Boolean(read && read.tooOld),
+    rates: rows.sort((first, second) => place(first) - place(second)).map(rateRow),
+  };
+}
+
 /** { auto, times: ['07:00', '19:00'] } */
 export async function saveSchedule({ auto, times }) {
   const problem = timesProblem(times);
