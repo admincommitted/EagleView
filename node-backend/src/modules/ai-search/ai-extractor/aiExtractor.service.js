@@ -147,13 +147,22 @@ export async function extractInvoice(uploadedFile, formFields) {
 
 const namesOf = (readers) => readers.map((reader) => (reader === 'claude' ? 'Claude' : 'Gemini')).join(' and ');
 
+// "3 documents and the text sent with them", for the line the waiting screen shows
+const papersText = (fileCount, hasText) =>
+  [
+    fileCount ? `${fileCount} document${fileCount > 1 ? 's' : ''}` : '',
+    hasText ? 'the text sent with them (mail, Excel)' : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');
+
 /**
  * POST /extract-shipment: the papers of one export shipment read together - the invoice / packing list PDFs, the
  * text of the Excel sheets and the text of the client's mail - by the reader of Settings (Gemini, Claude or both).
  * With both, the answer carries where the two disagree. A reader that fails does not stop the other one.
- * Nothing is saved; the screen shows what was read.
+ * Nothing is saved; the screen shows what was read. `onStep` is told what is being done, for a screen that waits.
  */
-export async function extractShipment(uploadedFiles, formFields) {
+export async function extractShipment(uploadedFiles, formFields, onStep = () => {}) {
   const files = uploadedFiles || [];
   const text = shipmentTextPart(formFields || {});
   if (!files.length && !text)
@@ -175,6 +184,9 @@ export async function extractShipment(uploadedFiles, formFields) {
         ),
       claude: () => readWithClaude(setting, files, text, SHIPMENT_PROMPT, keepUsage),
     };
+    onStep(
+      `${namesOf(plan.run)} ${plan.run.length > 1 ? 'are' : 'is'} reading ${papersText(files.length, Boolean(text))}`,
+    );
     const results = await Promise.allSettled(plan.run.map((reader) => readers[reader]()));
     let read = plan.run.flatMap((reader, index) =>
       results[index].status === 'fulfilled' ? [{ reader, data: tidyShipment(results[index].value) }] : [],
@@ -186,6 +198,7 @@ export async function extractShipment(uploadedFiles, formFields) {
     );
     // Claude alone was asked and failed: Gemini reads instead, and the screen is told
     if (!read.length && !plan.run.includes('gemini')) {
+      onStep('Claude could not read the papers - Gemini is reading them instead');
       read = [{ reader: 'gemini', data: tidyShipment(await readers.gemini()) }];
       failed.push('Read with Gemini instead.');
     }
@@ -194,10 +207,13 @@ export async function extractShipment(uploadedFiles, formFields) {
     const main = read.find((one) => one.reader === 'claude') || read[0];
     const other = read.find((one) => one !== main);
     // the office's standing instructions for this exporter, when the Party Master has any
-    const withRules = await withClientRules(main.data, (prompt) =>
-      main.reader === 'claude'
-        ? readWithClaude(setting, [], '', prompt, keepUsage)
-        : readWithGemini([prompt], savedModel || DEFAULT_MODEL, 'Answer with the JSON only.', !savedModel),
+    const withRules = await withClientRules(
+      main.data,
+      (prompt) =>
+        main.reader === 'claude'
+          ? readWithClaude(setting, [], '', prompt, keepUsage)
+          : readWithGemini([prompt], savedModel || DEFAULT_MODEL, 'Answer with the JSON only.', !savedModel),
+      onStep,
     );
     if (withRules.note) failed.push(withRules.note);
     return {
@@ -223,7 +239,7 @@ const IEC_FORM = /^[A-Z0-9]{10}$/;
  * read from the papers - never by name. Without rules, or when the second question fails, the reading comes back as
  * it was (`note` says why it failed), so a broken rule never costs the operator the reading itself.
  */
-async function withClientRules(reading, ask) {
+async function withClientRules(reading, ask, onStep = () => {}) {
   const iec = String((reading.exporter && reading.exporter.iec) || '')
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
@@ -240,6 +256,7 @@ async function withClientRules(reading, ask) {
   const rules = String((party && party.aiExportRules) || '').trim();
   if (!rules) return { data: reading, party: '', note: '' };
   try {
+    onStep(`The papers are read - applying the Export AI Rules of ${party.name}`);
     const changed = tidyShipment(await ask(clientRulesPrompt(reading, rules)));
     // an answer that lost the invoices is not an answer
     if (changed.invoices.length !== reading.invoices.length) throw new Error('the answer left invoices out');

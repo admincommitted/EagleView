@@ -8,6 +8,8 @@ import {
   shipmentReaderRead,
   shipmentReaderSave,
   shipmentReaderTest,
+  shipmentReadStatus,
+  startShipmentRead,
   testModel,
 } from './aiExtractor.controller.js';
 import { MAX_SHIPMENT_PDFS } from './shipmentDocuments.js';
@@ -28,6 +30,9 @@ const router = Router();
 
 router.post('/extract-invoice', documentUpload.single('pdf'), asyncHandler(extractInvoiceData));
 router.post('/extract-shipment', documentUpload.array('pdf', MAX_SHIPMENT_PDFS), asyncHandler(extractShipmentData));
+// the same reading as a background job: the screen starts it, then asks how far it is (shipmentReadJobs.js)
+router.post('/shipment-read', documentUpload.array('pdf', MAX_SHIPMENT_PDFS), asyncHandler(startShipmentRead));
+router.get('/shipment-read/:jobId', asyncHandler(shipmentReadStatus));
 // Settings > AI Configuration > Reader for export documents (Gemini / Claude / both, and the Claude API key)
 router.get('/shipment-reader', requireAdmin, asyncHandler(shipmentReaderRead));
 router.put('/shipment-reader', requireAdmin, asyncHandler(shipmentReaderSave));

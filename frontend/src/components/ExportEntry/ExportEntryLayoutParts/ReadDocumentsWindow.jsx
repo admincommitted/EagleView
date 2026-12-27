@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Loader2 } from 'lucide-react';
 import { Button, Modal, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
 import { repeatedBranchMessage, stateOfExporter } from '@/utils/partyBranch';
@@ -8,8 +9,8 @@ import { adCodeOf, buyerOfInvoice, headerFromShipment, invoiceExtract, invoiceEx
 import { loadForeignPorts } from '@/utils/foreignPorts';
 import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
+import { elapsedText, waitForShipmentRead } from '@/utils/shipmentReadJob';
 import askConfirm from '../../common/askConfirm';
-import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
 import { exportEntryApi } from '../exportEntryApi';
 import { withFollowers } from '../Tabs/ExportHeaderTabParts/followFields';
 import { exporterPickNotes, partyOptions, pickedPartyFields } from '../Tabs/ExportHeaderTabParts/helpers';
@@ -23,6 +24,8 @@ import { invoiceFromExtract } from './aiExportInvoice';
 import MailPickWindow from './MailPickWindow';
 
 const MAX_FILES = 8;
+// the long lists of the window: Party Master, RoDTEP schedule, airports, UN/LOCODE ports
+const LONG_LISTS = 4;
 // the boxes of the SB Header that copy another one (loading port, discharge country and port): what they become
 // when the changes are made, as on the SB Header itself
 const FOLLOWER_KEYS = ['loadingPortCode', 'loadingPortName', 'discCountryCode', 'discCountryName', 'discPortCode', 'discPortName'];
@@ -216,25 +219,33 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     getMaster('/masters/ports').then((list) => { if (isOpen) setPorts(listOf(list).map((port) => ({ portCode: port.portCode, portName: port.portName, category: port.category || 'ICD' }))); }).catch(() => {});
     return () => { isOpen = false; };
   }, []);
+  const isWindowOpen = useRef(true);
+  useEffect(() => { isWindowOpen.current = true; return () => { isWindowOpen.current = false; }; }, []);
   // The long lists (Party Master, RoDTEP schedule, airports, UN/LOCODE ports) are only needed once papers are read.
-  // They are asked for when the first read starts, not when the window opens: a browser sends a few requests at a
-  // time, and these kept the mailbox list of "From the mailbox" waiting behind them.
-  const [areLongListsAsked, setAreLongListsAsked] = useState(false);
-  const [longListsLeft, setLongListsLeft] = useState(3);
-  useEffect(() => { if (isReading || shipment) setAreLongListsAsked(true); }, [isReading, shipment]);
+  // They are asked for one after another, from the moment there is something to read, and the next one is not
+  // started while a reading is on its way. All four at once kept the mailbox list waiting behind them, and landing
+  // on the server together with the reading itself is more than it should carry at one moment.
+  const [longListsLeft, setLongListsLeft] = useState(LONG_LISTS);
+  const isLongListBusy = useRef(false);
+  const hasPapers = files.length > 0 || Boolean(mailText.trim()) || Boolean(shipment);
   useEffect(() => {
-    if (!areLongListsAsked) return undefined;
-    let isOpen = true;
+    if (!hasPapers || isReading || isLongListBusy.current || longListsLeft <= 0) return;
+    const ifOpen = (put) => (list) => { if (isWindowOpen.current) put(list); };
+    const loaders = [
+      () => getParties()
+        .then(ifOpen((list) => { setParties(Array.isArray(list) ? list : []); setPartiesState('ready'); }))
+        .catch(ifOpen(() => setPartiesState('failed'))),
+      () => exportEntryApi.itemRodteps().then(ifOpen((list) => setRodteps(listOf(list)))),
+      () => exportEntryApi.headerAirports().then(ifOpen((list) => setAirports(foreignAirportsFrom(list)))),
+      () => loadForeignPorts().then(ifOpen((list) => setLocodes(listOf(list)))),
+    ];
+    isLongListBusy.current = true;
     // a list that cannot be read counts as arrived: its boxes are then left for the operator, as before
-    const arrived = () => { if (isOpen) setLongListsLeft((left) => left - 1); };
-    exportEntryApi.itemRodteps().then((list) => { if (isOpen) setRodteps(listOf(list)); }).catch(() => {}).finally(arrived);
-    exportEntryApi.headerAirports().then((list) => { if (isOpen) setAirports(foreignAirportsFrom(list)); }).catch(() => {}).finally(arrived);
-    loadForeignPorts().then((list) => { if (isOpen) setLocodes(listOf(list)); }).catch(() => {}).finally(arrived);
-    getParties()
-      .then((list) => { if (isOpen) { setParties(Array.isArray(list) ? list : []); setPartiesState('ready'); } })
-      .catch(() => { if (isOpen) setPartiesState('failed'); });
-    return () => { isOpen = false; };
-  }, [areLongListsAsked]);
+    loaders[LONG_LISTS - longListsLeft]().catch(() => {}).finally(() => {
+      isLongListBusy.current = false;
+      if (isWindowOpen.current) setLongListsLeft((left) => left - 1);
+    });
+  }, [hasPapers, isReading, longListsLeft]);
   const exporterOptions = useMemo(() => partyOptions(parties, 'SHIPPER'), [parties]);
   const exporterMatch = useMemo(() => (shipment ? matchExporter(exporterOptions, shipment.exporter) : null), [exporterOptions, shipment]);
   // a branch the operator chose from DGFT's list for this exporter (when the invoice address fits no saved branch)
@@ -276,18 +287,39 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     });
   };
 
+  // what the reading is doing right now and since when, for the line at the foot of the window
+  const [progress, setProgress] = useState({ step: '', startedAt: 0 });
+  const [clock, setClock] = useState(0);
+  useEffect(() => {
+    if (!isReading) return undefined;
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [isReading]);
+
+  // The reading is a job on the server: the papers are handed over, then the server is asked every two seconds how
+  // far it is (utils/shipmentReadJob.js). The window shows each step with the time, so it is plain that it is working.
   const readPapers = async () => {
     setIsReading(true);
+    setProgress({ step: 'Sending the papers to the server', startedAt: Date.now() });
+    setClock(Date.now());
     const toastId = toast.loading('Reading the documents with AI...');
+    // for the message when it goes wrong: did the papers arrive at all?
+    let hasArrived = false;
     try {
       const formData = new FormData();
       files.filter((file) => !isSheetFile(file)).forEach((file) => formData.append('pdf', file));
       const sheets = (await Promise.all(files.filter(isSheetFile).map(sheetsOf))).flat();
       formData.append('sheets', JSON.stringify(sheets));
       formData.append('mailText', mailText);
-      const reply = await serverReply(exportEntryApi.extractShipment(formData));
+      const started = await exportEntryApi.startShipmentRead(formData);
+      hasArrived = true;
+      const showStep = (step) => setProgress((current) => ({ ...current, step }));
+      showStep('The papers reached the server');
+      const reply = await waitForShipmentRead(started, exportEntryApi.shipmentReadStatus, showStep, { isWanted: () => isWindowOpen.current });
+      // the window was closed while it waited: nobody is there to show it to
+      if (!reply) { toast.dismiss(toastId); return; }
       if (!reply.success || !reply.data) {
-        toast.error(`AI could not read the documents: ${reply.error || 'no data'}`, { id: toastId });
+        toast.error(`AI could not read the documents: ${reply.error || 'no data'}`, { id: toastId, duration: 12000 });
         return;
       }
       setShipment(reply.data);
@@ -295,7 +327,12 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       setInvoiceIndex(0);
       toast.success(`${(reply.data.invoices || []).length} invoice(s) read - check them below`, { id: toastId });
     } catch (error) {
-      toast.error(`The documents were not read: ${errorMessage(error)}`, { id: toastId });
+      const text = hasArrived
+        ? `The documents were not read: ${errorMessage(error)}`
+        : error.response
+          ? `The server did not take the papers: ${errorMessage(error)}`
+          : `The papers did not reach the server (${errorMessage(error)}). Check the internet connection and press Read again.`;
+      toast.error(text, { id: toastId, duration: 15000 });
     } finally {
       setIsReading(false);
     }
@@ -358,9 +395,16 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       description="Add the invoice and packing list of ONE shipment (PDF, picture or Excel) and paste what the client wrote in the mail. Nothing is saved here."
       footer={(
         <>
-          <span className="tw:mr-auto tw:text-[12px] tw:text-muted-foreground">AI can misread - compare with the papers before you save the job.</span>
+          {isReading
+            ? (
+              <span role="status" className="tw:mr-auto tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2 tw:text-[12px] tw:normal-case">
+                <Loader2 className="tw:size-4 tw:shrink-0 tw:animate-spin" />
+                <span><b>{progress.step}</b> - {elapsedText(clock - progress.startedAt)} <span className="tw:text-muted-foreground">(usually 1 to 2 minutes)</span></span>
+              </span>
+            )
+            : <span className="tw:mr-auto tw:text-[12px] tw:text-muted-foreground">AI can misread - compare with the papers before you save the job.</span>}
           <Button onClick={onClose}>Close</Button>
-          <Button disabled={isReading || (!files.length && !mailText.trim())} onClick={readPapers}>{isReading ? 'Reading...' : shipment ? 'Read again' : 'Read'}</Button>
+          <Button disabled={isReading || (!files.length && !mailText.trim())} onClick={readPapers}>{isReading ? `Reading... ${elapsedText(clock - progress.startedAt)}` : shipment ? 'Read again' : 'Read'}</Button>
           <Button variant="default" disabled={!hasInvoice || isReading || isPutting || isWaitingForParties} onClick={() => { setIsPutting(true); putInJob().catch((error) => toast.error(errorMessage(error))).finally(() => setIsPutting(false)); }}>{isPutting ? 'Putting...' : hasInvoice && isWaitingForParties ? 'Reading the masters...' : 'Put in the job'}</Button>
         </>
       )}

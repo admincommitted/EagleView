@@ -56,6 +56,9 @@ export const exportEntryApi = {
   updateItemTemplate: (id, template) => putData(`/masters/itemtemplates/${id}`, template),
   // the papers of one shipment (PDFs, the text of Excel sheets, the text of the mail) read together by AI
   extractShipment: (formData) => postData('/ai-extractor/extract-shipment', formData),
+  // the same reading as a job: start it, then ask how far it is (utils/shipmentReadJob.js)
+  startShipmentRead: (formData) => postData('/ai-extractor/shipment-read', formData),
+  shipmentReadStatus: (jobId) => getData(`/ai-extractor/shipment-read/${jobId}`),
   // the office mailbox, read only: the mails that carry invoice / packing list files, and one mail with its files
   mailboxes: () => getData('/export-mail/mailboxes'),
   // fresh: ask the mailbox itself (Refresh); otherwise the server may answer with the list it read a moment ago
