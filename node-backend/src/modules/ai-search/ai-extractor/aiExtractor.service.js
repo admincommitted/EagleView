@@ -4,7 +4,7 @@ import * as settingsStore from '../../../utils/common/settingsStore.js';
 import { Party } from '../../../models/index.js';
 import { clientRulesPrompt, SHIPMENT_PROMPT, shipmentTextPart, tidyShipment } from './shipmentDocuments.js';
 import { readWithClaude, shipmentReaderSetting } from './shipmentReader.settings.js';
-import { readerPlan, shipmentDifferences } from './shipmentReaders.js';
+import { readerPlan, shipmentDifferences, tokensUsed } from './shipmentReaders.js';
 
 // Gemini API model codes (ai.google.dev/models); the chosen model is tried first, then these, so a model Google has
 // switched off does not stop the extraction
@@ -162,6 +162,9 @@ export async function extractShipment(uploadedFiles, formFields) {
     const setting = await shipmentReaderSetting();
     const plan = readerPlan(setting.reader, Boolean(setting.claudeApiKey));
     const savedModel = (await settingsStore.getMany(['AI_MODEL_EXPORT'])).AI_MODEL_EXPORT;
+    // what Claude counted for each question of this reading (the papers, then the client rules)
+    const claudeUsages = [];
+    const keepUsage = (usage) => claudeUsages.push(usage);
     const readers = {
       gemini: () =>
         readWithGemini(
@@ -170,7 +173,7 @@ export async function extractShipment(uploadedFiles, formFields) {
           SHIPMENT_PROMPT,
           !savedModel,
         ),
-      claude: () => readWithClaude(setting, files, text, SHIPMENT_PROMPT),
+      claude: () => readWithClaude(setting, files, text, SHIPMENT_PROMPT, keepUsage),
     };
     const results = await Promise.allSettled(plan.run.map((reader) => readers[reader]()));
     let read = plan.run.flatMap((reader, index) =>
@@ -193,7 +196,7 @@ export async function extractShipment(uploadedFiles, formFields) {
     // the office's standing instructions for this exporter, when the Party Master has any
     const withRules = await withClientRules(main.data, (prompt) =>
       main.reader === 'claude'
-        ? readWithClaude(setting, [], '', prompt)
+        ? readWithClaude(setting, [], '', prompt, keepUsage)
         : readWithGemini([prompt], savedModel || DEFAULT_MODEL, 'Answer with the JSON only.', !savedModel),
     );
     if (withRules.note) failed.push(withRules.note);
@@ -201,6 +204,7 @@ export async function extractShipment(uploadedFiles, formFields) {
       success: true,
       data: withRules.data,
       clientRulesOf: withRules.party,
+      claudeTokens: claudeUsages.length ? tokensUsed(claudeUsages) : null,
       readBy: namesOf(read.map((one) => one.reader)),
       readerNotes: [plan.note, ...failed].filter(Boolean),
       differences: other ? shipmentDifferences(main.data, other.data) : [],

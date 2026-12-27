@@ -70,15 +70,17 @@ function exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch) {
   return { label, value: `${option.partyName} (${branch}${addressLine(option)}) - ${why}`, state: 'put' };
 }
 
-// who read the papers and, when two readers were asked, every value they read differently
+// what the reading has to say about itself: a reader that failed or stood in, the tokens it took and, when two
+// readers were asked, every value they read differently. Who read is not said - it is the reader of Settings
 function ReadersLine({ reading }) {
-  const { readBy, notes, differences, comparedWith } = reading;
-  if (!readBy && !notes.length) return null;
+  const { notes, differences, comparedWith, tokens } = reading;
+  const sameValues = comparedWith && differences.length === 0 ? `${comparedWith} read the same values.` : '';
+  if (!notes.length && !tokens && !sameValues && !differences.length) return null;
   return (
     <div className="tw:flex tw:flex-col tw:gap-1.5 tw:text-[12px]">
       <p className="tw:m-0 tw:text-muted-foreground">
-        Read by {readBy || 'AI'}.{notes.length ? ` ${notes.join(' ')}` : ''}
-        {comparedWith && differences.length === 0 ? ` ${comparedWith} read the same values.` : ''}
+        {[...notes, sameValues].filter(Boolean).join(' ')}{' '}
+        {tokens && <span className="tw:text-[11px] tw:opacity-70" title="Tokens Claude counted for this reading: what it read / what it answered">{tokens.input.toLocaleString('en-IN')} in / {tokens.output.toLocaleString('en-IN')} out</span>}
       </p>
       {differences.length > 0 && (
         <div className="tw:rounded tw:border tw:border-red-300 tw:bg-red-50 tw:px-2.5 tw:py-1.5 tw:text-red-900">
@@ -160,7 +162,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   const [isReading, setIsReading] = useState(false);
   const [shipment, setShipment] = useState(null);
   // who read the papers, what went differently than asked, and where two readers disagree
-  const [reading, setReading] = useState({ readBy: '', notes: [], differences: [], comparedWith: '' });
+  const [reading, setReading] = useState({ readBy: '', notes: [], differences: [], comparedWith: '', tokens: null });
   const [invoiceIndex, setInvoiceIndex] = useState(0);
   // the exporters of the Party Master, to find the one of the papers and the address the invoice prints
   const [parties, setParties] = useState([]);
@@ -243,7 +245,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
         return;
       }
       setShipment(reply.data);
-      setReading({ readBy: reply.readBy || '', notes: reply.readerNotes || [], differences: reply.differences || [], comparedWith: reply.comparedWith || '' });
+      setReading({ readBy: reply.readBy || '', notes: reply.readerNotes || [], differences: reply.differences || [], comparedWith: reply.comparedWith || '', tokens: reply.claudeTokens || null });
       setInvoiceIndex(0);
       toast.success(`${(reply.data.invoices || []).length} invoice(s) read - check them below`, { id: toastId });
     } catch (error) {

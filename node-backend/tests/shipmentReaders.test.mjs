@@ -6,6 +6,7 @@ import {
   readerOf,
   readerPlan,
   shipmentDifferences,
+  tokensUsed,
 } from '../src/modules/ai-search/ai-extractor/shipmentReaders.js';
 
 test('the reader is claude unless the setting names gemini or both', () => {
@@ -130,4 +131,16 @@ test('a figure, a code or a count read differently is named with both readings',
   assert.deepEqual(shipmentDifferences(READING, moreItems), [
     { field: 'Invoice 1 number of items', first: '1', second: '2' },
   ]);
+});
+
+test('the tokens of the questions of one reading are added up', () => {
+  assert.deepEqual(
+    tokensUsed([
+      { input_tokens: 18400, output_tokens: 2300 },
+      { input_tokens: 2100, output_tokens: 1900, cache_read_input_tokens: 500 },
+    ]),
+    { input: 21000, output: 4200 },
+  );
+  assert.deepEqual(tokensUsed([{}, null, { input_tokens: 'x' }]), { input: 0, output: 0 });
+  assert.deepEqual(tokensUsed(undefined), { input: 0, output: 0 });
 });

@@ -140,3 +140,22 @@ export function shipmentDifferences(first, second) {
   });
   return differences;
 }
+
+/**
+ * The tokens of the questions asked of Claude in one reading, added up: { input, output }. Tokens read from or
+ * written to Claude's cache are input all the same; a question with no count adds nothing.
+ */
+export function tokensUsed(usages) {
+  const count = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  return (usages || []).reduce(
+    (sum, usage) => ({
+      input:
+        sum.input +
+        count(usage && usage.input_tokens) +
+        count(usage && usage.cache_read_input_tokens) +
+        count(usage && usage.cache_creation_input_tokens),
+      output: sum.output + count(usage && usage.output_tokens),
+    }),
+    { input: 0, output: 0 },
+  );
+}

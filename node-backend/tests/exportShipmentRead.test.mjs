@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { districtCodeFor, firstSwInfoRows } from '../../frontend/src/utils/swInfoFirstRows.js';
-import { adCodeOf, bestDgftBranch, buyerOfInvoice, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, itemsForJob, itemsWithPaperTax, sbUnitOf, schemeCodeFromPapers, sheetText, shipmentOfInvoice, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
+import { adCodeOf, bestDgftBranch, buyerOfInvoice, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, itemsForJob, nameInOneLine, itemsWithPaperTax, sbUnitOf, schemeCodeFromPapers, sheetText, shipmentOfInvoice, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
 
 // two real shipments of 26-Dec-2026 as the papers give them (figures only, as checked against the checklists)
 const LENSES = {
@@ -303,4 +303,29 @@ test('the district of the papers is found in the list of the state, by its prese
   assert.equal(districtCodeFor(haryana, 'Rohtak', 'somewhere'), '');
   assert.equal(districtCodeFor([['255', 'IMPHAL EAST'], ['256', 'IMPHAL WEST']], 'Imphal West'), '256');
   assert.equal(districtCodeFor(undefined, 'Gurgaon'), '');
+});
+
+test('the exporter of the real mail is found by the only address that carries its GSTIN (27-Dec-2026)', () => {
+  // the Party Master has the Gurgaon unit under an old spelling and another PIN than the invoice prints
+  const unit = (branchSrNo, address1, address2, city, pinCode, gstin) => ({ partyId: 24729, partyName: 'VISION RX LAB PRIVATE LIMITED', taxId: '0288049306', branchSrNo, address1, address2, city, pinCode, gstin });
+  const options = [
+    unit('1', 'P-4, KASBA INDUSTRIAL ESTATE', '', 'KOLKATA, WEST BENGAL', '700107', '19AABCG0673M1ZC'),
+    unit('2', 'E-26, B/1 EXTENSION, MOHAN CO-OP', '', 'NEW DELHI', '110044', ''),
+    unit('14', 'A 15, INFOCITY,', 'SECTOR 33-34,', 'GURGAON, HARYANA', '122201', '06AABCG0673M2ZI'),
+  ];
+  const printed = { name: 'Vision Rx Lab Pvt. Ltd.', iec: '0288049306', gstin: '06AABCG0673M2ZI', address: 'Plot no A-15 Infocity Sector-34 Gurugram', pinCode: '122001' };
+  const match = matchExporter(options, printed);
+  assert.equal(match.option.branchSrNo, '14');
+  assert.equal(match.sure, true);
+  assert.match(match.why, /the only address with this GSTIN/);
+  // two addresses under the same GSTIN and nothing else to tell them apart: the operator chooses
+  const twice = matchExporter([...options, unit('15', 'B 7, UDYOG VIHAR', '', 'GURGAON', '122016', '06AABCG0673M2ZI')], { ...printed, address: 'Haryana', pinCode: '' });
+  assert.equal(twice.sure, false);
+});
+
+test('a long name is fitted on its line the way the office types it, and never cut inside a word', () => {
+  assert.equal(nameInOneLine('Adam Fletcher / Avery Stephen C/O UPS'), 'ADAM FLETCHER/AVERY STEPHEN C/O UPS');
+  assert.equal(nameInOneLine('Demo Buyer'), 'DEMO BUYER');
+  assert.equal(nameInOneLine('International Motors Limited Liability Company of Illinois'), 'INTERNATIONAL MOTORS LIMITED');
+  assert.equal(headerFromShipment({ consignee: { name: 'Adam Fletcher / Avery Stephen C/O UPS' } }, {}).patch.consigneeName, 'ADAM FLETCHER/AVERY STEPHEN C/O UPS');
 });

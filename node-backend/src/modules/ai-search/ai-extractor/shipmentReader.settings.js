@@ -103,11 +103,14 @@ async function askClaude({ claudeApiKey, claudeModel }, content, maxTokens, time
   }
 }
 
-/** The papers of a shipment read by Claude: the JSON of its answer. */
-export async function readWithClaude(setting, files, text, prompt) {
-  return claudeAnswerJson(
-    await askClaude(setting, claudeContent(files, text, prompt), CLAUDE_MAX_TOKENS, CLAUDE_TIMEOUT_MS),
-  );
+/**
+ * The papers of a shipment read by Claude: the JSON of its answer. `onUsage` is handed the tokens Claude counted
+ * for the question ({ input_tokens, output_tokens }), so the screen can say what a reading took.
+ */
+export async function readWithClaude(setting, files, text, prompt, onUsage) {
+  const answer = await askClaude(setting, claudeContent(files, text, prompt), CLAUDE_MAX_TOKENS, CLAUDE_TIMEOUT_MS);
+  if (onUsage && answer && answer.usage) onUsage(answer.usage);
+  return claudeAnswerJson(answer);
 }
 
 /** POST /shipment-reader/test: one very small question to Claude with the saved key and model. */

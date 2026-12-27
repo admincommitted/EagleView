@@ -80,6 +80,22 @@ export function itemExtras(shipment, invoiceIndex = 0) {
   return extras;
 }
 
+const NAME_LINE = 35;
+
+/**
+ * A name on the one line of 35 characters the Shipping Bill gives it: first the spaces around "/" and "&" go
+ * ("ADAM FLETCHER / AVERY STEPHEN C/O UPS" fits as "ADAM FLETCHER/AVERY STEPHEN C/O UPS", the way the office types
+ * it); a name still too long ends on a whole word, never in the middle of one.
+ */
+export function nameInOneLine(name) {
+  const whole = capitals(name).replace(/\s+/g, ' ');
+  if (whole.length <= NAME_LINE) return whole;
+  const tight = whole.replace(/\s*([/&])\s*/g, '$1');
+  if (tight.length <= NAME_LINE) return tight;
+  const cut = tight.slice(0, NAME_LINE + 1);
+  return (cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) : tight.slice(0, NAME_LINE)).trim();
+}
+
 const joined = (...parts) => parts.map(plain).filter(Boolean).join(', ');
 
 /**
@@ -111,8 +127,8 @@ export function headerFromShipment(shipment, job = {}) {
   show('State / District of origin', joined(exporter.state, exporter.district));
   put('AD Code', 'adCode', adCodeOf(exporter.adCode || shipment?.adCode));
   if (job.consigneeId) show('Consignee', consignee.name);
-  else put('Consignee', 'consigneeName', capitals(consignee.name).slice(0, 35));
-  show('Consignee address', joined(consignee.address, consignee.country));
+  else put('Consignee', 'consigneeName', nameInOneLine(consignee.name));
+  show('Consignee address', capitals(consignee.address).includes(capitals(consignee.country)) ? consignee.address : joined(consignee.address, consignee.country));
   show('Buyer (other than consignee)', joined(buyer.name, buyer.address));
   show('Port of loading', shipment?.portOfLoading);
   show('Port of discharge', shipment?.portOfDischarge);
@@ -131,20 +147,26 @@ export function headerFromShipment(shipment, job = {}) {
 }
 
 const letters = (value) => capitals(value).replace(/[^A-Z0-9]/g, '');
-const wordsOf = (value) => capitals(value).split(/[^A-Z0-9]+/).filter((word) => word.length > 2 && !ADDRESS_FILLERS.has(word));
+// a place under its present name, so that Gurgaon on an old address meets Gurugram on a new invoice
+const PLACE_NOW = { GURGAON: 'GURUGRAM', BANGALORE: 'BENGALURU', BOMBAY: 'MUMBAI', MADRAS: 'CHENNAI', CALCUTTA: 'KOLKATA', ALLAHABAD: 'PRAYAGRAJ' };
+const wordsOf = (value) => capitals(value).split(/[^A-Z0-9]+/).filter((word) => word.length > 2 && !ADDRESS_FILLERS.has(word)).map((word) => PLACE_NOW[word] || word);
 const ADDRESS_FILLERS = new Set(['PLOT', 'ROAD', 'SECTOR', 'INDIA', 'THE', 'AND', 'NEAR', 'OPP', 'DISTT', 'DIST', 'PVT', 'LTD', 'LIMITED', 'PRIVATE']);
 const digitsOf = (value) => String(value ?? '').replace(/\D/g, '');
 const WEAK_FIT = 20;
 const ONLY_ADDRESS = 'the only address of this exporter in the Party Master';
 
 // how well one saved address of the exporter fits the address printed on the invoice
-function addressFit(option, exporter) {
+function addressFit(option, exporter, isOnlyBranchOfGstin = false) {
   const reasons = [];
   let score = 0;
   const printedBranch = digitsOf(exporter.branchCode);
   if (printedBranch && printedBranch === digitsOf(option.branchSrNo)) { score += 100; reasons.push(`same branch code ${printedBranch}`); }
   const printedGstin = letters(exporter.gstin);
-  if (printedGstin && printedGstin === letters(option.gstin)) { score += 15; reasons.push('same GSTIN'); }
+  // a GSTIN is one registered place: when only one address of the exporter carries it, that is the address
+  if (printedGstin && printedGstin === letters(option.gstin)) {
+    score += isOnlyBranchOfGstin ? 45 : 15;
+    reasons.push(isOnlyBranchOfGstin ? 'the only address with this GSTIN' : 'same GSTIN');
+  }
   const printedAddress = capitals(`${exporter.address || ''} ${exporter.pinCode || ''}`);
   const pin = digitsOf(option.pinCode);
   if (pin.length === 6 && printedAddress.includes(pin)) { score += 40; reasons.push(`PIN ${pin}`); }
@@ -172,7 +194,9 @@ export function matchExporter(options, exporter = {}) {
   let found = iec.length === 10 ? (options || []).filter((option) => letters(option.taxId) === iec) : [];
   if (!found.length && pan.length === 10) found = (options || []).filter((option) => letters(option.panNumber) === pan || letters(option.gstin).slice(2, 12) === pan);
   if (!found.length) return null;
-  const ranked = found.map((option) => ({ option, ...addressFit(option, exporter) })).sort((a, b) => b.score - a.score);
+  const printedGstin = letters(exporter.gstin);
+  const isOnlyOne = Boolean(printedGstin) && found.filter((option) => letters(option.gstin) === printedGstin).length === 1;
+  const ranked = found.map((option) => ({ option, ...addressFit(option, exporter, isOnlyOne) })).sort((a, b) => b.score - a.score);
   const [best, next] = ranked;
   if (ranked.length === 1) return { option: best.option, sure: true, why: best.reasons.join(', ') || ONLY_ADDRESS, addresses: 1 };
   const standsOut = best.score >= 40 && best.score - next.score >= 15;
