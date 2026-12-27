@@ -45,6 +45,7 @@ export function jobFieldsOfDgftBranch(branch) {
     shipperCity: branch.city || '',
     shipperState: branch.state || '',
     shipperPin: branch.pinCode || '',
+    shipperDistrictCode: '', // DGFT names no district; it is chosen on the item, or set on the branch in the Party Master
     ...(branch.gstin ? { shipperGstin: branch.gstin, shipperGstinType: 'GSTIN' } : {}),
   };
 }

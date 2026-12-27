@@ -2,6 +2,7 @@ import { useState } from 'react';
 import askConfirm from '@/components/common/askConfirm';
 import { GSTIN_PATTERN } from '../dgftMatch';
 import { EMAIL_PATTERN, withOneDefault } from '../partyMasterData';
+import { districtsOf } from '@/components/ExportEntry/Tabs/ExportItemTabParts/districtCodes';
 
 const UPPER_CASE_KEYS = ['address1', 'address2', 'city', 'regNo', 'tanNo', 'branchName'];
 const TAX_CODE = /^\d{1,2}$/;
@@ -46,7 +47,22 @@ export default function useBranchAddresses({ formData, globalLocations, selected
   };
 
   const editAddress = (address) => setAddressFormData(withCtxCode(address));
-  const setAddressCountry = (country) => setAddressFormData((current) => ({ ...current, country, state: '', ctxState: '' }));
+  const setAddressCountry = (country) => setAddressFormData((current) => ({ ...current, country, state: '', ctxState: '', districtCode: '' }));
+  // the district belongs to the state: another state empties it
+  const setAddressState = (state) => setAddressFormData((current) => ({ ...current, state, districtCode: current.state === state ? current.districtCode : '' }));
+  // the GST code of the state a branch in India lies in: by the state's name, by its short code ("DL", as branches
+  // brought in from elsewhere have it), else by the first two digits of the branch's GSTIN
+  const stateTaxCodeOf = (address) => {
+    const written = String(address?.state || '').trim().toUpperCase();
+    const byName = written ? taxCodeOf('IN', written) : '';
+    if (TAX_CODE.test(byName)) return byName;
+    const byShortCode = statesOf('IN').find((state) => written && String(state.stateCode || '').toUpperCase() === written && TAX_CODE.test(String(state.taxCode || '')));
+    if (byShortCode) return String(byShortCode.taxCode);
+    const gstin = String(address?.regNo || address?.gstin || '').trim().toUpperCase();
+    return GSTIN_PATTERN.test(gstin) ? gstin.slice(0, 2) : '';
+  };
+  // the districts of Customs' directory for a branch in India, by its state ([[code, name]])
+  const districtsOfAddress = (address) => ((address?.country || 'IN') === 'IN' ? districtsOf(stateTaxCodeOf(address)) : []);
   const setAddressCtxState = (stateName) => setAddressFormData((current) => ({
     ...current, ctxState: stateName, ctxCode: stateName ? taxCodeOf(current.country, stateName) : '',
   }));
@@ -99,7 +115,7 @@ export default function useBranchAddresses({ formData, globalLocations, selected
   }));
 
   return {
-    addressFormData, setAddressField, setAddressCountry, setAddressCtxState, setAddressPin, isIndia, statesOf,
+    addressFormData, setAddressField, setAddressCountry, setAddressState, districtsOfAddress, setAddressCtxState, setAddressPin, isIndia, statesOf,
     isEditingAddress: addresses.some((address) => address.branchSrNo === addressFormData.branchSrNo),
     editAddress, saveAddress, deleteAddress, makeDefaultAddress,
   };

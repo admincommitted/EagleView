@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { districtCodeFor, firstSwInfoRows } from '../../frontend/src/utils/swInfoFirstRows.js';
+import { districtCodeFor, districtOfOrigin, firstSwInfoRows } from '../../frontend/src/utils/swInfoFirstRows.js';
+import { withBranchDistrict } from '../../frontend/src/utils/exportItemForm.js';
 import {
   adCodeOf,
   assumedPaymentNature,
@@ -1026,4 +1027,52 @@ test('IGST Status the papers do not settle: LUT for a registered exporter, NA fo
     'IGST Status is not said on the papers and the exporter has no GSTIN - Not Applicable (NA) is put on the items. Change it on the Items tab if that is not so.',
   ]);
   assert.deepEqual(said(papers({ igstStatus: 'LUT' }), {}), []);
+});
+
+test('the district of origin: the exporter branch of the Party Master first, else what the AI read - never a word of the address', () => {
+  const delhi = [
+    ['77', 'CENTRAL'],
+    ['79', 'NEW DELHI'],
+    ['83', 'SOUTH'],
+    ['670', 'South East'],
+    ['85', 'WEST'],
+  ];
+  // set on the branch: that one, whatever the papers say
+  assert.deepEqual(districtOfOrigin({ districts: delhi, branchDistrictCode: '670', readDistrict: 'New Delhi' }), {
+    code: '670',
+    name: 'South East',
+    from: 'branch',
+  });
+  // not set: the district the AI names, to be checked
+  assert.deepEqual(districtOfOrigin({ districts: delhi, branchDistrictCode: '', readDistrict: 'South East Delhi' }), {
+    code: '670',
+    name: 'South East',
+    from: 'read',
+  });
+  assert.deepEqual(districtOfOrigin({ districts: delhi, readDistrict: 'South Delhi' }), {
+    code: '83',
+    name: 'SOUTH',
+    from: 'read',
+  });
+  // a branch district of another state does not count, and nothing read is nothing put
+  assert.deepEqual(districtOfOrigin({ districts: delhi, branchDistrictCode: '62', readDistrict: '' }), {
+    code: '',
+    name: '',
+    from: '',
+  });
+  assert.deepEqual(districtOfOrigin({ districts: delhi, readDistrict: 'Rohtak' }), { code: '', name: '', from: '' });
+  assert.deepEqual(districtOfOrigin({}), { code: '', name: '', from: '' });
+});
+
+test('a new item starts with the district of the exporter branch, and a district already chosen stays', () => {
+  const delhi = [
+    ['77', 'CENTRAL'],
+    ['670', 'South East'],
+  ];
+  assert.equal(withBranchDistrict({ stateCode: '07', districtCode: '' }, '670', delhi).districtCode, '670');
+  assert.equal(withBranchDistrict({ stateCode: '07', districtCode: '77' }, '670', delhi).districtCode, '77');
+  // the branch lies in another state than the item, the item has no state yet, or the branch has no district
+  assert.equal(withBranchDistrict({ stateCode: '06', districtCode: '' }, '670', [['62', 'GURUGRAM']]).districtCode, '');
+  assert.equal(withBranchDistrict({ stateCode: '', districtCode: '' }, '670', delhi).districtCode, '');
+  assert.equal(withBranchDistrict({ stateCode: '07', districtCode: '' }, '', delhi).districtCode, '');
 });

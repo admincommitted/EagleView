@@ -14,7 +14,7 @@ You are given the papers of ONE export shipment: commercial invoice(s) and packi
 of Excel sheets, and possibly the text of the client's mail.
 Return ONLY a valid JSON object of this structure (no markdown, no comments):
 {
-  "exporter": { "name": "", "address": "the exporter's address as printed on the invoice, on one line", "pinCode": "6 digits", "iec": "10 characters", "gstin": "", "branchCode": "branch code / branch serial number if printed", "adCode": "7 digit AD code", "state": "", "district": "" },
+  "exporter": { "name": "", "address": "the exporter's address as printed on the invoice, on one line", "pinCode": "6 digits", "iec": "10 characters", "gstin": "", "branchCode": "branch code / branch serial number if printed", "adCode": "7 digit AD code", "state": "", "district": "the revenue district the exporter's address lies in, see the rule below" },
   "consignee": { "name": "", "afterName": "words the client asks to print after the consignee's name, else empty", "address": "", "country": "" },
   "buyer": { "name": "", "address": "" },
   "portOfLoading": "", "portOfDischarge": "", "finalDestination": "", "destinationCountry": "",
@@ -103,6 +103,10 @@ Rules:
   26 Dec, changed to 0510005 by the mail of 27 Dec"). A mail whose heading says "written by OUR OWN OFFICE" is a
   colleague's, not the client's: use what it says, and say in "notes" that the instruction is the office's own.
   An instruction to hold, stop or cancel the shipment goes first in "notes".
+- "district" of the exporter is the revenue district of the place the goods come from. Take it as printed when the
+  papers name a district; else work it out from the locality and the PIN code of the exporter's address. The city
+  is not the district: Okhla, New Delhi 110020 lies in the district South East Delhi, not New Delhi; Udyog Vihar,
+  Gurgaon is Gurugram. Give the district's name only, and leave it empty when the address does not tell.
 - A value that is not in the papers stays empty or 0. Never guess an IEC, a code or a figure.`;
 
 /**

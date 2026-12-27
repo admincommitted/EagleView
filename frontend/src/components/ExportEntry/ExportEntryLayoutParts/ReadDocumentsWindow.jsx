@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { Button, Modal, SearchSelect, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
 import { repeatedBranchMessage, stateOfExporter } from '@/utils/partyBranch';
-import { districtCodeFor, firstSwInfoRows } from '@/utils/swInfoFirstRows';
+import { districtOfOrigin, firstSwInfoRows } from '@/utils/swInfoFirstRows';
 import { adCodeOf, buyerOfInvoice, headerFromShipment, invoiceExtract, invoiceExtras, itemsForJob, matchExporter, settledSchemeCode, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
 import { isNfeiJob } from '@/utils/exportSchemeParts';
 import { loadForeignPorts } from '@/utils/foreignPorts';
@@ -140,9 +140,11 @@ function SchemeForAll({ schemes, value, onChange, isNfei, itemCount }) {
   );
 }
 
-function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatch, partiesState, extraWarnings, places, dgftBranch, onAskDgft, schemes, schemeForAll, setSchemeForAll, isNfei }) {
+function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatch, partiesState, extraWarnings, places, dgftBranch, onAskDgft, schemes, schemeForAll, setSchemeForAll, isNfei , originRow}) {
   const invoices = shipment.invoices || [];
-  const rows = [exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch), ...headerFromShipment(shipment, job, places).rows.filter((row) => row.label !== 'Exporter')];
+  // the state and district of origin are shown as they go on the items, not as the papers print them
+  const rows = [exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch), ...headerFromShipment(shipment, job, places).rows.filter((row) => row.label !== 'Exporter')]
+    .map((row) => (originRow && row.label === originRow.label ? originRow : row));
   const warnings = [...shipmentWarnings(shipment, invoiceIndex, job, { schemeForAll }), ...extraWarnings];
   return (
     <div className="tw:flex tw:flex-col tw:gap-3 tw:text-[12px]">
@@ -287,7 +289,28 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   const mailAdCode = shipment ? adCodeOf(shipment.exporter?.adCode || shipment.adCode) : '';
   const savedAdCodes = (parties.find((party) => party.id === exporterMatch?.option.partyId)?.adCodes || []).map((entry) => adCodeOf(entry?.adCode ?? entry?.code ?? entry)).filter(Boolean);
   const repeatedNote = exporterMatch && !dgftBranch ? repeatedBranchMessage(parties.find((party) => party.id === exporterMatch?.option.partyId)?.branches) : '';
+  // where the goods come from: the exporter's state (by its GSTIN when the State box is no state), and the district -
+  // the one set on the exporter's branch in the Party Master, else the one the AI read or worked out from the address
+  const originOfGoods = useMemo(() => {
+    if (!chosen) return null;
+    const printed = chosen.exporter || {};
+    const state = stateOfExporter(states, printed.state, printed.gstin || (pickExporter ? exporterMatch.option.gstin : '') || exportData.gstnId);
+    if (!state) return null;
+    // a branch taken from DGFT's list is not a branch of the Party Master: it has no district set
+    const pickedBranchDistrict = dgftBranch ? '' : exporterMatch?.option.districtCode;
+    const branchDistrictCode = pickExporter ? pickedBranchDistrict : exportData.shipperDistrictCode;
+    return { sourceState: state.stateName, stateCode: state.taxCode, district: districtOfOrigin({ districts: districtsOf(state.taxCode), branchDistrictCode, readDistrict: printed.district }) };
+  }, [chosen, states, pickExporter, exporterMatch, dgftBranch, exportData.gstnId, exportData.shipperDistrictCode]);
+  const districtNote = {
+    read: `District of origin ${originOfGoods?.district.name} is worked out from the exporter's address, it is not set in the Party Master - check it on the Items tab. Set the district on the exporter's branch in the Party Master and it is not guessed again.`,
+    '': 'No district of origin could be told - choose it on the Items tab, and set it on the exporter\'s branch in the Party Master so the next job has it.',
+  }[originOfGoods ? originOfGoods.district.from : 'branch'];
+  const DISTRICT_SOURCE = { branch: 'the district of the exporter\'s branch in the Party Master', read: 'worked out from the address - check it', '': 'no district could be told - choose it on the Items tab' };
+  const originRow = originOfGoods
+    ? { label: 'State / District of origin', value: `${originOfGoods.sourceState}, ${originOfGoods.district.name || '-'} (${DISTRICT_SOURCE[originOfGoods.district.from]})`, state: originOfGoods.district.code ? 'put' : 'show' }
+    : null;
   const extraWarnings = [
+    ...(districtNote ? [districtNote] : []),
     ...(repeatedNote ? [repeatedNote] : []),
     ...(partiesState === 'failed' ? ['The Party Master could not be read - choose the exporter yourself.'] : []),
     ...(pickExporter && mailAdCode && savedAdCodes.length && !savedAdCodes.includes(mailAdCode) ? [`AD code ${mailAdCode} of the papers is not among the AD codes of this exporter in the Party Master (${savedAdCodes.join(', ')}).`] : []),
@@ -392,11 +415,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     if (notPut) toast.error(notPut, { duration: 15000 });
     // where the goods come from: the exporter's state (by its GSTIN when the State box is no state), and the district
     // the papers name; both go on the items and into their SW Info rows
-    const printed = chosen.exporter || {};
-    const state = stateOfExporter(states, printed.state, printed.gstin || (pickExporter ? exporterMatch.option.gstin : '') || exportData.gstnId);
-    const origin = state
-      ? { sourceState: state.stateName, stateCode: state.taxCode, districtCode: districtCodeFor(districtsOf(state.taxCode), printed.district, printed.address) }
-      : null;
+    const origin = originOfGoods ? { sourceState: originOfGoods.sourceState, stateCode: originOfGoods.stateCode, districtCode: originOfGoods.district.code } : null;
     setExportData((current) => ({
       ...current,
       ...(origin && !current.stateOriginCode ? { stateOriginCode: origin.stateCode, stateOriginName: origin.sourceState } : {}),
@@ -457,7 +476,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
           </div>
         </div>
         {shipment && <ReadersLine reading={reading} />}
-        {shipment && <ReadResult shipment={chosen} invoiceIndex={invoiceIndex} setInvoiceIndex={setInvoiceIndex} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} schemes={schemes} schemeForAll={schemeOnItems} setSchemeForAll={setSchemeForAll} isNfei={isNfei} places={places} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
+        {shipment && <ReadResult shipment={chosen} invoiceIndex={invoiceIndex} setInvoiceIndex={setInvoiceIndex} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} originRow={originRow} schemes={schemes} schemeForAll={schemeOnItems} setSchemeForAll={setSchemeForAll} isNfei={isNfei} places={places} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
         {isDgftOpen && exporterMatch && (
           <ExporterDgftWindow
             iec={exporterMatch.option.taxId} name={exporterMatch.option.partyName} printed={shipment.exporter}

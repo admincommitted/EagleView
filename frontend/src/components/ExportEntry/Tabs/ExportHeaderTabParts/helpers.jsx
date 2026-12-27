@@ -107,7 +107,7 @@ export const partyOptions = (parties, type) => parties.filter(PARTY_ROLES[type].
   }
   return party.branches.map((branch) => ({
     ...common, branchSrNo: branch.branchSrNo, address1: branch.address1, address2: branch.address2, city: branch.city, state: branch.state,
-    pinCode: branch.pinCode, gstin: branch.gstin || branch.regNo || '', ctxType: branch.ctxType || '',
+    pinCode: branch.pinCode, gstin: branch.gstin || branch.regNo || '', ctxType: branch.ctxType || '', districtCode: branch.districtCode || '',
   }));
 });
 
@@ -131,6 +131,8 @@ function shipperFields(option, party, previous) {
     shipperCity: option.city || '',
     shipperState: option.state || '',
     shipperPin: option.pinCode || '',
+    // the district of origin set on this branch in the Party Master: the items start with it
+    shipperDistrictCode: option.districtCode || '',
     adCode,
     panNo: option.panNumber || '',
     autoField_12: option.panNumber || previous.autoField_12 || '',

@@ -38,6 +38,16 @@ export const withSourceState = (form, state, districts) => ({
 });
 
 /**
+ * A new item with no district yet takes the one set on the exporter's branch in the Party Master, when it is a
+ * district of the item's state (districts: [[code, name]]). A district already chosen is never changed.
+ */
+export function withBranchDistrict(form, branchDistrictCode, districts) {
+  const code = text(branchDistrictCode);
+  if (!code || text(form.districtCode) || !text(form.stateCode)) return form;
+  return listOf(districts).some(([district]) => String(district) === code) ? { ...form, districtCode: code } : form;
+}
+
+/**
  * The form while a state name is being typed. The code always belongs to the name in the box: it goes when the name
  * is no state, so the code of the state chosen before can never be filed for another one.
  */

@@ -13,6 +13,7 @@ const branchAddress = (branch) => {
     shipperCity: branch.city || '',
     shipperState: branch.state || '',
     shipperPin: branch.pinCode || '',
+    shipperDistrictCode: branch.districtCode || '',
   };
 };
 

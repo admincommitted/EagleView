@@ -23,6 +23,25 @@ export function districtCodeFor(districts, ...papers) {
   return found ? String(found[0]) : '';
 }
 
+/**
+ * The district of origin for the items of a read shipment, out of the districts of the state ([[code, name]]): the
+ * one set on the exporter's branch in the Party Master; else the district the AI read on the papers or worked out
+ * from the exporter's address - a suggestion the Read window asks the operator to check. Words of the address are
+ * no longer matched here: "New Delhi" in an address is the city, not the district.
+ * { code, name, from }: from is 'branch', 'read' or '' (none - the operator chooses it).
+ */
+export function districtOfOrigin({ districts, branchDistrictCode, readDistrict }) {
+  const list = Array.isArray(districts) ? districts : [];
+  const named = (code) => {
+    const found = code ? list.find(([district]) => String(district) === String(code)) : null;
+    return found ? { code: String(found[0]), name: String(found[1]) } : null;
+  };
+  const ofBranch = named(text(branchDistrictCode));
+  if (ofBranch) return { ...ofBranch, from: 'branch' };
+  const ofRead = named(districtCodeFor(list, readDistrict));
+  return ofRead ? { ...ofRead, from: 'read' } : { code: '', name: '', from: '' };
+}
+
 const row = (id, type, qual, code, msr, uqc) => ({
   id, type, qual, code, msr, uqc,
   swInfoField1: type, swInfoField2: qual, swInfoField3: code, swInfoField4: '', swInfoField5: msr, swInfoField6: uqc,
