@@ -202,8 +202,16 @@ function attachmentsOfStructure(structure) {
 }
 
 /** GET /list: the mails of the last days that carry invoice / packing list files, newest first. */
-export async function listMails({ mailboxId, days }, user) {
+// The list of a mailbox takes Gmail about six seconds. The last answer is kept for a minute and a half, so opening
+// the window again, or going back to a number of days, shows it at once; "Refresh" always asks the mailbox.
+const LIST_KEEP_MS = 90000;
+const keptLists = new Map(); // "m1|2" -> { at, answer }
+
+export async function listMails({ mailboxId, days, fresh }, user) {
   await mayRead(user, mailboxId);
+  const listKey = `${mailboxId}|${daysBack(days)}`;
+  const kept = keptLists.get(listKey);
+  if (!fresh && kept && Date.now() - kept.at < LIST_KEEP_MS) return kept.answer;
   const profile = await mailboxProfile(mailboxId);
   const since = new Date(Date.now() - daysBack(days) * MS_PER_DAY);
   const messages = await withInbox(profile, (connection) =>
@@ -224,7 +232,14 @@ export async function listMails({ mailboxId, days }, user) {
     return row ? [row] : [];
   });
   rows.sort((first, second) => String(second.date).localeCompare(String(first.date)));
-  return { success: true, mailbox: profile.imapEmail, days: daysBack(days), data: rows.slice(0, MAX_LISTED_MAILS) };
+  const answer = {
+    success: true,
+    mailbox: profile.imapEmail,
+    days: daysBack(days),
+    data: rows.slice(0, MAX_LISTED_MAILS),
+  };
+  keptLists.set(listKey, { at: Date.now(), answer });
+  return answer;
 }
 
 /**

@@ -15,8 +15,8 @@ export async function mailboxList(req, res) {
 }
 
 export async function mailList(req, res) {
-  const { mailboxId, days } = req.query;
-  res.json(await listMails({ mailboxId, days }, req.user));
+  const { mailboxId, days, fresh } = req.query;
+  res.json(await listMails({ mailboxId, days, fresh: fresh === '1' }, req.user));
 }
 
 export async function settingsList(req, res) {

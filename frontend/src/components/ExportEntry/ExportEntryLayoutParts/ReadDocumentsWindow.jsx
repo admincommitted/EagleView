@@ -210,22 +210,31 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     getMaster('/masters/currencies').then((list) => { if (isOpen && Array.isArray(list)) setCurrencies(list); }).catch(() => {});
     // the scheme codes and the RoDTEP schedule, for the scheme and the RoDTEP flag of the items
     getMaster('/masters/schemecodes').then((list) => { if (isOpen) setSchemes(listOf(list)); }).catch(() => {});
-    exportEntryApi.itemRodteps().then((list) => { if (isOpen) setRodteps(listOf(list)); }).catch(() => {});
     getMaster('/masters/states').then((list) => { if (isOpen) setStates(listOf(list)); }).catch(() => {});
     // the places of the SB Header: countries, our ports, and the foreign ports the header itself offers
     getMaster('/masters/countries').then((list) => { if (isOpen) setCountries(listOf(list)); }).catch(() => {});
     getMaster('/masters/ports').then((list) => { if (isOpen) setPorts(listOf(list).map((port) => ({ portCode: port.portCode, portName: port.portName, category: port.category || 'ICD' }))); }).catch(() => {});
-    exportEntryApi.headerAirports().then((list) => { if (isOpen) setAirports(foreignAirportsFrom(list)); }).catch(() => {});
-    loadForeignPorts().then((list) => { if (isOpen) setLocodes(listOf(list)); }).catch(() => {});
     return () => { isOpen = false; };
   }, []);
+  // The long lists (Party Master, RoDTEP schedule, airports, UN/LOCODE ports) are only needed once papers are read.
+  // They are asked for when the first read starts, not when the window opens: a browser sends a few requests at a
+  // time, and these kept the mailbox list of "From the mailbox" waiting behind them.
+  const [areLongListsAsked, setAreLongListsAsked] = useState(false);
+  const [longListsLeft, setLongListsLeft] = useState(3);
+  useEffect(() => { if (isReading || shipment) setAreLongListsAsked(true); }, [isReading, shipment]);
   useEffect(() => {
+    if (!areLongListsAsked) return undefined;
     let isOpen = true;
+    // a list that cannot be read counts as arrived: its boxes are then left for the operator, as before
+    const arrived = () => { if (isOpen) setLongListsLeft((left) => left - 1); };
+    exportEntryApi.itemRodteps().then((list) => { if (isOpen) setRodteps(listOf(list)); }).catch(() => {}).finally(arrived);
+    exportEntryApi.headerAirports().then((list) => { if (isOpen) setAirports(foreignAirportsFrom(list)); }).catch(() => {}).finally(arrived);
+    loadForeignPorts().then((list) => { if (isOpen) setLocodes(listOf(list)); }).catch(() => {}).finally(arrived);
     getParties()
       .then((list) => { if (isOpen) { setParties(Array.isArray(list) ? list : []); setPartiesState('ready'); } })
       .catch(() => { if (isOpen) setPartiesState('failed'); });
     return () => { isOpen = false; };
-  }, []);
+  }, [areLongListsAsked]);
   const exporterOptions = useMemo(() => partyOptions(parties, 'SHIPPER'), [parties]);
   const exporterMatch = useMemo(() => (shipment ? matchExporter(exporterOptions, shipment.exporter) : null), [exporterOptions, shipment]);
   // a branch the operator chose from DGFT's list for this exporter (when the invoice address fits no saved branch)
@@ -342,7 +351,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   const hasInvoice = Boolean(shipment && (shipment.invoices || []).length);
   // the Party Master is long and can come after the read: until it is here the exporter cannot be looked up, so
   // the job is not filled yet (a job that already has its exporter does not wait)
-  const isWaitingForParties = partiesState === 'loading' && !exportData.shipperId;
+  const isWaitingForParties = (partiesState === 'loading' && !exportData.shipperId) || longListsLeft > 0;
   return (
     <Modal
       open title="AI Read Documents" width={900} closeOnOutside={false} onClose={onClose}
@@ -352,7 +361,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
           <span className="tw:mr-auto tw:text-[12px] tw:text-muted-foreground">AI can misread - compare with the papers before you save the job.</span>
           <Button onClick={onClose}>Close</Button>
           <Button disabled={isReading || (!files.length && !mailText.trim())} onClick={readPapers}>{isReading ? 'Reading...' : shipment ? 'Read again' : 'Read'}</Button>
-          <Button variant="default" disabled={!hasInvoice || isReading || isPutting || isWaitingForParties} onClick={() => { setIsPutting(true); putInJob().catch((error) => toast.error(errorMessage(error))).finally(() => setIsPutting(false)); }}>{isPutting ? 'Putting...' : hasInvoice && isWaitingForParties ? 'Reading the Party Master...' : 'Put in the job'}</Button>
+          <Button variant="default" disabled={!hasInvoice || isReading || isPutting || isWaitingForParties} onClick={() => { setIsPutting(true); putInJob().catch((error) => toast.error(errorMessage(error))).finally(() => setIsPutting(false)); }}>{isPutting ? 'Putting...' : hasInvoice && isWaitingForParties ? 'Reading the masters...' : 'Put in the job'}</Button>
         </>
       )}
     >

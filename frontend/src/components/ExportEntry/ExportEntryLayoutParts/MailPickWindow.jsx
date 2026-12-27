@@ -54,12 +54,12 @@ export default function MailPickWindow({ onPick, onClose }) {
     return next;
   });
 
-  const loadMails = async (boxId, dayCount) => {
+  const loadMails = async (boxId, dayCount, fresh = false) => {
     if (!boxId) return;
     setState('loading');
     setMessage('');
     try {
-      const reply = await exportEntryApi.mailList(boxId, dayCount);
+      const reply = await exportEntryApi.mailList(boxId, dayCount, fresh);
       setMails(Array.isArray(reply?.data) ? reply.data : []);
       setState('ready');
     } catch (error) {
@@ -114,7 +114,7 @@ export default function MailPickWindow({ onPick, onClose }) {
         <SelectBox className="tw:w-[260px]" options={mailboxes.map((box) => ({ value: String(box.id), label: box.email }))} value={mailboxId}
           onValueChange={(value) => { setMailboxId(value); loadMails(value, days); }} />
         <SelectBox className="tw:w-[170px]" options={DAY_CHOICES} value={days} onValueChange={(value) => { setDays(value); loadMails(mailboxId, value); }} />
-        <Button size="sm" disabled={state === 'loading' || !mailboxId} onClick={() => loadMails(mailboxId, days)}><RefreshCw /> Refresh</Button>
+        <Button size="sm" disabled={state === 'loading' || !mailboxId} onClick={() => loadMails(mailboxId, days, true)}><RefreshCw /> Refresh</Button>
         <span className="tw:ml-auto tw:text-muted-foreground">{state === 'ready' ? `${shownMails.length} of ${mails.length} mail(s)` : ''}</span>
       </div>
       {mails.length > 0 && (

@@ -58,7 +58,8 @@ export const exportEntryApi = {
   extractShipment: (formData) => postData('/ai-extractor/extract-shipment', formData),
   // the office mailbox, read only: the mails that carry invoice / packing list files, and one mail with its files
   mailboxes: () => getData('/export-mail/mailboxes'),
-  mailList: (mailboxId, days) => getData('/export-mail/list', { params: { mailboxId, days } }),
+  // fresh: ask the mailbox itself (Refresh); otherwise the server may answer with the list it read a moment ago
+  mailList: (mailboxId, days, fresh = false) => getData('/export-mail/list', { params: { mailboxId, days, ...(fresh ? { fresh: 1 } : {}) } }),
   // `others`: more mails of the same conversation, read together with this one
   mailRead: (mailboxId, uid, others = []) => getData('/export-mail/read', { params: { mailboxId, uid, others: others.join(',') } }),
 };
