@@ -3,7 +3,7 @@
 import { asList } from '../../../../utils/asList';
 import { statementLevelOf } from '../../../../utils/exportItemForm';
 import { rateText } from '../../../../utils/cbicExchange';
-import { invoiceRate, invoiceFobFc, contractOf } from '../../../../utils/exportFob';
+import { invoiceRate, invoiceFobFc, invoicePayableFc, contractOf } from '../../../../utils/exportFob';
 import {
   num, schemeCodeOf, claimsRodtep, isRodtepItem, isRosctlItem, itemFobInr, rodtepAmount, rosctlRowsOf, rodtepRowOf, rodtepRateOf,
   rodtepQtyOf, filedUnitPmv, filedTotalPmv, claimSum,
@@ -200,7 +200,9 @@ export function buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMas
       scheme: code ? schemeText(code) : '', reward: rewardFlag(item),
       rodtep: claimsRodtep(item) ? 'Y' : 'N', rosctl: isRosctlItem(item) ? 'Y' : 'N',
       unitPmv: filedUnitPmv(item) ? fixed2(filedUnitPmv(item)) : '', totalPmv: filedTotalPmv(item) ? fixed2(filedTotalPmv(item)) : '',
-      igstRate: taxable > 0 && igstAmount > 0 ? (Math.round(igstAmount / taxable * 100000) / 1000).toFixed(3) : '',
+      // the IGST rate typed on the item; the amount over the taxable value only when the item has none (a tax invoice
+      // rounds the IGST to whole rupees, so that division printed 5.001% for a 5% item)
+      igstRate: num(item.igstRate) > 0 ? num(item.igstRate).toFixed(3) : taxable > 0 && igstAmount > 0 ? (Math.round(igstAmount / taxable * 100000) / 1000).toFixed(3) : '',
       hawb: item.hawb || item.hawbNo || '', totalPkg: item.totalPkgs || item.totalPackage || '0', accessory: item.accessory || item.accessoryStatus || '',
       accessoryDesc: /^Y/i.test(String(item.accessory || '')) ? (item.accessoryDesc || '') : '', jobWorkNo: item.jobWorkNotificationNo || '',
       // the Manufacturer window keeps manfProd*; mfg* (from a file) only for a box the window left empty - as the SB
@@ -232,10 +234,13 @@ export function buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMas
   const rosctlRows = hasRosctl ? rosctlRowsOf(items, dbkItems, rosctlMaster) : [];
   const totalOfRows = (rows) => claimSum(rows.map((row) => row.amt));
 
+  // "Inv. Val" is what the buyer pays (goods + packing - discount - other deductions), as iCAFFE and Logi-Sys print
+  // it; with a charge in a currency whose rate is not known here, the box of the Invoices tab as typed
+  const invoiceValueOf = (invoice) => invoicePayableFc(invoice) ?? num(invoice.value || invoice.invoiceValue);
   const valueByCurrency = {};
   invoices.forEach((invoice) => {
     const currency = invoice.currency || '';
-    valueByCurrency[currency] = (valueByCurrency[currency] || 0) + num(invoice.value || invoice.invoiceValue);
+    valueByCurrency[currency] = (valueByCurrency[currency] || 0) + invoiceValueOf(invoice);
   });
   const schemeCodes = [...new Set(itemRows.map((row) => schemeCodeOf(row.item)).filter(Boolean))];
   const weightUnit = fieldOf('grWtUnit') || 'KGS';
@@ -268,9 +273,10 @@ export function buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMas
     hawb: joinFilled([fieldOf('autoField_24', 'hawbNo'), checklistDate(fieldOf('autoField_25', 'hawbDate'))], ' / '),
     schemes: schemeCodes.map(schemeText),
     invoices: invoices.map((invoice, index) => {
-      const value = num(invoice.value || invoice.invoiceValue);
+      const value = invoiceValueOf(invoice);
       return {
         invoice, index, no: invoice.no || invoice.invoiceNo || '', date: checklistDate(invoice.date || invoice.invoiceDate),
+        valFc: value ? fixed2(value) : '',
         valInr: invoiceRate(invoice) && value ? fixed2(value * invoiceRate(invoice)) : '',
         fobInr: invoice.invFobInr ? fixed2(invoice.invFobInr) : '', fobFc: invoiceFobFc(invoice), contract: contractOf(invoice),
         rate: rateText(invoice.currency, invoice.exchRate || invoice.exchangeRate, invoice.unitInRs),

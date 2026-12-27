@@ -21,7 +21,7 @@ function PartyBlock({ title, children }) {
 }
 
 function InvoiceBlock({ invoiceRow, invoiceCount, job, dbkValue }) {
-  const { invoice, index, no, date, valInr, fobInr, fobFc, contract, rate, buyer, buyerAddr, charges } = invoiceRow;
+  const { invoice, index, no, date, valFc, valInr, fobInr, fobFc, contract, rate, buyer, buyerAddr, charges } = invoiceRow;
   const noInsurance = hidesInsurance(contract);
   const boldValue = (value, colSpan) => ({ value, colSpan, look: 'line', className: 'tw:font-bold' });
   return (
@@ -29,7 +29,7 @@ function InvoiceBlock({ invoiceRow, invoiceCount, job, dbkValue }) {
       <CheckSectionTitle className="tw:uppercase">INVOICE DETAILS &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; INVOICE NO. {index + 1} of {invoiceCount}</CheckSectionTitle>
       <CheckFieldTable
         rows={[
-          ['Inv. Val', { value: valInr ? `${valInr} (INR)` : '', colSpan: 2 }, { value: `${invoice.value || invoice.invoiceValue || ''} ${invoice.currency ? `(${invoice.currency})` : ''}`, colSpan: 2 }],
+          ['Inv. Val', { value: valInr ? `${valInr} (INR)` : '', colSpan: 2 }, { value: `${valFc} ${invoice.currency ? `(${invoice.currency})` : ''}`, colSpan: 2 }],
           ['FOB Val (INR)', { value: fobInr, colSpan: 2 }, 'FOB FC', fobFc ? `${fobFc} (${invoice.currency || ''})` : ''],
           ['Add Freight', { value: invoice.addFreight || job.AddFreightInsurance || ADD_FREIGHT_BY_CONTRACT[contract] || '', colSpan: 2 }, 'DBK Val', dbkValue.toFixed(2)],
           ['INVOICE NO.', boldValue(no, 2), 'INVOICE DATE', boldValue(date)],
