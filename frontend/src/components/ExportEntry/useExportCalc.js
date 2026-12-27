@@ -9,6 +9,8 @@ import { loadForeignPorts } from '../../utils/foreignPorts';
 import { igstBasisFromItems, invoiceFobInr, itemFobFromInvoice, withItemPmv } from '../../utils/exportFob';
 import { num, schemeCodeOf, isDbkItem, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, flagOn } from './Tabs/Schemes/schemeUtils';
 import { dbkUnitFor, isDbkInItemUnit } from '../../utils/dbkRowRules';
+import { withOfficeEouRows } from '../../utils/exportSchemeParts';
+import { isLockedSb } from './ExportEntryLayoutParts/exportFiledLock';
 
 const listOf = (reply) => (Array.isArray(reply) ? reply : (reply && Array.isArray(reply.data) ? reply.data : []));
 
@@ -182,6 +184,14 @@ export default function useExportCalc() {
       return changed ? next : previous;
     });
   }, [items, invoices, currencies, setItems]);
+
+  // the EOU Detail of the items under an EOU scheme, as the office files it (a filed Shipping Bill is not touched)
+  useEffect(() => {
+    if (isLockedSb(exportData)) return;
+    const rows = withOfficeEouRows(exportData.eouRows, items, exportData);
+    if (rows) setExportData((previous) => ({ ...previous, eouRows: rows }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only what the row is made from
+  }, [items, exportData.eouRows, exportData.shipperIec, exportData.shipperBranchSrNo, invoices, setExportData]);
 
   // a job read from a file does not say NFEI: it is one when every item carries scheme 99
   useEffect(() => {

@@ -34,6 +34,8 @@ export const exportEntryApi = {
   reportFavourites: () => getData('/user-prefs/export_report_favs'),
   saveReportFavourites: (ids) => putData('/user-prefs/export_report_favs', { value: ids }),
   reportSendMail: (mail) => postData('/email/send', mail),
+  // the settings every user may read: the name of the software for the head of the checklist
+  reportAppSettings: () => getData('/settings'),
   nextJobNo: (params) => getData('/export-jobs/next-sequence', { params }),
   saveJob: (job) => postData('/export-jobs', job),
   deleteJob: (id, force) => deleteData(`/export-jobs/${id}`, force ? { params: { force: 1 } } : undefined),

@@ -79,7 +79,7 @@ function InvoiceBlock({ invoiceRow, invoiceCount, job, dbkValue }) {
 }
 
 export default function IndianCustomEdiSection({ ctx }) {
-  const { checklist, chaDisplayName, containers, totals, exportData } = ctx;
+  const { checklist, chaDisplayName, containers, totals, exportData, softwareName } = ctx;
   const job = exportData || {};
   const isSea = (job.shipmentMode || 'AIR') === 'SEA';
   const eouUnit = eouUnitRowsOf(job, checklist.schemes, checklist);
@@ -97,6 +97,7 @@ export default function IndianCustomEdiSection({ ctx }) {
     <>
       <div className="tw:mb-[10px] tw:text-center">
         <div className="tw:mb-[15px] tw:text-center tw:text-[14px] tw:font-bold">
+          {softwareName && <div>{softwareName}</div>}
           <div>INDIAN CUSTOM EDI SYSTEM/EXPORT (ICES/E)</div>
           <div>Shipping bill for Export</div>
           {checklist.chaName && <div className="tw:mt-[5px]">{checklist.chaName}</div>}

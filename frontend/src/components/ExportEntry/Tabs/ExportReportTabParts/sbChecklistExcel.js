@@ -46,11 +46,12 @@ const itemLine = (row) => {
 // a titled block of rows, left out when there are no rows
 const block = (title, headings, lines, totalLine) => (lines.length ? [[], [title], headings, ...lines, ...(totalLine ? [totalLine] : [])] : []);
 
-export function checklistSheetRows({ exportData, containers, licenseItems, checklist, singleWindow, extraSections, sbRead, totals, infoCodeText, docTypeText }) {
+export function checklistSheetRows({ exportData, containers, licenseItems, checklist, singleWindow, extraSections, sbRead, totals, infoCodeText, docTypeText, softwareName }) {
   const job = exportData || {};
   const { statements, infos, docs } = singleWindow;
   const eouUnit = eouUnitRowsOf(job, checklist.schemes, checklist);
   return [
+    ...(softwareName ? [[softwareName]] : []),
     ['INDIAN CUSTOM EDI SYSTEM/EXPORT (ICES/E)'],
     ['SHIPPING BILL FOR EXPORT'],
     ...(checklist.chaName ? [[checklist.chaName]] : []),

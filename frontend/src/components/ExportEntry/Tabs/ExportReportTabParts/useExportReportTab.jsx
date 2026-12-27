@@ -13,6 +13,8 @@ import { buildChecklist, checklistTotals, docTypeTextOf, infoCodeTextOf, shippin
 import { extraSectionsOf } from './checklistExtras';
 import { checklistSheetRows } from './sbChecklistExcel';
 
+const DEFAULT_SOFTWARE_NAME = 'EagleView 360';
+
 const REPORT_FILE = {
   checklist: 'SB_Checklist', invoicewise: 'Invoice_Wise_Checklist', rodtep: 'RoDTEP_Checklist', dbk: 'Drawback_Particulars', licence: 'Licence_Particulars',
   ar4: 'AR4_Particulars', eouannex: 'Annexure_C1_EOU_EPZ', jobworkpart: 'Job_Work_Particulars', dbkdetails: 'Duty_Drawback_Details', deecepcg: 'DEEC_EPCG_Particulars', dfia: 'DFIA_Particulars', cesspart: 'Cess_Particulars', thirdparty: 'Third_Party_Exports', masterdetails: 'Master_Details', annexcair: 'Annexure_C', annexcsea: 'Annexure_C_Particulars_1', annexa: 'Annexure_A', annexd: 'Annexure_D', annexi: 'Annexure_I', appendix2: 'Appendix_II', annex3: 'Annexure_III', appendix4: 'Annexure_IV', appendix5: 'Annexure_V', appendix6: 'Annexure_VI', appendix7: 'Annexure_VII', appendix8: 'Annexure_VIII', declaration: 'Declaration', packinglist: 'Packing_List', cartingslip: 'Carting_Slip', coo: 'Certificate_Of_Origin', sdffront: 'Form_SDF_Front', sdfback: 'Form_SDF_Back', audittrail: 'Job_Audit_Trail', reexport: 'ReExport_Particulars', invparticulars: 'Invoice_Particulars', annexure: 'SB_Annexure_Items', contannex: 'Container_Annexure',
@@ -77,6 +79,15 @@ export default function useExportReportTab() {
   const [sbJson, setSbJson] = useState(null);
   const [cache01, setCache01] = useState(null);
   const [sbRead, setSbRead] = useState('loading'); // loading | ready | failed: the Shipping Bill of the server
+  // the name of the software heads the checklist, as on the Bill of Entry checklist (Settings > software name)
+  const [softwareName, setSoftwareName] = useState(DEFAULT_SOFTWARE_NAME);
+  useEffect(() => {
+    let isOpen = true;
+    exportEntryApi.reportAppSettings()
+      .then((settings) => { if (isOpen && settings && settings.software_name) setSoftwareName(settings.software_name); })
+      .catch(() => { /* the default name stays */ });
+    return () => { isOpen = false; };
+  }, []);
   const reportRef = useRef(null);
 
   const rodteps = useMasterList('/masters/rodteps');
@@ -168,7 +179,7 @@ export default function useExportReportTab() {
   // the S/B checklist in one Excel file, the same values as on the screen
   const handleDownloadExcel = () => {
     if (sbRead === 'loading') { toast('The checklist is still reading the Shipping Bill - try again in a moment'); return; }
-    const rows = checklistSheetRows({ exportData, containers, licenseItems, checklist, singleWindow, extraSections, sbRead, totals, infoCodeText, docTypeText });
+    const rows = checklistSheetRows({ exportData, containers, licenseItems, checklist, singleWindow, extraSections, sbRead, totals, infoCodeText, docTypeText, softwareName });
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), 'Checklist');
     XLSX.writeFile(workbook, `Shipping_Bill_${jobTag}.xlsx`);
@@ -215,7 +226,7 @@ export default function useExportReportTab() {
   const handleSaveToBackend = () => { window.dispatchEvent(new Event('export-save')); };
 
   return {
-    exportData, jobData: exportData, items, allItems: items, containers, dbkItems, licenseItems, rodteps, chaDisplayName,
+    exportData, jobData: exportData, items, allItems: items, containers, dbkItems, licenseItems, rodteps, chaDisplayName, softwareName,
     checklist, singleWindow, extraSections, sbRead, totals, infoCodeText, docTypeText,
     viewMode, setViewMode, reportType, setReportType, landscape, setLandscape, watermark, setWatermark, refreshKey, onRefresh, reportRef,
     onPrint, printReportId, sendReportMail, exportReportExcel, handleExportExcel: handleDownloadExcel, handleDownloadPDF,

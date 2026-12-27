@@ -190,6 +190,56 @@ const claimsRodtep = (item) => /^y/i.test(typed(item && item.rodtep));
 const NFEI_SCHEME = '99';
 // an item read from a file may have its code only under schemeCode
 const itemSchemeCode = (item) => schemeCodeOf(item && (item.scheme || item.schemeCode));
+
+// ---- The EOU Detail the office files
+// Every item under an EOU scheme goes to Customs with an EOU Detail row, also when nobody examined the goods at the
+// unit: the unit's own IEC and branch, the invoice date as the examination date, a dot in the officer,
+// commissionerate, division, range and seal boxes, value verified Y, sample N. That is how the office's jobs stand in
+// iCAFFE, and what iCAFFE writes into the Shipping Bill file (job 33300, read 27-Dec-2026):
+// "0288049306|7|20261226|.|.|.|.|.|.|.|.|Y|N". The screen puts that row by itself; the operator changes what differs.
+export const EOU_SCHEME_CODES = ['21', '49'];
+const EOU_DOT_BOXES = ['examinerName', 'examinerDesig', 'supervisorName', 'supervisorDesig', 'commissionerate', 'division', 'range', 'sealNo'];
+const invoiceDateOf = (job, invSr) => {
+  const invoice = rowsOf(job && job.invoices)[Number(invSr) - 1] || {};
+  return typed(invoice.date || invoice.invoiceDate).slice(0, 10);
+};
+
+/** The EOU Detail row of the office for an item of invoice `invSr` of this job. */
+export function officeEouRow(job, invSr) {
+  return {
+    iecCode: typed(job && job.shipperIec).toUpperCase(),
+    branchSrNo: typed(job && job.shipperBranchSrNo),
+    examDate: invoiceDateOf(job, invSr),
+    ...Object.fromEntries(EOU_DOT_BOXES.map((key) => [key, '.'])),
+    itemValueVerified: 'Y',
+    sample: 'N',
+  };
+}
+
+/**
+ * The EOU rows of the job with the office's row on every item under an EOU scheme that has none; null when nothing
+ * changes. A row the office put (`byOffice`) follows the job - another exporter, branch or invoice date - until the
+ * operator changes a box of it, and goes again when its item leaves the EOU scheme. A row typed by hand is left alone.
+ */
+export function withOfficeEouRows(saved, items, job) {
+  const list = items || [];
+  let changed = false;
+  const rows = eouRowsFor(saved, list).map((row, index) => {
+    if (row.isGone || index >= list.length) return row;
+    const isEouItem = EOU_SCHEME_CODES.includes(itemSchemeCode(list[index]));
+    if (!isEouItem) {
+      if (!row.byOffice) return row;
+      changed = true;
+      return { ...row, ...blankBoxes(EOU_BOXES), itemValueVerified: 'N', sample: 'N', byOffice: false };
+    }
+    if (isEouRowTyped(row) && !row.byOffice) return row;
+    const office = { ...row, ...officeEouRow(job, row.invSr), byOffice: true };
+    if (row.byOffice && EOU_BOXES.every((box) => typed(office[box.key]) === typed(row[box.key]))) return row;
+    changed = true;
+    return office;
+  });
+  return changed ? rows : null;
+}
 /** The job's NFEI box: 'Yes' / 'No' on the screen, 'Y' / 'N' in an iCAFFE file. */
 export const isNfeiJob = (job) => /^y/i.test(typed(job && job.nfeiFlag));
 /** What is wrong between the job's NFEI box and an item's scheme code; '' when they agree (or no scheme is typed). */
