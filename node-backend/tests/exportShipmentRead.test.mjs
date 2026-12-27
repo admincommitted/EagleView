@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { districtCodeFor, firstSwInfoRows } from '../../frontend/src/utils/swInfoFirstRows.js';
-import { adCodeOf, bestDgftBranch, buyerOfInvoice, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, itemsForJob, nameInOneLine, itemsWithPaperTax, sbUnitOf, schemeCodeFromPapers, sheetText, shipmentOfInvoice, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
+import { adCodeOf, bestDgftBranch, buyerOfInvoice, countryOf, customsLocationOf, foreignPortOf, matchExporter, headerFromShipment, invoiceExtract, invoiceExtras, itemExtras, itemsForJob, nameInOneLine, packageCodeOf, itemsWithPaperTax, sbUnitOf, schemeCodeFromPapers, sheetText, shipmentOfInvoice, shipmentWarnings } from '../../frontend/src/utils/exportShipmentRead.js';
 
 // two real shipments of 26-Dec-2026 as the papers give them (figures only, as checked against the checklists)
 const LENSES = {
@@ -94,14 +94,16 @@ test('the AD code is the seven digits, however the papers write it', () => {
   assert.equal(adCodeOf('HSBC'), '');
 });
 
-test('an empty job gets the AD code, consignee, packages, weights and marks; parties and ports are only shown', () => {
+test('an empty job gets the AD code, consignee and its address, packages, weights and marks; without the masters the places are only shown', () => {
   const { rows, patch } = headerFromShipment(LENSES, {});
   assert.deepEqual(patch, {
     adCode: '6680002', consigneeName: 'BUYER TRADING LTD T/AS CORR', autoField_14: '4', autoField_18: '50', autoField_19: '46',
     autoField_16: '"INCENTIVE/REFUND WILL BE CLAIMED (WE INTENT TO CLAIM RODTEP BENEFITS)"', grWtUnit: 'KGS',
+    consigneeAddress1: 'UNIT 58, DUBLIN 13', consigneeAddress2: '', consigneeAddress3: '', consigneeAddress4: '', pkgsUnit: 'BOX',
   });
   assert.equal(rows.find((row) => row.label === 'IEC').state, 'show');
-  assert.equal(rows.find((row) => row.label === 'Port of discharge').value, 'Dublin');
+  assert.equal(rows.find((row) => row.label === 'Port of discharge').value, 'Dublin - choose it on the SB Header');
+  assert.equal(rows.find((row) => row.label === 'Country of destination').state, 'show');
   assert.match(rows.find((row) => row.label === 'Claims').value, /^RoDTEP - /);
 });
 
@@ -277,7 +279,7 @@ test('a buyer that is not the consignee goes into the buyer boxes of the invoice
   };
   assert.deepEqual(buyerOfInvoice(shipment), {
     consigneeSame: 'N', buyer: 'BOLLE UK', buyerName: 'BOLLE UK',
-    buyerAddress1: 'UNIT C83 BARWELL BUSINESS PARK', buyerAddress2: 'LEATHERRHEAD ROAD, CHESSINGTON', buyerAddress3: 'SURREY, KT9 2NY', buyerAddress4: '',
+    buyerAddress1: 'UNIT C83 BARWELL BUSINESS PARK', buyerAddress2: 'LEATHERRHEAD ROAD', buyerAddress3: 'CHESSINGTON SURREY, KT9 2NY', buyerAddress4: '',
   });
   // the same party written a little differently, or no buyer at all, leaves the invoice to follow the SB Header
   assert.deepEqual(buyerOfInvoice({ consignee: { name: 'BOLLE U.K.' }, buyer: { name: 'Bolle UK' } }), {});
@@ -328,4 +330,68 @@ test('a long name is fitted on its line the way the office types it, and never c
   assert.equal(nameInOneLine('Demo Buyer'), 'DEMO BUYER');
   assert.equal(nameInOneLine('International Motors Limited Liability Company of Illinois'), 'INTERNATIONAL MOTORS LIMITED');
   assert.equal(headerFromShipment({ consignee: { name: 'Adam Fletcher / Avery Stephen C/O UPS' } }, {}).patch.consigneeName, 'ADAM FLETCHER/AVERY STEPHEN C/O UPS');
+});
+
+test('the places of the SB Header are filled from the papers as on checklist 33300 (seen empty on 27-Dec-2026)', () => {
+  const masters = {
+    countries: [{ code: 'GB', name: 'UNITED KINGDOM' }, { code: 'FR', name: 'FRANCE' }, { code: 'US', name: 'UNITED STATES OF AMERICA' }],
+    customsPorts: [{ portCode: 'INDEL4', portName: 'DELHI AIR CARGO ACC' }, { portCode: 'INBOM4', portName: 'MUMBAI AIR CARGO' }],
+    // as the live lists have them (27-Dec-2026): seven airports under LONDON, one of them the city code
+    foreignPorts: [
+      { portCode: 'GBLHR', portName: 'LONDON - LONDON HEATHROW', countryCode: 'GB', category: 'AIR' }, { portCode: 'GBLGW', portName: 'LONDON - GATWICK AIRPORT', countryCode: 'GB', category: 'AIR' },
+      { portCode: 'GBLON', portName: 'LONDON - ALL AIRPORTS (CITY CODE)', countryCode: 'GB', category: 'AIR' }, { portCode: 'GBLCT', portName: 'LONDON CITY AIRPORT', countryCode: 'GB', category: 'PORT' },
+      { portCode: 'GBLTP', portName: 'LONDON THAMESPORT', countryCode: 'GB', category: 'PORT' }, { portCode: 'CAYXU', portName: 'LONDON - LONDON AIRPORT', countryCode: 'CA', category: 'AIR' },
+      { portCode: 'FRLYN', portName: 'LYON - LYON-BRON AIRPORT', countryCode: 'FR', category: 'AIR' }, { portCode: 'FRLYS', portName: 'LYON-SATOLAS APT', countryCode: 'FR', category: 'PORT' },
+      { portCode: 'FRLIO', portName: 'LYON', countryCode: 'FR', category: 'PORT' },
+    ],
+  };
+  const shipment = {
+    consignee: { name: 'Adam Fletcher / Avery Stephen C/O UPS', address: 'Lower Farm Road, Northampton - NN3 6XF, United Kingdom', country: 'United Kingdom' },
+    portOfLoading: 'IGI Airport, New Delhi', portOfDischarge: 'London', finalDestination: 'Northampton, UK', destinationCountry: 'United Kingdom', shipmentMode: 'AIR',
+  };
+  const { patch, rows } = headerFromShipment(shipment, {}, masters);
+  assert.deepEqual(
+    [patch.customsPortCode, patch.customsPortName, patch.shipmentMode, patch.natureOfCargo],
+    ['INDEL4', 'DELHI AIR CARGO ACC', 'AIR', 'P'],
+  );
+  assert.deepEqual(
+    [patch.consigneeAddress1, patch.consigneeAddress2, patch.consigneeCountry, patch.consigneeCountryCode],
+    ['LOWER FARM ROAD', 'NORTHAMPTON - NN3 6XF', 'UNITED KINGDOM', 'GB'],
+  );
+  assert.deepEqual([patch.destCountryName, patch.destCountryCode, patch.destPortName, patch.destPortCode], ['UNITED KINGDOM', 'GB', 'LONDON - ALL AIRPORTS (CITY CODE)', 'GBLON']);
+  assert.match(rows.find((row) => row.label === 'Destination / discharge port').value, /^GBLON - LONDON - ALL AIRPORTS \(CITY CODE\) \(for "London"\)$/);
+  // Lyon has an airport in each list (LYN and LYS): nothing is chosen, the operator does
+  const lyon = headerFromShipment({ ...shipment, portOfDischarge: 'Lyon', destinationCountry: 'France' }, {}, masters);
+  assert.equal(lyon.patch.destPortCode, undefined);
+  assert.equal(lyon.rows.find((row) => row.label === 'Port of discharge').value, 'Lyon - choose it on the SB Header');
+  // by sea the port is the one whose name is exactly the name read
+  assert.equal(headerFromShipment({ ...shipment, shipmentMode: 'SEA', portOfLoading: 'Nhava Sheva', portOfDischarge: 'Lyon', destinationCountry: 'France' }, {}, masters).patch.destPortCode, 'FRLIO');
+  assert.equal(rows.find((row) => row.label === 'Location (Port)').state, 'put');
+  // boxes the operator already filled are kept, and a port that several airports share is left to choose
+  const kept = headerFromShipment({ ...shipment, portOfDischarge: 'Paris', destinationCountry: 'France' }, { customsPortCode: 'INBOM4', consigneeAddress1: 'TYPED' }, masters);
+  assert.deepEqual([kept.patch.customsPortCode, kept.patch.consigneeAddress1, kept.patch.destPortCode, kept.patch.destCountryCode], [undefined, undefined, undefined, 'FR']);
+  assert.match(kept.rows.find((row) => row.label === 'Port of discharge').value, /^Paris - choose it/);
+});
+
+test('countries, the Delhi air cargo location and foreign ports are found only when they are certain', () => {
+  const countries = [{ code: 'GB', name: 'UNITED KINGDOM' }, { code: 'US', name: 'UNITED STATES OF AMERICA' }, { code: 'AE', name: 'UNITED ARAB EMIRATES' }];
+  assert.deepEqual(['UK', 'u.k.', 'USA', 'United States', 'GB', 'UAE', 'Atlantis', ''].map((name) => countryOf(countries, name)?.code), ['GB', 'GB', 'US', 'US', 'GB', 'AE', undefined, undefined]);
+  const ours = [{ portCode: 'INDEL4', portName: 'DELHI AIR CARGO' }];
+  assert.equal(customsLocationOf({ portOfLoading: '', shipmentMode: '' }, { shipmentMode: 'AIR' }, ours).portCode, 'INDEL4');
+  assert.equal(customsLocationOf({ portOfLoading: 'Any Indian Airport' }, {}, ours), null);
+  assert.equal(customsLocationOf({ portOfLoading: 'Nhava Sheva', shipmentMode: 'SEA' }, {}, ours), null);
+  assert.equal(customsLocationOf({ portOfLoading: 'ICD Tughlakabad, New Delhi', shipmentMode: 'SEA' }, {}, ours), null);
+  assert.equal(customsLocationOf({ portOfLoading: 'IGI Airport' }, { customsPortCode: 'INBOM4' }, ours), null);
+  const lyon = [{ portCode: 'FRLYS', portName: 'Lyon - Saint Exupery', countryCode: 'FR', category: 'AIR' }, { portCode: 'FRLYN', portName: 'Lyon - Bron', countryCode: 'FR', category: 'AIR' }];
+  assert.equal(foreignPortOf(lyon, 'Lyon', 'FR'), null);
+  assert.equal(foreignPortOf(lyon.slice(0, 1), 'Lyon', 'FR').portCode, 'FRLYS');
+  assert.equal(foreignPortOf(lyon, '', 'FR'), null);
+  // a town that only begins like the city is not the city
+  assert.equal(foreignPortOf([{ portCode: 'FRLYO', portName: 'LYONS LA FORET APT', countryCode: 'FR', category: 'PORT' }], 'Lyon', 'FR'), null);
+});
+
+test('the kind of package of the papers becomes the package code of the Shipping Bill', () => {
+  assert.deepEqual(['02 Cardboard Box', 'Cartons', 'Wooden Crate', 'Pallets', 'Wooden pallet boxes', 'Loose', ''].map(packageCodeOf), ['BOX', 'CTN', 'CRT', 'PLT', 'PLT', 'PKG', '']);
+  assert.equal(headerFromShipment({ packages: 2, packageKind: 'Cardboard Box' }, {}).patch.pkgsUnit, 'BOX');
+  assert.equal(headerFromShipment({ packageKind: 'Cardboard Box' }, { pkgsUnit: 'CTN' }).patch.pkgsUnit, undefined);
 });

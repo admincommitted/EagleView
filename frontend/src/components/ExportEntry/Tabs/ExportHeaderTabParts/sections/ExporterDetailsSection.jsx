@@ -193,7 +193,7 @@ export default function ExporterDetailsSection({ ctx }) {
           </Button>
           <Field label="Branch Sr. No" className="tw:flex-1">
             <SelectBox clearable clearLabel={branchPlaceholder} placeholder={branchPlaceholder} className="tw:w-full" contentClassName={BRANCH_LIST_CLASS}
-              options={branchSelectOptions(shipperBranches, exportData.shipperBranchSrNo)} value={exportData.shipperBranchSrNo || ''} onValueChange={selectShipperBranch} />
+              options={branchSelectOptions(shipperBranches, exportData.shipperBranchSrNo, exportData.shipperAddress1)} value={exportData.shipperBranchSrNo || ''} onValueChange={selectShipperBranch} />
           </Field>
         </div>
       </div>

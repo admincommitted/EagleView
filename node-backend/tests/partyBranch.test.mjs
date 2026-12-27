@@ -218,3 +218,24 @@ test('a branch address entered twice is found, and the operator is told to check
   assert.equal(repeatedBranchMessage([unit('1', '', '', ''), unit('2', '', '', '')]), '');
   assert.equal(repeatedBranchMessage(undefined), '');
 });
+
+test('a branch number taken from DGFT shows the address of the job, not the unit the Party Master keeps under it', () => {
+  // seen on 27-Dec-2026: DGFT's branch 7 is the Gurugram unit, the Party Master's 7 an office in Cochin
+  const branches = [
+    { branchSrNo: '7', address1: 'VALLANKI TOWER,', city: 'COCHIN' },
+    { branchSrNo: '14', address1: 'A 15, INFOCITY,', city: 'GURGAON' },
+  ];
+  const shown = branchSelectOptions(branches, '7', 'PLOT NO. A-15 & A-14 & A-2');
+  assert.match(
+    shown.find((option) => option.value === '7').label,
+    /^7 - PLOT NO\. A-15 & A-14 & A-2 \(on this job; the Party Master has another address under 7\)$/,
+  );
+  assert.match(shown.find((option) => option.value === '14').label, /^14 - .*A 15, INFOCITY/);
+  // the same unit, however the line ends, keeps the master's own label
+  assert.match(
+    branchSelectOptions(branches, '7', 'Vallanki Tower, Krishna Swamy Road').find((option) => option.value === '7')
+      .label,
+    /VALLANKI TOWER/,
+  );
+  assert.match(branchSelectOptions(branches, '7').find((option) => option.value === '7').label, /VALLANKI TOWER/);
+});

@@ -29,14 +29,25 @@ export function branchLabel(branch) {
  * The options of a "Branch Sr. No" box, in the order of the Sr No. A Sr No kept on the job that the party no longer
  * has stays in the list, so opening an old job does not empty the box.
  */
-export function branchSelectOptions(branches, currentSrNo) {
-  const options = (branches || [])
-    .map((branch) => ({ value: String(branch.branchSrNo), label: branchLabel(branch) }))
-    .sort((one, other) => one.value.localeCompare(other.value, 'en', { numeric: true }));
+export function branchSelectOptions(branches, currentSrNo, jobAddress1 = '') {
   const current = String(currentSrNo ?? '').trim();
+  const onJob = lettersOf(jobAddress1);
+  const options = (branches || [])
+    .map((branch) => {
+      const value = String(branch.branchSrNo);
+      // The job carries this number with another address than the Party Master keeps under it (a branch taken from
+      // DGFT, whose code the master has under another unit): the box says the job's address, not the master's
+      const isOtherPlace = value === current && onJob && lettersOf(branch.address1) && !isSameStart(onJob, lettersOf(branch.address1));
+      return { value, label: isOtherPlace ? `${value} - ${cleaned(jobAddress1)} (on this job; the Party Master has another address under ${value})` : branchLabel(branch) };
+    })
+    .sort((one, other) => one.value.localeCompare(other.value, 'en', { numeric: true }));
   if (current && !options.some((option) => option.value === current)) options.push({ value: current, label: `${current} (on this job)` });
   return options;
 }
+
+const lettersOf = (value) => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const SAME_START = 10; // letters that must agree for two address lines to be the same place
+const isSameStart = (one, other) => one.slice(0, SAME_START) === other.slice(0, SAME_START);
 
 const PAN_FORM = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const GSTIN_FORM = /^[0-9]{2}[A-Z0-9]{13}$/;

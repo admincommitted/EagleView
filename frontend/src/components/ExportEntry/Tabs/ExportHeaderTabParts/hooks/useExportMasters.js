@@ -16,7 +16,7 @@ const loadSafely = async (label, load) => {
 };
 
 // foreign airports as customs port codes: country + IATA code (AE + DXB = AEDXB); Indian airports are in the ports master
-const foreignAirportsFrom = (airports) => listFrom(airports)
+export const foreignAirportsFrom = (airports) => listFrom(airports)
   .filter((airport) => airport.iataCode && airport.countryCode && String(airport.countryCode).toUpperCase() !== 'IN')
   .map((airport) => ({
     portCode: `${airport.countryCode}${airport.iataCode}`.toUpperCase(),
@@ -26,7 +26,7 @@ const foreignAirportsFrom = (airports) => listFrom(airports)
     category: 'AIR',
   }));
 
-const isIndianPort = (port) => /^IN/i.test(String(port.portCode || '')) || /INDIA/i.test(String(port.country || ''));
+export const isIndianPort = (port) => /^IN/i.test(String(port.portCode || '')) || /INDIA/i.test(String(port.country || ''));
 
 // Indian ports (customs location, loading port, gateway) follow the shipment mode; ICEGATE wants foreign ports as
 // UN/LOCODE (AEDXB), never the bare IATA code
@@ -37,7 +37,7 @@ function indianPortsFor(ports, shipmentMode) {
   return byMode.length ? byMode : indian;
 }
 
-function foreignPortsFor(ports, foreignAirports, locodes, shipmentMode) {
+export function foreignPortsFor(ports, foreignAirports, locodes, shipmentMode) {
   const listed = [...(shipmentMode === 'AIR' ? foreignAirports : []), ...ports.filter((port) => !isIndianPort(port))];
   const listedCodes = new Set(listed.map((port) => String(port.portCode || '').toUpperCase()));
   return listed.concat(locodes.filter((port) => !listedCodes.has(port.portCode)));

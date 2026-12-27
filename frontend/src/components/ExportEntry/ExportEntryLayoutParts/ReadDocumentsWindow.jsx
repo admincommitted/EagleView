@@ -5,12 +5,15 @@ import { errorMessage } from '@/services/axiosInstance';
 import { repeatedBranchMessage, stateOfExporter } from '@/utils/partyBranch';
 import { districtCodeFor, firstSwInfoRows } from '@/utils/swInfoFirstRows';
 import { adCodeOf, buyerOfInvoice, headerFromShipment, invoiceExtract, invoiceExtras, itemsForJob, matchExporter, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
+import { loadForeignPorts } from '@/utils/foreignPorts';
 import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
 import askConfirm from '../../common/askConfirm';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
 import { exportEntryApi } from '../exportEntryApi';
+import { withFollowers } from '../Tabs/ExportHeaderTabParts/followFields';
 import { exporterPickNotes, partyOptions, pickedPartyFields } from '../Tabs/ExportHeaderTabParts/helpers';
+import { foreignAirportsFrom, foreignPortsFor, isIndianPort } from '../Tabs/ExportHeaderTabParts/hooks/useExportMasters';
 import ExporterDgftWindow, { jobFieldsOfDgftBranch } from '../Tabs/ExportHeaderTabParts/sections/ExporterDgftWindow';
 import { invoiceAsTyped } from '../Tabs/ExportInvoiceTabParts/hooks/useInvoiceCharges';
 import { headerTotals, repricedItems } from '../Tabs/ExportInvoiceTabParts/invoiceRules';
@@ -20,6 +23,14 @@ import { invoiceFromExtract } from './aiExportInvoice';
 import MailPickWindow from './MailPickWindow';
 
 const MAX_FILES = 8;
+// the boxes of the SB Header that copy another one (loading port, discharge country and port): what they become
+// when the changes are made, as on the SB Header itself
+const FOLLOWER_KEYS = ['loadingPortCode', 'loadingPortName', 'discCountryCode', 'discCountryName', 'discPortCode', 'discPortName'];
+const followersOf = (job, changes) => {
+  const next = withFollowers(job, changes);
+  return Object.fromEntries(FOLLOWER_KEYS.filter((key) => next[key] !== job[key]).map((key) => [key, next[key]]));
+};
+
 // a master comes as a list, or as { data: [...] }
 const listOf = (answer) => (Array.isArray(answer) ? answer : Array.isArray(answer?.data) ? answer.data : []);
 const ACCEPTED = '.pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xlsm,.xls';
@@ -96,9 +107,9 @@ function ReadersLine({ reading }) {
   );
 }
 
-function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatch, partiesState, extraWarnings, dgftBranch, onAskDgft }) {
+function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatch, partiesState, extraWarnings, places, dgftBranch, onAskDgft }) {
   const invoices = shipment.invoices || [];
-  const rows = [exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch), ...headerFromShipment(shipment, job).rows.filter((row) => row.label !== 'Exporter')];
+  const rows = [exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch), ...headerFromShipment(shipment, job, places).rows.filter((row) => row.label !== 'Exporter')];
   const warnings = [...shipmentWarnings(shipment, invoiceIndex, job), ...extraWarnings];
   return (
     <div className="tw:flex tw:flex-col tw:gap-3 tw:text-[12px]">
@@ -172,6 +183,17 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   const [schemes, setSchemes] = useState([]);
   const [rodteps, setRodteps] = useState([]);
   const [states, setStates] = useState([]);
+  const [countries, setCountries] = useState([]);
+  const [ports, setPorts] = useState([]);
+  const [airports, setAirports] = useState([]);
+  const [locodes, setLocodes] = useState([]);
+  const places = useMemo(() => ({
+    countries,
+    customsPorts: ports.filter(isIndianPort),
+    // The header's own list, and every UN/LOCODE row once more under its own name: an airport the airport list
+    // files under a village (Lyon's LYS) is then still seen as a second airport of the city, and nothing is guessed
+    foreignPorts: [...foreignPortsFor(ports, airports, locodes, String(shipment?.shipmentMode || exportData.shipmentMode || 'AIR').toUpperCase()), ...locodes],
+  }), [countries, ports, airports, locodes, shipment, exportData.shipmentMode]);
   const [isPutting, setIsPutting] = useState(false);
   useEffect(() => {
     let isOpen = true;
@@ -180,6 +202,11 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     getMaster('/masters/schemecodes').then((list) => { if (isOpen) setSchemes(listOf(list)); }).catch(() => {});
     exportEntryApi.itemRodteps().then((list) => { if (isOpen) setRodteps(listOf(list)); }).catch(() => {});
     getMaster('/masters/states').then((list) => { if (isOpen) setStates(listOf(list)); }).catch(() => {});
+    // the places of the SB Header: countries, our ports, and the foreign ports the header itself offers
+    getMaster('/masters/countries').then((list) => { if (isOpen) setCountries(listOf(list)); }).catch(() => {});
+    getMaster('/masters/ports').then((list) => { if (isOpen) setPorts(listOf(list).map((port) => ({ portCode: port.portCode, portName: port.portName, category: port.category || 'ICD' }))); }).catch(() => {});
+    exportEntryApi.headerAirports().then((list) => { if (isOpen) setAirports(foreignAirportsFrom(list)); }).catch(() => {});
+    loadForeignPorts().then((list) => { if (isOpen) setLocodes(listOf(list)); }).catch(() => {});
     return () => { isOpen = false; };
   }, []);
   useEffect(() => {
@@ -270,7 +297,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       if (!replace) return;
     }
     const { invoice, items: readItems } = invoiceFromExtract(invoiceExtract(chosen, invoiceIndex));
-    const { patch } = headerFromShipment(chosen, exportData);
+    const { patch } = headerFromShipment(chosen, exportData, places);
     // the invoice as the Invoices tab would have left it after typing: today's rate of the Currency master, the
     // charges and the FOB worked out - so the items get their FOB and PMV here and now
     const readInvoice = invoiceAsTyped({ ...invoice, ...invoiceExtras(chosen, invoiceIndex), ...buyerOfInvoice(chosen) }, currencies);
@@ -289,7 +316,9 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       ...(origin && !current.stateOriginCode ? { stateOriginCode: origin.stateCode, stateOriginName: origin.sourceState } : {}),
       ...(pickExporter && !current.shipperId ? pickedPartyFields(exporterMatch.option, 'SHIPPER', parties, current) : {}),
       ...(pickExporter && !current.shipperId && dgftBranch ? jobFieldsOfDgftBranch(dgftBranch) : {}),
+      // the loading port follows the location and the discharge side the destination side, as on the SB Header
       ...patch,
+      ...followersOf(current, patch),
       invoices: [readInvoice],
       ...headerTotals([readInvoice]),
     }));
@@ -332,7 +361,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
           </div>
         </div>
         {shipment && <ReadersLine reading={reading} />}
-        {shipment && <ReadResult shipment={chosen} invoiceIndex={invoiceIndex} setInvoiceIndex={setInvoiceIndex} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
+        {shipment && <ReadResult shipment={chosen} invoiceIndex={invoiceIndex} setInvoiceIndex={setInvoiceIndex} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} places={places} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
         {isDgftOpen && exporterMatch && (
           <ExporterDgftWindow
             iec={exporterMatch.option.taxId} name={exporterMatch.option.partyName} printed={shipment.exporter}

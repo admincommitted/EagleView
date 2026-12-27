@@ -96,6 +96,82 @@ export function nameInOneLine(name) {
   return (cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) : tight.slice(0, NAME_LINE)).trim();
 }
 
+// the kind of package as invoices write it -> the package code of the Shipping Bill; a kind not listed is PKG
+const PACKAGE_KINDS = [[/PALLET|SKID/, 'PLT'], [/CRATE/, 'CRT'], [/CARTON|CTN/, 'CTN'], [/BOX/, 'BOX'], [/CASE/, 'CAS'], [/DRUM/, 'DRM'], [/BAG/, 'BAG'], [/ROLL/, 'RLS'], [/BUNDLE/, 'BDL']];
+export function packageCodeOf(kind) {
+  const written = capitals(kind);
+  if (!written) return '';
+  return (PACKAGE_KINDS.find(([pattern]) => pattern.test(written)) || [null, 'PKG'])[1];
+}
+
+// countries as invoices write them -> as the Country master names them
+const COUNTRY_NAMES = { UK: 'UNITED KINGDOM', 'U.K.': 'UNITED KINGDOM', 'GREAT BRITAIN': 'UNITED KINGDOM', ENGLAND: 'UNITED KINGDOM', USA: 'UNITED STATES', 'U.S.A.': 'UNITED STATES', US: 'UNITED STATES', 'UNITED STATES OF AMERICA': 'UNITED STATES', UAE: 'UNITED ARAB EMIRATES', 'U.A.E.': 'UNITED ARAB EMIRATES', HOLLAND: 'NETHERLANDS', 'THE NETHERLANDS': 'NETHERLANDS' };
+
+/** The row of the Country master ({ code, name }) for a country as the papers write it; null when it is not one. */
+export function countryOf(countries, written) {
+  const list = Array.isArray(countries) ? countries : [];
+  const typed = capitals(written).replace(/\s+/g, ' ');
+  if (!typed || !list.length) return null;
+  const name = COUNTRY_NAMES[typed] || typed;
+  const exact = list.find((country) => capitals(country.name) === name);
+  if (exact) return exact;
+  if (/^[A-Z]{2}$/.test(typed)) return list.find((country) => capitals(country.code) === typed) || null;
+  // "UNITED STATES" for a master that says "UNITED STATES OF AMERICA": the only country that begins with it
+  const starting = list.filter((country) => capitals(country.name).startsWith(name) || name.startsWith(capitals(country.name)));
+  return starting.length === 1 ? starting[0] : null;
+}
+
+// the address without the country at its end ("..., NN3 6XF, United Kingdom" -> "..., NN3 6XF")
+function withoutCountry(address, names) {
+  let text = plain(address);
+  names.map(capitals).filter(Boolean).forEach((name) => {
+    while (capitals(text).replace(/[\s,.-]+$/, '').endsWith(name)) text = text.slice(0, capitals(text).lastIndexOf(name)).replace(/[\s,.-]+$/, '');
+  });
+  return text;
+}
+
+const DELHI_AIRPORT = /\b(IGI|I\.G\.I|INDIRA GANDHI|DELHI|DEL|INDEL4)\b/;
+const DELHI_AIR_CARGO = 'INDEL4';
+
+/**
+ * The customs location for the job, as a row of the ports master: INDEL4 when the papers name Delhi's airport, or
+ * name no Indian port at all and the shipment is by air (the job's mode when the papers do not say). null when the
+ * job has a location already, the master has no INDEL4, or the papers name another port.
+ */
+export function customsLocationOf(shipment, job, customsPorts) {
+  if (!isBlank(job?.customsPortCode)) return null;
+  const printed = capitals(shipment?.portOfLoading);
+  const mode = capitals(shipment?.shipmentMode) || capitals(job?.shipmentMode) || 'AIR';
+  const isDelhiAir = mode === 'AIR' && (!printed || DELHI_AIRPORT.test(printed));
+  if (!isDelhiAir) return null;
+  return (Array.isArray(customsPorts) ? customsPorts : []).find((port) => capitals(port.portCode) === DELHI_AIR_CARGO) || null;
+}
+
+const CITY_CODE = /ALL AIRPORTS|CITY CODE/;
+const IS_AIRPORT = /\b(APT|AIRPORT)\b/;
+
+/**
+ * The foreign port the papers name, out of the foreign ports the SB Header offers ({ portCode, portName, countryCode,
+ * category }), in the country of destination. By air: the airports of that city - the row that stands for all of
+ * them when the list has one (London: LON, as the office files it), else the airport when the city has only one.
+ * By sea: the one port whose name is exactly the name read. null when none or several fit (Lyon has two airports in
+ * the lists): the operator then chooses, nothing is guessed.
+ */
+export function foreignPortOf(foreignPorts, written, countryCode, mode = 'AIR') {
+  const name = capitals(written).replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const country = capitals(countryCode);
+  const list = (Array.isArray(foreignPorts) ? foreignPorts : []).filter((port) => !country || capitals(port.countryCode) === country || (!port.countryCode && capitals(port.portCode).startsWith(country)));
+  if (!name || !list.length) return null;
+  const onlyOne = (ports) => ([...new Set(ports.map((port) => capitals(port.portCode)))].length === 1 ? ports[0] : null);
+  if (capitals(mode) !== 'AIR') return onlyOne(list.filter((port) => capitals(port.category) !== 'AIR' && capitals(port.portName) === name));
+  const ofCity = list.filter((port) => {
+    const portName = capitals(port.portName);
+    const startsWithCity = portName === name || portName.startsWith(`${name} `) || portName.startsWith(`${name}-`);
+    return startsWithCity && (capitals(port.category) === 'AIR' || IS_AIRPORT.test(portName));
+  });
+  return onlyOne(ofCity.filter((port) => CITY_CODE.test(capitals(port.portName)))) || onlyOne(ofCity);
+}
+
 const joined = (...parts) => parts.map(plain).filter(Boolean).join(', ');
 
 /**
@@ -105,7 +181,7 @@ const joined = (...parts) => parts.map(plain).filter(Boolean).join(', ');
  *   'show' - a party, port or country: the operator picks it from the master
  * and `patch`, the boxes to fill.
  */
-export function headerFromShipment(shipment, job = {}) {
+export function headerFromShipment(shipment, job = {}, masters = {}) {
   const exporter = shipment?.exporter || {};
   const consignee = shipment?.consignee || {};
   const buyer = shipment?.buyer || {};
@@ -126,15 +202,48 @@ export function headerFromShipment(shipment, job = {}) {
   show('Branch Code', exporter.branchCode);
   show('State / District of origin', joined(exporter.state, exporter.district));
   put('AD Code', 'adCode', adCodeOf(exporter.adCode || shipment?.adCode));
+  // the location of the job: the Delhi air cargo complex when the papers name Delhi's airport, or name no port at
+  // all on an air shipment - the office files there. Another port is shown and left for the operator
+  const location = customsLocationOf(shipment, job, masters.customsPorts);
+  if (location) {
+    put('Location (Port)', 'customsPortCode', location.portCode);
+    if (patch.customsPortCode) Object.assign(patch, { customsPortName: location.portName, shipmentMode: 'AIR', ...(isBlank(job.natureOfCargo) ? { natureOfCargo: 'P' } : {}) });
+  }
   if (job.consigneeId) show('Consignee', consignee.name);
   else put('Consignee', 'consigneeName', nameInOneLine(consignee.name));
-  show('Consignee address', capitals(consignee.address).includes(capitals(consignee.country)) ? consignee.address : joined(consignee.address, consignee.country));
+  // the consignee's address over the four lines of the job, and its country from the Country master
+  const country = countryOf(masters.countries, consignee.country) || countryOf(masters.countries, shipment?.destinationCountry);
+  const street = withoutCountry(consignee.address, [consignee.country, country?.name]);
+  const hasAddress = ['consigneeAddress1', 'consigneeAddress2', 'consigneeAddress3', 'consigneeAddress4'].some((key) => !isBlank(job[key]));
+  if (job.consigneeId || hasAddress) show('Consignee address', joined(street, consignee.country));
+  else if (plain(street)) {
+    const [line1 = '', line2 = '', line3 = '', line4 = ''] = inLines(street, 4);
+    Object.assign(patch, { consigneeAddress1: line1, consigneeAddress2: line2, consigneeAddress3: line3, consigneeAddress4: line4 });
+    rows.push({ label: 'Consignee address', value: [line1, line2, line3, line4].filter(Boolean).join(' | '), key: 'consigneeAddress1', state: 'put' });
+  }
+  if (country && !job.consigneeId) {
+    put('Consignee country', 'consigneeCountryCode', country.code);
+    if (patch.consigneeCountryCode) patch.consigneeCountry = country.name;
+  } else if (!country) show('Consignee country', consignee.country);
   show('Buyer (other than consignee)', joined(buyer.name, buyer.address));
-  show('Port of loading', shipment?.portOfLoading);
-  show('Port of discharge', shipment?.portOfDischarge);
-  show('Final destination', joined(shipment?.finalDestination, shipment?.destinationCountry));
+  if (!location) show('Port of loading', shipment?.portOfLoading);
+  // where the goods go: the country, and the port of discharge as the destination port too (as the office files it)
+  const destination = countryOf(masters.countries, shipment?.destinationCountry) || country;
+  if (destination) {
+    put('Country of destination', 'destCountryCode', destination.code);
+    if (patch.destCountryCode) patch.destCountryName = destination.name;
+  } else show('Country of destination', shipment?.destinationCountry);
+  const portName = plain(shipment?.portOfDischarge) || plain(shipment?.finalDestination);
+  const mode = capitals(shipment?.shipmentMode) || capitals(job.shipmentMode) || 'AIR';
+  const port = foreignPortOf(masters.foreignPorts, portName, destination?.code, mode);
+  if (port && isBlank(job.destPortCode)) {
+    Object.assign(patch, { destPortCode: port.portCode, destPortName: port.portName });
+    rows.push({ label: 'Destination / discharge port', value: `${port.portCode} - ${port.portName} (for "${portName}")`, key: 'destPortCode', state: 'put' });
+  } else if (port) rows.push({ label: 'Destination / discharge port', value: `${port.portCode} - ${port.portName}`, key: 'destPortCode', state: 'kept', now: plain(job.destPortCode) });
+  else show('Port of discharge', portName ? `${portName} - choose it on the SB Header` : '');
+  if (plain(shipment?.finalDestination) && plain(shipment?.finalDestination) !== portName) show('Final destination', joined(shipment?.finalDestination, shipment?.destinationCountry));
   put('Total Packages', 'autoField_14', figure(shipment?.packages, 0));
-  show('Kind of packages', capitals(shipment?.packageKind));
+  put('Kind of packages', 'pkgsUnit', packageCodeOf(shipment?.packageKind));
   put('Gross Wt. (KGS)', 'autoField_18', figure(shipment?.grossWeightKg, 3));
   put('Net Wt. (KGS)', 'autoField_19', figure(shipment?.netWeightKg, 3));
   put('Marks No', 'autoField_16', capitals(shipment?.marks));
@@ -317,15 +426,21 @@ export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodtep
 const sameParty = (one, other) => capitals(one).replace(/[^A-Z0-9]/g, '') === capitals(other).replace(/[^A-Z0-9]/g, '');
 const SB_LINE = 35; // a name or an address line of the Shipping Bill
 
-// the text over lines of 35 characters, whole words at a time
+// An address over lines of 35 characters. The parts between commas stay whole where they can (a post code is not
+// left alone on the next line); a part longer than a line is broken between words. What has no room on the last
+// line is cut there.
 function inLines(value, count) {
   const lines = [];
-  capitals(value).replace(/\s+/g, ' ').split(' ').filter(Boolean).forEach((word) => {
+  const add = (text, glue) => {
     const last = lines[lines.length - 1];
-    if (last !== undefined && `${last} ${word}`.length <= SB_LINE) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word.slice(0, SB_LINE));
+    if (last !== undefined && `${last}${glue}${text}`.length <= SB_LINE) lines[lines.length - 1] = `${last}${glue}${text}`;
+    else lines.push(text.slice(0, SB_LINE));
+  };
+  capitals(value).replace(/\s+/g, ' ').split(',').map((part) => part.trim()).filter(Boolean).forEach((part) => {
+    if (part.length <= SB_LINE) add(part, ', ');
+    else part.split(' ').forEach((word, index) => add(word, index === 0 ? ', ' : ' '));
   });
-  return [...lines.slice(0, count - 1), lines.slice(count - 1).join(' ').slice(0, SB_LINE)].filter(Boolean);
+  return [...lines.slice(0, count - 1), lines.slice(count - 1).join(', ').slice(0, SB_LINE)].filter(Boolean);
 }
 
 /**
