@@ -40,11 +40,13 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
       "portOfDischarge": "", "finalDestination": "", "destinationCountry": "",
       "packages": 0, "packageKind": "", "grossWeightKg": 0, "netWeightKg": 0, "commissionPercent": 0,
       "notes": ["a doubt or instruction that is about THIS invoice only"],
+      "papers": [{ "file": "the name of the file, as given in the line FILE n above it", "kind": "commercial invoice, packing list, GST tax invoice, SLI, annexure, declaration ..." }],
       "items": [
         { "desc": "", "ritc": "8 digit HS / RITC code", "qty": 0, "unit": "", "unitPrice": 0, "amount": 0, "drawbackSerial": "" }
       ]
     }
   ],
+  "otherPapers": [{ "file": "a file that belongs to no invoice of the exporter", "kind": "purchase bill, e-way bill, checklist, other ..." }],
   "notes": ["one short English line for every doubt, and for every instruction of the mail that changes a box of the shipping bill"],
   "otherInstructions": ["one short English line for every other instruction of the mail: courier account, pick-up, transport, billing ..."]
 }
@@ -107,6 +109,17 @@ Rules:
   papers name a district; else work it out from the locality and the PIN code of the exporter's address. The city
   is not the district: Okhla, New Delhi 110020 lies in the district South East Delhi, not New Delhi; Udyog Vihar,
   Gurgaon is Gurugram. Give the district's name only, and leave it empty when the address does not tell.
+- Every file is given under a line FILE n: "name". List in an invoice's "papers" every file that was used for that
+  invoice, with what it is; a file used for several invoices is listed in each of them. A file that belongs to no
+  invoice of the exporter - a supplier's purchase bill, an e-way bill, our own checklist - goes into "otherPapers"
+  and never makes an entry in "invoices".
+- An SLI (Shipper's Letter of Instruction), a shipping instruction or an annexure to the invoice is a paper of the
+  invoice whose number it prints - of every invoice it names, and of all of them when it names none. Take from it
+  what the invoice and the packing list do not print: the AD code, the port of discharge and the final destination,
+  the delivery terms and who pays the freight, the claims (drawback, RoDTEP, RoSCTL), whether the supply is under LUT
+  or with payment of IGST, and the buyer when other than the consignee; its other instructions go into "notes" or
+  "otherInstructions". With more than one invoice, put what the SLI says inside the invoice it belongs to. Where
+  the SLI and the invoice print different values, keep the invoice's value and name both in that invoice's "notes".
 - A value that is not in the papers stays empty or 0. Never guess an IEC, a code or a figure.`;
 
 /**
@@ -242,6 +255,19 @@ export function withPaymentSource(read, final) {
   };
 }
 
+// "0511.pdf - GST tax invoice": which file is which paper, as the model says; an entry without a file name is dropped
+const papersOf = (value) =>
+  (Array.isArray(value) ? value : [])
+    .map((paper) => ({
+      file: String((paper && paper.file) || '').trim(),
+      kind: String((paper && paper.kind) || '').trim(),
+    }))
+    .filter((paper) => paper.file);
+
+/** The line that names a file to the model, put in front of the file: FILE 2: "Packing List 0511.pdf". */
+export const fileHeading = (file, index) =>
+  `FILE ${index + 1}: "${String((file && file.originalname) || `file ${index + 1}`).slice(0, 120)}"`;
+
 /** The model's answer in the agreed shape whatever it left out: always an "invoices" list and a "notes" list. */
 export function tidyShipment(answer) {
   const data = asObject(answer);
@@ -269,6 +295,7 @@ export function tidyShipment(answer) {
     if (correction) corrections.push(correction);
     return {
       ...invoice,
+      papers: papersOf(invoice.papers),
       // a nature of payment the Invoices tab does not know is no nature at all - the box then stays for the operator
       paymentNature: paymentNatureOf(invoice.paymentNature),
       paymentTerms: String(invoice.paymentTerms || '').trim(),
@@ -284,6 +311,7 @@ export function tidyShipment(answer) {
     buyer: asObject(data.buyer),
     claims: asObject(data.claims),
     invoices,
+    otherPapers: papersOf(data.otherPapers),
     notes: lines(data.notes),
     otherInstructions: lines(data.otherInstructions),
     rulesApplied: lines(data.rulesApplied),

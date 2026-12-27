@@ -562,7 +562,7 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}, { schemeF
   if (/^(DDP|DAP|DPU|DAT|DDU|CIF|CIP|C ?& ?F|CFR|CNF|CPT)/.test(terms) && !numberOf(invoice.freight)) warnings.push(`The terms are ${terms} but no freight is printed - enter the freight on the Invoices tab, or the FOB will be too high.`);
   const iec = capitals(shipment?.exporter?.iec);
   if (iec && job.shipperIec && capitals(job.shipperIec) !== iec) warnings.push(`The papers are of IEC ${iec}, the exporter on the job is ${capitals(job.shipperIec)}.`);
-  if ((shipment?.invoices || []).length > 1) warnings.push(`${shipment.invoices.length} invoices were read - a job takes the one you choose; read the papers again on a new job for the next one.`);
+  if ((shipment?.invoices || []).length > 1) warnings.push(`${shipment.invoices.length} invoices were read - a job takes the one you choose. The reading is kept: for the next invoice open this window again and press "Put in a new job".`);
   if (shipment?.hiddenNotes > 0) warnings.push(`${shipment.hiddenNotes} more line(s) are about the other invoices only - choose that invoice to see them.`);
   return warnings;
 }

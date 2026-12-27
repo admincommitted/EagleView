@@ -2,6 +2,8 @@
 // are compared and every value they disagree on is handed to the screen, so the operator knows where to look.
 // This file holds the parts with no network and no database in them.
 
+import { fileHeading } from './shipmentDocuments.js';
+
 export const READERS = ['gemini', 'claude', 'both'];
 export const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-6';
 export const CLAUDE_MAX_TOKENS = 16000; // a mail with seven invoices is a long answer
@@ -25,13 +27,19 @@ export function readerPlan(reader, hasClaudeKey) {
   return { run: wanted === 'both' ? ['gemini', 'claude'] : ['claude'], note: '' };
 }
 
-/** The papers as the content of one Claude message: every PDF / picture, then the text, then the instructions. */
+/**
+ * The papers as the content of one Claude message: every PDF / picture under a line with its file name (so the
+ * answer can say which file is which paper), then the text, then the instructions.
+ */
 export function claudeContent(files, text, prompt) {
-  const blocks = (files || []).map((file) => {
+  const blocks = (files || []).flatMap((file, index) => {
     const data = file.buffer.toString('base64');
-    return PICTURE_TYPE.test(file.mimetype || '')
-      ? { type: 'image', source: { type: 'base64', media_type: file.mimetype, data } }
-      : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } };
+    return [
+      { type: 'text', text: fileHeading(file, index) },
+      PICTURE_TYPE.test(file.mimetype || '')
+        ? { type: 'image', source: { type: 'base64', media_type: file.mimetype, data } }
+        : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } },
+    ];
   });
   if (text) blocks.push({ type: 'text', text });
   blocks.push({ type: 'text', text: prompt });

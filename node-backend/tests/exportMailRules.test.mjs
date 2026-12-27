@@ -174,15 +174,15 @@ test('the mail text loses its blank runs and is cut when very long', () => {
   assert.equal(mailTextOf(null), '');
 });
 
-test('at most 8 papers go to the screen, and a file over 20 MB is left out and named', () => {
-  const many = Array.from({ length: 10 }, (unused, index) => ({ filename: `inv${index}.pdf`, size: 1000 }));
+test('at most 24 papers go to the screen, and a file over 20 MB is left out and named', () => {
+  const many = Array.from({ length: 26 }, (unused, index) => ({ filename: `inv${index}.pdf`, size: 1000 }));
   const { sent, left } = papersToSend([
     { filename: 'huge.pdf', size: 30 * 1024 * 1024 },
     ...many,
     { filename: 'image001.png', size: 100 },
   ]);
-  assert.equal(sent.length, 8);
-  assert.deepEqual(left, ['huge.pdf', 'inv8.pdf', 'inv9.pdf']);
+  assert.equal(sent.length, 24);
+  assert.deepEqual(left, ['huge.pdf', 'inv24.pdf', 'inv25.pdf']);
 });
 
 test('a mail and its replies are one conversation whatever stands in front of the subject', () => {

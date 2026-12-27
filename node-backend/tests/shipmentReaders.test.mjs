@@ -30,11 +30,11 @@ test('without a Claude key Gemini reads, and the screen is told why', () => {
   assert.deepEqual(readerPlan('both', false).run, ['gemini']);
 });
 
-test('a PDF goes to Claude as a document, a scan as an image, then the text and the instructions', () => {
+test('a PDF goes to Claude as a document, a scan as an image, each under its file name, then the text and the instructions', () => {
   const content = claudeContent(
     [
-      { buffer: Buffer.from('%PDF'), mimetype: 'application/pdf' },
-      { buffer: Buffer.from('jpg'), mimetype: 'image/jpeg' },
+      { buffer: Buffer.from('%PDF'), mimetype: 'application/pdf', originalname: 'Export Invoice 0511.pdf' },
+      { buffer: Buffer.from('jpg'), mimetype: 'image/jpeg', originalname: 'SLI.jpeg' },
       { buffer: Buffer.from('x'), mimetype: '' },
     ],
     'TEXT OF THE MAIL',
@@ -42,15 +42,20 @@ test('a PDF goes to Claude as a document, a scan as an image, then the text and 
   );
   assert.deepEqual(
     content.map((block) => block.type),
-    ['document', 'image', 'document', 'text', 'text'],
+    ['text', 'document', 'text', 'image', 'text', 'document', 'text', 'text'],
   );
-  assert.deepEqual(content[0].source, {
+  // the name line lets the answer say which file is which paper; a file without a name is called by its place
+  assert.deepEqual(
+    [content[0].text, content[2].text, content[4].text],
+    ['FILE 1: "Export Invoice 0511.pdf"', 'FILE 2: "SLI.jpeg"', 'FILE 3: "file 3"'],
+  );
+  assert.deepEqual(content[1].source, {
     type: 'base64',
     media_type: 'application/pdf',
     data: Buffer.from('%PDF').toString('base64'),
   });
-  assert.equal(content[1].source.media_type, 'image/jpeg');
-  assert.equal(content[4].text, 'Return JSON');
+  assert.equal(content[3].source.media_type, 'image/jpeg');
+  assert.equal(content[7].text, 'Return JSON');
   assert.deepEqual(
     claudeContent([], '', 'P').map((block) => block.text),
     ['P'],

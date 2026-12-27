@@ -108,6 +108,15 @@ function ExportEntryScreen() {
     setActiveTab(tab);
   };
 
+  // AI Read Documents > "Put in a new job": the next invoice of a kept reading gets a clean screen, asked for the
+  // same way as New Job; true when the screen was cleared
+  const startJobForNextInvoice = async () => {
+    if (!(await askToClearScreen('Start a new job for this invoice?'))) return false;
+    resetExportContext();
+    setActiveTab('header');
+    return true;
+  };
+
   const confirmNewJob = async () => {
     const confirmed = await askConfirm({ title: 'Start a new job?', message: 'Unsaved changes on this job will be cleared.', okLabel: 'Start new job', cancelLabel: 'Stay on this job' });
     if (!confirmed) return;
@@ -249,7 +258,7 @@ function ExportEntryScreen() {
       )}
 
       {isReadDocumentsOpen && (
-        <ReadDocumentsWindow exportData={exportData} items={items} setExportData={setExportData} setItems={setItems} onClose={() => setIsReadDocumentsOpen(false)} />
+        <ReadDocumentsWindow exportData={exportData} items={items} setExportData={setExportData} setItems={setItems} onNewJob={startJobForNextInvoice} onClose={() => setIsReadDocumentsOpen(false)} />
       )}
 
       <ValidationResultModal result={validationResult} onClose={() => setValidationResult(null)} />

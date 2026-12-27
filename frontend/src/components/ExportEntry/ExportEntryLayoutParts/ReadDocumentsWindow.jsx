@@ -11,6 +11,8 @@ import { loadForeignPorts } from '@/utils/foreignPorts';
 import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
 import { elapsedText, waitForShipmentRead } from '@/utils/shipmentReadJob';
+import { FILES_OF_ONE_READING, MAX_FILES_OF_A_MAIL, forgetReading, invoicesOfParts, isSharedPaper, keepReading, keptReadingOf, markInvoicePut, nextInvoiceToPut, partNote, readingParts } from '@/utils/shipmentReadParts';
+import { tokenClaims } from '@/store/authStore';
 import askConfirm from '../../common/askConfirm';
 import { exportEntryApi } from '../exportEntryApi';
 import { withFollowers } from '../Tabs/ExportHeaderTabParts/followFields';
@@ -24,7 +26,10 @@ import { tariffLineOf } from '../Tabs/ExportItemTabParts/tariffLines';
 import { invoiceFromExtract } from './aiExportInvoice';
 import MailPickWindow from './MailPickWindow';
 
-const MAX_FILES = 8;
+// a mail can carry the invoices of many shipments: all its files come into the window and are read eight at a time
+const MAX_FILES = MAX_FILES_OF_A_MAIL;
+const NO_READING = { readBy: '', notes: [], differences: [], comparedWith: '', tokens: null };
+const clockText = (ms) => new Date(ms).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
 // the long lists of the window: Party Master, RoDTEP schedule, airports, UN/LOCODE ports
 const LONG_LISTS = 4;
 // the boxes of the SB Header that copy another one (loading port, discharge country and port): what they become
@@ -51,6 +56,22 @@ async function sheetsOf(file) {
     name: `${file.name} / ${name}`,
     text: sheetText(XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: '' })),
   })).filter((sheet) => sheet.text);
+}
+
+// Which file is which paper, as the AI says it: the papers used for the chosen invoice (invoice, packing list, tax
+// invoice, SLI ...) and the files that belong to no invoice (purchase bills, an e-way bill). A paper that is missing
+// here was not read for this invoice.
+const papersText = (papers) => papers.map((paper) => `${paper.file}${paper.kind ? ` (${paper.kind})` : ''}`).join(', ');
+function PapersLine({ invoice, others }) {
+  const papers = (invoice && invoice.papers) || [];
+  const rest = others || [];
+  if (!papers.length && !rest.length) return null;
+  return (
+    <div className="tw:text-[12px] tw:normal-case">
+      {papers.length > 0 && <p className="tw:m-0"><b>Papers of this invoice:</b> {papersText(papers)}</p>}
+      {rest.length > 0 && <p className="tw:m-0 tw:text-muted-foreground"><b>Of no invoice:</b> {papersText(rest)}</p>}
+    </div>
+  );
 }
 
 function FileList({ files, onRemove }) {
@@ -140,7 +161,7 @@ function SchemeForAll({ schemes, value, onChange, isNfei, itemCount }) {
   );
 }
 
-function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatch, partiesState, extraWarnings, places, dgftBranch, onAskDgft, schemes, schemeForAll, setSchemeForAll, isNfei , originRow}) {
+function ReadResult({ shipment, invoiceIndex, job, exporterMatch, partiesState, extraWarnings, places, dgftBranch, onAskDgft, schemes, schemeForAll, setSchemeForAll, isNfei , originRow, invoiceRows, chosenKey, onChoose, put }) {
   const invoices = shipment.invoices || [];
   // the state and district of origin are shown as they go on the items, not as the papers print them
   const rows = [exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch), ...headerFromShipment(shipment, job, places).rows.filter((row) => row.label !== 'Exporter')]
@@ -150,19 +171,24 @@ function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatc
     <div className="tw:flex tw:flex-col tw:gap-3 tw:text-[12px]">
       <div>
         <p className="tw:mb-1 tw:font-semibold">Invoices read</p>
-        {invoices.length === 0 && <p className="tw:text-red-700">No invoice was read from these papers.</p>}
-        {invoices.map((invoice, index) => (
-          <label key={`${invoice.invoiceNo}-${index}`} className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:py-0.5">
-            <input type="radio" name="invoice-read" checked={index === invoiceIndex} onChange={() => setInvoiceIndex(index)} />
-            <span className="tw:font-medium">{invoice.invoiceNo || '(no number)'}</span>
-            <span>{invoice.invoiceDate}</span>
-            <span>{invoice.currency} {invoice.totalValue}</span>
-            <span>{invoice.incoterm}</span>
-            <span className="tw:text-muted-foreground">{(invoice.items || []).length} item(s)</span>
-          </label>
-        ))}
+        {invoiceRows.length === 0 && <p className="tw:text-red-700">No invoice was read from these papers.</p>}
+        {/* every invoice of every part read, once; each one goes into its own job */}
+        <div className="tw:max-h-[190px] tw:overflow-y-auto">
+          {invoiceRows.map((row) => (
+            <label key={row.key} className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:py-0.5">
+              <input type="radio" name="invoice-read" checked={row.key === chosenKey} onChange={() => onChoose(row.key)} />
+              <span className="tw:font-medium">{row.invoiceNo || '(no number)'}</span>
+              <span>{row.invoiceDate}</span>
+              <span>{row.currency} {row.totalValue}</span>
+              <span>{row.incoterm}</span>
+              <span className="tw:text-muted-foreground">{row.itemCount} item(s)</span>
+              {invoiceRows.length > 1 && row.consignee && <span className="tw:max-w-[230px] tw:truncate tw:text-muted-foreground" title={row.consignee}>{row.consignee}</span>}
+              {put[row.key] && <span className="tw:font-semibold tw:text-emerald-700">put in {put[row.key].jobNo ? `job ${put[row.key].jobNo}` : 'a job'} at {clockText(put[row.key].at)}</span>}
+            </label>
+          ))}
+        </div>
       </div>
-      {invoices.length > 0 && (
+      {invoiceRows.length > 0 && invoices.length > 0 && (
         <SchemeForAll schemes={schemes} value={schemeForAll} onChange={setSchemeForAll} isNfei={isNfei} itemCount={((invoices[invoiceIndex] || {}).items || []).length} />
       )}
       {warnings.length > 0 && (
@@ -205,14 +231,29 @@ function ReadResult({ shipment, invoiceIndex, setInvoiceIndex, job, exporterMatc
 // "AI Read Documents": the papers of one shipment as they came by mail - invoice and packing list as PDF or Excel
 // and the text of the mail - are read together. The window shows what was read; nothing reaches the job until
 // "Put in the job", and nothing is saved until the operator saves the job.
-export default function ReadDocumentsWindow({ exportData, items, setExportData, setItems, onClose }) {
+export default function ReadDocumentsWindow({ exportData, items, setExportData, setItems, onNewJob, onClose }) {
   const [files, setFiles] = useState([]);
   const [mailText, setMailText] = useState('');
   const [isReading, setIsReading] = useState(false);
-  const [shipment, setShipment] = useState(null);
-  // who read the papers, what went differently than asked, and where two readers disagree
-  const [reading, setReading] = useState({ readBy: '', notes: [], differences: [], comparedWith: '', tokens: null });
-  const [invoiceIndex, setInvoiceIndex] = useState(0);
+  // The papers are read in parts of eight files; `parts` holds the reading of each. The reading is kept after the
+  // window closes (utils/shipmentReadParts.js), so the next job starts from it: the window opens on the invoices read.
+  const owner = tokenClaims().id;
+  const [keptAtOpen] = useState(() => keptReadingOf(owner));
+  const [parts, setParts] = useState(() => keptAtOpen?.parts || []);
+  // which invoices went into a job already: { '<part>:<invoice>': { jobNo, at } }
+  const [put, setPut] = useState(() => keptAtOpen?.put || {});
+  // when it was read, how many files in how many parts, and the files a failed part left unread
+  const [readInfo, setReadInfo] = useState(() => keptAtOpen?.readInfo || null);
+  const invoiceRows = useMemo(() => invoicesOfParts(parts), [parts]);
+  const [chosenKey, setChosenKey] = useState(() => nextInvoiceToPut(invoicesOfParts(keptAtOpen?.parts || []), keptAtOpen?.put)?.key || '');
+  const chosenRow = invoiceRows.find((row) => row.key === chosenKey) || invoiceRows[0] || null;
+  const chosenPart = parts[chosenRow ? chosenRow.part : 0] || null;
+  // the reading the chosen invoice is in, and the invoice's place in it
+  const shipment = chosenPart ? chosenPart.data : null;
+  // who read that part, what went differently than asked, and where two readers disagree
+  const reading = chosenPart ? chosenPart.reading : NO_READING;
+  const invoiceIndex = chosenRow ? chosenRow.index : 0;
+  const clearReading = () => { setParts([]); setPut({}); setReadInfo(null); setChosenKey(''); };
   // the exporters of the Party Master, to find the one of the papers and the address the invoice prints
   const [parties, setParties] = useState([]);
   const [partiesState, setPartiesState] = useState('loading');
@@ -309,7 +350,12 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
   const originRow = originOfGoods
     ? { label: 'State / District of origin', value: `${originOfGoods.sourceState}, ${originOfGoods.district.name || '-'} (${DISTRICT_SOURCE[originOfGoods.district.from]})`, state: originOfGoods.district.code ? 'put' : 'show' }
     : null;
+  const partNotes = [
+    ...(readInfo && readInfo.unread && readInfo.unread.length ? [`Not read, as a part failed: ${readInfo.unread.join(', ')}. Read these files again.`] : []),
+    ...(readInfo && readInfo.partCount > 1 ? [`The ${readInfo.fileCount} files were read in ${readInfo.partCount} parts of up to ${FILES_OF_ONE_READING}. Papers of one invoice that were in different parts (the invoice here, its packing list or tax invoice there) are not joined - when the weights, packages or tax of this invoice are missing, read its files together.`] : []),
+  ];
   const extraWarnings = [
+    ...partNotes,
     ...(districtNote ? [districtNote] : []),
     ...(repeatedNote ? [repeatedNote] : []),
     ...(partiesState === 'failed' ? ['The Party Master could not be read - choose the exporter yourself.'] : []),
@@ -318,12 +364,12 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
 
   // "From the mailbox": the files and the text of a mail of the office mailbox take the place of what was added
   const [isMailListOpen, setIsMailListOpen] = useState(false);
-  const [mailUsed, setMailUsed] = useState(null);
+  const [mailUsed, setMailUsed] = useState(() => keptAtOpen?.mailUsed || null);
   const takeMail = (mail) => {
     setFiles((mail.files || []).slice(0, MAX_FILES));
     setMailText(mail.text || '');
     setMailUsed({ from: mail.from, subject: mail.subject, left: mail.left || [], mails: mail.mails || 1, replies: mail.replies || 0 });
-    setShipment(null);
+    clearReading();
     setIsMailListOpen(false);
     toast.success(`${(mail.files || []).length} file(s) and the text of the mail are in the window - press Read`);
   };
@@ -333,7 +379,7 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     event.target.value = '';
     setFiles((current) => {
       const next = [...current, ...chosen];
-      if (next.length > MAX_FILES) toast.error(`Only ${MAX_FILES} files are read together`);
+      if (next.length > MAX_FILES) toast.error(`Only ${MAX_FILES} files are taken at a time`);
       return next.slice(0, MAX_FILES);
     });
   };
@@ -354,38 +400,62 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     setProgress({ step: 'Sending the papers to the server', startedAt: Date.now() });
     setClock(Date.now());
     const toastId = toast.loading('Reading the documents with AI...');
+    // more than eight files are read in parts, one after the other; files of one invoice stay in one part
+    const groups = files.length ? readingParts(files.map((file) => file.name), FILES_OF_ONE_READING) : [[]];
+    const namesFrom = (first) => groups.slice(first).flat().map((position) => files[position].name);
+    const done = [];
     // for the message when it goes wrong: did the papers arrive at all?
     let hasArrived = false;
+    let problem = '';
     try {
-      const formData = new FormData();
-      files.filter((file) => !isSheetFile(file)).forEach((file) => formData.append('pdf', file));
-      const sheets = (await Promise.all(files.filter(isSheetFile).map(sheetsOf))).flat();
-      formData.append('sheets', JSON.stringify(sheets));
-      formData.append('mailText', mailText);
-      const started = await exportEntryApi.startShipmentRead(formData);
-      hasArrived = true;
-      const showStep = (step) => setProgress((current) => ({ ...current, step }));
-      showStep('The papers reached the server');
-      const reply = await waitForShipmentRead(started, exportEntryApi.shipmentReadStatus, showStep, { isWanted: () => isWindowOpen.current });
-      // the window was closed while it waited: nobody is there to show it to
-      if (!reply) { toast.dismiss(toastId); return; }
-      if (!reply.success || !reply.data) {
-        toast.error(`AI could not read the documents: ${reply.error || 'no data'}`, { id: toastId, duration: 12000 });
-        return;
+      for (let at = 0; at < groups.length; at += 1) {
+        const partFiles = groups[at].map((position) => files[position]);
+        const label = groups.length > 1 ? `Part ${at + 1} of ${groups.length}: ` : '';
+        const showStep = (step) => setProgress((current) => ({ ...current, step: `${label}${step}` }));
+        hasArrived = false;
+        showStep(`Sending ${partFiles.length ? `${partFiles.length} file(s)` : 'the text'} to the server`);
+        const formData = new FormData();
+        partFiles.filter((file) => !isSheetFile(file)).forEach((file) => formData.append('pdf', file));
+        const sheets = (await Promise.all(partFiles.filter(isSheetFile).map(sheetsOf))).flat();
+        formData.append('sheets', JSON.stringify(sheets));
+        formData.append('mailText', `${mailText.trim() ? partNote(at + 1, groups.length) : ''}${mailText}`);
+        const started = await exportEntryApi.startShipmentRead(formData);
+        hasArrived = true;
+        showStep('The papers reached the server');
+        const reply = await waitForShipmentRead(started, exportEntryApi.shipmentReadStatus, showStep, { isWanted: () => isWindowOpen.current });
+        // the window was closed while it waited: nobody is there to show it to
+        if (!reply) { toast.dismiss(toastId); return; }
+        if (!reply.success || !reply.data) { problem = `AI could not read the documents: ${reply.error || 'no data'}`; break; }
+        done.push({
+          data: reply.data,
+          files: partFiles.map((file) => file.name),
+          reading: { readBy: reply.readBy || '', notes: reply.readerNotes || [], differences: reply.differences || [], comparedWith: reply.comparedWith || '', tokens: reply.claudeTokens || null },
+        });
       }
-      setShipment(reply.data);
-      setReading({ readBy: reply.readBy || '', notes: reply.readerNotes || [], differences: reply.differences || [], comparedWith: reply.comparedWith || '', tokens: reply.claudeTokens || null });
-      setInvoiceIndex(0);
-      toast.success(`${(reply.data.invoices || []).length} invoice(s) read - check them below`, { id: toastId });
     } catch (error) {
-      const text = hasArrived
-        ? `The documents were not read: ${errorMessage(error)}`
-        : error.response
-          ? `The server did not take the papers: ${errorMessage(error)}`
-          : `The papers did not reach the server (${errorMessage(error)}). Check the internet connection and press Read again.`;
-      toast.error(text, { id: toastId, duration: 15000 });
+      if (hasArrived) problem = `The documents were not read: ${errorMessage(error)}`;
+      else if (error.response) problem = `The server did not take the papers: ${errorMessage(error)}`;
+      else problem = `The papers did not reach the server (${errorMessage(error)}). Check the internet connection and press Read again.`;
     } finally {
       setIsReading(false);
+    }
+    // what was read is shown and kept even when a later part failed: it is paid for, and its invoices are good
+    // a paper read with every part (an SLI) counts as read once a part with it is done
+    const readNames = new Set(done.flatMap((part) => part.files));
+    const unread = problem ? [...new Set(namesFrom(done.length))].filter((name) => !readNames.has(name)) : [];
+    if (done.length) {
+      const info = { readAt: Date.now(), fileCount: files.length, partCount: groups.length, unread };
+      const rows = invoicesOfParts(done);
+      setParts(done);
+      setPut({});
+      setReadInfo(info);
+      setChosenKey(rows[0]?.key || '');
+      keepReading(owner, { parts: done, mailUsed, readInfo: info, put: {}, readAt: info.readAt });
+      if (!problem) toast.success(`${rows.length} invoice(s) read${groups.length > 1 ? ` in ${groups.length} parts` : ''} - check them below`, { id: toastId });
+    }
+    if (problem) {
+      const partly = done.length ? ` Part ${done.length + 1} of ${groups.length} failed: the ${done.length} part(s) before it are shown, ${unread.length} file(s) are not read.` : '';
+      toast.error(`${problem}${partly}`, { id: toastId, duration: 15000 });
     }
   };
 
@@ -429,17 +499,32 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     }));
     setItems(repricedItems(await withOriginAndSwInfo(itemsForJob({ shipment: chosen, invoiceIndex, items: readItems, schemes, rodteps, job: exportData, schemeForAll: schemeOnItems }), origin), [readInvoice], currencies));
     toast.success(`Invoice ${invoice.no || '(no number)'} with ${readItems.length} item(s) is on the job - check every tab, then save`, { duration: 7000 });
+    // the reading stays for the next job; this invoice is noted as done
+    if (chosenRow) setPut(markInvoicePut(chosenRow.key, { jobNo: exportData.jobNo }));
     onClose();
   };
 
-  const hasInvoice = Boolean(shipment && (shipment.invoices || []).length);
+  const hasInvoice = Boolean(chosenRow && shipment && (shipment.invoices || []).length);
+  // a job that already holds something: the next invoice of the reading belongs in a new job, not on top of this one
+  const jobHasData = Boolean(exportData.id || exportData.shipperId || exportData.consigneeName || (exportData.invoices || []).length || (items || []).length);
+  // "Put in a new job": the screen is cleared the usual way (it asks first), and once it is empty the invoice goes in
+  const [isNewJobWanted, setIsNewJobWanted] = useState(false);
+  const putInNewJob = async () => { if (await onNewJob()) setIsNewJobWanted(true); };
+  useEffect(() => {
+    if (!isNewJobWanted || jobHasData) return;
+    setIsNewJobWanted(false);
+    setIsPutting(true);
+    putInJob().catch((error) => toast.error(errorMessage(error))).finally(() => setIsPutting(false));
+  }, [isNewJobWanted, jobHasData]); // eslint-disable-line react-hooks/exhaustive-deps -- putInJob is the one of this render: it sees the cleared job
+  const putCount = invoiceRows.filter((row) => put[row.key]).length;
+  const startOver = () => { forgetReading(); clearReading(); setMailUsed(null); };
   // the Party Master is long and can come after the read: until it is here the exporter cannot be looked up, so
   // the job is not filled yet (a job that already has its exporter does not wait)
   const isWaitingForParties = (partiesState === 'loading' && !exportData.shipperId) || longListsLeft > 0;
   return (
     <Modal
       open title="AI Read Documents" width={900} closeOnOutside={false} onClose={onClose}
-      description="Add the invoice and packing list of ONE shipment (PDF, picture or Excel) and paste what the client wrote in the mail. Nothing is saved here."
+      description="Add the invoices and packing lists of a mail (PDF, picture or Excel) and paste what the client wrote. Every invoice read goes into its own job. Nothing is saved here."
       footer={(
         <>
           {isReading
@@ -452,7 +537,10 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
             : <span className="tw:mr-auto tw:text-[12px] tw:text-muted-foreground">AI can misread - compare with the papers before you save the job.</span>}
           <Button onClick={onClose}>Close</Button>
           <Button disabled={isReading || (!files.length && !mailText.trim())} onClick={readPapers}>{isReading ? `Reading... ${elapsedText(clock - progress.startedAt)}` : shipment ? 'Read again' : 'Read'}</Button>
-          <Button variant="default" disabled={!hasInvoice || isReading || isPutting || isWaitingForParties} onClick={() => { setIsPutting(true); putInJob().catch((error) => toast.error(errorMessage(error))).finally(() => setIsPutting(false)); }}>{isPutting ? 'Putting...' : hasInvoice && isWaitingForParties ? 'Reading the masters...' : 'Put in the job'}</Button>
+          <Button variant={jobHasData && onNewJob ? undefined : 'default'} disabled={!hasInvoice || isReading || isPutting || isWaitingForParties} onClick={() => { setIsPutting(true); putInJob().catch((error) => toast.error(errorMessage(error))).finally(() => setIsPutting(false)); }}>{isPutting ? 'Putting...' : hasInvoice && isWaitingForParties ? 'Reading the masters...' : 'Put in the job'}</Button>
+          {jobHasData && onNewJob && (
+            <Button variant="default" title="Clears the screen for a new job (it asks first) and puts this invoice in it" disabled={!hasInvoice || isReading || isPutting || isWaitingForParties || isNewJobWanted} onClick={() => putInNewJob().catch((error) => toast.error(errorMessage(error)))}>Put in a new job</Button>
+          )}
         </>
       )}
     >
@@ -466,7 +554,15 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
         {isMailListOpen && <MailPickWindow onPick={takeMail} onClose={() => setIsMailListOpen(false)} />}
         <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:md:grid-cols-2">
           <div className="tw:flex tw:flex-col tw:gap-1.5">
-            <p className="tw:text-[12px] tw:font-semibold">Documents ({files.length} of {MAX_FILES})</p>
+            <p className="tw:text-[12px] tw:font-semibold">
+              Documents ({files.length})
+              {files.length > FILES_OF_ONE_READING && (
+                <span className="tw:font-normal tw:normal-case tw:text-muted-foreground">
+                  {' '}- read in {readingParts(files.map((file) => file.name), FILES_OF_ONE_READING).length} parts of up to {FILES_OF_ONE_READING} files, one after the other
+                  {files.some((file) => isSharedPaper(file.name)) ? `; ${files.filter((file) => isSharedPaper(file.name)).map((file) => file.name).join(', ')} with every part` : ''}
+                </span>
+              )}
+            </p>
             <input type="file" multiple accept={ACCEPTED} aria-label="Add documents" className="tw:text-[12px]" onChange={addFiles} />
             <FileList files={files} onRemove={(index) => setFiles((current) => current.filter((file, at) => at !== index))} />
           </div>
@@ -475,8 +571,19 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
             <Textarea aria-label="Text of the mail" rows={6} className="tw:normal-case" value={mailText} onChange={(event) => setMailText(event.target.value)} placeholder="Paste the client's mail here" />
           </div>
         </div>
+        {parts.length > 0 && readInfo && (
+          <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded tw:border tw:border-border tw:bg-muted/40 tw:px-2.5 tw:py-1.5 tw:text-[12px] tw:normal-case">
+            <span className="tw:min-w-0 tw:flex-1">
+              Read at <b>{clockText(readInfo.readAt)}</b>: {readInfo.fileCount} file(s){readInfo.partCount > 1 ? ` in ${readInfo.partCount} parts` : ''}, <b>{invoiceRows.length} invoice(s)</b>{putCount ? `, ${putCount} already put in a job` : ''}.
+              {' '}The reading is kept until other papers are read{invoiceRows.length > 1 ? ' - each invoice goes into its own job, and nothing is read twice.' : '.'}
+            </span>
+            <Button size="sm" onClick={startOver}>New reading</Button>
+          </div>
+        )}
+        {shipment && parts.length > 1 && chosenRow && <p className="tw:m-0 tw:text-[11px] tw:normal-case tw:text-muted-foreground">Invoice {chosenRow.invoiceNo || '(no number)'} is of part {chosenRow.part + 1} of {parts.length}: {chosenPart.files.join(', ')}</p>}
+        {shipment && <PapersLine invoice={chosenRow ? (shipment.invoices || [])[invoiceIndex] : null} others={shipment.otherPapers} />}
         {shipment && <ReadersLine reading={reading} />}
-        {shipment && <ReadResult shipment={chosen} invoiceIndex={invoiceIndex} setInvoiceIndex={setInvoiceIndex} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} originRow={originRow} schemes={schemes} schemeForAll={schemeOnItems} setSchemeForAll={setSchemeForAll} isNfei={isNfei} places={places} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
+        {shipment && <ReadResult shipment={chosen} invoiceIndex={invoiceIndex} invoiceRows={invoiceRows} chosenKey={chosenRow ? chosenRow.key : ''} onChoose={setChosenKey} put={put} job={exportData} exporterMatch={exporterMatch} partiesState={partiesState} extraWarnings={extraWarnings} originRow={originRow} schemes={schemes} schemeForAll={schemeOnItems} setSchemeForAll={setSchemeForAll} isNfei={isNfei} places={places} dgftBranch={dgftBranch} onAskDgft={canAskDgft ? () => setIsDgftOpen(true) : null} />}
         {isDgftOpen && exporterMatch && (
           <ExporterDgftWindow
             iec={exporterMatch.option.taxId} name={exporterMatch.option.partyName} printed={shipment.exporter}

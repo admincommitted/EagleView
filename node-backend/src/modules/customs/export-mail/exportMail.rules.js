@@ -2,7 +2,8 @@
 // papers. Seen on the real mailbox (26-Dec-2026): the same mailbox gets ICEGATE's own mails, our checklists going
 // back and forth, and signature pictures (image001.png ...) on almost every reply.
 
-export const MAX_MAIL_FILES = 8;
+// the papers of one mail handed to the screen: the AI reads eight at a time, the screen reads a mail in up to three parts
+export const MAX_MAIL_FILES = 24;
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const MAX_LISTED_MAILS = 150;
 const DEFAULT_DAYS = 2;
@@ -288,7 +289,7 @@ export function mailTextOf(text) {
   return plain.length > MAX_MAIL_TEXT ? plain.slice(0, MAX_MAIL_TEXT) : plain;
 }
 
-/** The papers of a mail to hand to the screen: at most 8 files, none over 20 MB; `left` names the ones left out. */
+/** The papers of a mail to hand to the screen: at most 24 files, none over 20 MB; `left` names the ones left out. */
 export function papersToSend(attachments) {
   const papers = (attachments || []).filter(isPaper);
   const fits = papers.filter((paper) => !(Number(paper.size) > MAX_FILE_BYTES));

@@ -7,6 +7,7 @@ import {
   invoiceWithoutTax,
   shipmentTextPart,
   tidyShipment,
+  fileHeading,
 } from '../src/modules/ai-search/ai-extractor/shipmentDocuments.js';
 
 test('the mail text and the Excel sheets become one block, the mail first', () => {
@@ -190,4 +191,35 @@ test("the reading is told the office's way for the end use, the marks, the consi
   assert.match(SHIPMENT_PROMPT, /"afterName"/);
   // an HS code that differs between the two invoices: the GST tax invoice's is taken, and a note says so
   assert.match(SHIPMENT_PROMPT, /take the code of the GST tax invoice/);
+});
+
+test('the answer says which file is which paper: of an invoice, or of no invoice at all', () => {
+  const tidy = tidyShipment({
+    invoices: [
+      {
+        invoiceNo: 'EXP/22',
+        papers: [
+          { file: ' EXP 22.pdf ', kind: 'commercial invoice' },
+          { file: 'SLI.pdf', kind: 'SLI' },
+          { kind: 'no file named' },
+          null,
+        ],
+      },
+      { invoiceNo: 'EXP/23' },
+    ],
+    otherPapers: [{ file: 'Purchase bills.pdf', kind: 'purchase bill' }, 'nonsense'],
+  });
+  assert.deepEqual(tidy.invoices[0].papers, [
+    { file: 'EXP 22.pdf', kind: 'commercial invoice' },
+    { file: 'SLI.pdf', kind: 'SLI' },
+  ]);
+  assert.deepEqual(tidy.invoices[1].papers, []);
+  assert.deepEqual(tidy.otherPapers, [{ file: 'Purchase bills.pdf', kind: 'purchase bill' }]);
+  assert.deepEqual(tidyShipment({}).otherPapers, []);
+  // the line that names a file to the model
+  assert.equal(fileHeading({ originalname: 'Packing List 0511.pdf' }, 1), 'FILE 2: "Packing List 0511.pdf"');
+  assert.equal(fileHeading({}, 0), 'FILE 1: "file 1"');
+  // and the instructions ask for it, and speak of the SLI
+  assert.match(SHIPMENT_PROMPT, /"papers": \[\{ "file"/);
+  assert.match(SHIPMENT_PROMPT, /An SLI \(Shipper's Letter of Instruction\)/);
 });

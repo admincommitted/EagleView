@@ -4,6 +4,7 @@ import * as settingsStore from '../../../utils/common/settingsStore.js';
 import { Party } from '../../../models/index.js';
 import {
   clientRulesPrompt,
+  fileHeading,
   SHIPMENT_PROMPT,
   shipmentTextPart,
   tidyShipment,
@@ -183,7 +184,7 @@ export async function extractShipment(uploadedFiles, formFields, onStep = () => 
     const readers = {
       gemini: () =>
         readWithGemini(
-          [...files.map(filePart), ...(text ? [text] : [])],
+          [...files.flatMap((file, index) => [fileHeading(file, index), filePart(file)]), ...(text ? [text] : [])],
           savedModel || DEFAULT_MODEL,
           SHIPMENT_PROMPT,
           !savedModel,
