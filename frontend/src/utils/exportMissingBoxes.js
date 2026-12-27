@@ -1,8 +1,9 @@
 // Which must-fill boxes of an export job are still empty, tab by tab - the number on the tab strip and its tooltip.
 // A tab that is not open has no boxes on the screen, so this is read from the job itself. It follows the boxes the
 // screen marks as must-fill on every job: the SB Header's and the invoice form's red boxes, and the item form's own
-// must-fill list. Boxes that are must-fill only on some jobs (NFEI category, Drawback A/C No, the ETP window) are
-// marked on the screen but not counted here. It points to where to look; VALIDATE JOB stays the full check.
+// must-fill list, and the two header boxes that are must-fill only on some jobs: the NFEI category of an NFEI job and
+// the Drawback A/C No of a job with drawback items. (The ETP window's boxes are marked when it is open, not counted.)
+// It points to where to look; VALIDATE JOB stays the full check.
 
 const isBlank = (value) => String(value ?? '').trim() === '';
 const isZero = (value) => !(parseFloat(value) > 0);
@@ -27,7 +28,16 @@ const HEADER_BOXES = [
   ['Nature Of Cargo', 'natureOfCargo'],
 ];
 
-const emptyHeaderBoxes = (job) => HEADER_BOXES.filter(([, key]) => isBlank(job[key])).map(([label]) => label);
+// the header boxes that are must-fill on some jobs only, each with the rule the SB Header itself marks it by
+const SOMETIMES_HEADER_BOXES = [
+  ['NFEI Category', 'nfeiCategory', (job) => /^y/i.test(String(job.nfeiFlag ?? '').trim())],
+  ['Drawback A/C No', 'drawbackAcNo', (job, { hasDrawback }) => Boolean(hasDrawback)],
+];
+
+const emptyHeaderBoxes = (job, facts) => [
+  ...HEADER_BOXES.filter(([, key]) => isBlank(job[key])),
+  ...SOMETIMES_HEADER_BOXES.filter(([, key, isNeeded]) => isNeeded(job, facts) && isBlank(job[key])),
+].map(([label]) => label);
 
 function emptyInvoiceBoxes(invoice) {
   const empty = [];
@@ -69,14 +79,15 @@ export const emptyItemBoxes = (form) => ITEM_MUST_FILL.filter((box) => isEmptyIt
 /**
  * { header, invoices, items }: for each tab the list of its empty must-fill boxes, by name. `formOf(item)` turns a
  * row of the item list into what the item form holds (formFromItem); without it the rows are read as they are.
+ * `facts.hasDrawback`: the job has drawback items (as the SB Header sees it), so the Drawback A/C No is needed.
  */
-export function missingBoxes(exportData, items, formOf = (item) => item) {
+export function missingBoxes(exportData, items, formOf = (item) => item, facts = {}) {
   const job = exportData || {};
   const invoices = Array.isArray(job.invoices) ? job.invoices : [];
   const rows = Array.isArray(items) ? items : [];
   // a job with no invoice or no item has that still to do: the blank form of a new one is not marked on the screen
   return {
-    header: emptyHeaderBoxes(job),
+    header: emptyHeaderBoxes(job, facts),
     invoices: invoices.length
       ? invoices.flatMap((invoice, index) => emptyInvoiceBoxes(invoice || {}).map((label) => `Invoice ${index + 1}: ${label}`))
       : [NO_INVOICE],

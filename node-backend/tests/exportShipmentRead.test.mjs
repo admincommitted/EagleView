@@ -401,7 +401,8 @@ test('what the server set right is shown first, and a rupee invoice with IGST sa
     itemExtras({ invoices: [{ igstAmountInr: 50 }] }).igstPayStatus,
     itemExtras({ igstStatus: 'P' }).igstPayStatus,
   );
-  assert.equal(itemExtras({ invoices: [{}] }).igstPayStatus, undefined);
+  // papers that say nothing: the office's rule, by whether the exporter is registered (see the test below)
+  assert.equal(itemExtras({ invoices: [{}] }).igstPayStatus, 'Not Applicable (NA)');
 });
 
 test('with several invoices each one brings its own consignee, weights, commission and notes (seen 26-Dec-2026)', () => {
@@ -985,4 +986,44 @@ test('one scheme for every item of the invoice: what the papers settle, or what 
     ),
     ['The papers say 100% EOU - scheme 21 is put on the items.'],
   );
+});
+
+test('IGST Status the papers do not settle: LUT for a registered exporter, NA for one with no GSTIN, and the window says so', () => {
+  const papers = (more = {}) => ({ invoices: [{ invoiceNo: '78', items: [{ desc: 'BOTTLE' }] }], ...more });
+  const LUT = 'Export Under Bond (LUT)';
+  const NA = 'Not Applicable (NA)';
+  // the GSTIN of the papers, or the one already on the job
+  assert.equal(itemExtras(papers({ exporter: { gstin: '07AAACD1234A1Z3' } })).igstPayStatus, LUT);
+  assert.equal(itemExtras(papers(), 0, { shipperGstin: '07aaacd1234a1z3' }).igstPayStatus, LUT);
+  assert.equal(itemExtras(papers({ exporter: { gstin: 'NA' } }), 0, { shipperGstin: '' }).igstPayStatus, NA);
+  // what the papers say or charge still wins
+  assert.equal(
+    itemExtras(papers({ igstStatus: 'P' }), 0, { shipperGstin: '07AAACD1234A1Z3' }).igstPayStatus,
+    'Export Against Payment (P)',
+  );
+  assert.equal(
+    itemExtras({ invoices: [{ igstAmountInr: 50 }] }, 0, { shipperGstin: '07AAACD1234A1Z3' }).igstPayStatus,
+    'Export Against Payment (P)',
+  );
+  // it reaches every item put in the job
+  const rows = itemsForJob({
+    shipment: papers(),
+    items: [{ desc: 'A' }, { desc: 'B' }],
+    schemes: [],
+    rodteps: [],
+    job: { shipperGstin: '07AAACD1234A1Z3' },
+  });
+  assert.deepEqual(
+    rows.map((row) => row.igstPayStatus),
+    [LUT, LUT],
+  );
+  // and the Read window says what was put and why; papers that settle it get no such line
+  const said = (shipment, job) => shipmentWarnings(shipment, 0, job).filter((line) => /^IGST Status/.test(line));
+  assert.deepEqual(said(papers(), { shipperGstin: '07AAACD1234A1Z3' }), [
+    'IGST Status is not said on the papers and the invoice charges no IGST - Export Under Bond (LUT) is put on the items. Change it on the Items tab if the exporter has no LUT and pays IGST.',
+  ]);
+  assert.deepEqual(said(papers(), {}), [
+    'IGST Status is not said on the papers and the exporter has no GSTIN - Not Applicable (NA) is put on the items. Change it on the Items tab if that is not so.',
+  ]);
+  assert.deepEqual(said(papers({ igstStatus: 'LUT' }), {}), []);
 });

@@ -39,6 +39,7 @@ import ExportEntryTabStrip from './ExportEntryLayoutParts/ExportEntryTabStrip';
 import { useMissingBoxMarks } from './ExportEntryLayoutParts/useMissingBoxMarks';
 import { missingBoxes } from '@/utils/exportMissingBoxes';
 import { formFromItem } from './Tabs/ExportItemTabParts/itemForm';
+import { isDbkItem } from './Tabs/Schemes/schemeUtils';
 import ReadDocumentsWindow from './ExportEntryLayoutParts/ReadDocumentsWindow';
 import SbJsonPreviewModal from './ExportEntryLayoutParts/SbJsonPreviewModal';
 
@@ -191,7 +192,9 @@ function ExportEntryScreen() {
   // the must-fill boxes that are still empty: marked on the screen, and counted on the tabs
   const screenRef = useRef(null);
   useMissingBoxMarks(screenRef);
-  const missing = useMemo(() => missingBoxes(exportData, items, (item) => formFromItem(item, exportData, [])), [exportData, items]);
+  // the job has drawback items by the same rule as the SB Header, which then asks for the Drawback A/C No
+  const hasDrawback = (items || []).some(isDbkItem) || (screen.dbkItems || []).some((row) => row.dbkNo);
+  const missing = useMemo(() => missingBoxes(exportData, items, (item) => formFromItem(item, exportData, []), { hasDrawback }), [exportData, items, hasDrawback]);
   const tabs = exportEntryTabs({ invoiceCount: exportData.invoices?.length || 0, itemCount: items?.length || 0, missing })
     .filter((tab) => allowedTabs.includes(tab.key));
 

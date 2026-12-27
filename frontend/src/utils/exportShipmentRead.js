@@ -18,7 +18,7 @@ const figure = (value, decimals) => {
 };
 const isBlank = (value) => value === undefined || value === null || String(value).trim() === '' || numberOf(value) === 0 && /^[\d.\s]*$/.test(String(value));
 
-export const IGST_STATUS_OF_CODE = { P: 'Export Against Payment (P)', LUT: 'Export Under Bond (LUT)' };
+export const IGST_STATUS_OF_CODE = { P: 'Export Against Payment (P)', LUT: 'Export Under Bond (LUT)', NA: 'Not Applicable (NA)' };
 
 /** The cells of a sheet (a list of rows) as lines of text, " | " between the cells; empty cells and rows are left out. */
 export function sheetText(rows) {
@@ -90,14 +90,29 @@ export function invoiceExtras(shipment, invoiceIndex = 0, job = {}) {
   return extras;
 }
 
+const GSTIN = /^\d{2}[A-Z0-9]{13}$/;
+const exporterGstin = (shipment, job) => [job?.shipperGstin, shipment?.exporter?.gstin].map((value) => capitals(value).replace(/[^A-Z0-9]/g, '')).find((value) => GSTIN.test(value)) || '';
+
+// the IGST status the papers settle: P or LUT in words, or P because the invoice charges IGST; '' when they say nothing
+const igstCodeByPapers = (shipment, invoice) => {
+  const said = capitals(shipment?.igstStatus);
+  if (said === 'P' || said === 'LUT') return said;
+  // an invoice that charges IGST is a supply with payment of tax even when nobody wrote the words
+  return numberOf(invoice?.igstAmountInr) > 0 || numberOf(invoice?.gstAmount) > 0 ? 'P' : '';
+};
+
+/**
+ * The IGST status of an invoice that neither charges IGST nor says how it is supplied: a registered exporter who
+ * charges no tax exports under bond / LUT, and one with no GSTIN has no IGST to speak of. It is the office's rule,
+ * not the papers' word, so the Read window says it was put.
+ */
+export const assumedIgstCode = (shipment, job) => (exporterGstin(shipment, job) ? 'LUT' : 'NA');
+
 /** What every item of the invoice gets: the IGST status and the end use the papers print. */
-export function itemExtras(shipment, invoiceIndex = 0) {
+export function itemExtras(shipment, invoiceIndex = 0, job = {}) {
   const extras = {};
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
-  // an invoice that charges IGST is a supply with payment of tax even when nobody wrote the words
-  const chargesIgst = numberOf(invoice.igstAmountInr) > 0 || numberOf(invoice.gstAmount) > 0;
-  const status = IGST_STATUS_OF_CODE[capitals(shipment?.igstStatus)] || (chargesIgst ? IGST_STATUS_OF_CODE.P : '');
-  if (status) extras.igstPayStatus = status;
+  extras.igstPayStatus = IGST_STATUS_OF_CODE[igstCodeByPapers(shipment, invoice) || assumedIgstCode(shipment, job)];
   const endUse = capitals(shipment?.endUse).replace(/[^A-Z0-9]/g, '');
   if (/^[A-Z]{3}\d{3}$/.test(endUse)) extras.endUse = endUse;
   return extras;
@@ -447,7 +462,7 @@ export function schemeCodeFromPapers(shipment, readItem) {
  */
 export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodteps, job, schemeForAll = '' }) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
-  const perItem = itemExtras(shipment, invoiceIndex);
+  const perItem = itemExtras(shipment, invoiceIndex, job);
   const dressed = (items || []).map((item, index) => {
     const unit = sbUnitOf(item.unit);
     // the scheme the operator chose for the whole invoice wins over what the papers settle for one item
@@ -524,6 +539,12 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}, { schemeF
   else if (settled.length === 1 && settled[0] === '19') warnings.push('The items have a drawback serial - scheme 19 is put on the items.');
   else if (settled.includes('')) warnings.push('The papers do not settle the scheme code - choose it above (Scheme for all items) or on the Items tab.');
   if (officeMarksFor(shipment)) warnings.push(`Marks & Numbers: the papers give no wording - the office's ${claimedMarks(shipment).map((entry) => entry.label).join(' and ')} line is put. Change it on the SB Header if the client wants other words.`);
+  // the IGST status the papers do not settle: what is put, and why
+  if (!igstCodeByPapers(shipment, invoice)) {
+    warnings.push(assumedIgstCode(shipment, job) === 'LUT'
+      ? 'IGST Status is not said on the papers and the invoice charges no IGST - Export Under Bond (LUT) is put on the items. Change it on the Items tab if the exporter has no LUT and pays IGST.'
+      : 'IGST Status is not said on the papers and the exporter has no GSTIN - Not Applicable (NA) is put on the items. Change it on the Items tab if that is not so.');
+  }
   // the nature of payment: where it came from, or what is put when the papers say none
   const nature = paymentNatureOf(invoice);
   const printedTerms = plain(invoice.paymentTerms);

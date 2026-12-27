@@ -111,3 +111,18 @@ test('the tooltip names the first boxes and says how many more there are', () =>
   assert.equal(lines.length, 14);
   assert.equal(lines.at(-1), '+ 3 more');
 });
+
+test('the header boxes that are must-fill on some jobs only are counted on those jobs', () => {
+  const job = { ...FULL_HEADER, invoices: [FULL_INVOICE] };
+  // a job with drawback items needs the Drawback A/C No, as the SB Header marks it
+  assert.deepEqual(missingBoxes(job, [FULL_ITEM], undefined, { hasDrawback: true }).header, ['Drawback A/C No']);
+  assert.deepEqual(
+    missingBoxes({ ...job, drawbackAcNo: '1234' }, [FULL_ITEM], undefined, { hasDrawback: true }).header,
+    [],
+  );
+  assert.deepEqual(missingBoxes(job, [FULL_ITEM]).header, []);
+  // an NFEI job needs its category
+  assert.deepEqual(missingBoxes({ ...job, nfeiFlag: 'Yes' }, [FULL_ITEM]).header, ['NFEI Category']);
+  assert.deepEqual(missingBoxes({ ...job, nfeiFlag: 'Yes', nfeiCategory: 'SAMPLES' }, [FULL_ITEM]).header, []);
+  assert.deepEqual(missingBoxes({ ...job, nfeiFlag: 'No' }, [FULL_ITEM]).header, []);
+});
