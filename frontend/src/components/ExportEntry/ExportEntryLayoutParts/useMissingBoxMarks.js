@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 // Marks every must-fill box of the export job that is still empty (data-missing="true"), so it is seen at a glance:
-// an amber border with a small warning sign, the inside of the box stays white (styles/tailwind.css). The mark goes
+// a small warning sign at the end of the box, nothing else about it changes (styles/tailwind.css). The mark goes
 // the moment the box is filled. It reads the screen - the boxes the forms mark as required, and the item form's
 // must-fill boxes - so there is no second list to keep up to date. It changes nothing in the job.
 

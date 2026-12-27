@@ -390,20 +390,16 @@
   }
 }
 
-/* An empty must-fill box of the export job (ExportEntryLayoutParts/useMissingBoxMarks.js puts data-missing on it): an
-   amber border with a soft ring and a small warning sign at its right end, so the boxes still to fill are seen at a
-   glance. The inside stays white, as every box one types in. A list box keeps the sign clear of its arrow. In the
-   utilities layer for the same reason as the rules above. */
+/* An empty must-fill box of the export job (ExportEntryLayoutParts/useMissingBoxMarks.js puts data-missing on it): a
+   small warning sign at its right end, so the boxes still to fill are seen at a glance. Only the sign - the border and
+   the white inside of the box stay as they are (an amber border around it was tried and looked too loud). A list box
+   keeps the sign clear of its arrow. In the utilities layer for the same reason as the rules above. */
 @layer utilities {
   [data-missing="true"] {
-    border-color: #d97706 !important;
-    box-shadow: 0 0 0 1px #d97706, 0 0 0 3px rgb(245 158 11 / 0.28) !important;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b45309' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2.5 20h19L12 3z'/%3E%3Cpath d='M12 10v4.5M12 17.6v.1'/%3E%3C/svg%3E") !important;
     background-repeat: no-repeat !important;
     background-position: right 4px center !important;
     background-size: 12px 12px !important;
   }
   button[data-missing="true"] { background-position: right 20px center !important; }
-  /* the cursor in such a box is still shown: the ring takes the theme colour */
-  [data-missing="true"]:focus-visible { box-shadow: 0 0 0 1px #d97706, 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent) !important; }
 }
