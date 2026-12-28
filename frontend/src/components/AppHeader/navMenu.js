@@ -1,5 +1,5 @@
 import {
-  Banknote, Briefcase, ClipboardList, Database, FileSearch, FileText, Grid, Home, LayoutDashboard, Navigation, Package, PackageOpen,
+  Banknote, Briefcase, ClipboardList, Database, FileSearch, FileText, Grid, Home, LayoutDashboard, LifeBuoy, Navigation, Package, PackageOpen,
   Plane, Settings, ShoppingCart, TrendingUp, Truck, Users,
 } from 'lucide-react';
 
@@ -21,6 +21,7 @@ export const NAV_MENU = [
           { label: 'Purchase Management', to: '/purchase-management', icon: ShoppingCart },
           { label: 'Asset & Stock (GRN)', to: '/asset-management', icon: Package },
           { label: 'Consumable Stock', to: '/consumables', icon: PackageOpen },
+          { label: 'Help Desk (Tickets)', to: '/helpdesk', icon: LifeBuoy, tone: 'success' },
         ],
       },
       {

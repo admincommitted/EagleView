@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { AlertTriangle, Calendar, ClipboardList, Download, Hourglass, IndianRupee, Package, PackageOpen, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Calendar, ClipboardList, Download, Hourglass, IndianRupee, LifeBuoy, Package, PackageOpen, RefreshCw } from 'lucide-react';
 import { Button, DateInput, Field, SelectBox, StatCard } from '@/components/ui';
 import { errorMessage } from '@/services/axiosInstance';
 import { dashboardApi } from './DashboardParts/dashboardApi';
@@ -103,6 +103,10 @@ export default function AdminDashboard() {
               value={<>{kpis.assets.total}<Sub>{kpis.assets.assigned} assigned · {kpis.assets.inStock} in stock · {kpis.assets.underRepair} repair</Sub></>} />
             <StatCard tone={kpis.lowStock ? 'danger' : 'success'} icon={AlertTriangle} label="Low Stock Items" onClick={() => navigate('/consumables')}
               value={<>{kpis.lowStock}<Sub>{kpis.lowStock ? 'to order' : 'all fine'}</Sub></>} />
+            {kpis.helpdesk && (
+              <StatCard tone={kpis.helpdesk.urgent || kpis.helpdesk.old ? 'danger' : 'primary'} icon={LifeBuoy} label="Help Desk Tickets" onClick={() => navigate('/helpdesk')}
+                value={<>{kpis.helpdesk.open}<Sub>{kpis.helpdesk.urgent} urgent · {kpis.helpdesk.old} old · {kpis.helpdesk.unassigned} with nobody</Sub></>} />
+            )}
             <StatCard tone="success" icon={PackageOpen} label="Consumables Issued (period)" onClick={() => navigate('/consumables')}
               value={<>{rupees(kpis.consumables.issuedInRange)}<Sub>this month {rupees(kpis.consumables.issuedThisMonth)} · stock {rupees(kpis.consumables.stockValue)}</Sub></>} />
           </div>

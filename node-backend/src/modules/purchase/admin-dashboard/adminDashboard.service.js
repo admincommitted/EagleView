@@ -6,6 +6,7 @@ import {
 } from '../../../models/index.js';
 import { dayOr, text, todayIst } from '../assets/assetCommon.js';
 import { stockSummary } from '../consumables/consumableReports.service.js';
+import { summary as helpdeskSummary } from '../helpdesk/helpdesk.service.js';
 
 const DAY_MS = 86400000;
 const WAITING_DAYS = 2;
@@ -65,6 +66,8 @@ export async function adminDashboard(query = {}) {
   const inBranch = (value) => !branch || sameText(value, branch);
   const monthStart = `${today.slice(0, 7)}-01`;
 
+  // the Help Desk card must never take the dashboard down with it: no figures when its tables can not be read
+  const helpdesk = await helpdeskSummary({ branch: branch || 'ALL' }).catch(() => null);
   const [orders, assets, openRepairs, entries, stock] = await Promise.all([
     PurchaseOrder.findAll({ include: [{ model: Vendor, attributes: ['vendorName'] }, { model: POItem, as: 'items' }] }),
     Asset.findAll({ raw: true }),
@@ -137,6 +140,7 @@ export async function adminDashboard(query = {}) {
         value: money(liveAssets.reduce((sum, asset) => sum + assetValue(asset), 0)),
       },
       lowStock: lowStock.length,
+      helpdesk,
       consumables: {
         issuedThisMonth: money(myEntries.filter((entry) => entry.type === 'ISSUE' && inRange(entry.entryDate, monthStart, today)).reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0)),
         issuedInRange: money(issued.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0)),

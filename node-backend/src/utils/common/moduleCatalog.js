@@ -231,6 +231,10 @@ const GROUPS = [
         routes: ['/consumables'],
         api: ['/api/consumables'],
       },
+      // The Help Desk page and its API are open to every login (anyone raises a ticket), so no route or API is
+      // claimed here. The row only says who is more than a user: View = reads every ticket, Edit = the incharge
+      // (gives tickets to people, keeps the categories). Who resolves which category is set on the screen itself.
+      { key: 'Help Desk', label: 'Help Desk (View = all tickets, Edit = incharge)', routes: [], api: [] },
       {
         key: 'Fleet / TMS',
         label: 'Fleet / TMS Management',
