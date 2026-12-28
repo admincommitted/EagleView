@@ -217,3 +217,20 @@ export function repeatedBranchMessage(branches) {
   const shown = pairs.slice(0, 3).map(([one, other]) => `${one} and ${other}`).join(', ');
   return `This exporter has ${pairs.length} branch address(es) entered twice in the Party Master (branch ${shown}${pairs.length > 3 ? ' ...' : ''}), so its branch codes may not be DGFT's. Check the Branch Code with the DGFT button before filing.`;
 }
+
+/**
+ * The rows of a list that hold every word typed, each with its place in the whole list ({ row, index }) - so a row
+ * chosen in the narrowed list is still the same row of the full one. textOf(row) is the text a row is searched in;
+ * capitals, commas and extra spaces make no difference. Nothing typed gives every row.
+ */
+export function rowsWithWords(rows, typed, textOf) {
+  const plain = (value) => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+  const words = plain(typed).split(' ').filter(Boolean);
+  const all = (Array.isArray(rows) ? rows : []).map((row, index) => ({ row, index }));
+  if (!words.length) return all;
+  return all.filter(({ row }) => {
+    const text = ` ${plain(textOf(row))} `;
+    return words.every((word) => text.includes(word));
+  });
+}
+

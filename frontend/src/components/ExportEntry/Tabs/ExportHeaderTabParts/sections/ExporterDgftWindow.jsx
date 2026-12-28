@@ -3,11 +3,11 @@
 // chosen is put on the job (Branch Sr No, address, city, state, PIN and the GSTIN when DGFT shows it).
 // The Party Master is not changed here: a new branch is added there with its own "Fetch from DGFT".
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge, Button, Field, Input, Label, Modal, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
 import { bestDgftBranch } from '@/utils/exportShipmentRead';
-import { addressInTwoLines } from '@/utils/partyBranch';
+import { addressInTwoLines, rowsWithWords } from '@/utils/partyBranch';
 import { mastersFormApi } from '../../../../MDMForms/masterKit/masterRecordsApi';
 import { dgftSrNo, up } from '../../../../MDMForms/PartyMasterFormParts/dgftMatch';
 
@@ -55,6 +55,9 @@ export function jobFieldsOfDgftBranch(branch) {
  * branchCode, gstin } - of the invoice, or of the job as it stands). savedBranches: the exporter's branches in the
  * Party Master. onUse(branch, result) gets the DGFT branch chosen.
  */
+// the search box is shown once the list is longer than a glance
+const SEARCH_FROM_BRANCHES = 5;
+
 export default function ExporterDgftWindow({ iec, name, printed, savedBranches, onUse, onClose }) {
   const [sessionId, setSessionId] = useState('');
   const [picture, setPicture] = useState('');
@@ -98,6 +101,13 @@ export default function ExporterDgftWindow({ iec, name, printed, savedBranches, 
   useEffect(() => { start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- one DGFT session when the window opens
 
   const branches = useMemo(() => result?.branches || [], [result]);
+  // an exporter with dozens of branches: the list is narrowed by typing a part of the address, the PIN, the Sr No
+  // or the GSTIN (every word typed has to be in the row). The rows keep their place in the whole list.
+  const [find, setFind] = useState('');
+  const shown = useMemo(
+    () => rowsWithWords(branches, find, (branch) => [dgftSrNo(branch), branch.address, branch.pinCode, branch.gstin || branch.gstinMasked].join(' ')),
+    [branches, find],
+  );
   const suggestion = useMemo(() => bestDgftBranch(branches, printed || {}), [branches, printed]);
   const savedSrNos = useMemo(() => new Set((savedBranches || []).map((branch) => String(branch.branchSrNo))), [savedBranches]);
 
@@ -121,6 +131,7 @@ export default function ExporterDgftWindow({ iec, name, printed, savedBranches, 
     }
     const sorted = [...(answer.branches || [])].sort(bySrNo);
     setResult({ ...answer, branches: sorted });
+    setFind('');
     return setChosen(bestDgftBranch(sorted, printed || {}).index);
   };
 
@@ -175,7 +186,17 @@ export default function ExporterDgftWindow({ iec, name, printed, savedBranches, 
           </div>
           {!isActive && status && <div className="tw:text-[12px] tw:font-semibold tw:text-destructive">This IEC is not active at DGFT. Check with the client before filing.</div>}
           {branches.length === 0 && <div className="tw:text-[12px] tw:text-muted-foreground">DGFT shows no branches for this IEC.</div>}
-          {branches.length > 0 && (
+          {branches.length > SEARCH_FROM_BRANCHES && (
+            <div className="tw:flex tw:items-center tw:gap-2.5">
+              <Input leftIcon={Search} data-allow-text="" aria-label="Search the branches" className="tw:max-w-[380px] tw:normal-case" placeholder="Search address, PIN, Sr No or GSTIN"
+                value={find} onChange={(event) => setFind(event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter' && shown.length) { event.preventDefault(); setChosen(shown[0].index); } }} />
+              <span className="tw:text-[12px] tw:text-muted-foreground">{find.trim() ? `${shown.length} of ${branches.length} branches` : `${branches.length} branches`}</span>
+              {find.trim() && <Button size="sm" onClick={() => setFind('')}>Show all</Button>}
+            </div>
+          )}
+          {branches.length > 0 && shown.length === 0 && <div className="tw:text-[12px] tw:text-muted-foreground">No branch has &quot;{find.trim()}&quot; - type less, or press Show all.</div>}
+          {shown.length > 0 && (
             <Table className="tw:text-[12px]" containerClassName="tw:max-h-[300px]">
               <TableHeader sticky>
                 <TableRow>
@@ -188,7 +209,7 @@ export default function ExporterDgftWindow({ iec, name, printed, savedBranches, 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {branches.map((branch, index) => (
+                {shown.map(({ row: branch, index }) => (
                   <TableRow key={`${branch.branchCode}-${index}`} className="tw:cursor-pointer" data-state={index === chosen ? 'selected' : undefined} onClick={() => setChosen(index)}>
                     <TableCell className="tw:text-center">
                       <input type="radio" name="dgft-branch" aria-label={`Branch ${dgftSrNo(branch)}`} checked={index === chosen} onChange={() => setChosen(index)} />

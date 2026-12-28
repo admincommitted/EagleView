@@ -15,6 +15,7 @@ import {
   withStateOfOrigin,
   repeatedBranches,
   repeatedBranchMessage,
+  rowsWithWords,
 } from '../../frontend/src/utils/partyBranch.js';
 
 const manesar = {
@@ -238,4 +239,27 @@ test('a branch number taken from DGFT shows the address of the job, not the unit
     /VALLANKI TOWER/,
   );
   assert.match(branchSelectOptions(branches, '7').find((option) => option.value === '7').label, /VALLANKI TOWER/);
+});
+
+test('the DGFT branch list is narrowed by the words typed, and a row keeps its place in the whole list', () => {
+  const branches = [
+    { srNo: '1', address: 'PLOT NO.39, SECTOR-68, IMT FARIDABAD', pinCode: '121004', gstin: '06AAACI0645J1ZS' },
+    { srNo: '7', address: 'A-15, Infocity, Sector 33-34, Gurgaon', pinCode: '122001', gstin: '' },
+    { srNo: '41', address: 'Plot 12, Sector 68, IMT, Faridabad', pinCode: '121004', gstin: '06AAACI0645J2ZR' },
+  ];
+  const textOf = (branch) => [branch.srNo, branch.address, branch.pinCode, branch.gstin].join(' ');
+  const found = (typed) => rowsWithWords(branches, typed, textOf).map(({ index }) => index);
+  assert.deepEqual(found(''), [0, 1, 2]);
+  assert.deepEqual(found('  '), [0, 1, 2]);
+  // capitals and commas make no difference; every word has to be there
+  assert.deepEqual(found('faridabad'), [0, 2]);
+  assert.deepEqual(found('sector 68 imt plot no'), [0]);
+  // a part of a word is enough, as while typing: "farid", the first digits of a PIN
+  assert.deepEqual(found('infoc gurg'), [1]);
+  assert.deepEqual(found('1220'), [1]);
+  assert.deepEqual(found('122001'), [1]);
+  assert.deepEqual(found('j2zr'), [2]);
+  assert.deepEqual(found('mumbai'), []);
+  assert.deepEqual(rowsWithWords(undefined, 'x', textOf), []);
+  assert.equal(rowsWithWords(branches, 'gurgaon', textOf)[0].row, branches[1]);
 });
