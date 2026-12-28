@@ -79,6 +79,9 @@ function filledDbkRow(row, item, dbkMaster) {
       row.dbkRtAdv = String(num(schedule.drawbackRate));
       row.dbkRtSpe = String(num(schedule.drawbackRateSpec));
       row.dbkCap = String(num(schedule.drawbackCap));
+      // found by its number alone ("840999" of the papers): the row carries the schedule's own serial, 840999B, as it
+      // does when the number is typed on the Drawback tab
+      if (schedule.schemeCode) row.dbkNo = String(schedule.schemeCode);
       if (!row.accUnit) row.accUnit = dbkUnitFor(schedule, item) || 'NOS';
       row.valManual = false;
     }
@@ -108,6 +111,8 @@ function dbkRowsFor(items, previousRows, dbkMaster) {
       ? { ...existing, id: item.id ?? existing.id ?? `${invoiceNo}/${itemNo}`, itemId: item.id, srNo: rowIndex + 1, invNo: invoiceNo, itemNo }
       : { ...blankDbkRow(item, index), srNo: rowIndex + 1 };
     if (!row.drawbackAvailable) row.drawbackAvailable = 'Y';
+    // a serial the papers gave for the item (AI Read) opens a row that has none yet; a serial already there stays
+    if (!String(row.dbkNo || '').trim() && item.dbkNo) row.dbkNo = String(item.dbkNo);
     return filledDbkRow(row, item, dbkMaster);
   });
 }

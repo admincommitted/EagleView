@@ -673,6 +673,56 @@ test('a new item starts with the six SW Info rows of the item form, RoDTEP claim
     ['', 'KGS', 'RODTEPY', '', 'KGS'],
   );
   assert.equal(firstSwInfoRows({ item: { qty: '5', unit: 'NOS', rodtep: 'N' }, firstId: 1 })[5].code, 'RODTEPN');
+  // ... unless the packing list gave the item's own net weight: that is the quantity in KGS (checklist 33401)
+  const weighed = firstSwInfoRows({
+    item: { qty: '98', unit: 'NOS', rodtep: 'Y', netWeightKg: '186.592' },
+    tariffUnit: 'KGS',
+    firstId: 1,
+  });
+  assert.deepEqual(
+    [weighed[4].msr, weighed[4].uqc, weighed[5].msr, weighed[5].uqc],
+    ['186.592', 'KGS', '186.592', 'KGS'],
+  );
+  // a weight is not a quantity in metres or pieces, and an item sold by weight keeps its own quantity
+  const inMetres = firstSwInfoRows({
+    item: { qty: '10', unit: 'NOS', netWeightKg: '4' },
+    tariffUnit: 'MTR',
+    firstId: 1,
+  });
+  assert.equal(inMetres[4].msr, '');
+  const byWeight = firstSwInfoRows({
+    item: { qty: '250', unit: 'KGS', netWeightKg: '248.5' },
+    tariffUnit: 'KGS',
+    firstId: 1,
+  });
+  assert.equal(byWeight[4].msr, '250');
+});
+
+test('the drawback serial and the net weight of the papers go on the item', () => {
+  const shipment = {
+    invoices: [
+      {
+        items: [
+          { desc: 'TUBE', drawbackSerial: '840999 b', netWeightKg: 14.355 },
+          { desc: 'HOSE', drawbackSerial: '', netWeightKg: 0 },
+        ],
+      },
+    ],
+  };
+  const [tube, hose] = itemsForJob({
+    shipment,
+    invoiceIndex: 0,
+    items: [
+      { desc: 'TUBE', qty: '15', unit: 'Nos', totalFc: '171.30' },
+      { desc: 'HOSE', qty: '400', unit: 'Nos', totalFc: '2160' },
+    ],
+    schemes: [{ code: '19', desc: 'DRAWBACK' }],
+    rodteps: [],
+    job: {},
+  });
+  // the serial opens the Drawback row (useExportCalc), which takes the rates from the schedule
+  assert.deepEqual([tube.dbkNo, tube.netWeightKg, tube.scheme], ['840999B', '14.355', '19 - DRAWBACK']);
+  assert.deepEqual(['dbkNo' in hose, 'netWeightKg' in hose], [false, false]);
 });
 
 test('the district of the papers is found in the list of the state, by its present name too', () => {

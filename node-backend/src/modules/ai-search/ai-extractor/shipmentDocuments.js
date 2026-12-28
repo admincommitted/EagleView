@@ -42,7 +42,7 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
       "notes": ["a doubt or instruction that is about THIS invoice only"],
       "papers": [{ "file": "the name of the file, as given in the line FILE n above it", "kind": "commercial invoice, packing list, GST tax invoice, SLI, annexure, declaration ..." }],
       "items": [
-        { "desc": "", "ritc": "8 digit HS / RITC code", "qty": 0, "unit": "", "unitPrice": 0, "amount": 0, "drawbackSerial": "" }
+        { "desc": "", "ritc": "8 digit HS / RITC code", "qty": 0, "unit": "", "unitPrice": 0, "amount": 0, "netWeightKg": 0, "drawbackSerial": "" }
       ]
     }
   ],
@@ -85,6 +85,15 @@ Rules:
 - "isEou" is true when the papers say the export is made from an EOU (100% EOU unit). "isReExport" is true for
   rule 2 above.
 - An item with a part number: end its "desc" with " PN <part number>".
+- A description the invoice prints once above its items as what they all are (for example "(DIESEL ENGINE PARTS -
+  METAL PIPE ASSY.)") belongs to every item under it: start each "desc" with it, then " - ", then the item's own name.
+- "netWeightKg" of an item is its own net weight in kg, from the packing list or the invoice; an item packed in
+  several rows gets the sum of its rows. 0 when the papers give no weight item by item - never share out the total.
+- "drawbackSerial" is the drawback serial as Customs lists it, with its letter: papers that print the letter apart
+  ("DBK Sl. No. 840999 & Group - B") mean 840999B. Without any letter on the papers give the number alone.
+- A tax or registration number the invoice prints with the consignee's address (EIN, VAT no, tax id) stays in that
+  "address", as its last part and as printed. A remitter the invoice names with the buyer goes at the end of the
+  buyer's "address" as "REMITTER: <as printed>".
 - "paymentNature" is how the buyer pays, and only when the invoice or the mail says it:
   AP = advance payment (advance, TT in advance, prepaid, payment before shipment);
   LC = letter of credit (L/C, at sight or usance);
@@ -93,7 +102,8 @@ Rules:
   A credit period alone ("180 days", "net 30 days") does not say which: leave "paymentNature" empty and give the days
   in "paymentDays". "paymentTerms" is the wording as printed, whatever it says.
 - "marks" is only the declaration the client wants printed in Marks & Numbers - usually the RoDTEP / incentive
-  sentence the mail gives as a special instruction, also when the mail does not name the box. Take that sentence as
+  sentence the mail gives as a special instruction, also when the mail does not name the box, or the sentence the
+  invoice itself prints for it ("WE INTEND TO CLAIM REWARDS UNDER ... (RODTEP) ..."). Take that sentence whole and as
   written, without quotation marks around it. An instruction about the commission, the AD code or the bank, and words
   meant to follow the consignee's name, are not marks.
 - "afterName" of the consignee: words the client asks to show after the consignee's name on the shipping bill (for

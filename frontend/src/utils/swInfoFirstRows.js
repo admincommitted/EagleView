@@ -50,11 +50,14 @@ const row = (id, type, qual, code, msr, uqc) => ({
 /**
  * The six rows of a new item. The quantity of CHR/SQC and DTY/RDT is in the unit the customs tariff counts the RITC
  * in (the RoDTEP schedule's unit when the Tariff master has no line); it is filled only when the item is in that
- * unit, otherwise it stays empty for the operator - 11 NOS are not 11 KGS.
+ * unit, otherwise it stays empty for the operator - 11 NOS are not 11 KGS. One case more: the unit is KGS and the
+ * papers gave the item's own net weight (item.netWeightKg, from the packing list) - that weight is the quantity.
  */
 export function firstSwInfoRows({ item, stateCode, districtCode, tariffUnit, scheduleUnit, firstId = Date.now() }) {
   const measure = measureUnitOf({ tariffUnit, scheduleUnit, itemUnit: item?.unit });
-  const quantity = measure.isItemUnit ? text(item?.qty) : '';
+  const weight = parseFloat(text(item?.netWeightKg)) || 0;
+  const byWeight = measure.unit === 'KGS' && weight > 0 ? String(weight) : '';
+  const quantity = measure.isItemUnit ? text(item?.qty) : byWeight;
   const claim = /^Y/i.test(text(item?.rodtep)) ? 'RODTEPY' : 'RODTEPN';
   return [
     row(firstId, 'ORC', 'STO', text(stateCode), '', ''),

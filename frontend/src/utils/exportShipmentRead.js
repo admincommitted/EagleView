@@ -470,8 +470,15 @@ export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodtep
     const master = (schemes || []).find((scheme) => plain(scheme.code) === code);
     const scheme = code ? (master ? `${master.code} - ${master.desc}` : code) : item.scheme;
     const flag = rodtepFlagFor({ scheme, ritc: item.ritc }, job, rodteps);
+    // what the papers print for this item only: the drawback serial (the Drawback row is opened with it and takes its
+    // rates from the schedule) and the net weight (the quantity in KGS of the SQC / RoDTEP rows of an item sold in NOS)
+    const readItem = (invoice.items || [])[index] || {};
+    const dbkNo = capitals(readItem.drawbackSerial).replace(/[^A-Z0-9]/g, '');
+    const netWeightKg = numberOf(readItem.netWeightKg);
     return {
       ...item, ...perItem, unit, rateUnit: unit, scheme,
+      ...(dbkNo ? { dbkNo } : {}),
+      ...(netWeightKg > 0 ? { netWeightKg: String(netWeightKg) } : {}),
       ...(flag ? { rodtep: flag, reward: flag, rewardItem: flag } : {}),
     };
   });
