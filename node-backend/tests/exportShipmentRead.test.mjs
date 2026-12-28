@@ -284,6 +284,15 @@ test('the invoice gets the commission of the mail on FOB, the payment days and D
     pymtNature: 'DP',
   });
   assert.deepEqual(invoiceExtras(HOSES), { pymtPeriod: '180', pymtNature: 'DP' });
+  // with freight in the invoice (CIF, C&F, DDP) the commission is of the invoice value, as iCAFFE takes it
+  const withTerms = (incoterm, more = {}) =>
+    invoiceExtras({ commissionPercent: 5.3, invoices: [{ currency: 'USD', incoterm, ...more }] }).commType;
+  assert.equal(withTerms('DDP', { insurance: 51.32 }), 'CIF');
+  assert.equal(withTerms('C&F'), 'CIF');
+  assert.equal(withTerms('CIF'), 'CIF');
+  assert.equal(withTerms('Ex-Works'), 'FOB');
+  assert.equal(withTerms('FOB'), 'FOB');
+  assert.equal(withTerms(''), 'FOB');
   assert.equal(invoiceExtract(LENSES).buyerName, 'Buyer Trading Ltd t/as Corr');
   assert.equal(invoiceExtract(HOSES, 3).invoiceNo, undefined);
 });
@@ -605,6 +614,50 @@ test('under LUT the tax of a tax invoice is not put on the items, and a drawback
   assert.equal(invoiceExtras(shipment, 0).igstBasedOn, undefined);
   assert.equal(schemeCodeFromPapers(shipment, shipment.invoices[0].items[0]), '19');
   assert.equal(schemeCodeFromPapers({ isEou: false }, {}), '');
+});
+
+test('each item pays the rate on its own taxable value and the last takes the rest, as the office checklist has it', () => {
+  // iCAFFE job 33401 (invoice 2450009582): USD 171.30 / 1,704.22 / 2,160.00 at 91.50, IGST 18%, in all 66,464.69
+  const shipment = { igstStatus: 'P', invoices: [{ taxableValueInr: 369250.08, igstAmountInr: 66464.69 }] };
+  const shared = itemsWithPaperTax(shipment, 0, [
+    { totalFc: '171.30' },
+    { totalFc: '1704.22' },
+    { totalFc: '2160.00' },
+  ]);
+  assert.deepEqual(
+    shared.map((item) => item.taxableValue),
+    ['15673.95', '155936.13', '197640.00'],
+  );
+  assert.deepEqual(
+    shared.map((item) => item.igstAmt),
+    ['2821.31', '28068.50', '35574.88'],
+  );
+  assert.deepEqual(
+    shared.map((item) => item.igstRate),
+    ['18', '18', '18'],
+  );
+  // a half paisa goes up (job 33411: 18% of 317,276.25 is 57,109.725, filed as 57,109.73)
+  const halves = itemsWithPaperTax(
+    { igstStatus: 'P', invoices: [{ taxableValueInr: 353944.88, igstAmountInr: 63710.54 }] },
+    0,
+    [{ totalFc: '3467.50' }, { totalFc: '400.75' }],
+  );
+  assert.deepEqual(
+    halves.map((item) => [item.taxableValue, item.igstAmt]),
+    [
+      ['317276.25', '57109.73'],
+      ['36668.63', '6600.81'],
+    ],
+  );
+  // a paper whose tax is no GST rate (16.4%) is still shared by value, and adds up
+  const odd = itemsWithPaperTax({ igstStatus: 'P', invoices: [{ taxableValueInr: 1000, igstAmountInr: 164 }] }, 0, [
+    { totalFc: '250' },
+    { totalFc: '750' },
+  ]);
+  assert.deepEqual(
+    odd.map((item) => item.igstAmt),
+    ['41.00', '123.00'],
+  );
 });
 
 test('the tax of the paper is shared over several items by their value and adds up to the paisa', () => {

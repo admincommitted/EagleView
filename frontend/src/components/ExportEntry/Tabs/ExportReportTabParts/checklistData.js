@@ -4,6 +4,7 @@ import { asList } from '../../../../utils/asList';
 import { statementLevelOf } from '../../../../utils/exportItemForm';
 import { rateText } from '../../../../utils/cbicExchange';
 import { invoiceRate, invoiceFobFc, invoicePayableFc, contractOf } from '../../../../utils/exportFob';
+import { filedPortCode } from '../../../../utils/exportPortCode';
 import {
   num, schemeCodeOf, claimsRodtep, isRodtepItem, isRosctlItem, itemFobInr, rodtepAmount, rosctlRowsOf, rodtepRowOf, rodtepRateOf,
   rodtepQtyOf, filedUnitPmv, filedTotalPmv, claimSum,
@@ -258,9 +259,11 @@ export function buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMas
     customsPort: portText(fieldOf('customsPortCode', 'loadingPortCode'), fieldOf('customsPortCode') ? fieldOf('customsPortName') : fieldOf('loadingPortName')),
     loadPort: portText(fieldOf('loadingPortCode', 'customsPortCode'), fieldOf('loadingPortCode') ? loadingNameOf(job) : fieldOf('customsPortName')),
     rbiWaiver: joinFilled([fieldOf('rbiNo', 'RBIWaiver', 'rbiWaiverNo'), checklistDate(fieldOf('rbiWaiverDate', 'RBIWaiverDate'))], ' / '),
-    destCountry: fieldOf('destCountryName') || fieldOf('destCountryCode'), destPort: portText(fieldOf('destPortCode'), fieldOf('destPortName')),
+    // a foreign port is printed under the code the file carries: on an air job the 3-letter airport code
+    destCountry: fieldOf('destCountryName') || fieldOf('destCountryCode'),
+    destPort: portText(filedPortCode(fieldOf('destPortCode'), fieldOf('destCountryCode'), fieldOf('shipmentMode')), fieldOf('destPortName')),
     discCountry: fieldOf('discCountryName', 'destCountryName') || fieldOf('discCountryCode', 'destCountryCode'),
-    discPort: portText(fieldOf('discPortCode', 'destPortCode'), fieldOf('discPortName', 'destPortName')),
+    discPort: portText(filedPortCode(fieldOf('discPortCode', 'destPortCode'), fieldOf('discCountryCode', 'destCountryCode'), fieldOf('shipmentMode')), fieldOf('discPortName', 'destPortName')),
     consigneeCountry: fieldOf('consigneeCountry', 'consigneeCountryCode'),
     gross: fieldOf('autoField_18', 'grossWeight') ? `${fieldOf('autoField_18', 'grossWeight')} ${weightUnit}` : '',
     net: fieldOf('autoField_19') ? `${fieldOf('autoField_19')} ${weightUnit}` : '',

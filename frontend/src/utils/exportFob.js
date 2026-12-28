@@ -30,6 +30,11 @@ export const contractFromTerms = (terms, { insured = false } = {}) => {
   return known ? known[1] : typed;
 };
 
+// What a commission % is taken of. On an invoice that carries freight iCAFFE takes it of the invoice value - jobs
+// 33401, 33403, 33406, 33409 and 33411 of 28-Dec-2026, all CIF: 5.3% of USD 4,035.52 = 213.88, where the FOB
+// (2,412.43) would have given 127.86. On a FOB invoice it is the FOB, as before.
+export const commissionBasisFor = (contract) => (['CIF', 'CF', 'CI'].includes(String(contract ?? '').trim().toUpperCase()) ? 'CIF' : 'FOB');
+
 export const contractOf = (inv) => contractFromTerms(pick(inv, 'contractType', 'natureOfContract', 'incoterm'), {
   insured: num(pick(inv, 'insuranceAmount', 'insAmt')) > 0 || num(inv && inv.insuranceRate) > 0,
 });

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
 import { loadForeignPorts } from '@/utils/foreignPorts';
+import { airportAsPort, foreignPortList } from '@/utils/exportPortCode';
 import { useExportContext } from '../../../ExportContext';
 import { exportEntryApi } from '../../../exportEntryApi';
 
@@ -15,21 +16,16 @@ const loadSafely = async (label, load) => {
   }
 };
 
-// foreign airports as customs port codes: country + IATA code (AE + DXB = AEDXB); Indian airports are in the ports master
+// foreign airports as the ports of an air job, under their IATA code (DXB) - the code an air shipping bill carries
+// (utils/exportPortCode.js); Indian airports are in the ports master
 export const foreignAirportsFrom = (airports) => listFrom(airports)
   .filter((airport) => airport.iataCode && airport.countryCode && String(airport.countryCode).toUpperCase() !== 'IN')
-  .map((airport) => ({
-    portCode: `${airport.countryCode}${airport.iataCode}`.toUpperCase(),
-    iataCode: airport.iataCode,
-    countryCode: String(airport.countryCode).toUpperCase(),
-    portName: airport.cityName + (airport.airportName ? ` - ${airport.airportName}` : ''),
-    category: 'AIR',
-  }));
+  .map(airportAsPort);
 
 export const isIndianPort = (port) => /^IN/i.test(String(port.portCode || '')) || /INDIA/i.test(String(port.country || ''));
 
-// Indian ports (customs location, loading port, gateway) follow the shipment mode; ICEGATE wants foreign ports as
-// UN/LOCODE (AEDXB), never the bare IATA code
+// Indian ports (customs location, loading port, gateway) follow the shipment mode. Foreign ports: a sea job files
+// the UN/LOCODE (AEDXB), an air job the 3-letter airport code (DXB)
 function indianPortsFor(ports, shipmentMode) {
   const indian = ports.filter(isIndianPort);
   const byMode = shipmentMode === 'AIR' ? indian.filter((port) => port.category === 'AIR')
@@ -38,9 +34,7 @@ function indianPortsFor(ports, shipmentMode) {
 }
 
 export function foreignPortsFor(ports, foreignAirports, locodes, shipmentMode) {
-  const listed = [...(shipmentMode === 'AIR' ? foreignAirports : []), ...ports.filter((port) => !isIndianPort(port))];
-  const listedCodes = new Set(listed.map((port) => String(port.portCode || '').toUpperCase()));
-  return listed.concat(locodes.filter((port) => !listedCodes.has(port.portCode)));
+  return foreignPortList([...ports.filter((port) => !isIndianPort(port)), ...locodes], foreignAirports, shipmentMode);
 }
 
 export default function useExportMasters(shipmentMode) {

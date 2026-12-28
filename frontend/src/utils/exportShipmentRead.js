@@ -4,6 +4,7 @@
 
 const PLAIN_CHARACTERS = { '\u2018': "'", '\u2019': "'", '\u201C': '"', '\u201D': '"', '\u2013': '-', '\u2014': '-', '\u00A0': ' ' };
 import { rodtepFlagFor } from './exportSchemeParts.js';
+import { commissionBasisFor, contractFromTerms } from './exportFob.js';
 import { MARKS_TEXTS } from './exportMarks.js';
 
 const plain = (value) => String(value ?? '').replace(/[\u2018\u2019\u201C\u201D\u2013\u2014\u00A0]/g, (character) => PLAIN_CHARACTERS[character]).replace(/\s+/g, ' ').trim();
@@ -82,7 +83,8 @@ export function invoiceExtras(shipment, invoiceIndex = 0, job = {}) {
   const commission = numberOf(shipment?.commissionPercent);
   if (commission > 0 && commission < 100) {
     extras.commissionRate = String(commission);
-    extras.commType = 'FOB';
+    // of the invoice value on an invoice that carries freight (CIF / C&F), of the FOB on a FOB one - as iCAFFE does
+    extras.commType = commissionBasisFor(contractFromTerms(invoice.incoterm, { insured: numberOf(invoice.insurance) > 0 }));
     extras.commissionCurr = capitals(invoice.currency).slice(0, 3);
   }
   // what the invoice adds to its goods (service charge, packing) is the Pack Charge of the job, what it takes off
@@ -444,6 +446,8 @@ const paysIgstByPapers = (shipment, invoice) => capitals(shipment?.igstStatus) =
 const hasPaperTax = (shipment, invoice) => paysIgstByPapers(shipment, invoice) && numberOf(invoice?.taxableValueInr) > 0 && numberOf(invoice?.igstAmountInr) > 0;
 const GST_RATES = [0.1, 0.25, 1.5, 3, 5, 12, 18, 28];
 const cents = (value) => Math.round(value * 100) / 100;
+// a half paisa goes up, also when the sum falls a hair under it (57109.725 is kept as 57109.72499...)
+const paise = (value) => Math.round(value * 100 + 1e-6) / 100;
 
 /** "Pcs", "Pieces", "Nos", "Each" are one unit to Customs: NOS (as on the office's checklists); KG / Kilos are KGS. */
 export function sbUnitOf(unit) {
@@ -471,6 +475,11 @@ export function itemsWithPaperTax(shipment, invoiceIndex, items) {
   // pays it on its own share of the taxable value; the last item still takes what is left of the paper's IGST
   const ownRates = list.map((item) => numberOf(item.igstRate));
   const isMixed = ownRates.every((percent) => percent > 0) && new Set(ownRates).size > 1;
+  // Each item pays the rate on its own taxable value and the last one takes what is left of the paper's IGST, so
+  // the total stays the paper's - the way the office's checklists do it (iCAFFE job 33401, 18% of 15,673.95 /
+  // 155,936.13 / 197,640.00: 2,821.31, 28,068.50 and the rest, 35,574.88). A paper whose IGST is not one of the
+  // GST rates is shared by the value of the items instead.
+  const byRate = isMixed || GST_RATES.includes(rate);
   let taxableLeft = taxable;
   let igstLeft = igst;
   return list.map((item, index) => {
@@ -478,7 +487,7 @@ export function itemsWithPaperTax(shipment, invoiceIndex, items) {
     const share = numberOf(item.totalFc) / worth;
     const itemRate = isMixed ? ownRates[index] : rate;
     const itemTaxable = isLast ? cents(taxableLeft) : cents(taxable * share);
-    const itemIgst = isLast ? cents(igstLeft) : cents(isMixed ? (itemTaxable * itemRate) / 100 : igst * share);
+    const itemIgst = isLast ? cents(igstLeft) : byRate ? paise((itemTaxable * itemRate) / 100) : cents(igst * share);
     taxableLeft -= itemTaxable;
     igstLeft -= itemIgst;
     return { ...item, taxableValue: itemTaxable.toFixed(2), igstRate: String(itemRate), igstAmt: itemIgst.toFixed(2) };

@@ -11,6 +11,7 @@ import { historyOf } from './cbicExchangeRates.js';
 import { runningNo } from './icegateJobNo.js';
 import { noteCut, withCutLog } from './textCuts.js';
 import { goesInTheFile } from './sbDocumentChecks.js';
+import { filedPortCode } from './sbPortCode.js';
 import { keepTariffUnits, ritcOf, standardQuantityOf, tariffUnitMap } from './tariffUnits.js';
 
 // is this customs location an Inland Container Depot? The Port master's category (ICD) decides; a code
@@ -2536,10 +2537,11 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           rbiWaiverDate: fmtDate(d.rbiWaiverDate || d.RBIWaiverDate),
           // the Loading Port box first (an ICD job is filed at the ICD but loaded at the sea / air port); customs location only when it is empty.
           portOfLoading: s(d.loadingPortCode || d.customsPortCode || d.autoField_5 || d.loadingPort || portCode, 6),
-          portOfFinalDestination: s(d.destPortCode || d.destPort || '', 6),
+          // an air job files the 3-letter airport code of a foreign port (sbPortCode.js)
+          portOfFinalDestination: s(filedPortCode(d.destPortCode || d.destPort || '', d.destCountryCode || d.DestinationCountry, d.shipmentMode), 6),
           countryOfFinalDestination: s(d.destCountryCode || d.DestinationCountry || '', 2),
           countryOfDischarge: s(d.discCountryCode || d.discCountry || '', 2),
-          portOfDischarge: s(d.discPortCode || d.discPort || '', 6),
+          portOfDischarge: s(filedPortCode(d.discPortCode || d.discPort || '', d.discCountryCode || d.discCountry || d.destCountryCode, d.shipmentMode), 6),
           sealType: s(d.sealType || '', 1),
           natureOfCargo: s(d.natureOfCargo || '', 2),
           // SB2 Details screen keeps these in autoField_14..24 (Total Pkgs, Marks, Loose, Gross/Net Wt, MAWB/HAWB).

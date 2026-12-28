@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import askConfirm from '@/components/common/askConfirm';
-import { contractOf, igstBasisOf } from '@/utils/exportFob';
+import { commissionBasisFor, contractOf, igstBasisOf } from '@/utils/exportFob';
 import useUnsavedEdits from './useUnsavedEdits';
 import { ADD_FLAG_OF_CONTRACT, EMPTY_BUYER, EMPTY_INVOICE_FORM, invoiceNoOf } from '../invoiceRules';
 
@@ -47,6 +47,9 @@ export default function useInvoiceForm({ exportData, registerPendingEdits }) {
   const handleNatureOfContractChange = (contract) => {
     setNatureOfContract(contract);
     if (ADD_FLAG_OF_CONTRACT[contract]) setAddFreightInsurance(ADD_FLAG_OF_CONTRACT[contract]);
+    // the commission follows the contract: of the invoice value with freight in it, of the FOB without (the
+    // operator can still switch it on the Charges row)
+    setFormData((previous) => ({ ...previous, commType: commissionBasisFor(contract) }));
   };
 
   const handleConsigneeSameChange = (answer) => {
