@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  autoCloseDaysOf,
+  dueToClose,
+  mayRemoveFile,
   actionsFor,
   ageDays,
   maySee,
@@ -118,6 +121,36 @@ test('who is told: never the one who did it, the desk for the owner and the owne
     toldAbout({ ...base, kind: 'MOVED', actorId: 20, resolverIds: [7], ticket: ticket({ assignedToId: 6 }) }),
     [6],
   );
+});
+
+test('a resolved ticket closes by itself after the set days; 0 means never', () => {
+  const now = new Date('2026-12-28T10:00:00Z').getTime();
+  const resolved = ticket({ status: 'RESOLVED', resolvedAt: '2026-12-25T09:00:00Z' });
+  assert.deepEqual(
+    [
+      autoCloseDaysOf(undefined),
+      autoCloseDaysOf(''),
+      autoCloseDaysOf('5'),
+      autoCloseDaysOf(0),
+      autoCloseDaysOf('x'),
+      autoCloseDaysOf(99),
+    ],
+    [3, 3, 5, 0, 3, 3],
+  );
+  assert.equal(dueToClose(resolved, 3, now), true);
+  assert.equal(dueToClose(resolved, 4, now), false);
+  assert.equal(dueToClose(resolved, 0, now), false);
+  assert.equal(dueToClose(ticket({ status: 'OPEN', resolvedAt: '2026-12-01T09:00:00Z' }), 3, now), false);
+  // the owner is the one told, also when nobody (the system) did it
+  assert.deepEqual(toldAbout({ kind: 'AUTOCLOSED', ticket: resolved, actorId: null, resolverIds: [5, 6] }), [10]);
+});
+
+test('a file is taken off by the one who added it or by the incharge, never from a closed ticket', () => {
+  const file = { id: 1, byId: 10 };
+  assert.equal(mayRemoveFile(file, ticket(), staff), true);
+  assert.equal(mayRemoveFile(file, ticket(), itMan), false);
+  assert.equal(mayRemoveFile(file, ticket(), incharge), true);
+  assert.equal(mayRemoveFile(file, ticket({ status: 'CLOSED' }), incharge), false);
 });
 
 test('the dashboard figures count the live tickets, the old ones and those waiting for the owner', () => {

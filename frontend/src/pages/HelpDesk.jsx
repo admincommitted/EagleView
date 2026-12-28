@@ -63,7 +63,7 @@ export default function HelpDesk() {
 
       {!me && <p className="tw:m-0 tw:py-10 tw:text-center tw:text-muted-foreground">Opening the Help Desk...</p>}
       {me && activeTab !== 'setup' && <TicketList key={activeTab} scope={activeTab} branch={branch} refreshKey={refreshKey} onOpen={openTicket} />}
-      {me && activeTab === 'setup' && <CategorySetup categories={me.categories} mailOn={me.mailOn} onChanged={loadMe} />}
+      {me && activeTab === 'setup' && <CategorySetup categories={me.categories} mailOn={me.mailOn} autoCloseDays={me.autoCloseDays} onChanged={loadMe} />}
 
       {creating && me && (
         <NewTicketDialog categories={me.categories} defaultBranch={topBranch || me.branch} onClose={() => setCreating(false)}

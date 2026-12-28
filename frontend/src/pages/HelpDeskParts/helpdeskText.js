@@ -51,6 +51,24 @@ export function cardsOf(rows) {
   };
 }
 
+// 28/12/2026 03:10 PM, the same on every computer
+export const dayAndTime = (value) => {
+  if (!value) return '';
+  const date = new Date(value);
+  return `${date.toLocaleDateString('en-GB')} ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+};
+
+export const EXCEL_HEADER = ['Sr No', 'Ticket No', 'Raised On', 'For', 'Category', 'Priority', 'Problem', 'Details', 'Status', 'Raised By', 'Department', 'Branch',
+  'Given To', 'Asset', 'Waiting (days)', 'What Was Done', 'Resolved On', 'Closed On', 'Opened Again'];
+
+/** One line of the Excel sheet for one ticket, a cell for every heading of EXCEL_HEADER. */
+export const excelLine = (ticket, index) => [
+  index + 1, ticket.ticketNo || '', dayAndTime(ticket.createdAt), ticket.type || '', ticket.categoryName || '', priorityText(ticket.priority), ticket.subject || '',
+  ticket.description || '', STATUS_TEXT[ticket.status] || ticket.status, ticket.createdByName || '', ticket.department || '', ticket.branch || '',
+  ticket.assignedToName || '', ticket.assetTag || '', ['RESOLVED', 'CLOSED'].includes(ticket.status) ? '' : ticket.ageDays || 0, ticket.resolution || '',
+  dayAndTime(ticket.resolvedAt), dayAndTime(ticket.closedAt), ticket.reopenCount || 0,
+];
+
 export const isImage = (url) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(String(url || ''));
 
 /** The categories of one type that can be picked, as options; `keepId` keeps a switched-off one a ticket still has. */

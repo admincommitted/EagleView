@@ -8,10 +8,11 @@ import { sendSystemAlert } from '../../../utils/common/notificationHelper.js';
 import * as settingsStore from '../../../utils/common/settingsStore.js';
 import { sendMail } from '../../../utils/integrations/mailer.js';
 import { escapeHtml } from '../../../utils/mail/mailLayout.js';
-import { STATUS_TEXT, toldAbout } from './helpdeskRules.js';
+import { STATUS_TEXT, autoCloseDaysOf, toldAbout } from './helpdeskRules.js';
 
 export const RIGHTS_KEY = 'Help Desk';
 const MAIL_KEY = 'helpdesk_mail_on';
+const AUTO_CLOSE_KEY = 'helpdesk_auto_close_days';
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
 /** The Help Desk mail is on until someone switches it off. */
@@ -20,9 +21,23 @@ export async function mailIsOn() {
   return String(saved[MAIL_KEY] ?? 'true') !== 'false';
 }
 
-export async function setMailOn(on) {
-  await settingsStore.setMany({ [MAIL_KEY]: on ? 'true' : 'false' });
-  return { mailOn: !!on };
+/** The settings of the Help Desk: the mail switch and the days after which a resolved ticket closes by itself. */
+export async function deskSettings() {
+  const saved = await settingsStore.getMany([MAIL_KEY, AUTO_CLOSE_KEY]);
+  return {
+    mailOn: String(saved[MAIL_KEY] ?? 'true') !== 'false',
+    autoCloseDays: autoCloseDaysOf(saved[AUTO_CLOSE_KEY]),
+  };
+}
+
+/** Saves the settings that were sent; one left out stays as it is. */
+export async function saveDeskSettings(changes = {}) {
+  const values = {};
+  if (changes.mailOn != null)
+    values[MAIL_KEY] = changes.mailOn === true || String(changes.mailOn) === 'true' ? 'true' : 'false';
+  if (changes.autoCloseDays != null) values[AUTO_CLOSE_KEY] = String(autoCloseDaysOf(changes.autoCloseDays));
+  if (Object.keys(values).length) await settingsStore.setMany(values);
+  return deskSettings();
 }
 
 /** The incharges: admins and the users given the Edit right of Help Desk. Asked only when a category has no resolver. */
@@ -46,6 +61,7 @@ export async function inchargeIds() {
 // the first line of the bell alert and the subject of the mail
 function headlineOf(kind, ticket, actorName, toStatus, actorId) {
   if (kind === 'CREATED') return `New ${ticket.priority === 'URGENT' ? 'URGENT ' : ''}ticket from ${actorName}`;
+  if (kind === 'AUTOCLOSED') return 'Closed by itself - nobody answered after it was resolved';
   if (kind === 'MOVED') return `Moved to ${ticket.categoryName || 'another category'} by ${actorName}`;
   if (kind === 'ASSIGNED' && Number(ticket.assignedToId) === Number(actorId)) return `${actorName} took the ticket`;
   if (kind === 'ASSIGNED') return `Given to ${ticket.assignedToName || 'nobody'} by ${actorName}`;

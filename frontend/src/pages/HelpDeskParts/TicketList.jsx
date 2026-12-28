@@ -1,11 +1,12 @@
 // A list of tickets - my own, the desk's or all - with its filters and the four cards above it.
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { AlertTriangle, Clock, Inbox, RefreshCw, Search, UserX } from 'lucide-react';
+import { AlertTriangle, Clock, Download, Inbox, RefreshCw, Search, UserX } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
-import { Badge, Button, Card, CardContent, DataTable, Field, Input, SelectBox, StatCard } from '@/components/ui';
+import { Badge, Button, Card, CardContent, DataTable, DateInput, Field, Input, SelectBox, StatCard } from '@/components/ui';
 import { ukDate } from '../PurchaseParts/purchaseFormat';
 import { helpdeskApi } from './helpdeskApi';
+import { ticketsToExcel } from './helpdeskExcel';
 import { STATUS_FILTERS, STATUS_TEXT, TYPE_OPTIONS, ageText, cardsOf, priorityBadge, priorityText, statusBadge } from './helpdeskText';
 
 const ALL_TYPES = [{ value: 'ALL', label: 'IT and Admin' }, ...TYPE_OPTIONS];
@@ -18,7 +19,7 @@ const EMPTY_TEXT = {
 export default function TicketList({ scope, branch, refreshKey, onOpen }) {
   // my own list keeps a resolved ticket in sight until I say it is done; the desk starts with what is still to do
   const firstStatus = scope === 'mine' ? 'ACTIVE' : 'LIVE';
-  const [filters, setFilters] = useState({ status: firstStatus, type: 'ALL', search: '' });
+  const [filters, setFilters] = useState({ status: firstStatus, type: 'ALL', search: '', from: '', to: '' });
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const set = (key) => (value) => setFilters((current) => ({ ...current, [key]: value }));
@@ -26,13 +27,22 @@ export default function TicketList({ scope, branch, refreshKey, onOpen }) {
   const load = async () => {
     setLoading(true);
     try {
-      setRows(await helpdeskApi.tickets({ scope, status: filters.status, type: filters.type, branch: scope === 'mine' ? '' : branch, search: filters.search.trim() }));
+      setRows(await helpdeskApi.tickets({ scope, status: filters.status, type: filters.type, branch: scope === 'mine' ? '' : branch, search: filters.search.trim(), from: filters.from, to: filters.to }));
     } catch (error) {
       toast.error(errorMessage(error) || 'Could not load the tickets');
     }
     setLoading(false);
   };
-  useEffect(() => { load(); }, [scope, branch, refreshKey, filters.status, filters.type]);
+  useEffect(() => { load(); }, [scope, branch, refreshKey, filters.status, filters.type, filters.from, filters.to]);
+
+  const toExcel = async () => {
+    if (!rows.length) { toast.error('There is no ticket in the list to put in Excel'); return; }
+    try {
+      await ticketsToExcel(rows);
+    } catch (error) {
+      toast.error(`Could not make the Excel file: ${error.message}`);
+    }
+  };
 
   const cards = cardsOf(rows);
   const columns = [
@@ -62,12 +72,15 @@ export default function TicketList({ scope, branch, refreshKey, onOpen }) {
       <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-3 tw:rounded-md tw:border tw:border-border tw:bg-card tw:p-2.5">
         <Field label="Status" layout="col"><SelectBox className="tw:w-44" options={STATUS_FILTERS} value={filters.status} onValueChange={(value) => set('status')(value || firstStatus)} /></Field>
         <Field label="For" layout="col"><SelectBox className="tw:w-36" options={ALL_TYPES} value={filters.type} onValueChange={(value) => set('type')(value || 'ALL')} /></Field>
+        <Field label="Raised From" layout="col"><DateInput value={filters.from} onValueChange={set('from')} /></Field>
+        <Field label="Raised To" layout="col"><DateInput value={filters.to} onValueChange={set('to')} /></Field>
         <Field label="Search" layout="col" className="tw:min-w-[200px] tw:flex-1">
           <Input placeholder="TICKET NO, PROBLEM, PERSON OR ASSET" value={filters.search} onChange={(event) => set('search')(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter') load(); }} />
         </Field>
         <Button onClick={load} disabled={loading}><Search /> Search</Button>
         <Button title="Load the list again" aria-label="Load the list again" onClick={load} disabled={loading}><RefreshCw /></Button>
+        <Button title="The tickets of this list as an Excel file" onClick={toExcel} disabled={loading}><Download /> Excel</Button>
       </div>
       <Card>
         <CardContent className="tw:p-3 tw:md:p-5">

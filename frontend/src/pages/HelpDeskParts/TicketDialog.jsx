@@ -5,12 +5,8 @@ import toast from 'react-hot-toast';
 import { FileText, Hand, MessageSquare, Paperclip, UserCheck, X } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
 import { Badge, Button, Field, FileButton, Modal, SelectBox, Textarea } from '@/components/ui';
-import { shortTime, ukDate } from '../PurchaseParts/purchaseFormat';
 import { helpdeskApi } from './helpdeskApi';
-import { PRIORITY_OPTIONS, STATUS_TEXT, ageText, categoryOptions, isImage, moveLabel, noteNeededFor, priorityBadge, priorityText, statusBadge } from './helpdeskText';
-
-// 28/12/2026 15:10, the same on every computer
-const dayAndTime = (value) => `${ukDate(value)} ${shortTime(value)}`;
+import { PRIORITY_OPTIONS, STATUS_TEXT, ageText, categoryOptions, dayAndTime, isImage, moveLabel, noteNeededFor, priorityBadge, priorityText, statusBadge } from './helpdeskText';
 
 const MOVE_VARIANT = { IN_PROGRESS: 'warning', WAITING: 'outline', RESOLVED: 'success', CLOSED: 'default', OPEN: 'destructive' };
 
@@ -49,15 +45,23 @@ function Record({ events }) {
   );
 }
 
-function Files({ files }) {
+// the files of the ticket; the one who added a file (and the incharge) gets a cross to take it off again
+function Files({ files, busy, onRemove }) {
   if (!files.length) return null;
   return (
     <div className="tw:flex tw:flex-wrap tw:gap-2">
       {files.map((file) => (
-        <a key={file.id} href={file.url} target="_blank" rel="noreferrer" title={`${file.name || 'File'} - added by ${file.byName || ''}`}
-          className="tw:flex tw:items-center tw:gap-1 tw:rounded-sm tw:border tw:border-border tw:bg-background tw:p-1 tw:text-[11px] tw:normal-case tw:text-primary">
-          {isImage(file.url) ? <img src={file.url} alt={file.name || 'Photo'} className="tw:size-[72px] tw:rounded-sm tw:object-cover" /> : <><FileText className="tw:size-4" /> {file.name || 'File'}</>}
-        </a>
+        <span key={file.id} className="tw:relative tw:flex tw:items-center tw:rounded-sm tw:border tw:border-border tw:bg-background tw:p-1">
+          <a href={file.url} target="_blank" rel="noreferrer" title={`${file.name || 'File'} - added by ${file.byName || ''}`} className="tw:flex tw:items-center tw:gap-1 tw:text-[11px] tw:normal-case tw:text-primary">
+            {isImage(file.url) ? <img src={file.url} alt={file.name || 'Photo'} className="tw:size-[72px] tw:rounded-sm tw:object-cover" /> : <><FileText className="tw:size-4" /> {file.name || 'File'}</>}
+          </a>
+          {file.mayRemove && (
+            <button type="button" disabled={busy} title={`Remove ${file.name || 'the file'}`} aria-label={`Remove ${file.name || 'the file'}`} onClick={() => onRemove(file)}
+              className="tw:absolute tw:-top-1.5 tw:-right-1.5 tw:flex tw:size-4 tw:items-center tw:justify-center tw:rounded-full tw:border tw:border-border tw:bg-card tw:text-muted-foreground tw:hover:text-destructive">
+              <X className="tw:size-3" />
+            </button>
+          )}
+        </span>
       ))}
     </div>
   );
@@ -99,6 +103,11 @@ export default function TicketDialog({ ticketId, categories, onClose, onChanged 
     run(() => helpdeskApi.setStatus(ticket.id, status, note.trim()), `${ticket.ticketNo}: ${STATUS_TEXT[status]}`);
   };
 
+  const removeFile = (file) => {
+    if (!window.confirm(`Remove ${file.name || 'this file'} from the ticket? It can not be brought back.`)) return;
+    run(() => helpdeskApi.removeFile(ticket.id, file.id), 'File removed');
+  };
+
   if (!ticket) return <Modal open title="Ticket" width={520} onClose={onClose}><p className="tw:m-0 tw:py-6 tw:text-center tw:text-muted-foreground">Opening the ticket...</p></Modal>;
   const { actions } = ticket;
   const canAct = actions.comment || actions.moves.length > 0 || actions.take || actions.assign;
@@ -127,7 +136,7 @@ export default function TicketDialog({ ticketId, categories, onClose, onChanged 
               <div className="tw:whitespace-pre-wrap tw:break-words tw:text-entry tw:normal-case">{ticket.resolution}</div>
             </div>
           )}
-          <Files files={ticket.files} />
+          <Files files={ticket.files} busy={busy} onRemove={removeFile} />
           {actions.change && (
             <div className="tw:grid tw:grid-cols-2 tw:gap-3 tw:border-t tw:border-border tw:pt-2">
               <Field label="Priority" layout="col">

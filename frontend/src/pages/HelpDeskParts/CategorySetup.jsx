@@ -7,6 +7,12 @@ import { Badge, Button, Card, CardContent, Checkbox, DataTable, Field, Input, Mo
 import { helpdeskApi } from './helpdeskApi';
 import { TYPE_OPTIONS } from './helpdeskText';
 
+// after how many days a resolved ticket nobody answered closes by itself
+const AUTO_CLOSE_OPTIONS = [
+  { value: '0', label: 'Never - the owner closes it' }, { value: '1', label: 'After 1 day' }, { value: '2', label: 'After 2 days' }, { value: '3', label: 'After 3 days' },
+  { value: '5', label: 'After 5 days' }, { value: '7', label: 'After 7 days' }, { value: '15', label: 'After 15 days' },
+];
+
 function CategoryDialog({ category, users, onClose, onSaved }) {
   const [form, setForm] = useState({ type: 'IT', name: '', resolverIds: [], isActive: true, sortOrder: 0, ...(category || {}) });
   const [saving, setSaving] = useState(false);
@@ -45,7 +51,7 @@ function CategoryDialog({ category, users, onClose, onSaved }) {
   );
 }
 
-export default function CategorySetup({ categories, mailOn, onChanged }) {
+export default function CategorySetup({ categories, mailOn, autoCloseDays, onChanged }) {
   const [users, setUsers] = useState([]);
   const [dialog, setDialog] = useState(null);
   const [savingMail, setSavingMail] = useState(false);
@@ -73,6 +79,21 @@ export default function CategorySetup({ categories, mailOn, onChanged }) {
     setSavingMail(false);
   };
 
+  const setAutoClose = async (value) => {
+    const days = Number(value || 0);
+    if (days === Number(autoCloseDays)) return;
+    setSavingMail(true);
+    try {
+      await helpdeskApi.saveSettings({ autoCloseDays: days });
+      toast.success(days ? `A resolved ticket closes by itself after ${days} day(s) without an answer` : 'A resolved ticket stays until its owner closes it');
+      onChanged();
+    } catch (error) {
+      toast.error(errorMessage(error) || 'Could not save');
+    }
+    setSavingMail(false);
+  };
+  const autoCloseOptions = AUTO_CLOSE_OPTIONS.some((option) => option.value === String(autoCloseDays)) ? AUTO_CLOSE_OPTIONS : [...AUTO_CLOSE_OPTIONS, { value: String(autoCloseDays), label: `After ${autoCloseDays} days` }];
+
   const columns = [
     { key: 'type', header: 'For', cell: (row) => <Badge variant={row.type === 'IT' ? 'info' : 'warning'}>{row.type === 'IT' ? 'IT' : 'Admin'}</Badge> },
     { key: 'name', header: 'Category', cell: (row) => <span className="tw:font-semibold tw:normal-case">{row.name}</span> },
@@ -94,8 +115,11 @@ export default function CategorySetup({ categories, mailOn, onChanged }) {
 
   return (
     <div className="tw:flex tw:flex-col tw:gap-3">
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:rounded-md tw:border tw:border-border tw:bg-card tw:p-2.5">
-        <label className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:text-entry">
+      <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-3 tw:rounded-md tw:border tw:border-border tw:bg-card tw:p-2.5">
+        <Field label="Resolved ticket nobody answers" layout="col" hint="The owner is told when it closes and can still open it again">
+          <SelectBox className="tw:w-60" options={autoCloseOptions} value={String(autoCloseDays)} disabled={savingMail} onValueChange={setAutoClose} />
+        </Field>
+        <label className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:pb-1 tw:text-entry">
           <Checkbox checked={mailOn} disabled={savingMail} onCheckedChange={(checked) => setMail(checked === true)} />
           Send an email too (the bell is always sent). The email uses the SMTP of Settings &gt; Email.
         </label>

@@ -21,7 +21,7 @@ export const helpdeskApi = {
   /** { search } -> assets to put on a ticket; without a search the user's own */
   assets: (search) => getData('/helpdesk/assets', { search }),
 
-  /** { scope: mine | desk | all, status, type, branch, categoryId, search } */
+  /** { scope: mine | desk | all, status, type, branch, categoryId, search, from, to } */
   tickets: (params) => getData('/helpdesk/tickets', params),
   ticket: (id) => getData(`/helpdesk/tickets/${id}`),
   create: (fields, files) => postData('/helpdesk/tickets', asForm(fields, files)),
@@ -30,6 +30,9 @@ export const helpdeskApi = {
   /** without a user the asker takes the ticket himself */
   assign: (id, userId) => postData(`/helpdesk/tickets/${id}/assign`, { userId }),
   change: (id, changes) => putData(`/helpdesk/tickets/${id}`, changes),
+  removeFile: (id, fileId) => deleteData(`/helpdesk/tickets/${id}/files/${fileId}`),
+  /** the tickets raised on one asset, for the asset card */
+  assetTickets: (assetId) => getData(`/helpdesk/assets/${assetId}/tickets`),
 
   saveCategory: (category) => (category.id ? putData(`/helpdesk/categories/${category.id}`, category) : postData('/helpdesk/categories', category)),
   deleteCategory: (id) => deleteData(`/helpdesk/categories/${id}`),

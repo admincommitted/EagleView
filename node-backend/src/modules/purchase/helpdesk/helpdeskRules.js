@@ -33,6 +33,28 @@ export const FIRST_CATEGORIES = [
   ['ADMIN', 'Other Admin'],
 ];
 
+// a resolved ticket nobody answers is closed by itself after this many days, unless the incharge sets another number
+export const AUTO_CLOSE_DEFAULT_DAYS = 3;
+const AUTO_CLOSE_MAX_DAYS = 60;
+
+/** The days after which a resolved ticket closes by itself: a whole number from 0 (never) to 60; 3 when not set. */
+export function autoCloseDaysOf(value) {
+  if (value == null || String(value).trim() === '') return AUTO_CLOSE_DEFAULT_DAYS;
+  const days = Number(value);
+  return Number.isInteger(days) && days >= 0 && days <= AUTO_CLOSE_MAX_DAYS ? days : AUTO_CLOSE_DEFAULT_DAYS;
+}
+
+/** True for a resolved ticket whose owner has not answered for `days` days (0 = it never closes by itself). */
+export function dueToClose(ticket, days, now = Date.now()) {
+  if (!days || ticket.status !== 'RESOLVED' || !ticket.resolvedAt) return false;
+  const resolved = new Date(ticket.resolvedAt).getTime();
+  return Number.isFinite(resolved) && now - resolved >= days * 86400000;
+}
+
+/** A file can be taken off a ticket that is not closed, by the one who put it there or by the incharge. */
+export const mayRemoveFile = (file, ticket, who) =>
+  ticket.status !== 'CLOSED' && (who.incharge || (file.byId != null && Number(file.byId) === Number(who.id)));
+
 export const ticketNoOf = (id) => 'TKT-' + String(id).padStart(5, '0');
 
 const sameId = (one, other) => one != null && other != null && Number(one) === Number(other);

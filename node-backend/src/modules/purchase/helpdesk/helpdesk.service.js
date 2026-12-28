@@ -1,7 +1,10 @@
 // Help Desk: tickets for IT and administrative work. Every logged-in user raises tickets and follows his own;
 // the resolvers of a category work on its tickets; the incharge (admin, or the Edit right of "Help Desk" in User
 // Management) sees all of them, gives them to people and keeps the categories. The rules are in helpdeskRules.js.
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { Op } from 'sequelize';
+import { UPLOADS_DIR } from '../../../config/env.js';
 import { sequelize } from '../../../config/database.js';
 import { ForbiddenError, NotFoundError } from '../../../core/http/index.js';
 import { Asset, HelpdeskCategory, HelpdeskEvent, HelpdeskFile, HelpdeskTicket, User } from '../../../models/index.js';
@@ -9,7 +12,7 @@ import { loadPerms } from '../../../middlewares/permissions.middleware.js';
 import { activeUsers } from '../../../utils/common/alertAudience.js';
 import { effective } from '../../../utils/common/moduleCatalog.js';
 import { badRequest, errorBody, tagOf, text } from '../assets/assetCommon.js';
-import { RIGHTS_KEY, mailIsOn, setMailOn, tellAbout } from './helpdeskNotify.js';
+import { RIGHTS_KEY, deskSettings, saveDeskSettings, tellAbout } from './helpdeskNotify.js';
 import {
   FIRST_CATEGORIES,
   LIVE_STATUSES,
@@ -19,6 +22,8 @@ import {
   TYPES,
   actionsFor,
   ageDays,
+  dueToClose,
+  mayRemoveFile,
   maySee,
   moveProblem,
   resolverIdsOf,
@@ -123,7 +128,7 @@ export async function me(login) {
     categories: actor.categories
       .filter((category) => category.isActive || actor.incharge)
       .map((category) => categoryOut(category, names)),
-    mailOn: await mailIsOn(),
+    ...(await deskSettings()),
   };
 }
 
@@ -175,7 +180,7 @@ export async function deleteCategory(login, id) {
 export async function saveSettings(login, body = {}) {
   const actor = await actorOf(login);
   if (!actor.incharge) throw forbidden('Only the Help Desk incharge can change the settings');
-  return setMailOn(body.mailOn === true || String(body.mailOn) === 'true');
+  return saveDeskSettings({ mailOn: body.mailOn, autoCloseDays: body.autoCloseDays });
 }
 
 /** The active users, for "give it to" and for the resolvers of a category. */
@@ -228,12 +233,67 @@ const ticketOut = (ticket, actor) => ({
   isMine: Number(ticket.createdById) === actor.id,
 });
 
+// ---- a resolved ticket the owner never answers closes by itself after the days of the settings
+const SWEEP_EVERY_MS = 30 * 60 * 1000;
+const SYSTEM_NAME = 'EagleView';
+let lastSweepAt = 0;
+
+/**
+ * Closes the resolved tickets nobody answered. It runs when a list is opened, at most every half hour, so it needs
+ * no background job; the owner is told and can still open the ticket again. A failure here never stops the list.
+ */
+export async function closeAnswered(app, { force = false, now = Date.now() } = {}) {
+  if (!force && now - lastSweepAt < SWEEP_EVERY_MS) return { closed: 0 };
+  lastSweepAt = now;
+  try {
+    const { autoCloseDays } = await deskSettings();
+    if (!autoCloseDays) return { closed: 0 };
+    const rows = await HelpdeskTicket.findAll({ where: { status: 'RESOLVED' } });
+    const due = rows.filter((row) => dueToClose(row.get({ plain: true }), autoCloseDays, now));
+    for (const row of due) {
+      const closedAt = new Date(now);
+      await sequelize.transaction(async (transaction) => {
+        await row.update({ status: 'CLOSED', closedAt, lastActivityAt: closedAt }, { transaction });
+        await HelpdeskEvent.create(
+          {
+            ticketId: row.id,
+            kind: 'STATUS',
+            text: `Closed by itself: no answer in ${autoCloseDays} day(s) after it was resolved`,
+            fromStatus: 'RESOLVED',
+            toStatus: 'CLOSED',
+            byId: null,
+            byName: SYSTEM_NAME,
+          },
+          { transaction },
+        );
+      });
+      await tellAbout(app, {
+        kind: 'AUTOCLOSED',
+        ticket: asItWas(row),
+        actor: { id: null, name: SYSTEM_NAME },
+        toStatus: 'CLOSED',
+      });
+    }
+    return { closed: due.length };
+  } catch (error) {
+    console.warn('[Help Desk] could not close the answered tickets:', error.message);
+    return { closed: 0 };
+  }
+}
+
+// the day a ticket was raised is counted in Indian time, as the screens show it
+const IST = '+05:30';
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const dayStart = (day) => new Date(`${day}T00:00:00${IST}`);
+
 /**
  * A list of tickets. scope: mine (raised by me), desk (given to me or of my categories; everything for the
  * incharge), all (the incharge and readers). status: LIVE (default), ACTIVE (live or resolved), ALL or one status.
+ * from / to (yyyy-mm-dd) keep the tickets raised in those days.
  */
-export async function listTickets(login, query = {}) {
+export async function listTickets(app, login, query = {}) {
   const actor = await actorOf(login);
+  await closeAnswered(app);
   const scope = text(query.scope).toLowerCase() || 'mine';
   const where = {};
   if (scope === 'mine') where.createdById = actor.id;
@@ -252,6 +312,10 @@ export async function listTickets(login, query = {}) {
   const branch = text(query.branch);
   if (branch && branch.toUpperCase() !== 'ALL') where.branch = branch;
   if (text(query.categoryId)) where.categoryId = parseInt(query.categoryId, 10) || 0;
+  const raised = {};
+  if (ISO_DAY.test(text(query.from))) raised[Op.gte] = dayStart(text(query.from));
+  if (ISO_DAY.test(text(query.to))) raised[Op.lt] = new Date(dayStart(text(query.to)).getTime() + 86400000);
+  if (Object.getOwnPropertySymbols(raised).length) where.createdAt = raised;
   const typed = text(query.search);
   if (typed) {
     const like = { [Op.like]: `%${typed}%` };
@@ -309,7 +373,61 @@ export async function getTicket(login, id) {
   const assignable = actions.assign
     ? assignableIds.filter((userId) => names.has(userId)).map((userId) => ({ id: userId, name: names.get(userId) }))
     : [];
-  return { ...ticketOut(ticket, actor), events, files, actions, assignable };
+  const shownFiles = files.map((file) => ({ ...file, mayRemove: mayRemoveFile(file, ticket, actor) }));
+  return { ...ticketOut(ticket, actor), events, files: shownFiles, actions, assignable };
+}
+
+/**
+ * The tickets raised on one asset, newest first, for the asset card. Shown to the Help Desk team and to whoever
+ * may open the asset register; anyone else sees only the tickets he could open anyway.
+ */
+export async function assetTickets(login, assetId) {
+  const actor = await actorOf(login);
+  const perms = await loadPerms(actor.id);
+  const seesAsset = actor.seesAll || actor.onDesk || !perms || effective(perms, 'Asset & Stock').canView;
+  const rows = await HelpdeskTicket.findAll({
+    where: { assetId: parseInt(assetId, 10) || 0 },
+    order: [['id', 'DESC']],
+    limit: LIST_LIMIT,
+    raw: true,
+  });
+  return rows.filter((ticket) => seesAsset || maySee(ticket, actor)).map((ticket) => ticketOut(ticket, actor));
+}
+
+/** Takes a file off a ticket (see mayRemoveFile); the record keeps a line that it was there. */
+export async function removeFile(login, id, fileId) {
+  const { actor, row } = await ticketFor(login, id);
+  const ticket = asItWas(row);
+  const file = await HelpdeskFile.findOne({ where: { id: parseInt(fileId, 10) || 0, ticketId: ticket.id } });
+  if (!file) throw notFound('File not found');
+  if (!mayRemoveFile(file.get({ plain: true }), ticket, actor)) {
+    throw forbidden(
+      ticket.status === 'CLOSED'
+        ? 'The ticket is closed - its files stay'
+        : 'Only the one who added the file, or the incharge, can remove it',
+    );
+  }
+  const { name, url } = file;
+  await sequelize.transaction(async (transaction) => {
+    await file.destroy({ transaction });
+    await HelpdeskEvent.create(
+      {
+        ticketId: ticket.id,
+        kind: 'CHANGED',
+        text: `Removed the file ${name || ''}`.trim(),
+        byId: actor.id,
+        byName: actor.name,
+      },
+      { transaction },
+    );
+    await row.update({ lastActivityAt: new Date() }, { transaction });
+  });
+  // the file itself goes too, but only one of the Help Desk's own folder; a file that will not delete is left there
+  const fileName = path.basename(String(url || ''));
+  if (String(url || '').startsWith('/uploads/helpdesk/') && fileName) {
+    await fs.unlink(path.join(UPLOADS_DIR, 'helpdesk', fileName)).catch(() => {});
+  }
+  return getTicket(login, ticket.id);
 }
 
 const fileRows = (ticketId, files, actor) =>

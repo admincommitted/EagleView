@@ -9,12 +9,14 @@ import { purchaseApi } from './purchaseApi';
 import { DetailList } from './DetailFields';
 import { HISTORY_COLUMNS } from './AssetDialogs';
 import { rupees, ukDate } from './purchaseFormat';
+import { helpdeskApi } from '../HelpDeskParts/helpdeskApi';
+import { STATUS_TEXT, statusBadge } from '../HelpDeskParts/helpdeskText';
 
 const day = (value) => (value ? ukDate(value) : '');
 const TABS = [
   { value: 'details', label: 'Details' }, { value: 'photos', label: 'Photos' }, { value: 'documents', label: 'Documents' },
   { value: 'contracts', label: 'AMC / Insurance' }, { value: 'service', label: 'Service Log' }, { value: 'repairs', label: 'Repairs' },
-  { value: 'history', label: 'History' },
+  { value: 'tickets', label: 'Tickets' }, { value: 'history', label: 'History' },
 ];
 
 function Pair({ label, value }) {
@@ -186,6 +188,25 @@ const REPAIR_COLUMNS = [
   { key: 'status', header: '', cell: (row) => <Badge variant={row.status === 'OPEN' ? 'warning' : 'success'}>{row.status === 'OPEN' ? 'WITH VENDOR' : 'BACK'}</Badge> },
 ];
 
+const TICKET_COLUMNS = [
+  { key: 'ticketNo', header: 'Ticket', cell: (row) => <a href={`/helpdesk?ticket=${row.id}`} title="Open the ticket on the Help Desk" className="tw:font-bold tw:text-primary">{row.ticketNo}</a> },
+  { key: 'createdAt', header: 'Raised', cell: (row) => day(row.createdAt) },
+  { key: 'subject', header: 'Problem', className: 'tw:whitespace-normal' },
+  { key: 'createdByName', header: 'Raised By' },
+  { key: 'status', header: 'Status', cell: (row) => <Badge variant={statusBadge(row.status)}>{STATUS_TEXT[row.status] || row.status}</Badge> },
+  { key: 'assignedToName', header: 'Resolved By', cell: (row) => (['RESOLVED', 'CLOSED'].includes(row.status) ? row.assignedToName || '' : '') },
+  { key: 'resolution', header: 'What Was Done', className: 'tw:whitespace-normal' },
+];
+
+/** The Help Desk tickets raised on this asset - its trouble history beside the repairs and the service log. */
+function AssetTickets({ assetId }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => {
+    helpdeskApi.assetTickets(assetId).then(setRows).catch((error) => { toast.error(errorMessage(error) || 'Could not load the tickets'); setRows([]); });
+  }, [assetId]);
+  return <DataTable columns={TICKET_COLUMNS} rows={rows || []} emptyText={rows ? 'No ticket was raised on this asset' : 'Loading...'} className="tw:text-entry" />;
+}
+
 export default function AssetCardDialog({ assetId, onClose, onEdit, onChanged }) {
   const [card, setCard] = useState(null);
   const [tab, setTab] = useState('details');
@@ -229,6 +250,7 @@ export default function AssetCardDialog({ assetId, onClose, onEdit, onChanged })
         {tab === 'contracts' && <DataTable columns={CONTRACT_COLUMNS} rows={card.contracts} emptyText="No AMC / insurance / contract covers this asset (add one on the Contracts tab)" className="tw:text-entry" />}
         {tab === 'service' && <ServiceLog asset={asset} services={card.services} onChanged={changed} />}
         {tab === 'repairs' && <DataTable columns={REPAIR_COLUMNS} rows={card.repairs} emptyText="Never sent for repair" className="tw:text-entry" />}
+        {tab === 'tickets' && <AssetTickets assetId={asset.id} />}
         {tab === 'history' && <DataTable columns={HISTORY_COLUMNS} rows={card.history} emptyText="No history" className="tw:text-entry" />}
       </div>
     </Modal>

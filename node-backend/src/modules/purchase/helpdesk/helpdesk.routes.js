@@ -78,7 +78,7 @@ router.delete(
 
 router.get(
   '/tickets',
-  send((req) => helpdesk.listTickets(req.user, req.query)),
+  send((req) => helpdesk.listTickets(req.app, req.user, req.query)),
 );
 router.post(
   '/tickets',
@@ -92,6 +92,14 @@ router.get(
 router.put(
   '/tickets/:id',
   send((req) => helpdesk.changeTicket(req.app, req.user, req.params.id, req.body)),
+);
+router.delete(
+  '/tickets/:id/files/:fileId',
+  send((req) => helpdesk.removeFile(req.user, req.params.id, req.params.fileId)),
+);
+router.get(
+  '/assets/:assetId/tickets',
+  send((req) => helpdesk.assetTickets(req.user, req.params.assetId)),
 );
 router.post(
   '/tickets/:id/comments',
