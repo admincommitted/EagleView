@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  clearedEouRows,
   eouRowProblem,
   isEouRowTyped,
   officeEouRow,
@@ -78,4 +79,36 @@ test('the row goes again when its item leaves the EOU scheme, but a row typed by
   assert.equal(moved[0].byOffice, false);
   const byHand = [{ ...rows[0], sealNo: 'S123', byOffice: false }];
   assert.equal(withOfficeEouRows(byHand, [{ ...EOU_ITEM, scheme: '19 - DRAWBACK' }], JOB), null);
+});
+
+test('Reset on the EOU tab empties the rows, and they stay empty until the operator types or the item changes scheme', () => {
+  const items = [EOU_ITEM, FREE_ITEM];
+  const filled = withOfficeEouRows([], items, JOB);
+  assert.equal(filled[0].iecCode, '0288049306');
+  // Reset: one empty row per item, none of them typed
+  const cleared = clearedEouRows(items);
+  assert.equal(cleared.length, 2);
+  assert.equal(cleared.some(isEouRowTyped), false);
+  assert.deepEqual(
+    cleared.map((row) => [String(row.invSr), String(row.itemSr), row.leftEmpty, row.byOffice]),
+    [
+      ['1', '1', true, false],
+      ['1', '2', true, false],
+    ],
+  );
+  // the office's row is not put back - not now, and not when the job changes
+  assert.equal(withOfficeEouRows(cleared, [EOU_ITEM], JOB), null);
+  assert.equal(withOfficeEouRows(cleared, [EOU_ITEM], { ...JOB, shipperBranchSrNo: '14' }), null);
+  // what the operator types afterwards is his own and stays
+  const typedByHand = cleared.map((row, index) =>
+    index === 0 ? { ...row, iecCode: '0511111111', byOffice: false } : row,
+  );
+  assert.equal(withOfficeEouRows(typedByHand, [EOU_ITEM], JOB), null);
+  // the item leaves the EOU scheme and comes back: the Reset is forgotten and the office's row is put again
+  const left = withOfficeEouRows(cleared, [{ ...EOU_ITEM, scheme: '19 - DRAWBACK' }], JOB);
+  assert.equal(left[0].leftEmpty, false);
+  assert.equal(isEouRowTyped(left[0]), false);
+  const back = withOfficeEouRows(left, [EOU_ITEM], JOB);
+  assert.equal(back[0].iecCode, '0288049306');
+  assert.equal(back[0].byOffice, true);
 });

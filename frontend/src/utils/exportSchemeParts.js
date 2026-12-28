@@ -217,9 +217,18 @@ export function officeEouRow(job, invSr) {
 }
 
 /**
+ * The EOU rows after Reset on the EOU tab: one empty row per item, marked `leftEmpty` so the office's row is not put
+ * back at once (it used to be, and Reset looked as if it did nothing). Rows of items that are gone are dropped.
+ */
+export function clearedEouRows(items) {
+  return eouRowsFor([], items).map((row) => ({ ...row, byOffice: false, leftEmpty: true }));
+}
+
+/**
  * The EOU rows of the job with the office's row on every item under an EOU scheme that has none; null when nothing
  * changes. A row the office put (`byOffice`) follows the job - another exporter, branch or invoice date - until the
- * operator changes a box of it, and goes again when its item leaves the EOU scheme. A row typed by hand is left alone.
+ * operator changes a box of it, and goes again when its item leaves the EOU scheme. A row typed by hand is left alone,
+ * and so is a row emptied with Reset (`leftEmpty`).
  */
 export function withOfficeEouRows(saved, items, job) {
   const list = items || [];
@@ -228,10 +237,15 @@ export function withOfficeEouRows(saved, items, job) {
     if (row.isGone || index >= list.length) return row;
     const isEouItem = EOU_SCHEME_CODES.includes(itemSchemeCode(list[index]));
     if (!isEouItem) {
-      if (!row.byOffice) return row;
+      if (!row.byOffice && !row.leftEmpty) return row;
       changed = true;
-      return { ...row, ...blankBoxes(EOU_BOXES), itemValueVerified: 'N', sample: 'N', byOffice: false };
+      // the item left the EOU scheme: the office's row goes, and a Reset is forgotten - back under the scheme it is filled again
+      return row.byOffice
+        ? { ...row, ...blankBoxes(EOU_BOXES), itemValueVerified: 'N', sample: 'N', byOffice: false, leftEmpty: false }
+        : { ...row, leftEmpty: false };
     }
+    // emptied with Reset: it stays empty until the operator types in it himself
+    if (row.leftEmpty && !isEouRowTyped(row)) return row;
     if (isEouRowTyped(row) && !row.byOffice) return row;
     const office = { ...row, ...officeEouRow(job, row.invSr), byOffice: true };
     if (row.byOffice && EOU_BOXES.every((box) => typed(office[box.key]) === typed(row[box.key]))) return row;

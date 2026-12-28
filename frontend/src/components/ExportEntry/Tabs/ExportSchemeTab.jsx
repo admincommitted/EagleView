@@ -8,7 +8,7 @@ import { useExportContext } from '../ExportContext';
 import { SCHEME_CONFIG } from './Schemes/SchemeConfig';
 import { num, licenceRowErrors, ar4Missing } from './Schemes/schemeUtils';
 import { EXCEL_TABS, templateOf, dbkRowsFromSheet, licenceRowsFromSheet, ar4PatchesFromSheet, eouFromSheet, jobWorkFromSheet } from './Schemes/schemeExcel';
-import { eouRowProblem, eouRowsFor, isEouRowTyped, isJobWorkRowTyped, jobWorkRowProblem, jobWorkRowsFor } from '../../../utils/exportSchemeParts';
+import { clearedEouRows, eouRowProblem, eouRowsFor, isEouRowTyped, isJobWorkRowTyped, jobWorkRowProblem, jobWorkRowsFor } from '../../../utils/exportSchemeParts';
 import useUnitCodes from './Schemes/useUnitCodes';
 
 // Scheme tab (Dbk / RoSCTL / RoDTEP / License / AR4 / MOOWR): Save saves the job (same as Save on the SB Header),
@@ -162,7 +162,8 @@ export default function ExportSchemeTab() {
       const ar4Ids = new Set(ar4Rows.map(({ item }) => item.id));
       setItems((previous) => previous.map((item) => (ar4Ids.has(item.id) ? { ...item, ar4No: '', ar4Date: '', commissionerate: '', division: '', ar4Range: '', ar4Remarks: '' } : item)));
     } else if (activeSubTab === 'eou') {
-      setExportData((previous) => ({ ...previous, eouRows: [] }));
+      // empty rows that stay empty: the office's row is not put back until the operator types, or the item changes scheme
+      setExportData((previous) => ({ ...previous, eouRows: clearedEouRows(items) }));
     } else if (activeSubTab === 'jobwork') {
       setExportData((previous) => ({ ...previous, jobWorkRows: [] }));
     }
