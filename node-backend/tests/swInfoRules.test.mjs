@@ -47,9 +47,23 @@ const everyItemRows = () => [
 ];
 
 test('the unit is the tariff unit of the RITC, whatever the item is invoiced in', () => {
-  // blouses (62064000) are counted in NOS and sold in PCS; the RoDTEP schedule has no line for them
+  // blouses (62064000) are counted in NOS and sold in PCS; the RoDTEP schedule has no line for them. Pieces are
+  // numbers, so the item quantity is the quantity in NOS (2352 PCS -> 2352 NOS, iCAFFE sea job 33461)
   assert.deepEqual(measureUnitOf({ tariffUnit: 'NOS', scheduleUnit: '', itemUnit: 'PCS' }), {
     unit: 'NOS',
+    isItemUnit: true,
+  });
+  assert.deepEqual(measureUnitOf({ tariffUnit: 'PCS', scheduleUnit: '', itemUnit: 'NOS' }), {
+    unit: 'PCS',
+    isItemUnit: true,
+  });
+  // a set or a metre is not a number of pieces: that quantity stays with the operator
+  assert.deepEqual(measureUnitOf({ tariffUnit: 'NOS', scheduleUnit: '', itemUnit: 'SET' }), {
+    unit: 'NOS',
+    isItemUnit: false,
+  });
+  assert.deepEqual(measureUnitOf({ tariffUnit: 'MTR', scheduleUnit: '', itemUnit: 'PCS' }), {
+    unit: 'MTR',
     isItemUnit: false,
   });
   assert.deepEqual(measureUnitOf({ tariffUnit: 'NOS', scheduleUnit: '', itemUnit: 'nos' }), {
@@ -163,8 +177,13 @@ test('the SQC row made for an item without one is in the tariff unit', () => {
     measure: '20',
     unit: 'NOS',
   });
-  // sold in PCS: the unit is the tariff's and the quantity is left for the operator
+  // sold in PCS: the unit is the tariff's, and 20 pieces are 20 numbers
   assert.deepEqual(standardQuantityOf({ qty: '20', unit: 'PCS', ritc: '6206 4000' }, units), {
+    measure: '20',
+    unit: 'NOS',
+  });
+  // sold in sets: the unit is the tariff's and the quantity is left for the operator
+  assert.deepEqual(standardQuantityOf({ qty: '20', unit: 'SET', ritc: '62064000' }, units), {
     measure: '',
     unit: 'NOS',
   });

@@ -694,7 +694,8 @@ function toExportScreen(doc) {
     );
     const igst = cleanText(r.igstPaymentStatus).toUpperCase();
     const reward = /^Y/i.test(cleanText(r.rewardItem)) ? 'Y' : 'N';
-    const totalFc = +(qty * rate).toFixed(4);
+    // the rate may be for 100 or 1000 units ("Per" of the item): 9000 NOS at 38.23 per 100 are 3440.70, not 344070
+    const totalFc = +((qty * rate) / (num(r.noOfUnit) || 1)).toFixed(4);
     const ex = rateOf(
       (m.invoiceModel || []).find((x) => (+cleanText(x.invoiceSerialNumber) || 1) === inv)?.invoiceCurrency,
     );

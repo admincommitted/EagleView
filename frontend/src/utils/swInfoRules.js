@@ -21,16 +21,22 @@ export const STANDING_KINDS = ['ORC/STO', 'ORC/DOO', 'ORC/EPT', 'DTY/GCESS', 'CH
 /** Is this one of those rows? ritcKind is the kind of the row the item's RITC carries ("CTG/AAF"), when it has one. */
 export const isStandingRow = (row, ritcKind = '') => STANDING_KINDS.includes(infoKindOf(row)) || (!!ritcKind && infoKindOf(row) === ritcKind);
 
+// Pieces and numbers count the same thing: 2352 PCS of an item the tariff counts in NOS are 2352 NOS. Every such item
+// of the office's filed sea Shipping Bills carries the item quantity on these two rows (120 of 120, December 2026),
+// so it is not asked for a second time. A set, a pair or a metre is another matter and stays with the operator.
+const COUNTED_UNITS = ['PCS', 'NOS'];
+const isSameCount = (own, standard) => own === standard || (COUNTED_UNITS.includes(own) && COUNTED_UNITS.includes(standard));
+
 /**
- * The unit CHR / SQC and DTY / RDT are stated in, and whether the item is already in it.
+ * The unit CHR / SQC and DTY / RDT are stated in, and whether the item's own quantity is the quantity in that unit
+ * (isItemUnit: the item is in the unit itself, or in PCS where the tariff says NOS).
  * The Tariff master's unit of the RITC comes first, as in iCAFFE; the RoDTEP schedule's unit only for a RITC the
  * Tariff master does not have, and the item's own unit when neither knows the RITC.
  */
 export function measureUnitOf({ tariffUnit, scheduleUnit, itemUnit }) {
   const standard = capitals(tariffUnit) || capitals(scheduleUnit);
   const own = capitals(itemUnit);
-  const isItemUnit = !standard || own === standard;
-  return { unit: isItemUnit ? own : standard, isItemUnit };
+  return { unit: standard || own, isItemUnit: !standard || isSameCount(own, standard) };
 }
 
 // The boxes that are shut on the rows every item carries, as in iCAFFE's window: what they would hold comes from the

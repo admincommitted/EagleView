@@ -743,6 +743,12 @@ test('a new item starts with the six SW Info rows of the item form, RoDTEP claim
     ['', 'KGS', 'RODTEPY', '', 'KGS'],
   );
   assert.equal(firstSwInfoRows({ item: { qty: '5', unit: 'NOS', rodtep: 'N' }, firstId: 1 })[5].code, 'RODTEPN');
+  // pieces are numbers: 2352 PCS of an item the tariff counts in NOS go as 2352 NOS (iCAFFE sea job 33461)
+  const inPieces = firstSwInfoRows({ item: { qty: '2352', unit: 'PCS', rodtep: 'Y' }, tariffUnit: 'NOS', firstId: 1 });
+  assert.deepEqual(
+    [inPieces[4].msr, inPieces[4].uqc, inPieces[5].msr, inPieces[5].uqc],
+    ['2352', 'NOS', '2352', 'NOS'],
+  );
   // ... unless the packing list gave the item's own net weight: that is the quantity in KGS (checklist 33401)
   const weighed = firstSwInfoRows({
     item: { qty: '98', unit: 'NOS', rodtep: 'Y', netWeightKg: '186.592' },

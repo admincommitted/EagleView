@@ -92,8 +92,9 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
 
     // SQC / RDT are in the standard unit of the RITC, from the Tariff master as in iCAFFE (11 NOS of 83071000 ->
     // 139.7 KGS, blouses sold in PCS -> NOS); the RoDTEP schedule's unit only for a RITC the Tariff master does not
-    // have. The item qty goes in only when the item is in that unit; otherwise the measurement keyed in SW info (or
-    // kept with the job) stays, and an empty one is left for the operator
+    // have. The item qty goes in only when the item is in that unit (or in PCS where the tariff says NOS: the same
+    // count); otherwise the measurement keyed in SW info (or kept with the job) stays, and an empty one is left for
+    // the operator
     const schedule = rodtepsMaster.find((row) => String(row.tariffItem || '') === String(formData.ritc || '').replace(/\D/g, ''));
     const standard = measureUnitOf({ tariffUnit, scheduleUnit: schedule?.uqc, itemUnit: uqc });
     // while the item was in the tariff's unit the rows simply carried the item qty. Once its unit (or its RITC) is

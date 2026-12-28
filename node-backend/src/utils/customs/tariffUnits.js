@@ -33,17 +33,23 @@ export function keepTariffUnits(file, units) {
 /** The units kept with this file: Map of RITC -> unit (empty for a file built without them). */
 export const tariffUnitsOf = (file) => (file && unitsOfFile.get(file)) || NO_UNITS;
 
+// pieces and numbers count the same thing: 2352 PCS of an item the tariff counts in NOS are 2352 NOS (the Items tab
+// has the same rule, frontend swInfoRules.js)
+const COUNTED_UNITS = ['PCS', 'NOS'];
+const isSameCount = (own, standard) =>
+  own === standard || (COUNTED_UNITS.includes(own) && COUNTED_UNITS.includes(standard));
+
 /**
  * The quantity and unit of the CHR / SQC row made for an item that has none. The item's own quantity is the
- * statistical quantity only when the item is in the tariff's unit; in any other unit the quantity is left empty for
- * the operator to key in (Items > SW Info), as iCAFFE leaves it. A RITC the Tariff master does not know keeps the
- * item's own unit.
+ * statistical quantity only when the item is in the tariff's unit (or in PCS where the tariff says NOS); in any other
+ * unit the quantity is left empty for the operator to key in (Items > SW Info), as iCAFFE leaves it. A RITC the
+ * Tariff master does not know keeps the item's own unit.
  */
 export function standardQuantityOf({ qty, unit, ritc }, units = NO_UNITS) {
   const own = unitText(unit);
   const standard = units.get(ritcOf(ritc)) || '';
-  if (!standard || standard === own) return { measure: String(qty ?? ''), unit: own };
-  return { measure: '', unit: standard };
+  if (!standard) return { measure: String(qty ?? ''), unit: own };
+  return { measure: isSameCount(own, standard) ? String(qty ?? '') : '', unit: standard };
 }
 
 /** '' or why the unit of a CHR / SQC or DTY / RDT row looks wrong for an item of this RITC. */

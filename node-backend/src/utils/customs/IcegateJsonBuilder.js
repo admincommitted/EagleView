@@ -2450,7 +2450,9 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
       ),
       itemManufacturerProducerGrowerPin: s(item.manfProdPin || item.mfgPin || '', 10),
       itemManufacturerCountry: s(String(item.manfProdCountry || item.mfgCountry || '').toUpperCase(), 2),
-      sourceState: s(stateCodeOf(item.stateCode) || stateCodeOf(item.sourceState) || '', 35),
+      // left empty, as iCAFFE files it: none of the 649 items of 76 filed sea Shipping Bills (December 2026) has it,
+      // and neither has iCAFFE's JSON. The state of origin goes on the item's SW Info row ORC / STO.
+      sourceState: '',
       transitCountry: s(String(item.transitCountry || '').toUpperCase(), 2),
       // 0 = no accessories, 1 / 2 from the Accessories window.
       accessoryStatus: /^Y/i.test(String(item.accessory || ''))

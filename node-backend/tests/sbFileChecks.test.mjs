@@ -363,4 +363,30 @@ check('0 is no PIN', read.exportData.shipperPin, undefined);
 check('container count read', read.exportData.autoField_20, '2');
 check('rotation read', [read.exportData.rotationNo, read.exportData.rotationDate], ['55', '2026-12-20']);
 
+// a rate for 100 units ("Per" of the item): 9000 NOS at 38.23 per 100 are 3440.70 on the item and in the invoice value
+const perHundred = readShippingBill(
+  writeFlat({
+    headerField: { jobNumber: 1, receiverID: 'INDER6' },
+    master: {
+      sbModel: [{}],
+      invoiceModel: [{ invoiceSerialNumber: '1', invoiceNumber: 'X/1', invoiceCurrency: 'EUR' }],
+      itemModel: [
+        {
+          invoiceSerialNumber: '1',
+          itemSerialNumberInvoice: '1',
+          quantity: '9000',
+          unitPrice: '38.23',
+          noOfUnit: '100',
+        },
+        { invoiceSerialNumber: '1', itemSerialNumberInvoice: '2', quantity: '10', unitPrice: '2.5', noOfUnit: '1' },
+      ],
+    },
+  }),
+);
+check(
+  'rate per 100',
+  [perHundred.items[0].per, perHundred.items[0].totalFc, perHundred.items[1].totalFc, perHundred.invoices[0].value],
+  ['100', '3440.7', '25', '3465.7'],
+);
+
 console.log(`sbFileChecks: ${passed} checks passed`);
