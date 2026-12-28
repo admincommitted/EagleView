@@ -14,6 +14,11 @@ const listOf = (value) => {
 const text = (value) => String(value ?? '').trim();
 // a row read from a Shipping Bill file carries its own ICEGATE values and is sent as it was read
 const hasNoIrn = (doc) => doc && typeof doc === 'object' && !doc._icegate && !text(doc.irn);
+/**
+ * Does the document go into the Shipping Bill? Only with an IRN: a DRN alone (a PDF signed or waiting for upload) is
+ * not a document ICEGATE can find. A row read from a Shipping Bill file goes back as it was read.
+ */
+export const goesInTheFile = (doc) => Boolean(doc && typeof doc === 'object' && (doc._icegate || text(doc.irn)));
 const nameOf = (doc) =>
   [text(doc.docCode), text(doc.fileName) || text(doc.refNo) || text(doc.drn)].filter(Boolean).join(' ') || 'document';
 

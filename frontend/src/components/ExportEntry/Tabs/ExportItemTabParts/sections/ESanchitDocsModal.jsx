@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, Edit2, FileUp, Plus, Save, Search, Trash2, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { asList } from '@/utils/asList';
 import { consigneeParty, exporterParty, newDocumentDefaults, partyAs } from '@/utils/esanchitDefaults';
+import { documentListKey, unkeptDocumentsMessage } from '@/utils/esanchitChanges';
 import { downloadPdf, shortPdfName } from '@/utils/downloadPdf';
 import { documentAddressFields, documentMatches, documentRows, isF7, partyAddressRows, partyOf } from '@/utils/f7Lookups';
 import { getParties } from '@/utils/partiesCache';
@@ -157,6 +158,8 @@ export default function ESanchitDocsModal({
   const [askPin, setAskPin] = useState(false);
   const [signerTool, setSignerTool] = useState(undefined);
   const [busy, setBusy] = useState(false);
+  const [openedKey, setOpenedKey] = useState('[]'); // the list as the window opened with it
+  const askingToLeave = useRef(false);
 
   useEffect(() => {
     const detectSigner = async () => {
@@ -180,7 +183,9 @@ export default function ESanchitDocsModal({
     if (!open) return;
     const ownRows = asList(itemRows).map(normDoc);
     const sbRows = asList(exportData?.eSanchitList).filter((doc) => !isInvoiceRowOfFile(doc)).map((doc, index) => ({ ...normDoc(doc, index), docFor: 'SB' }));
-    setRows([...ownRows.filter((row) => row.docFor !== 'SB'), ...sbRows]);
+    const opened = [...ownRows.filter((row) => row.docFor !== 'SB'), ...sbRows];
+    setRows(opened);
+    setOpenedKey(documentListKey(opened));
     setForm(freshForm());
     setEditId(null);
     setAskPin(false);
@@ -423,6 +428,24 @@ export default function ESanchitDocsModal({
     }
   };
 
+  // Cancel, the cross and Esc all come here. A document added but not kept with OK used to be lost without a word.
+  const leave = async () => {
+    if (askingToLeave.current) return;
+    const message = unkeptDocumentsMessage(openedKey, rows, form);
+    if (message) {
+      askingToLeave.current = true;
+      const close = await askConfirm({
+        title: 'Documents not kept',
+        message,
+        note: 'Close anyway: what was done in this window is dropped.\nStay here: nothing is lost - press "OK - keep" when the list is right.',
+        okLabel: 'Close anyway', cancelLabel: 'Stay here', tone: 'warn',
+      });
+      askingToLeave.current = false;
+      if (!close) return;
+    }
+    onClose();
+  };
+
   const save = async () => {
     const incomplete = rows.map((row) => ({ row, missing: missingOf(row) })).filter((entry) => entry.missing.length);
     if (incomplete.length && !(await askConfirm({
@@ -513,11 +536,11 @@ export default function ESanchitDocsModal({
       description={`${itemLabel} · Job ${exportData?.jobNo || 'not saved'} · Exporter ${exportData?.shipperName || '-'}${keptAsRead ? ` · ${keptAsRead} invoice document(s) read from the SB file stay as read (not listed here)` : ''}`}
       width={1180}
       closeOnOutside={false}
-      onClose={onClose}
+      onClose={leave}
       footer={(
         <>
           <div className="tw:mr-auto tw:flex tw:flex-wrap tw:items-center tw:gap-2">{signControls}</div>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={leave}>Cancel</Button>
           <Button variant="success" onClick={save}><Save /> OK - keep {rows.length} document(s)</Button>
         </>
       )}

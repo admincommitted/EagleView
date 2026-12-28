@@ -82,6 +82,7 @@ export function detailsLostWithN(field, item) {
   if (field === 'manfDetails') return hasManufacturer(item) ? 1 : 0;
   if (field === 'reExport') return listOf(item.reExports).length;
   if (field === 'swStatement') return listOf(item.swStatements).length;
+  if (field === 'suppDocs') return listOf(item.eSanchitList).length;
   return 0;
 }
 
@@ -91,7 +92,7 @@ export function withTrueSwitches(item) {
     ? Object.fromEntries(Object.entries(MANUFACTURER_KEYS).map(([key, fileKey]) => [key, text(item[key]) || text(item[fileKey])]))
     : {};
   const next = { ...item, ...manufacturer };
-  ['manfDetails', 'reExport', 'swStatement'].forEach((field) => { if (detailsLostWithN(field, item)) next[field] = 'Y'; });
+  ['manfDetails', 'reExport', 'swStatement', 'suppDocs'].forEach((field) => { if (detailsLostWithN(field, item)) next[field] = 'Y'; });
   return next;
 }
 
@@ -105,6 +106,8 @@ export function withoutRefusedDetails(item) {
   }
   if (isNo(item.reExport)) next.reExports = [];
   if (isNo(item.swStatement)) next.swStatements = [];
+  // only the item's own documents go: those of the whole SB are kept on the job, not on the item
+  if (isNo(item.suppDocs) && listOf(item.eSanchitList).length) next.eSanchitList = [];
   return next;
 }
 

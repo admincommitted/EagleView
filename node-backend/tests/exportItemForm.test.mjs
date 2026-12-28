@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addInMiddleProblem,
+  detailsLostWithN,
   isListedUnit,
   fieldsFromTemplate,
   indianStates,
@@ -101,6 +102,21 @@ test('an opened item shows Y where it holds details, so nothing goes unseen', ()
     [opened.manfDetails, opened.manfProdCode, opened.manfProdCdType, opened.reExport, opened.swStatement],
     ['Y', '07AAAAA0000A1Z5', 'G', 'Y', 'N'],
   );
+});
+
+test('Supp Docs at N takes the documents of the item out, and Y shows where an item has some', () => {
+  const documents = [
+    { irn: '2026122600000001', docCode: '380000' },
+    { irn: '2026122600000001', docCode: '271000' },
+  ];
+  assert.equal(detailsLostWithN('suppDocs', { eSanchitList: documents }), 2);
+  assert.equal(detailsLostWithN('suppDocs', {}), 0);
+  assert.deepEqual(withoutRefusedDetails({ suppDocs: 'N', eSanchitList: documents }).eSanchitList, []);
+  assert.deepEqual(withoutRefusedDetails({ suppDocs: 'Y', eSanchitList: documents }).eSanchitList, documents);
+  // an item without documents is left as it is: no empty list is added to it
+  assert.deepEqual(withoutRefusedDetails({ suppDocs: 'N', desc: 'A' }), { suppDocs: 'N', desc: 'A' });
+  assert.equal(withTrueSwitches({ suppDocs: 'N', eSanchitList: documents }).suppDocs, 'Y');
+  assert.equal(withTrueSwitches({ suppDocs: 'N', eSanchitList: [] }).suppDocs, 'N');
 });
 
 test('SW info: only the cess and quantity rows may leave the code empty', () => {

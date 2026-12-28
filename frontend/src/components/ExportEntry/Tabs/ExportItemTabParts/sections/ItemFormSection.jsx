@@ -291,14 +291,16 @@ function GstOriginFields({ ctx }) {
 // Reward) and the line with Add In Template, Add In Middle and Copy Licence.
 const SWITCH_GRID = 'tw:grid tw:grid-cols-1 tw:items-center tw:gap-x-3 tw:gap-y-1.5 tw:sm:grid-cols-2 tw:md:grid-cols-3 tw:xl:grid-cols-6';
 
-const SWITCH_NAMES = { manfDetails: 'Manf. Details', reExport: 'Re-Export', swStatement: 'SW Statement' };
+const SWITCH_NAMES = { manfDetails: 'Manf. Details', reExport: 'Re-Export', swStatement: 'SW Statement', suppDocs: 'Supp Docs' };
 
 function SwitchesFields({ ctx }) {
   const { formData, handleFormChange, editing, setIsSwInfoModalOpen, setIsSwStatementModalOpen, setIsESanchitModalOpen, setIsReExportModalOpen, setDetailWindow } = ctx;
   const changeSwitch = (field, value) => {
     handleFormChange(field, value);
     const lost = value === 'N' ? detailsLostWithN(field, formData) : 0;
-    if (lost) toast(`${SWITCH_NAMES[field]} is N: the details filled there are taken out of this item at ${editing ? 'Modify' : 'Save'}. Type Y to keep them.`, { icon: 'ℹ️', duration: 6000 });
+    // the documents of the whole SB are not the item's: they stay whatever this box says
+    const what = field === 'suppDocs' ? `the ${lost} document(s) added here are` : 'the details filled there are';
+    if (lost) toast(`${SWITCH_NAMES[field]} is N: ${what} taken out of this item at ${editing ? 'Modify' : 'Save'}. Type Y to keep them.`, { icon: 'ℹ️', duration: 6000 });
   };
   const detailProps = (key) => ({ onOpen: () => setDetailWindow(key), count: detailCount(key, formData) });
   const singleWindow = [

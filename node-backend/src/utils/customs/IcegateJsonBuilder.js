@@ -10,6 +10,7 @@ import { IcegateProfile, Port, Country, Currency, State, TariffHeader } from '..
 import { historyOf } from './cbicExchangeRates.js';
 import { runningNo } from './icegateJobNo.js';
 import { noteCut, withCutLog } from './textCuts.js';
+import { goesInTheFile } from './sbDocumentChecks.js';
 import { keepTariffUnits, ritcOf, standardQuantityOf, tariffUnitMap } from './tariffUnits.js';
 
 // is this customs location an Inland Container Depot? The Port master's category (ICD) decides; a code
@@ -3044,7 +3045,9 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
             push({ ...doc._icegate, icegateId: s(doc._icegate.icegateId || icegateId, 35) });
             return;
           }
-          if (!doc || !(doc.irn || doc.drn)) return;
+          // no IRN, no row: a document with a DRN only used to go in with an empty IRN, while the check on the screen
+          // said it was left out. The check names it, so the operator still has to finish or remove it.
+          if (!goesInTheFile(doc)) return;
           const lvl = String(doc.docFor || 'Item').toUpperCase();
           push({
             invoiceSerialNumber: lvl === 'SB' ? 0 : invSr,

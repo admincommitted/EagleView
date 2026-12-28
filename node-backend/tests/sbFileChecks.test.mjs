@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { validateIcegateJson } from '../src/utils/customs/icegateValidate.js';
 import { validateExportSave } from '../src/utils/customs/exportJobValidate.js';
 import { readShippingBill, writeFlat } from '../src/utils/customs/sbFileReader.js';
-import { documentsWithoutIrn } from '../src/utils/customs/sbDocumentChecks.js';
+import { documentsWithoutIrn, goesInTheFile } from '../src/utils/customs/sbDocumentChecks.js';
 
 let passed = 0;
 const check = (name, actual, expected) => {
@@ -151,6 +151,19 @@ check(
   ['Invoice 1 item 2: 380000 invoice.pdf', 'Invoice 1 item 3: 331000 DRN9', 'Whole SB: 740000'],
 );
 check('documents all with IRN', documentsWithoutIrn({}, [{ eSanchitList: [{ irn: '2026122100181159' }] }]), []);
+// the file is built with the same rule: what the check calls "not in the Shipping Bill" is really left out
+check(
+  'documents the file takes',
+  [
+    { irn: '2026122100181159', docCode: '380000' },
+    { drn: 'DRN9', docCode: '331000' },
+    { irn: '  ', drn: 'DRN9' },
+    waiting,
+    { _icegate: { imageReferenceNumber: '2026122100181159' } },
+    null,
+  ].map(goesInTheFile),
+  [true, false, false, false, true, false],
+);
 has(
   'document',
   said({}, { schemeParts: { job: jobWithDocs, items: itemsWithDocs, unitCodes: [] } }),

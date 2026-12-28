@@ -37,11 +37,15 @@ const capitals = (value) => String(value ?? '').toUpperCase();
 
 // the list keeps both the screen names and the names the SB builder / grid read; the descriptions are kept in capitals,
 // as the screen shows them
-export const buildItemRow = (form) => ({
-  ...withoutRefusedDetails(form), ...ONE_TIME_FIELDS, desc: capitals(form.desc), chkDesc: capitals(form.chkDesc), ritc: String(form.ritc || '').replace(/\D/g, ''), uqc: form.unit, price: form.rate, total: form.totalFc,
-  pmvType: form.pmvOption === 'Percentage' ? '%' : 'M', unitPmv: form.pmv, totalPmv: form.totalPmv,
-  suppDocs: asList(form.eSanchitList).length ? 'Y' : (form.suppDocs || 'N'),
-});
+export const buildItemRow = (form) => {
+  // Supp Docs typed to N takes the item's documents out, so the switch is read from what is really kept
+  const kept = withoutRefusedDetails(form);
+  return {
+    ...kept, ...ONE_TIME_FIELDS, desc: capitals(form.desc), chkDesc: capitals(form.chkDesc), ritc: String(form.ritc || '').replace(/\D/g, ''), uqc: form.unit, price: form.rate, total: form.totalFc,
+    pmvType: form.pmvOption === 'Percentage' ? '%' : 'M', unitPmv: form.pmv, totalPmv: form.totalPmv,
+    suppDocs: asList(kept.eSanchitList).length ? 'Y' : (form.suppDocs || 'N'),
+  };
+};
 
 // serial 1, 2, 3 ... inside each invoice
 export function renumberItems(list) {
