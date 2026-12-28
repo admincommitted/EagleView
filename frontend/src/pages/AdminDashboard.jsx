@@ -104,8 +104,8 @@ export default function AdminDashboard() {
             <StatCard tone={kpis.lowStock ? 'danger' : 'success'} icon={AlertTriangle} label="Low Stock Items" onClick={() => navigate('/consumables')}
               value={<>{kpis.lowStock}<Sub>{kpis.lowStock ? 'to order' : 'all fine'}</Sub></>} />
             {kpis.helpdesk && (
-              <StatCard tone={kpis.helpdesk.urgent || kpis.helpdesk.old ? 'danger' : 'primary'} icon={LifeBuoy} label="Help Desk Tickets" onClick={() => navigate('/helpdesk')}
-                value={<>{kpis.helpdesk.open}<Sub>{kpis.helpdesk.urgent} urgent · {kpis.helpdesk.old} old · {kpis.helpdesk.unassigned} with nobody</Sub></>} />
+              <StatCard tone={kpis.helpdesk.urgent || kpis.helpdesk.overdue ? 'danger' : 'primary'} icon={LifeBuoy} label="Help Desk Tickets" onClick={() => navigate('/helpdesk')}
+                value={<>{kpis.helpdesk.open}<Sub>{kpis.helpdesk.urgent} urgent · {kpis.helpdesk.overdue || 0} late · {kpis.helpdesk.unassigned} with nobody</Sub></>} />
             )}
             <StatCard tone="success" icon={PackageOpen} label="Consumables Issued (period)" onClick={() => navigate('/consumables')}
               value={<>{rupees(kpis.consumables.issuedInRange)}<Sub>this month {rupees(kpis.consumables.issuedThisMonth)} · stock {rupees(kpis.consumables.stockValue)}</Sub></>} />

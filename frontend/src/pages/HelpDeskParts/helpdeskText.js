@@ -48,6 +48,26 @@ export function cardsOf(rows) {
     unassigned: live.filter((ticket) => !ticket.assignedToId).length,
     urgent: live.filter((ticket) => ticket.priority === 'URGENT').length,
     old: live.filter((ticket) => (ticket.ageDays || 0) >= OLD_AFTER_DAYS).length,
+    late: live.filter((ticket) => (ticket.overdueHours || 0) > 0).length,
+  };
+}
+
+/** "3 hours" below two days, "4 days" from there on - by how much a ticket is past its time. */
+export const lateText = (hours) => (hours >= 48 ? `${Math.floor(hours / 24)} days` : `${hours} hour${hours === 1 ? '' : 's'}`);
+
+const PO_TEXT_MAX = 500;
+
+/**
+ * What the Create PO form starts with when it is opened from a ticket: the ticket's branch, a category and a
+ * priority that fit it, and remarks that name the ticket.
+ */
+export function poFormForTicket(ticket) {
+  const about = [ticket.subject, ticket.assetTag && `ASSET ${ticket.assetTag}`].filter(Boolean).join(' - ');
+  return {
+    branch: ticket.branch || '',
+    category: ticket.type === 'ADMIN' ? 'General Admin' : 'IT Assets',
+    priority: ticket.priority === 'URGENT' ? 'Urgent' : 'Normal',
+    justification: `FOR HELP DESK TICKET ${ticket.ticketNo}: ${about}`.slice(0, PO_TEXT_MAX),
   };
 }
 
@@ -59,14 +79,14 @@ export const dayAndTime = (value) => {
 };
 
 export const EXCEL_HEADER = ['Sr No', 'Ticket No', 'Raised On', 'For', 'Category', 'Priority', 'Problem', 'Details', 'Status', 'Raised By', 'Department', 'Branch',
-  'Given To', 'Asset', 'Waiting (days)', 'What Was Done', 'Resolved On', 'Closed On', 'Opened Again'];
+  'Given To', 'Asset', 'Waiting (days)', 'What Was Done', 'Resolved On', 'Closed On', 'Opened Again', 'Late By (hours)'];
 
 /** One line of the Excel sheet for one ticket, a cell for every heading of EXCEL_HEADER. */
 export const excelLine = (ticket, index) => [
   index + 1, ticket.ticketNo || '', dayAndTime(ticket.createdAt), ticket.type || '', ticket.categoryName || '', priorityText(ticket.priority), ticket.subject || '',
   ticket.description || '', STATUS_TEXT[ticket.status] || ticket.status, ticket.createdByName || '', ticket.department || '', ticket.branch || '',
   ticket.assignedToName || '', ticket.assetTag || '', ['RESOLVED', 'CLOSED'].includes(ticket.status) ? '' : ticket.ageDays || 0, ticket.resolution || '',
-  dayAndTime(ticket.resolvedAt), dayAndTime(ticket.closedAt), ticket.reopenCount || 0,
+  dayAndTime(ticket.resolvedAt), dayAndTime(ticket.closedAt), ticket.reopenCount || 0, ticket.overdueHours || 0,
 ];
 
 export const isImage = (url) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(String(url || ''));

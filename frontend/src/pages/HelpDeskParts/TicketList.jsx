@@ -7,7 +7,7 @@ import { Badge, Button, Card, CardContent, DataTable, DateInput, Field, Input, S
 import { ukDate } from '../PurchaseParts/purchaseFormat';
 import { helpdeskApi } from './helpdeskApi';
 import { ticketsToExcel } from './helpdeskExcel';
-import { STATUS_FILTERS, STATUS_TEXT, TYPE_OPTIONS, ageText, cardsOf, priorityBadge, priorityText, statusBadge } from './helpdeskText';
+import { STATUS_FILTERS, STATUS_TEXT, TYPE_OPTIONS, ageText, cardsOf, lateText, priorityBadge, priorityText, statusBadge } from './helpdeskText';
 
 const ALL_TYPES = [{ value: 'ALL', label: 'IT and Admin' }, ...TYPE_OPTIONS];
 const EMPTY_TEXT = {
@@ -56,7 +56,13 @@ export default function TicketList({ scope, branch, refreshKey, onOpen }) {
     { key: 'status', header: 'Status', cell: (row) => <Badge variant={statusBadge(row.status)}>{STATUS_TEXT[row.status] || row.status}</Badge> },
     ...(scope === 'mine' ? [] : [{ key: 'createdByName', header: 'Raised By' }, { key: 'branch', header: 'Branch' }]),
     { key: 'assignedToName', header: 'Given To', cell: (row) => row.assignedToName || <span className="tw:text-muted-foreground">Nobody yet</span> },
-    { key: 'ageDays', header: 'Waiting', align: 'right', cell: (row) => (['RESOLVED', 'CLOSED'].includes(row.status) ? '-' : ageText(row.ageDays)) },
+    {
+      key: 'ageDays', header: 'Waiting', align: 'right',
+      cell: (row) => {
+        if (['RESOLVED', 'CLOSED'].includes(row.status)) return '-';
+        return row.overdueHours > 0 ? <><Badge variant="danger" title={`Past its time by ${lateText(row.overdueHours)}`}>Late {lateText(row.overdueHours)}</Badge> {ageText(row.ageDays)}</> : ageText(row.ageDays);
+      },
+    },
   ];
 
   return (
@@ -66,7 +72,7 @@ export default function TicketList({ scope, branch, refreshKey, onOpen }) {
           <StatCard tone="primary" icon={Inbox} label="Not yet resolved" value={cards.open} />
           <StatCard tone={cards.unassigned ? 'warning' : 'success'} icon={UserX} label="Given to nobody" value={cards.unassigned} />
           <StatCard tone={cards.urgent ? 'danger' : 'success'} icon={AlertTriangle} label="Urgent" value={cards.urgent} />
-          <StatCard tone={cards.old ? 'danger' : 'success'} icon={Clock} label="Waiting 2 days or more" value={cards.old} />
+          <StatCard tone={cards.late ? 'danger' : 'success'} icon={Clock} label="Past their time (late)" value={cards.late} />
         </div>
       )}
       <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-3 tw:rounded-md tw:border tw:border-border tw:bg-card tw:p-2.5">

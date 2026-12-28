@@ -403,7 +403,8 @@ export async function createPurchaseOrder(form, quoteFile, requestInfo) {
   const mailNote = await sendApprovalMails({ po, vendor, items: savedItems, linkBase: backendUrl, emails: contacts.emails });
   const whatsapp = await sendApprovalWhatsapp({ po, vendor, items: savedItems, backendUrl, phones: contacts.phones });
   const message = 'PO ' + po.poNumber + ' sent for approval: ' + mailNote + '; ' + whatsapp.note;
-  return { success: true, message, waStatus: whatsapp.waStatus };
+  // the id and number let the screen that asked for the PO (a Help Desk ticket) keep a link to it
+  return { success: true, message, waStatus: whatsapp.waStatus, poId: po.id, poNumber: po.poNumber };
 }
 
 function approvedOrdersOfYear(yearValue) {

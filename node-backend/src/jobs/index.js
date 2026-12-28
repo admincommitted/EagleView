@@ -10,6 +10,7 @@ import { startOfflineAgentAlertJob } from './offlineAgents.job.js';
 import { startWhatsappSchedulerJob } from './whatsappScheduler.job.js';
 import { startAssetWarrantyMailJob } from './assetWarrantyMail.job.js';
 import { startLowStockMailJob } from './lowStockMail.job.js';
+import { startHelpdeskJob } from './helpdesk.job.js';
 import { startValidityAlertsJob } from './validityAlerts.job.js';
 
 export { prepareDatabase } from './prepareDatabase.js';
@@ -38,6 +39,7 @@ export function startBackgroundJobs({ app }) {
     ['ICEGATE replies', startIcegateAckJob],
     ['asset warranty mail', startAssetWarrantyMailJob],
     ['low stock mail', startLowStockMailJob],
+    ['help desk', () => startHelpdeskJob(app)],
     ['validity alerts', () => startValidityAlertsJob(app)],
   ];
   for (const [name, start] of jobs) {

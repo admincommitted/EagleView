@@ -8,6 +8,7 @@ import { useWorkspaceStore } from '@/store/workspaceStore';
 import PageHeader from './PurchaseParts/PageHeader';
 import { useBranchNames } from './PurchaseParts/AssetMoreDialogs';
 import CategorySetup from './HelpDeskParts/CategorySetup';
+import MyAssets from './HelpDeskParts/MyAssets';
 import NewTicketDialog from './HelpDeskParts/NewTicketDialog';
 import TicketDialog from './HelpDeskParts/TicketDialog';
 import TicketList from './HelpDeskParts/TicketList';
@@ -26,6 +27,7 @@ export default function HelpDesk() {
   const [me, setMe] = useState(null);
   const [activeTab, setActiveTab] = useState('mine');
   const [branch, setBranch] = useState('ALL');
+  // false, true (a plain new ticket) or the asset the new ticket is about
   const [creating, setCreating] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const openId = searchParams.get('ticket');
@@ -36,6 +38,7 @@ export default function HelpDesk() {
 
   const tabs = useMemo(() => [
     { value: 'mine', label: 'My Tickets' },
+    { value: 'assets', label: 'My Assets' },
     ...(me && me.onDesk ? [{ value: 'desk', label: 'Ticket Desk' }] : []),
     ...(me && me.seesAll ? [{ value: 'all', label: 'All Tickets' }] : []),
     ...(me && me.incharge ? [{ value: 'setup', label: 'Categories & Settings' }] : []),
@@ -62,11 +65,12 @@ export default function HelpDesk() {
       </div>
 
       {!me && <p className="tw:m-0 tw:py-10 tw:text-center tw:text-muted-foreground">Opening the Help Desk...</p>}
-      {me && activeTab !== 'setup' && <TicketList key={activeTab} scope={activeTab} branch={branch} refreshKey={refreshKey} onOpen={openTicket} />}
-      {me && activeTab === 'setup' && <CategorySetup categories={me.categories} mailOn={me.mailOn} autoCloseDays={me.autoCloseDays} onChanged={loadMe} />}
+      {me && !['setup', 'assets'].includes(activeTab) && <TicketList key={activeTab} scope={activeTab} branch={branch} refreshKey={refreshKey} onOpen={openTicket} />}
+      {me && activeTab === 'assets' && <MyAssets userName={me.name} refreshKey={refreshKey} onRaise={(asset) => setCreating(asset)} />}
+      {me && activeTab === 'setup' && <CategorySetup categories={me.categories} mailOn={me.mailOn} whatsappOn={me.whatsappOn} autoCloseDays={me.autoCloseDays} slaHours={me.slaHours} onChanged={loadMe} />}
 
       {creating && me && (
-        <NewTicketDialog categories={me.categories} defaultBranch={topBranch || me.branch} onClose={() => setCreating(false)}
+        <NewTicketDialog categories={me.categories} defaultBranch={topBranch || me.branch} presetAsset={creating === true ? null : creating} onClose={() => setCreating(false)}
           onSaved={(ticket) => { setCreating(false); setActiveTab('mine'); changed(); openTicket(ticket.id); }} />
       )}
       {openId && me && <TicketDialog key={openId} ticketId={openId} categories={me.categories} onClose={() => openTicket(null)} onChanged={changed} />}

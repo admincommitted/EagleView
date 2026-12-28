@@ -72,4 +72,17 @@ const HelpdeskFile = sequelize.define(
   { indexes: [{ fields: ['ticketId'] }] },
 );
 
-export { HelpdeskCategory, HelpdeskTicket, HelpdeskEvent, HelpdeskFile };
+// A purchase order raised because of a ticket (a part, a new machine). One ticket can have several.
+const HelpdeskPurchase = sequelize.define(
+  'HelpdeskPurchase',
+  {
+    ticketId: { type: DataTypes.INTEGER, allowNull: false },
+    poId: { type: DataTypes.INTEGER, allowNull: false },
+    poNumber: { type: DataTypes.STRING(60), allowNull: true },
+    byId: { type: DataTypes.INTEGER, allowNull: true },
+    byName: { type: DataTypes.STRING(120), allowNull: true },
+  },
+  { indexes: [{ unique: true, fields: ['ticketId', 'poId'] }] },
+);
+
+export { HelpdeskCategory, HelpdeskTicket, HelpdeskEvent, HelpdeskFile, HelpdeskPurchase };

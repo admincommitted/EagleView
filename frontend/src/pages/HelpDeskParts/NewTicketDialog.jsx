@@ -12,8 +12,9 @@ import { PRIORITY_OPTIONS, TYPE_OPTIONS, categoryOptions } from './helpdeskText'
 const MAX_FILES = 6;
 const assetOption = (asset) => ({ value: String(asset.id), label: `${asset.tag} - ${asset.name}${asset.assignedTo ? ` (${asset.assignedTo})` : ''}` });
 
-export default function NewTicketDialog({ categories, defaultBranch, onClose, onSaved }) {
-  const [form, setForm] = useState({ type: 'IT', categoryId: '', priority: 'NORMAL', subject: '', description: '', assetId: '', branch: defaultBranch || '' });
+// presetAsset: the asset the ticket is about, when it is raised from the My Assets tab
+export default function NewTicketDialog({ categories, defaultBranch, presetAsset, onClose, onSaved }) {
+  const [form, setForm] = useState({ type: 'IT', categoryId: '', priority: 'NORMAL', subject: '', description: '', assetId: presetAsset ? String(presetAsset.id) : '', branch: defaultBranch || '' });
   const [files, setFiles] = useState([]);
   const [assets, setAssets] = useState([]);
   const [assetSearch, setAssetSearch] = useState('');
@@ -21,7 +22,9 @@ export default function NewTicketDialog({ categories, defaultBranch, onClose, on
   const set = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
 
   // the user's own assets first: the laptop or printer he sits at is the likely one
-  const findAssets = (search) => helpdeskApi.assets(search).then(setAssets).catch(() => setAssets([]));
+  // the asset already chosen stays in the list whatever the search finds
+  const withPreset = (list) => (presetAsset && !list.some((asset) => asset.id === presetAsset.id) ? [presetAsset, ...list] : list);
+  const findAssets = (search) => helpdeskApi.assets(search).then((list) => setAssets(withPreset(list))).catch(() => setAssets(withPreset([])));
   useEffect(() => { findAssets(''); }, []);
 
   const addFiles = (picked) => {

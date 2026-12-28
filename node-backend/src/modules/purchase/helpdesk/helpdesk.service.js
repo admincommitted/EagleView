@@ -7,12 +7,23 @@ import { Op } from 'sequelize';
 import { UPLOADS_DIR } from '../../../config/env.js';
 import { sequelize } from '../../../config/database.js';
 import { ForbiddenError, NotFoundError } from '../../../core/http/index.js';
-import { Asset, HelpdeskCategory, HelpdeskEvent, HelpdeskFile, HelpdeskTicket, User } from '../../../models/index.js';
+import {
+  Asset,
+  HelpdeskCategory,
+  HelpdeskEvent,
+  HelpdeskFile,
+  HelpdeskPurchase,
+  HelpdeskTicket,
+  POItem,
+  PurchaseOrder,
+  User,
+} from '../../../models/index.js';
 import { loadPerms } from '../../../middlewares/permissions.middleware.js';
-import { activeUsers } from '../../../utils/common/alertAudience.js';
+import { activeUsers, claimAlert, releaseAlert, todayIst } from '../../../utils/common/alertAudience.js';
 import { effective } from '../../../utils/common/moduleCatalog.js';
 import { badRequest, errorBody, tagOf, text } from '../assets/assetCommon.js';
 import { RIGHTS_KEY, deskSettings, saveDeskSettings, tellAbout } from './helpdeskNotify.js';
+import { MACHINE_ATTRIBUTES, PERSON_ATTRIBUTES, machineCard, machineLines, personCard } from './helpdeskDetails.js';
 import {
   FIRST_CATEGORIES,
   LIVE_STATUSES,
@@ -23,9 +34,17 @@ import {
   actionsFor,
   ageDays,
   dueToClose,
+  hoursText,
+  isHeldBy,
+  mayRaisePo,
+  purchaseStage,
+  PURCHASE_STAGE_TEXT,
+  seesContact,
+  seesPoDetails,
   mayRemoveFile,
   maySee,
   moveProblem,
+  overdueHours,
   resolverIdsOf,
   summaryOf,
   ticketNoOf,
@@ -33,6 +52,8 @@ import {
 } from './helpdeskRules.js';
 
 const LIST_LIMIT = 500;
+// the form of User Management that holds the right to make and to see purchase orders
+const PO_RIGHTS_KEY = 'Purchase Orders';
 const SUBJECT_MAX = 200;
 const ASSET_PICK_LIMIT = 20;
 
@@ -43,7 +64,8 @@ const nameOf = (user) => (user && (user.fullName || user.username)) || '';
 // ---- the tables, made the first time the Help Desk is used; the first categories are put in once
 let tablesReady = null;
 async function makeTables() {
-  for (const model of [HelpdeskCategory, HelpdeskTicket, HelpdeskEvent, HelpdeskFile]) await model.sync();
+  for (const model of [HelpdeskCategory, HelpdeskTicket, HelpdeskEvent, HelpdeskFile, HelpdeskPurchase])
+    await model.sync();
   if (!(await HelpdeskCategory.count())) {
     await HelpdeskCategory.bulkCreate(
       FIRST_CATEGORIES.map(([type, name], index) => ({ type, name, resolverIds: '[]', sortOrder: index + 1 })),
@@ -85,8 +107,16 @@ export async function actorOf(login) {
     perms ? effective(perms, RIGHTS_KEY) : null,
     categories,
   );
+  // the purchase rights of User Management; an admin, and a user with no rights saved at all, has them
+  const isAdmin =
+    String(user.role || (login && login.role) || '')
+      .trim()
+      .toLowerCase() === 'admin';
+  const poRight = perms && !isAdmin ? effective(perms, PO_RIGHTS_KEY) : null;
   return {
     ...who,
+    canRaisePo: poRight ? !!(poRight.canCreate || poRight.canEdit) : true,
+    canSeePo: poRight ? !!poRight.canView : true,
     name: nameOf(user),
     email: user.email,
     department: user.department || '',
@@ -180,7 +210,12 @@ export async function deleteCategory(login, id) {
 export async function saveSettings(login, body = {}) {
   const actor = await actorOf(login);
   if (!actor.incharge) throw forbidden('Only the Help Desk incharge can change the settings');
-  return saveDeskSettings({ mailOn: body.mailOn, autoCloseDays: body.autoCloseDays });
+  return saveDeskSettings({
+    mailOn: body.mailOn,
+    whatsappOn: body.whatsappOn,
+    autoCloseDays: body.autoCloseDays,
+    slaHours: body.slaHours,
+  });
 }
 
 /** The active users, for "give it to" and for the resolvers of a category. */
@@ -190,6 +225,72 @@ export async function users(login) {
   return (await activeUsers())
     .map((user) => ({ id: user.id, name: nameOf(user), department: user.department || '' }))
     .sort((one, other) => one.name.localeCompare(other.name));
+}
+
+const MY_ASSETS_LIMIT = 200;
+
+/**
+ * The assets recorded in this user's name (Asset & Stock "given to", matched by isHeldBy), newest first, each with
+ * the number of tickets still open on it - so he sees what he holds and can raise a ticket on any of them.
+ */
+export async function myAssets(login) {
+  const actor = await actorOf(login);
+  if (!actor.name) return [];
+  // An asset is his when it was given to him from the user list (assignedUserId). One given out before that has
+  // only a typed name: it is his when the name holds his whole name. The database narrows by the first word.
+  const firstWord = actor.name.trim().split(/\s+/)[0];
+  const rows = await Asset.findAll({
+    where: {
+      status: { [Op.ne]: 'DISCARDED' },
+      [Op.or]: [{ assignedUserId: actor.id }, { assignedUserId: null, assignedTo: { [Op.like]: `%${firstWord}%` } }],
+    },
+    attributes: [
+      'id',
+      'assetTag',
+      'assetName',
+      'assignedTo',
+      'assignedUserId',
+      'assignedDepartment',
+      'assignedDate',
+      'branch',
+      'category',
+      'brand',
+      'model',
+      'serialNo',
+      'location',
+      'details',
+    ],
+    order: [['id', 'DESC']],
+    raw: true,
+  });
+  const mine = rows
+    .filter(
+      (asset) =>
+        Number(asset.assignedUserId) === actor.id || (!asset.assignedUserId && isHeldBy(asset.assignedTo, actor.name)),
+    )
+    .slice(0, MY_ASSETS_LIMIT);
+  const open = mine.length
+    ? await HelpdeskTicket.findAll({
+        where: { assetId: mine.map((asset) => asset.id), status: [...LIVE_STATUSES, 'RESOLVED'] },
+        attributes: ['assetId'],
+        raw: true,
+      })
+    : [];
+  return mine.map((asset) => ({
+    id: asset.id,
+    tag: asset.assetTag || tagOf(asset.id),
+    name: asset.assetName,
+    category: asset.category || '',
+    brand: [asset.brand, asset.model].filter(Boolean).join(' '),
+    serialNo: asset.serialNo || '',
+    branch: asset.branch || '',
+    location: asset.location || '',
+    assignedTo: asset.assignedTo || '',
+    assignedDate: asset.assignedDate || null,
+    // the IP address, computer name ... of a machine, so he can read them out to IT on the phone
+    machine: machineLines(asset),
+    openTickets: open.filter((ticket) => Number(ticket.assetId) === Number(asset.id)).length,
+  }));
 }
 
 /** Assets to put on a ticket: by tag, name, serial or the person it is with; without a search, the user's own. */
@@ -206,8 +307,9 @@ export async function assetsToPick(login, query = {}) {
           { assignedTo: like(typed) },
         ],
       }
-    : { assignedTo: like(actor.name) };
-  if (!typed && !actor.name) return [];
+    : null;
+  // without a search: the assets in the user's own name, as the My Assets tab lists them
+  if (!where) return (await myAssets(login)).slice(0, ASSET_PICK_LIMIT);
   const rows = await Asset.findAll({
     where: { ...where, status: { [Op.ne]: 'DISCARDED' } },
     attributes: ['id', 'assetTag', 'assetName', 'assignedTo', 'branch', 'category'],
@@ -226,10 +328,12 @@ export async function assetsToPick(login, query = {}) {
 }
 
 // ---- tickets
-const ticketOut = (ticket, actor) => ({
+// slaHours: the hours each priority may take (the settings), so that a late ticket says by how much
+const ticketOut = (ticket, actor, slaHours) => ({
   ...ticket,
   statusText: STATUS_TEXT[ticket.status] || ticket.status,
   ageDays: ageDays(ticket),
+  overdueHours: overdueHours(ticket, slaHours),
   isMine: Number(ticket.createdById) === actor.id,
 });
 
@@ -243,7 +347,7 @@ let lastSweepAt = 0;
  * no background job; the owner is told and can still open the ticket again. A failure here never stops the list.
  */
 export async function closeAnswered(app, { force = false, now = Date.now() } = {}) {
-  if (!force && now - lastSweepAt < SWEEP_EVERY_MS) return { closed: 0 };
+  if (!force && now - lastSweepAt < SWEEP_EVERY_MS) return { closed: 0, skipped: true };
   lastSweepAt = now;
   try {
     const { autoCloseDays } = await deskSettings();
@@ -281,6 +385,53 @@ export async function closeAnswered(app, { force = false, now = Date.now() } = {
   }
 }
 
+/**
+ * Tells the holder and the incharges about every ticket that is past the time of its priority - once a day for
+ * each ticket, for as long as it stays late. A failure here never stops the list.
+ */
+export async function remindOverdue(app, { now = Date.now() } = {}) {
+  try {
+    const { slaHours } = await deskSettings();
+    const categories = await allCategories();
+    const rows = await HelpdeskTicket.findAll({ where: { status: ['OPEN', 'IN_PROGRESS'] }, raw: true });
+    const day = todayIst();
+    let told = 0;
+    for (const ticket of rows) {
+      const late = overdueHours(ticket, slaHours, now);
+      if (!late) continue;
+      const alertKey = `helpdesk-late-${ticket.id}-${day}`;
+      // the first server to ask sends it; a second one (or a second look today) finds the key taken
+      if (!(await claimAlert(alertKey))) continue;
+      const resolverIds = resolverIdsOf(
+        (categories.find((category) => Number(category.id) === Number(ticket.categoryId)) || {}).resolverIds,
+      );
+      const note = `${hoursText(late)} past the ${slaHours[ticket.priority]} hour(s) a ${ticket.priority} ticket may take`;
+      const result = await tellAbout(app, {
+        kind: 'OVERDUE',
+        ticket,
+        actor: { id: null, name: SYSTEM_NAME },
+        note,
+        resolverIds,
+      });
+      if (result.told) told += 1;
+      else await releaseAlert(alertKey);
+    }
+    return { told };
+  } catch (error) {
+    console.warn('[Help Desk] could not send the late alerts:', error.message);
+    return { told: 0 };
+  }
+}
+
+/** The housekeeping of the Help Desk: close what nobody answered, and remind about what is late. */
+export async function sweep(app, options = {}) {
+  await ready();
+  const closed = await closeAnswered(app, options);
+  // the half-hour guard of closeAnswered covers both: no second look within that time
+  const late = closed.skipped ? { told: 0 } : await remindOverdue(app, options);
+  return { closed: closed.closed, told: late.told };
+}
+
 // the day a ticket was raised is counted in Indian time, as the screens show it
 const IST = '+05:30';
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -293,7 +444,7 @@ const dayStart = (day) => new Date(`${day}T00:00:00${IST}`);
  */
 export async function listTickets(app, login, query = {}) {
   const actor = await actorOf(login);
-  await closeAnswered(app);
+  await sweep(app);
   const scope = text(query.scope).toLowerCase() || 'mine';
   const where = {};
   if (scope === 'mine') where.createdById = actor.id;
@@ -340,7 +491,8 @@ export async function listTickets(app, login, query = {}) {
     limit: LIST_LIMIT,
     raw: true,
   });
-  return rows.map((ticket) => ticketOut(ticket, actor));
+  const { slaHours } = await deskSettings();
+  return rows.map((ticket) => ticketOut(ticket, actor, slaHours));
 }
 
 async function ticketFor(login, id) {
@@ -374,7 +526,68 @@ export async function getTicket(login, id) {
     ? assignableIds.filter((userId) => names.has(userId)).map((userId) => ({ id: userId, name: names.get(userId) }))
     : [];
   const shownFiles = files.map((file) => ({ ...file, mayRemove: mayRemoveFile(file, ticket, actor) }));
-  return { ...ticketOut(ticket, actor), events, files: shownFiles, actions, assignable };
+  // the purchase orders raised for it, each with the status the PO has now
+  const links = await HelpdeskPurchase.findAll({ where: { ticketId: ticket.id }, order: [['id', 'ASC']], raw: true });
+  const orders = links.length
+    ? await PurchaseOrder.findAll({
+        where: { id: links.map((link) => link.poId) },
+        attributes: ['id', 'poNumber', 'status', 'totalAmount'],
+        raw: true,
+      })
+    : [];
+  const poItems = links.length
+    ? await POItem.findAll({
+        where: { PO_ID: links.map((link) => link.poId) },
+        attributes: ['PO_ID', 'isReceived'],
+        raw: true,
+      })
+    : [];
+  // everyone on the ticket sees how far the purchase has come; the purchase order itself (number, amount, status,
+  // who made it) is only for those who may see purchase orders
+  const withDetails = seesPoDetails(actor);
+  const purchases = links.map((link) => {
+    const order = orders.find((one) => Number(one.id) === Number(link.poId));
+    const items = poItems.filter((item) => Number(item.PO_ID) === Number(link.poId));
+    const stage = purchaseStage(order ? order.status : null, {
+      items: items.length,
+      received: items.filter((item) => item.isReceived).length,
+    });
+    const shown = { stage, text: PURCHASE_STAGE_TEXT[stage] };
+    if (!withDetails) return shown;
+    return {
+      ...shown,
+      poId: link.poId,
+      poNumber: (order && order.poNumber) || link.poNumber,
+      status: order ? order.status : 'Deleted',
+      amount: order ? Number(order.totalAmount) || 0 : 0,
+      byName: link.byName,
+    };
+  });
+  // the record line of a purchase names the PO: that too is kept from those who do not see purchase orders
+  const shownEvents = withDetails
+    ? events
+    : events.map((event) => (event.kind === 'PURCHASE' ? { ...event, text: null } : event));
+  const { slaHours } = await deskSettings();
+  // Where the person sits and how to reach him is for the people who work on the ticket. The machine's network
+  // details go to them and to whoever holds the machine - not to someone who only named another person's asset.
+  const staff = seesContact(ticket, actor);
+  const [raiser, asset] = await Promise.all([
+    staff && ticket.createdById
+      ? User.findByPk(ticket.createdById, { attributes: PERSON_ATTRIBUTES, raw: true })
+      : null,
+    ticket.assetId ? Asset.findByPk(ticket.assetId, { attributes: MACHINE_ATTRIBUTES, raw: true }) : null,
+  ]);
+  const seesMachine = asset && (staff || Number(asset.assignedUserId) === actor.id);
+  return {
+    ...ticketOut(ticket, actor, slaHours),
+    raisedBy: personCard(raiser),
+    machine: seesMachine ? machineCard(asset) : null,
+    events: shownEvents,
+    files: shownFiles,
+    purchases,
+    actions,
+    assignable,
+  };
 }
 
 /**
@@ -391,7 +604,10 @@ export async function assetTickets(login, assetId) {
     limit: LIST_LIMIT,
     raw: true,
   });
-  return rows.filter((ticket) => seesAsset || maySee(ticket, actor)).map((ticket) => ticketOut(ticket, actor));
+  const { slaHours } = await deskSettings();
+  return rows
+    .filter((ticket) => seesAsset || maySee(ticket, actor))
+    .map((ticket) => ticketOut(ticket, actor, slaHours));
 }
 
 /** Takes a file off a ticket (see mayRemoveFile); the record keeps a line that it was there. */
@@ -679,5 +895,50 @@ export async function summary(query = {}) {
     attributes: ['id', 'status', 'priority', 'assignedToId', 'categoryName', 'createdAt'],
     raw: true,
   });
-  return summaryOf(rows);
+  const { slaHours } = await deskSettings();
+  return summaryOf(rows, Date.now(), slaHours);
+}
+
+/**
+ * Keeps the purchase order that was just made for this ticket (Purchase Management opened from the ticket). The
+ * ticket then shows how far the purchase has come; the one who raised it and the one it is with are told that a
+ * purchase was asked for - without the purchase order's number or amount, which only purchase people see.
+ */
+export async function linkPurchase(app, login, id, body = {}) {
+  const { actor, row } = await ticketFor(login, id);
+  const ticket = asItWas(row);
+  if (!mayRaisePo(actor)) throw forbidden('You do not have the right to make a purchase order for a ticket');
+  const order = await PurchaseOrder.findByPk(parseInt(body.poId, 10) || 0, {
+    attributes: ['id', 'poNumber'],
+    raw: true,
+  });
+  if (!order) throw badRequest('That purchase order was not found');
+  const [, isNew] = await HelpdeskPurchase.findOrCreate({
+    where: { ticketId: ticket.id, poId: order.id },
+    defaults: { ticketId: ticket.id, poId: order.id, poNumber: order.poNumber, byId: actor.id, byName: actor.name },
+  });
+  if (isNew) {
+    await sequelize.transaction(async (transaction) => {
+      await HelpdeskEvent.create(
+        {
+          ticketId: ticket.id,
+          kind: 'PURCHASE',
+          text: `Purchase order ${order.poNumber}`,
+          byId: actor.id,
+          byName: actor.name,
+        },
+        { transaction },
+      );
+      await row.update({ lastActivityAt: new Date() }, { transaction });
+    });
+    // the bell and the mail go to people who do not see purchase orders: they say only that it was asked for
+    await tellAbout(app, {
+      kind: 'PURCHASE',
+      ticket,
+      actor,
+      note: PURCHASE_STAGE_TEXT.REQUESTED,
+      resolverIds: resolversOf(actor, ticket),
+    });
+  }
+  return getTicket(login, ticket.id);
 }

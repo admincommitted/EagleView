@@ -51,7 +51,10 @@ function CategoryDialog({ category, users, onClose, onSaved }) {
   );
 }
 
-export default function CategorySetup({ categories, mailOn, autoCloseDays, onChanged }) {
+const PRIORITY_HOURS = [['URGENT', 'Urgent'], ['NORMAL', 'Normal'], ['LOW', 'Low']];
+const hoursOnly = (value) => value.replace(/\D/g, '').slice(0, 3);
+
+export default function CategorySetup({ categories, mailOn, whatsappOn, autoCloseDays, slaHours, onChanged }) {
   const [users, setUsers] = useState([]);
   const [dialog, setDialog] = useState(null);
   const [savingMail, setSavingMail] = useState(false);
@@ -67,30 +70,34 @@ export default function CategorySetup({ categories, mailOn, autoCloseDays, onCha
       toast.error(errorMessage(error) || 'Could not remove');
     }
   };
-  const setMail = async (on) => {
+  // the hours as typed; saved with the button beside them
+  const [hours, setHours] = useState({ URGENT: '', NORMAL: '', LOW: '' });
+  useEffect(() => {
+    if (slaHours) setHours({ URGENT: String(slaHours.URGENT), NORMAL: String(slaHours.NORMAL), LOW: String(slaHours.LOW) });
+  }, [slaHours && slaHours.URGENT, slaHours && slaHours.NORMAL, slaHours && slaHours.LOW]);
+
+  const saveSetting = async (changes, done) => {
     setSavingMail(true);
     try {
-      await helpdeskApi.saveSettings({ mailOn: on });
-      toast.success(on ? 'An email is sent too from now on' : 'Only the bell from now on, no email');
+      await helpdeskApi.saveSettings(changes);
+      toast.success(done);
       onChanged();
     } catch (error) {
       toast.error(errorMessage(error) || 'Could not save');
     }
     setSavingMail(false);
   };
+  const setMail = (on) => saveSetting({ mailOn: on }, on ? 'An email is sent too from now on' : 'No email from now on');
+  const setWhatsapp = (on) => saveSetting({ whatsappOn: on }, on ? 'A WhatsApp message is sent too from now on' : 'No WhatsApp message from now on');
+  const saveHours = () => saveSetting(
+    { slaHours: { URGENT: Number(hours.URGENT || 0), NORMAL: Number(hours.NORMAL || 0), LOW: Number(hours.LOW || 0) } },
+    'The hours a ticket may take are saved',
+  );
 
-  const setAutoClose = async (value) => {
+  const setAutoClose = (value) => {
     const days = Number(value || 0);
     if (days === Number(autoCloseDays)) return;
-    setSavingMail(true);
-    try {
-      await helpdeskApi.saveSettings({ autoCloseDays: days });
-      toast.success(days ? `A resolved ticket closes by itself after ${days} day(s) without an answer` : 'A resolved ticket stays until its owner closes it');
-      onChanged();
-    } catch (error) {
-      toast.error(errorMessage(error) || 'Could not save');
-    }
-    setSavingMail(false);
+    saveSetting({ autoCloseDays: days }, days ? `A resolved ticket closes by itself after ${days} day(s) without an answer` : 'A resolved ticket stays until its owner closes it');
   };
   const autoCloseOptions = AUTO_CLOSE_OPTIONS.some((option) => option.value === String(autoCloseDays)) ? AUTO_CLOSE_OPTIONS : [...AUTO_CLOSE_OPTIONS, { value: String(autoCloseDays), label: `After ${autoCloseDays} days` }];
 
@@ -119,11 +126,25 @@ export default function CategorySetup({ categories, mailOn, autoCloseDays, onCha
         <Field label="Resolved ticket nobody answers" layout="col" hint="The owner is told when it closes and can still open it again">
           <SelectBox className="tw:w-60" options={autoCloseOptions} value={String(autoCloseDays)} disabled={savingMail} onValueChange={setAutoClose} />
         </Field>
-        <label className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:pb-1 tw:text-entry">
-          <Checkbox checked={mailOn} disabled={savingMail} onCheckedChange={(checked) => setMail(checked === true)} />
-          Send an email too (the bell is always sent). The email uses the SMTP of Settings &gt; Email.
-        </label>
+        {PRIORITY_HOURS.map(([priority, label]) => (
+          <Field key={priority} label={`${label}: hours to resolve`} layout="col">
+            <Input className="tw:w-24" inputMode="numeric" data-allow-text="" placeholder="0 = no alert" value={hours[priority]} disabled={savingMail}
+              onChange={(event) => setHours((current) => ({ ...current, [priority]: hoursOnly(event.target.value) }))} />
+          </Field>
+        ))}
+        <Button disabled={savingMail} title="A ticket Open or In Progress longer than this is late: the person it is with and the incharge are told once a day" onClick={saveHours}>Save Hours</Button>
         <Button variant="default" className="tw:ml-auto" onClick={() => setDialog({ category: null })}><Plus /> New Category</Button>
+      </div>
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-6 tw:gap-y-2 tw:rounded-md tw:border tw:border-border tw:bg-card tw:p-2.5">
+        <span className="tw:text-entry tw:font-semibold">Besides the bell, tell people by:</span>
+        <label className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:text-entry">
+          <Checkbox checked={mailOn} disabled={savingMail} onCheckedChange={(checked) => setMail(checked === true)} />
+          Email (the SMTP of Settings &gt; Email)
+        </label>
+        <label className="tw:flex tw:cursor-pointer tw:items-center tw:gap-2 tw:text-entry">
+          <Checkbox checked={whatsappOn} disabled={savingMail} onCheckedChange={(checked) => setWhatsapp(checked === true)} />
+          WhatsApp (the company WhatsApp of Settings &gt; WhatsApp, to the mobile number of each user)
+        </label>
       </div>
       <p className="tw:m-0 tw:text-[11px] tw:normal-case tw:text-muted-foreground">
         Every user can raise a ticket. The people named on a category work on its tickets. The incharge - an admin, or a user with the Edit right of

@@ -191,7 +191,7 @@ export default function AssetManagement() {
 
       {activeTab === 'CATEGORIES' && <AssetCategoriesTab categories={categories} assets={assets} onChanged={() => setCategoryKey((key) => key + 1)} />}
 
-      {activeTab === 'EMPLOYEE' && <AssetEmployeeTab assets={assets} onReturn={(held) => setDialog({ kind: 'return', assets: held })} />}
+      {activeTab === 'EMPLOYEE' && <AssetEmployeeTab assets={assets} onReturn={(held) => setDialog({ kind: 'return', assets: held })} onChanged={loadAssets} />}
 
       {(activeTab === 'DIRECTORY' || activeTab === 'DISCARDED') && (loading ? <div>Loading assets...</div> : (
         <>

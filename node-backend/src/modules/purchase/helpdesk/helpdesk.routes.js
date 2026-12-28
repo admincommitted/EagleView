@@ -93,9 +93,17 @@ router.put(
   '/tickets/:id',
   send((req) => helpdesk.changeTicket(req.app, req.user, req.params.id, req.body)),
 );
+router.post(
+  '/tickets/:id/purchase',
+  send((req) => helpdesk.linkPurchase(req.app, req.user, req.params.id, req.body), HTTP_CREATED),
+);
 router.delete(
   '/tickets/:id/files/:fileId',
   send((req) => helpdesk.removeFile(req.user, req.params.id, req.params.fileId)),
+);
+router.get(
+  '/my-assets',
+  send((req) => helpdesk.myAssets(req.user)),
 );
 router.get(
   '/assets/:assetId/tickets',

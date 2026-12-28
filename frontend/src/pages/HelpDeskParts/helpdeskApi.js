@@ -18,6 +18,8 @@ export const helpdeskApi = {
   /** who the user is on the Help Desk, the categories and the mail switch */
   me: () => getData('/helpdesk/me'),
   users: () => getData('/helpdesk/users'),
+  /** the assets recorded in the user's own name, each with its open tickets */
+  myAssets: () => getData('/helpdesk/my-assets'),
   /** { search } -> assets to put on a ticket; without a search the user's own */
   assets: (search) => getData('/helpdesk/assets', { search }),
 
@@ -30,6 +32,8 @@ export const helpdeskApi = {
   /** without a user the asker takes the ticket himself */
   assign: (id, userId) => postData(`/helpdesk/tickets/${id}/assign`, { userId }),
   change: (id, changes) => putData(`/helpdesk/tickets/${id}`, changes),
+  /** keeps the purchase order that was just made for this ticket */
+  linkPurchase: (id, poId) => postData(`/helpdesk/tickets/${id}/purchase`, { poId }),
   removeFile: (id, fileId) => deleteData(`/helpdesk/tickets/${id}/files/${fileId}`),
   /** the tickets raised on one asset, for the asset card */
   assetTickets: (assetId) => getData(`/helpdesk/assets/${assetId}/tickets`),

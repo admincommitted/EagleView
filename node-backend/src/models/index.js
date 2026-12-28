@@ -107,7 +107,7 @@ import AssetContractLink from './AssetContractLink.js';
 import AssetServiceLog from './AssetServiceLog.js';
 import AssetAlertLog from './AssetAlertLog.js';
 import ConsumableEntry from './ConsumableEntry.js';
-import { HelpdeskCategory, HelpdeskTicket, HelpdeskEvent, HelpdeskFile } from './Helpdesk.js';
+import { HelpdeskCategory, HelpdeskTicket, HelpdeskEvent, HelpdeskFile, HelpdeskPurchase } from './Helpdesk.js';
 import AWBDocument from './AWBDocument.js';
 import AwbExtraDoc from './AwbExtraDoc.js';
 import AwbTemplate from './AwbTemplate.js';
@@ -481,6 +481,7 @@ export {
   HelpdeskTicket,
   HelpdeskEvent,
   HelpdeskFile,
+  HelpdeskPurchase,
   AssetCategory,
   AssetContract,
   AssetContractLink,

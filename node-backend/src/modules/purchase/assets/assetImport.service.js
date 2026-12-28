@@ -6,6 +6,8 @@ import { ISO_DAY, badRequest, tagOf, text, todayIst } from './assetCommon.js';
 import { BadRequestError } from '../../../core/http/index.js';
 import { findCategory, nextTag } from './assetCategories.service.js';
 import { cleanDetails, registerFields } from './assetRegister.service.js';
+import { activeUsers } from '../../../utils/common/alertAudience.js';
+import { userForName } from './assetHolderNames.js';
 
 const MAX_IMPORT_ROWS = 2000;
 const MAX_SHOWN_PROBLEMS = 25;
@@ -58,6 +60,9 @@ export async function importAssets(body, doneBy) {
   }
 
   const today = todayIst();
+  // a name of the sheet that is exactly one user's name puts the asset in that user's name; any other name is kept
+  // as written and can be matched later (Asset & Stock > By Employee > Match old names)
+  const users = await activeUsers();
   return sequelize.transaction(async (transaction) => {
     let created = 0;
     for (const row of rows) {
@@ -80,6 +85,7 @@ export async function importAssets(body, doneBy) {
         inwardDate,
         status: assigned ? 'ASSIGNED' : 'IN_STOCK',
         assignedTo,
+        assignedUserId: assignedTo ? (userForName(assignedTo, users) || {}).id || null : null,
         assignedDepartment: department,
         assignedDate,
         assetTag: text(row.assetTag).toUpperCase() || (category ? await nextTag(category.code, transaction) : null),

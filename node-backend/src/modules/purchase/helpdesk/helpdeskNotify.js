@@ -8,25 +8,24 @@ import { sendSystemAlert } from '../../../utils/common/notificationHelper.js';
 import * as settingsStore from '../../../utils/common/settingsStore.js';
 import { sendMail } from '../../../utils/integrations/mailer.js';
 import { escapeHtml } from '../../../utils/mail/mailLayout.js';
-import { STATUS_TEXT, autoCloseDaysOf, toldAbout } from './helpdeskRules.js';
+import { STATUS_TEXT, autoCloseDaysOf, slaHoursOf, toldAbout } from './helpdeskRules.js';
 
 export const RIGHTS_KEY = 'Help Desk';
 const MAIL_KEY = 'helpdesk_mail_on';
 const AUTO_CLOSE_KEY = 'helpdesk_auto_close_days';
+const WHATSAPP_KEY = 'helpdesk_whatsapp_on';
+const SLA_KEY = 'helpdesk_sla_hours';
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
-
-/** The Help Desk mail is on until someone switches it off. */
-export async function mailIsOn() {
-  const saved = await settingsStore.getMany([MAIL_KEY]);
-  return String(saved[MAIL_KEY] ?? 'true') !== 'false';
-}
 
 /** The settings of the Help Desk: the mail switch and the days after which a resolved ticket closes by itself. */
 export async function deskSettings() {
-  const saved = await settingsStore.getMany([MAIL_KEY, AUTO_CLOSE_KEY]);
+  const saved = await settingsStore.getMany([MAIL_KEY, AUTO_CLOSE_KEY, WHATSAPP_KEY, SLA_KEY]);
   return {
     mailOn: String(saved[MAIL_KEY] ?? 'true') !== 'false',
+    // WhatsApp stays off until the incharge switches it on: it needs the company WhatsApp of Settings > WhatsApp
+    whatsappOn: String(saved[WHATSAPP_KEY] ?? 'false') === 'true',
     autoCloseDays: autoCloseDaysOf(saved[AUTO_CLOSE_KEY]),
+    slaHours: slaHoursOf(saved[SLA_KEY]),
   };
 }
 
@@ -36,6 +35,9 @@ export async function saveDeskSettings(changes = {}) {
   if (changes.mailOn != null)
     values[MAIL_KEY] = changes.mailOn === true || String(changes.mailOn) === 'true' ? 'true' : 'false';
   if (changes.autoCloseDays != null) values[AUTO_CLOSE_KEY] = String(autoCloseDaysOf(changes.autoCloseDays));
+  if (changes.whatsappOn != null)
+    values[WHATSAPP_KEY] = changes.whatsappOn === true || String(changes.whatsappOn) === 'true' ? 'true' : 'false';
+  if (changes.slaHours != null) values[SLA_KEY] = JSON.stringify(slaHoursOf(changes.slaHours));
   if (Object.keys(values).length) await settingsStore.setMany(values);
   return deskSettings();
 }
@@ -62,6 +64,9 @@ export async function inchargeIds() {
 function headlineOf(kind, ticket, actorName, toStatus, actorId) {
   if (kind === 'CREATED') return `New ${ticket.priority === 'URGENT' ? 'URGENT ' : ''}ticket from ${actorName}`;
   if (kind === 'AUTOCLOSED') return 'Closed by itself - nobody answered after it was resolved';
+  if (kind === 'OVERDUE')
+    return `LATE - still ${STATUS_TEXT[ticket.status] || ticket.status}, with ${ticket.assignedToName || 'nobody'}`;
+  if (kind === 'PURCHASE') return 'A purchase request has been raised for this ticket';
   if (kind === 'MOVED') return `Moved to ${ticket.categoryName || 'another category'} by ${actorName}`;
   if (kind === 'ASSIGNED' && Number(ticket.assignedToId) === Number(actorId)) return `${actorName} took the ticket`;
   if (kind === 'ASSIGNED') return `Given to ${ticket.assignedToName || 'nobody'} by ${actorName}`;
@@ -74,6 +79,7 @@ function headlineOf(kind, ticket, actorName, toStatus, actorId) {
 
 const toneOf = (kind, ticket, toStatus) => {
   if (toStatus === 'RESOLVED' || toStatus === 'CLOSED') return 'success';
+  if (kind === 'OVERDUE') return 'error';
   if (ticket.priority === 'URGENT' || toStatus === 'OPEN') return 'warning';
   return 'info';
 };
@@ -92,12 +98,33 @@ ${note ? `<p style="border-left:3px solid #999;padding:4px 10px;white-space:pre-
 }
 
 /**
+ * The same notice on WhatsApp, to the mobile number of each user (User Management). It goes through the company
+ * WhatsApp of Settings > WhatsApp and is not waited for; a user without a number, or WhatsApp not being connected,
+ * only leaves a line in the server log.
+ */
+function sendWhatsapp(userIds, text) {
+  import('../../communication/whatsapp/whatsapp.service.js')
+    .then(({ sendInternalMessage }) =>
+      Promise.all(
+        userIds.map((userId) =>
+          sendInternalMessage({ userId, messageType: 'custom', data: { text } }).catch((error) =>
+            console.warn(`[Help Desk] WhatsApp not sent to user ${userId}:`, error.message),
+          ),
+        ),
+      ),
+    )
+    .catch((error) => console.warn('[Help Desk] WhatsApp not sent:', error.message));
+}
+
+/**
  * Tells the right people about what just happened on a ticket. It never fails the action itself: a bell or a
  * mail that could not go out is written to the server log and the ticket stays as saved.
  */
 export async function tellAbout(app, { kind, ticket, actor, note = '', toStatus = '', resolverIds = [] }) {
   try {
-    const incharges = resolverIds.length || ticket.assignedToId ? [] : await inchargeIds();
+    // the incharges are asked for only when they are told: a late ticket, or one nobody else looks after
+    const needsIncharges = kind === 'OVERDUE' || !(resolverIds.length || ticket.assignedToId);
+    const incharges = needsIncharges ? await inchargeIds() : [];
     const ids = toldAbout({ kind, ticket, actorId: actor.id, resolverIds, inchargeIds: incharges });
     if (!ids.length) return { told: 0 };
     const headline = headlineOf(kind, ticket, actor.name || 'someone', toStatus, actor.id);
@@ -109,7 +136,9 @@ export async function tellAbout(app, { kind, ticket, actor, note = '', toStatus 
         link: `/helpdesk?ticket=${ticket.id}`,
       });
     }
-    if (await mailIsOn()) {
+    const settings = await deskSettings();
+    if (settings.whatsappOn) sendWhatsapp(ids, `${ticket.ticketNo}: ${headline}\n${message}`);
+    if (settings.mailOn) {
       const users = await User.findAll({ where: { id: ids }, attributes: ['id', 'email'], raw: true });
       const to = [
         ...new Set(users.map((user) => String(user.email || '').trim()).filter((email) => EMAIL.test(email))),

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import { Button, Checkbox, ComboInput, DataTable, DateInput, Field, Input, Modal, Textarea } from '@/components/ui';
+import { Button, Checkbox, ComboInput, DataTable, DateInput, Field, Input, Modal, SearchSelect, Textarea } from '@/components/ui';
 import { purchaseApi } from './purchaseApi';
 import FilePicker from './FilePicker';
 import { ACTION_TEXT, poNumberOf, samePoAssets } from './assetStock';
@@ -115,19 +115,34 @@ function useDepartmentNames() {
   return names;
 }
 
-/** Gives one or several assets to an employee (name typed by hand) of a department, on a date. */
+/**
+ * Gives one or several assets to an employee of a department, on a date. The employee is chosen from the users of
+ * EagleView, never typed: the asset is then in that user's name and he sees it under Help Desk > My Assets.
+ */
 function AssignDialog({ assets, onClose, onSaved }) {
   const departments = useDepartmentNames();
   const single = assets.length === 1 ? assets[0] : null;
+  const [employees, setEmployees] = useState([]);
   const [form, setForm] = useState({
-    assignedTo: (single && single.assignedTo) || '', department: (single && single.assignedDepartment) || '', date: todayIso(), remarks: '',
+    assignedUserId: (single && single.assignedUserId) ? String(single.assignedUserId) : '', assignedTo: (single && single.assignedUserId && single.assignedTo) || '',
+    department: (single && single.assignedDepartment) || '', date: todayIso(), remarks: '',
     branch: (single && single.branch) || '',
   });
+  useEffect(() => {
+    purchaseApi.assetEmployees().then(setEmployees).catch((error) => toast.error(errorMessage(error) || 'Could not load the user list'));
+  }, []);
+  // an asset given out before names came from the user list still shows the name that was typed
+  const typedBefore = single && !single.assignedUserId && single.assignedTo ? single.assignedTo : '';
+  // choosing a user takes his name, and his department when the box is empty
+  const pickEmployee = (userId) => {
+    const user = employees.find((one) => String(one.id) === String(userId));
+    setForm((current) => ({ ...current, assignedUserId: user ? String(user.id) : '', assignedTo: user ? user.name : '', department: current.department || (user ? user.department : '') }));
+  };
   const [saving, setSaving] = useState(false);
   const [printSlip, setPrintSlip] = useState(true);
   const set = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
   const assign = async () => {
-    if (!form.assignedTo.trim() && !form.department.trim()) { toast.error('Enter the employee name or the department'); return; }
+    if (!form.assignedUserId && !form.department.trim()) { toast.error('Choose the employee or enter the department'); return; }
     setSaving(true);
     try {
       const reply = await purchaseApi.assignAssets({ ids: assets.map((asset) => asset.id), ...form });
@@ -144,9 +159,14 @@ function AssignDialog({ assets, onClose, onSaved }) {
       footer={<DialogButton variant="default" label={saving ? 'Saving...' : 'Confirm Assignment'} disabled={saving} onClick={assign} />}>
       <div className="tw:flex tw:flex-col tw:gap-3">
         {!single && <p className="tw:m-0 tw:text-[11px] tw:text-muted-foreground">{tagsOf(assets)}</p>}
-        <Field label="Employee Name" layout="col">
-          <Input data-allow-text="" placeholder="Type the employee's name" value={form.assignedTo} onChange={(event) => set('assignedTo')(event.target.value)} />
+        <Field label="Employee (from the user list)" layout="col" hint="Only users of EagleView can be chosen. For someone without a login, leave it empty and enter the department">
+          <SearchSelect placeholder="Search the employee..." emptyText="No such user - add him in User Management first"
+            options={employees.map((user) => ({ value: String(user.id), label: user.name, hint: [user.department, user.seatNo && `Seat ${user.seatNo}`].filter(Boolean).join(' - ') }))}
+            value={form.assignedUserId} onValueChange={pickEmployee} />
         </Field>
+        {typedBefore && !form.assignedUserId && (
+          <p className="tw:m-0 tw:text-[11px] tw:normal-case tw:text-warning">Now with &quot;{typedBefore}&quot; (a name typed earlier). Choose the user to put it in his name.</p>
+        )}
         <Field label="Department" layout="col">
           <ComboInput placeholder="Pick or type the department" options={departments} getValue={(row) => row.name} getLabel={(row) => row.name}
             value={form.department} onValueChange={set('department')} />

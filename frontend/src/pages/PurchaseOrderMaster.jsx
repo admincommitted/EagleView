@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, ShoppingCart } from 'lucide-react';
 import { getUser } from '../utils/permissions';
 import { errorMessage } from '@/services/axiosInstance';
@@ -32,7 +33,11 @@ function DashboardFilters({ searchTerm, onSearchTerm, statusFilter, onStatusFilt
 }
 
 export default function PurchaseOrderMaster() {
-  const [activeTab, setActiveTab] = useState(DASHBOARD_TAB.key);
+  // opened from a Help Desk ticket (/purchase-management?ticket=12): the Create tab starts with that ticket's details
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const ticketId = searchParams.get('ticket');
+  const [activeTab, setActiveTab] = useState(ticketId ? CREATE_TAB.key : DASHBOARD_TAB.key);
   const [searchTerm, setSearchTerm] = useState('');
   // A Director (the PO approver) opens on the POs waiting for him and does not make POs.
   const isDirector = String(getUser().role || '').toLowerCase() === 'director';
@@ -82,7 +87,8 @@ export default function PurchaseOrderMaster() {
             </>
           )}
           {activeTab === CREATE_TAB.key && !isDirector && (
-            <AdvancedPO key={editingPo ? `edit-${editingPo.id}` : 'new'} editPo={editingPo}
+            <AdvancedPO key={editingPo ? `edit-${editingPo.id}` : `new-${ticketId || ''}`} editPo={editingPo} forTicketId={editingPo ? null : ticketId}
+              onTicketPoSaved={(ticket) => navigate(`/helpdesk?ticket=${ticket}`)} onLeaveTicket={() => setSearchParams({}, { replace: true })}
               onEditSaved={finishEdit} onCancelEdit={() => setEditingPo(null)} />
           )}
         </div>
