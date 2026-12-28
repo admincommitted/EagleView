@@ -1,6 +1,6 @@
-// At every start: the users who have no rights saved in User Management. Such a user may do everything a non-admin
-// can (the rule from before User Management had rights), which is easy to overlook. The log names them, so their
-// rights can be saved and STRICT_PERMISSIONS=true set in .env (then "none saved" means "nothing").
+// At every start: the users who have no rights saved in User Management. Such a user can do nothing until his rights
+// are saved - or, with STRICT_PERMISSIONS=false in .env (the rule from before User Management had rights), everything
+// a non-admin can, which is easy to overlook. The log names them either way.
 import { Op } from 'sequelize';
 import { User, UserPermission } from '../models/index.js';
 import { strictPermissions } from '../middlewares/permissions.middleware.js';
@@ -38,12 +38,12 @@ export async function logUsersWithoutRights() {
     const more = users.length > NAMES_SHOWN ? ` ... and ${users.length - NAMES_SHOWN} more` : '';
     if (strictPermissions()) {
       console.warn(
-        `[Permissions] ${users.length} user(s) have no rights saved and can do NOTHING (STRICT_PERMISSIONS is on): ${names}${more}`,
+        `[Permissions] ${users.length} user(s) have no rights saved and can do NOTHING until their rights are saved in User Management: ${names}${more}`,
       );
     } else {
       console.warn(
         `[Permissions] ${users.length} user(s) have NO rights saved and may do everything a non-admin can: ${names}${more}.` +
-          ' Save their rights in User Management, then set STRICT_PERMISSIONS=true in .env.',
+          ' STRICT_PERMISSIONS is switched off in .env: save their rights in User Management, then take that line out.',
       );
     }
   } catch (error) {

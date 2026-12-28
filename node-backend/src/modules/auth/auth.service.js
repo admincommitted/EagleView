@@ -8,6 +8,7 @@ import { User, UserPermission, UserProfile, UserSettings } from '../../models/in
 import { sequelize } from '../../config/database.js';
 import { BACKEND_ROOT, env } from '../../config/env.js';
 import { JWT_SECRET } from '../../middlewares/auth.middleware.js';
+import { strictPermissions } from '../../middlewares/permissions.middleware.js';
 import { isOfficeIp } from '../../utils/security/webSecurity.js';
 import { revoke } from '../../utils/security/tokenRevoke.js';
 import { quoteName } from '../../utils/db/sqlServer.js';
@@ -154,7 +155,9 @@ function findUserForLogin(userId) {
 async function loadLoginPermissions(userId) {
   try {
     const rows = await UserPermission.findAll({ where: { userId } });
-    return rows.length ? normalizePermissions(rows.map((row) => row.toJSON())) : null;
+    // none saved: the same answer as the check on every call gives ([] = nothing; null only with the old rule)
+    if (!rows.length) return strictPermissions() ? [] : null;
+    return normalizePermissions(rows.map((row) => row.toJSON()));
   } catch {
     return null;
   }

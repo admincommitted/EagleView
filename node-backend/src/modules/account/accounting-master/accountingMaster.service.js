@@ -8,6 +8,7 @@ import {
   VoucherDetail,
   VoucherType,
 } from '../../../models/index.js';
+import { idChunks } from '../../../utils/db/idChunks.js';
 
 const DEFAULT_VOUCHER_TYPES = [
   'Contra',
@@ -150,10 +151,18 @@ export async function costCentreReport(query) {
     where: { date: { [Op.between]: [from, to] }, status: { [Op.or]: [{ [Op.ne]: 'Rejected' }, null] } },
     attributes: ['id'],
   });
-  const voucherIds = vouchers.map((voucher) => voucher.id);
-  const lines = voucherIds.length
-    ? await VoucherDetail.findAll({ where: { voucherId: { [Op.in]: voucherIds }, costCentreId: { [Op.ne]: null } } })
-    : [];
+  // the vouchers of a long period are asked for in pieces: one query listing all their ids is refused by MS SQL
+  const lines = [];
+  let untaggedLines = 0;
+  for (const voucherIds of idChunks(vouchers.map((voucher) => voucher.id))) {
+    lines.push(
+      ...(await VoucherDetail.findAll({
+        where: { voucherId: { [Op.in]: voucherIds }, costCentreId: { [Op.ne]: null } },
+      })),
+    );
+    // money on vouchers that nobody tagged - the gap between this report and the books
+    untaggedLines += await VoucherDetail.count({ where: { voucherId: { [Op.in]: voucherIds }, costCentreId: null } });
+  }
   const nodeOf = centreTreeWithAmounts(centres, amountsByCentre(lines));
 
   const data = categories.map((category) => {
@@ -164,10 +173,6 @@ export async function costCentreReport(query) {
   if (looseCentres.length) {
     data.push(categoryNode({ id: 'cat0', categoryId: null, name: 'Not in any category' }, looseCentres.map(nodeOf)));
   }
-  // money on vouchers that nobody tagged - the gap between this report and the books
-  const untaggedLines = voucherIds.length
-    ? await VoucherDetail.count({ where: { voucherId: { [Op.in]: voucherIds }, costCentreId: null } })
-    : 0;
   return {
     success: true,
     from,

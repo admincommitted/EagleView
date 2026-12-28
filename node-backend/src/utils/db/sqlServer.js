@@ -129,13 +129,94 @@ export async function allowManyNullsInUniques() {
   return changed;
 }
 
-/** CREATE [UNIQUE] INDEX only when an index of that name is not on the table yet. */
+// the longest text every MS SQL version takes in an index key: 900 bytes, which is 450 characters of NVARCHAR
+const INDEX_KEY_TEXT_LENGTH = 450;
+
+/** The column names of an index's column list: 'kamId, [status] DESC' -> ['kamId', 'status']. */
+export const keyColumnsOf = (columnsSql) =>
+  String(columnsSql || '')
+    .split(',')
+    .map((part) =>
+      part
+        .trim()
+        .split(/\s+/)[0]
+        .replace(/^[["`]|[\]"`]$/g, ''),
+    )
+    .filter(Boolean);
+
+/**
+ * MS SQL cannot index NVARCHAR(MAX). A table made before its indexed columns were given a length (or copied over from
+ * SQLite, where every text column came out as MAX) keeps that type: its index could never be made, and every call
+ * that prepares the table failed - the BE Amendments register and the Sales screens did not open for that reason.
+ * The columns of an index that are still MAX get a length here. Only the type changes, and only when every value
+ * already fits; a column with a longer value, or one MS SQL refuses to change, is left as it is and named in the log.
+ * Returns the names of the columns it sized.
+ */
+export async function sizeTextColumnsForIndex(table, columns, transaction) {
+  const wanted = new Set(columns.map((name) => String(name).toLowerCase()));
+  const sized = [];
+  for (const column of await tableColumns(table, transaction)) {
+    const isUnlimitedText = LIMITED_TEXT_TYPES.includes(column.type) && Number(column.maxLength) === NO_LENGTH_LIMIT;
+    if (!wanted.has(column.name.toLowerCase()) || !isUnlimitedText) continue;
+    try {
+      const rows = await select(
+        `SELECT MAX(LEN(${quoteName(column.name)})) AS longest FROM ${quoteName(table)}`,
+        [],
+        transaction,
+      );
+      const longest = Number(rows[0] && rows[0].longest) || 0;
+      if (longest > INDEX_KEY_TEXT_LENGTH) {
+        console.warn(`[DB] ${table}.${column.name} holds a value of ${longest} characters and cannot be indexed`);
+        continue;
+      }
+      await sequelize.query(
+        `ALTER TABLE ${quoteName(table)} ALTER COLUMN ${quoteName(column.name)} ${column.type.toUpperCase()}(${INDEX_KEY_TEXT_LENGTH}) ${column.notnull ? 'NOT NULL' : 'NULL'}`,
+        { transaction, __noScope: true },
+      );
+      sized.push(column.name);
+    } catch (error) {
+      console.warn(`[DB] ${table}.${column.name} could not be given a length:`, error.original?.message || error.message);
+    }
+  }
+  if (sized.length) {
+    console.log(`[DB] ${table}: ${sized.join(', ')} given a length of ${INDEX_KEY_TEXT_LENGTH} so that it can be indexed`);
+  }
+  return sized;
+}
+
+/**
+ * CREATE [UNIQUE] INDEX only when an index of that name is not on the table yet. When MS SQL refuses it, the text
+ * columns of the index that are still NVARCHAR(MAX) are given a length (see sizeTextColumnsForIndex) and it is tried
+ * once more. A unique index is a rule of the data, so a failure to make it stays an error; a plain index only makes
+ * reading faster, so the table is used without it and the log says so - a screen must not stay shut because of a
+ * missing speed-up.
+ */
 export async function createIndexIfMissing(indexName, table, columnsSql, { unique = false, where = '' } = {}, transaction) {
   const tableText = String(table).replace(/'/g, "''");
   const indexText = String(indexName).replace(/'/g, "''");
-  await sequelize.query(
-    `IF OBJECT_ID(N'${tableText}', 'U') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'${indexText}' AND object_id = OBJECT_ID(N'${tableText}'))
+  const create = () =>
+    sequelize.query(
+      `IF OBJECT_ID(N'${tableText}', 'U') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'${indexText}' AND object_id = OBJECT_ID(N'${tableText}'))
        CREATE ${unique ? 'UNIQUE ' : ''}INDEX ${quoteName(indexName)} ON ${quoteName(table)} (${columnsSql})${where ? ' WHERE ' + where : ''}`,
-    { transaction },
-  );
+      { transaction },
+    );
+  try {
+    await create();
+  } catch (firstError) {
+    let error = firstError;
+    const sized = await sizeTextColumnsForIndex(table, keyColumnsOf(columnsSql), transaction).catch(() => []);
+    if (sized.length) {
+      try {
+        await create();
+        return;
+      } catch (secondError) {
+        error = secondError;
+      }
+    }
+    if (unique) throw error;
+    console.warn(
+      `[DB] index ${indexName} on ${table} was not made (the table is used without it):`,
+      error.original?.message || error.message,
+    );
+  }
 }

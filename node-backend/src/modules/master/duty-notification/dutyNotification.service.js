@@ -25,17 +25,18 @@ function dayOf(value) {
 export const notificationDetails = (headerId) =>
   DutyNotifDetail.findAll({ where: { headerId }, order: [['id', 'ASC']] });
 
-/** ?lite: the headers only, with a detail count; otherwise every header with its serial rows. */
-export async function listNotifications({ lite }) {
-  if (lite) {
-    const rows = await sequelize.query(
-      'SELECT h.*, (SELECT count(*) FROM DutyNotifDetails d WHERE d.headerId = h.id) AS detailCount ' +
-        'FROM DutyNotifHeaders h ORDER BY h.type, h.notifNo',
-      { type: QueryTypes.SELECT },
-    );
-    return rows.map((row) => ({ ...row, isActive: row.isActive === 1 || row.isActive === true }));
-  }
-  return DutyNotifHeader.findAll({ include: [{ model: DutyNotifDetail, as: 'details' }] });
+/**
+ * Every notification header with the number of its serial rows. The serial rows themselves are never part of this
+ * list: one answer holding all 200,000+ of them took the server down twice, so they are read one notification at a
+ * time (notificationDetails), whatever the caller asks for.
+ */
+export async function listNotifications() {
+  const rows = await sequelize.query(
+    'SELECT h.*, (SELECT count(*) FROM DutyNotifDetails d WHERE d.headerId = h.id) AS detailCount ' +
+      'FROM DutyNotifHeaders h ORDER BY h.type, h.notifNo',
+    { type: QueryTypes.SELECT },
+  );
+  return rows.map((row) => ({ ...row, isActive: row.isActive === 1 || row.isActive === true }));
 }
 
 async function headerOfUploadRow(item, notifNo, transaction) {

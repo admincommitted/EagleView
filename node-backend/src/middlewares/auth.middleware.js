@@ -84,12 +84,17 @@ const tokenFromCookie = (req) => {
 /**
  * /uploads needs a login. Plain links from the screens carry no Authorization header, so the token is also taken
  * from the edi_token cookie the app sets at login. Never from the query string: it would end up in browser history.
+ * The checks are those of every /api call: a valid token, not logged out, of a user who is still active - a locked
+ * user must not go on opening the uploaded files until his token runs out.
  */
-export function uploadsAuth(req, res, next) {
+export async function uploadsAuth(req, res, next) {
   const token = bearerToken(req) || tokenFromCookie(req);
   try {
     const payload = jwt.verify(token, JWT_SECRET);
-    if (isRevoked(payload)) throw new Error('logged out');
+    await loadRevokedTokens();
+    if (!revokedTokensRead() || isRevoked(payload)) throw new Error('logged out');
+    const status = await userStatus(payload.id);
+    if (status === 'missing' || BLOCKED_STATUSES.includes(status)) throw new Error(`account is ${status}`);
     return next();
   } catch {
     return res.status(401).type('text').send('Login required to open this file');

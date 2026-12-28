@@ -328,20 +328,21 @@ export default function ManifestForm({ id, onSaved, onDeleted, onDirtyChange }) 
   const suggestedAgentId = !isDeleted && !masterAgentId && !typedAgentId ? agentIdFrom(companyPan, master.customHouse) : '';
   // the custom house is in the Port & CHA Master, but no consol agent ID is saved for it there
   const agentIdMissingInMaster = !isDeleted && !masterAgentId && masters.customHouses.some((option) => option.value === master.customHouse);
-  const useButton = (consolAgentId, title) => <Button size="sm" title={title} onClick={() => putAgentId(consolAgentId)}>Use</Button>;
+  // a plain piece of the screen, not a React hook (a name starting with "use" would read as one)
+  const agentIdButton = (consolAgentId, title) => <Button size="sm" title={title} onClick={() => putAgentId(consolAgentId)}>Use</Button>;
   let agentIdNote;
   if (!isDeleted && masterAgentId && typedAgentId !== masterAgentId) {
     agentIdNote = (
       <span className="tw:inline-flex tw:flex-wrap tw:items-center tw:gap-1 tw:text-warning">
         Port & CHA Master has <b>{masterAgentId}</b> for {master.customHouse}
-        {useButton(masterAgentId, 'Puts the consol agent ID of the Port & CHA Master in the box')}
+        {agentIdButton(masterAgentId, 'Puts the consol agent ID of the Port & CHA Master in the box')}
       </span>
     );
   } else if (agentIdMissingInMaster || suggestedAgentId) {
     agentIdNote = (
       <span className="tw:inline-flex tw:flex-wrap tw:items-center tw:gap-1">
         {agentIdMissingInMaster && <span>Not saved for {master.customHouse} in the Port & CHA Master yet.</span>}
-        {suggestedAgentId && <>Company PAN + CN + {master.customHouse.slice(2)}: <b className="tw:text-foreground">{suggestedAgentId}</b>{useButton(suggestedAgentId, 'Puts this in the box. Check it against the registration letter of customs.')}</>}
+        {suggestedAgentId && <>Company PAN + CN + {master.customHouse.slice(2)}: <b className="tw:text-foreground">{suggestedAgentId}</b>{agentIdButton(suggestedAgentId, 'Puts this in the box. Check it against the registration letter of customs.')}</>}
       </span>
     );
   }
