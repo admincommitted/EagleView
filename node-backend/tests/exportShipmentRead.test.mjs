@@ -16,6 +16,8 @@ import {
   headerFromShipment,
   invoiceExtract,
   invoiceExtras,
+  manufacturerOfPapers,
+  rateForAmount,
   itemExtras,
   itemsForJob,
   nameInOneLine,
@@ -246,6 +248,8 @@ test('an empty job gets the AD code, consignee and its address, packages, weight
     consigneeAddress3: '',
     consigneeAddress4: '',
     pkgsUnit: 'BOX',
+    // the PAN the papers do not print is the one inside the exporter's GSTIN
+    autoField_12: 'AABCG0673M',
   });
   assert.equal(rows.find((row) => row.label === 'IEC').state, 'show');
   assert.equal(rows.find((row) => row.label === 'Port of discharge').value, 'Dublin - choose it on the SB Header');
@@ -696,6 +700,109 @@ test('a new item starts with the six SW Info rows of the item form, RoDTEP claim
     firstId: 1,
   });
   assert.equal(byWeight[4].msr, '250');
+});
+
+test('a rate printed with more decimals than its amount becomes the rate that gives the amount', () => {
+  // invoice 2450009582: 15 x 11.4203 = 171.3045, printed 171.30 - with 11.4203 the items came to 0.41 more than the invoice
+  assert.equal(rateForAmount(15, 11.4203, 171.3049), 11.42);
+  assert.equal(rateForAmount(98, 17.39, 1704.22), 17.39);
+  assert.equal(rateForAmount(400, 5.4, 2160), 5.4);
+  // no rate gives 10.00 for 3 pieces exactly: the nearest one within half a paisa is taken
+  assert.equal(rateForAmount(3, 3.33, 10), 3.33333);
+  assert.equal(rateForAmount(0, 5, 10), 5);
+  assert.equal(rateForAmount(4, 2.5, 0), 2.5);
+});
+
+test('what the papers say about the kind of export settles the scheme, the payment and the header', () => {
+  const item = { desc: 'SAMPLE', drawbackSerial: '840999B' };
+  assert.equal(schemeCodeFromPapers({ isNfei: true, claims: { rosctl: true } }, item), '99');
+  assert.equal(schemeCodeFromPapers({ claims: { rosctl: true } }, item), '60');
+  assert.equal(schemeCodeFromPapers({ claims: {} }, item), '19');
+  assert.equal(schemeCodeFromPapers({ isEou: true }, {}), '21');
+  const nfei = {
+    isNfei: true,
+    nfeiReason: 'No commercial value',
+    exporter: { gstin: '06AAACI0645J1ZS', pan: 'aaaci0645j' },
+    invoices: [{ currency: 'USD', items: [{}] }],
+  };
+  assert.equal(invoiceExtras(nfei, 0, {}).pymtNature, 'NA');
+  const { patch, rows } = headerFromShipment(nfei, {});
+  assert.deepEqual([patch.nfeiFlag, patch.autoField_12], ['Yes', 'AAACI0645J']);
+  assert.equal(rows.find((row) => row.label === 'NFEI').state, 'put');
+  assert.equal(
+    headerFromShipment(nfei, { nfeiFlag: 'Yes', autoField_12: 'AAACI0645JFT001' }).patch.autoField_12,
+    undefined,
+  );
+  const warnings = shipmentWarnings(
+    { ...nfei, isReExport: true, tradeBenefit: 'ISFTA', containers: [{ containerNo: 'abcd1234567', sealNo: '99' }] },
+    0,
+    {},
+  );
+  assert.ok(warnings.some((line) => line.startsWith('NFEI:')));
+  assert.ok(warnings.some((line) => line.startsWith('RE-EXPORT:')));
+  assert.ok(warnings.some((line) => line.includes('trade benefit ISFTA')));
+  assert.ok(warnings.some((line) => line.includes('ABCD1234567 (seal 99)')));
+});
+
+test('a commission amount, a contract number and charges in their own currency', () => {
+  const shipment = {
+    invoices: [
+      {
+        currency: 'USD',
+        commissionAmount: 200,
+        contractNo: 'po-7781',
+        freight: 100,
+        freightCurrency: 'INR',
+        items: [{}],
+      },
+    ],
+  };
+  const extras = invoiceExtras(shipment, 0, {});
+  assert.deepEqual(
+    [extras.commissionAmount, extras.commissionCurr, extras.commissionRate, extras.contractNo],
+    ['200', 'USD', undefined, 'PO-7781'],
+  );
+  // a percentage wins when both are read
+  assert.equal(
+    invoiceExtras({ commissionPercent: 5.3, invoices: [{ currency: 'USD', commissionAmount: 200 }] }, 0, {})
+      .commissionAmount,
+    undefined,
+  );
+  assert.ok(shipmentWarnings(shipment, 0, {}).some((line) => line.startsWith('Freight 100 is printed in INR')));
+});
+
+test('the manufacturer of the papers and the GST rate of each item', () => {
+  const shipment = {
+    exporter: { name: 'Merchant Exports' },
+    manufacturer: { name: 'Maker Industries', address: 'Plot 5, Faridabad', gstin: '06AAACM1234A1Z5' },
+    igstStatus: 'P',
+    invoices: [{ taxableValueInr: 2000, igstAmountInr: 230, items: [{ igstRate: 5 }, { igstRate: 18 }] }],
+  };
+  const items = itemsForJob({
+    shipment,
+    invoiceIndex: 0,
+    items: [{ totalFc: '100' }, { totalFc: '100' }],
+    schemes: [],
+    rodteps: [],
+    job: {},
+  });
+  assert.deepEqual(
+    [items[0].manfDetails, items[0].manfProdName, items[0].manfProdCdType, items[0].manfProdCode],
+    ['Y', 'MAKER INDUSTRIES', 'G', '06AAACM1234A1Z5'],
+  );
+  // 5% and 18% on Rs 1,000 each: 50 and 180, adding up to the paper's 230
+  assert.deepEqual(
+    items.map((one) => [one.igstRate, one.taxableValue, one.igstAmt]),
+    [
+      ['5', '1000.00', '50.00'],
+      ['18', '1000.00', '180.00'],
+    ],
+  );
+  // the exporter named as its own manufacturer is no other manufacturer
+  assert.deepEqual(
+    manufacturerOfPapers({ exporter: { name: 'Maker Industries.' }, manufacturer: { name: 'MAKER INDUSTRIES' } }),
+    {},
+  );
 });
 
 test('the drawback serial and the net weight of the papers go on the item', () => {

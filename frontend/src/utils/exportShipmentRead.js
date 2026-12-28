@@ -18,6 +18,22 @@ const figure = (value, decimals) => {
 };
 const isBlank = (value) => value === undefined || value === null || String(value).trim() === '' || numberOf(value) === 0 && /^[\d.\s]*$/.test(String(value));
 
+/**
+ * The rate to put on an item read from the papers. The job works an item's value out as quantity x rate; a rate
+ * printed with more decimals than its amount (11.4203 x 15 = 171.3045, printed as 171.30) gives a value a few paise
+ * off, and the items stop adding up to the invoice. So the rate is the one that gives the printed amount exactly -
+ * 171.30 / 15 = 11.42 - when there is one; else the printed rate stays.
+ */
+export function rateForAmount(qty, printedRate, amount) {
+  const quantity = numberOf(qty);
+  const rate = numberOf(printedRate);
+  const printed = Math.round(numberOf(amount) * 100) / 100;
+  if (!(quantity > 0) || !(printed > 0)) return rate;
+  if (Math.abs(quantity * rate - printed) < 0.00005) return rate;
+  const exact = Math.round((printed / quantity) * 100000) / 100000;
+  return Math.abs(quantity * exact - printed) < 0.005 ? exact : rate;
+}
+
 export const IGST_STATUS_OF_CODE = { P: 'Export Against Payment (P)', LUT: 'Export Under Bond (LUT)', NA: 'Not Applicable (NA)' };
 
 /** The cells of a sheet (a list of rows) as lines of text, " | " between the cells; empty cells and rows are left out. */
@@ -71,6 +87,10 @@ export function invoiceExtras(shipment, invoiceIndex = 0, job = {}) {
   }
   // what the invoice adds to its goods (service charge, packing) is the Pack Charge of the job, what it takes off
   // ("Less imported frames") the Other Deduction - as on the office's own checklists of such invoices
+  // a commission printed as an amount ("Commission USD 200") goes in as that amount; a percentage wins when both are read
+  const commissionAmount = numberOf(invoice.commissionAmount) || numberOf(shipment?.commissionAmount);
+  if (!extras.commissionRate && commissionAmount > 0) Object.assign(extras, { commissionAmount: String(commissionAmount), commissionCurr: capitals(invoice.currency).slice(0, 3) });
+  if (plain(invoice.contractNo)) extras.contractNo = capitals(invoice.contractNo).slice(0, 30);
   const added = moneyOf(invoice.addedCharges);
   if (added > 0) Object.assign(extras, { packingAmount: String(added), packingCurr: capitals(invoice.currency).slice(0, 3) });
   const takenOff = moneyOf(invoice.deductions);
@@ -86,7 +106,8 @@ export function invoiceExtras(shipment, invoiceIndex = 0, job = {}) {
   if (days > 0) extras.pymtPeriod = String(days);
   // the nature of payment the papers state (or the exporter's Export AI Rules give); when they say none, the
   // office's own choice for such an invoice - the Read window says so, for the operator to check
-  extras.pymtNature = paymentNatureOf(invoice) || assumedPaymentNature(job);
+  // goods of no commercial value bring no payment: NA, as on an NFEI job
+  extras.pymtNature = paymentNatureOf(invoice) || assumedPaymentNature(shipment?.isNfei === true ? { nfeiFlag: 'Yes' } : job);
   return extras;
 }
 
@@ -219,6 +240,11 @@ const joined = (...parts) => parts.map(plain).filter(Boolean).join(', ');
  *   'show' - a party, port or country: the operator picks it from the master
  * and `patch`, the boxes to fill.
  */
+/** The containers the papers list, each as "ABCD1234567 (seal 998877)". */
+export const containersOfPapers = (shipment) => (Array.isArray(shipment?.containers) ? shipment.containers : [])
+  .filter((one) => plain(one?.containerNo))
+  .map((one) => `${capitals(one.containerNo)}${plain(one.sealNo) ? ` (seal ${plain(one.sealNo)})` : ''}`);
+
 export function headerFromShipment(shipment, job = {}, masters = {}) {
   const exporter = shipment?.exporter || {};
   const consignee = shipment?.consignee || {};
@@ -288,6 +314,20 @@ export function headerFromShipment(shipment, job = {}, masters = {}) {
   put('Net Wt. (KGS)', 'autoField_19', figure(shipment?.netWeightKg, 3));
   put('Marks No', 'autoField_16', capitals(shipment?.marks) || officeMarksFor(shipment));
   if ((patch.autoField_18 || patch.autoField_19) && isBlank(job.grWtUnit)) patch.grWtUnit = 'KGS';
+
+  // the exporter's PAN when the job has none: the one printed, else the one inside the GSTIN (its 3rd to 12th character)
+  const pan = [capitals(exporter.pan).replace(/[^A-Z0-9]/g, ''), capitals(exporter.gstin).replace(/[^A-Z0-9]/g, '').slice(2, 12)]
+    .find((value) => /^[A-Z]{5}\d{4}[A-Z]$/.test(value));
+  put('PAN No', 'autoField_12', pan);
+  // goods of no commercial value: the job is NFEI (the category is the operator's to choose)
+  if (shipment?.isNfei === true) {
+    const already = isNfei(job);
+    if (!already) patch.nfeiFlag = 'Yes';
+    rows.push({ label: 'NFEI', value: `Yes - ${plain(shipment.nfeiReason) || 'no commercial value'}`, key: 'nfeiFlag', state: already ? 'kept' : 'put', now: plain(job.nfeiFlag) });
+  }
+  show('Trade benefit printed', capitals(shipment?.tradeBenefit));
+  show('Manufacturer (other than exporter)', joined(shipment?.manufacturer?.name, shipment?.manufacturer?.address));
+  show('Containers', containersOfPapers(shipment).join(', '));
 
   const claims = shipment?.claims || {};
   const claimed = [['rodtep', 'RoDTEP'], ['drawback', 'Drawback'], ['rosctl', 'RoSCTL']].filter(([key]) => claims[key] === true).map(([, name]) => name);
@@ -426,16 +466,21 @@ export function itemsWithPaperTax(shipment, invoiceIndex, items) {
   const igst = numberOf(invoice.igstAmountInr);
   const exact = (igst / taxable) * 100;
   const rate = GST_RATES.find((percent) => Math.abs(percent - exact) <= 0.05) ?? cents(exact);
+  // an invoice whose items are taxed at different rates (5% and 18%): each item keeps the rate printed for it and
+  // pays it on its own share of the taxable value; the last item still takes what is left of the paper's IGST
+  const ownRates = list.map((item) => numberOf(item.igstRate));
+  const isMixed = ownRates.every((percent) => percent > 0) && new Set(ownRates).size > 1;
   let taxableLeft = taxable;
   let igstLeft = igst;
   return list.map((item, index) => {
     const isLast = index === list.length - 1;
     const share = numberOf(item.totalFc) / worth;
+    const itemRate = isMixed ? ownRates[index] : rate;
     const itemTaxable = isLast ? cents(taxableLeft) : cents(taxable * share);
-    const itemIgst = isLast ? cents(igstLeft) : cents(igst * share);
+    const itemIgst = isLast ? cents(igstLeft) : cents(isMixed ? (itemTaxable * itemRate) / 100 : igst * share);
     taxableLeft -= itemTaxable;
     igstLeft -= itemIgst;
-    return { ...item, taxableValue: itemTaxable.toFixed(2), igstRate: String(rate), igstAmt: itemIgst.toFixed(2) };
+    return { ...item, taxableValue: itemTaxable.toFixed(2), igstRate: String(itemRate), igstAmt: itemIgst.toFixed(2) };
   });
 }
 
@@ -449,8 +494,14 @@ export function settledSchemeCode(shipment, invoiceIndex = 0) {
   return codes.length === 1 ? codes[0] : '';
 }
 
-/** The scheme code the papers themselves settle: 19 for an item with a drawback serial, 21 for a 100% EOU; else ''. */
+/**
+ * The scheme code the papers themselves settle: 99 for goods of no commercial value, 60 for a RoSCTL claim, 19 for an
+ * item with a drawback serial, 21 for a 100% EOU; else ''.
+ */
 export function schemeCodeFromPapers(shipment, readItem) {
+  // no commercial value: 99 (NFEI), whatever else the papers print; a RoSCTL claim goes with drawback as 60
+  if (shipment?.isNfei === true) return '99';
+  if (shipment?.claims?.rosctl === true) return '60';
   if (plain(readItem?.drawbackSerial)) return '19';
   return shipment?.isEou === true ? '21' : '';
 }
@@ -460,6 +511,23 @@ export function schemeCodeFromPapers(shipment, readItem) {
  * papers, the scheme the papers settle, RoDTEP by the same rule the Items tab uses (the RoDTEP schedule), and the tax
  * of the client's tax invoice. `items` are the rows of invoiceFromExtract, `schemes` / `rodteps` the two masters.
  */
+const sameName = (one, other) => capitals(one).replace(/[^A-Z0-9]/g, '') === capitals(other).replace(/[^A-Z0-9]/g, '');
+
+/**
+ * The Manf. Details of an item when the papers name a manufacturer that is not the exporter (a merchant exporter):
+ * the name, the address and the GSTIN as the code. The operator checks the window - the state and the PIN are his.
+ */
+export function manufacturerOfPapers(shipment, job = {}) {
+  const maker = shipment?.manufacturer || {};
+  const name = capitals(maker.name);
+  if (!name || sameName(name, shipment?.exporter?.name) || sameName(name, job?.shipperName)) return {};
+  const gstin = capitals(maker.gstin).replace(/[^A-Z0-9]/g, '');
+  return {
+    manfDetails: 'Y', manfProdName: name.slice(0, 50), manfProdAddress1: capitals(maker.address).slice(0, 70),
+    ...(gstin.length === 15 ? { manfProdCdType: 'G', manfProdCode: gstin } : {}),
+  };
+}
+
 export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodteps, job, schemeForAll = '' }) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
   const perItem = itemExtras(shipment, invoiceIndex, job);
@@ -475,10 +543,14 @@ export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodtep
     const readItem = (invoice.items || [])[index] || {};
     const dbkNo = capitals(readItem.drawbackSerial).replace(/[^A-Z0-9]/g, '');
     const netWeightKg = numberOf(readItem.netWeightKg);
+    // the GST rate printed for this item: an invoice can carry items at 5% and at 18%
+    const igstRate = numberOf(readItem.igstRate);
     return {
       ...item, ...perItem, unit, rateUnit: unit, scheme,
       ...(dbkNo ? { dbkNo } : {}),
       ...(netWeightKg > 0 ? { netWeightKg: String(netWeightKg) } : {}),
+      ...(igstRate > 0 && igstRate <= 100 ? { igstRate: String(igstRate) } : {}),
+      ...manufacturerOfPapers(shipment, job),
       ...(flag ? { rodtep: flag, reward: flag, rewardItem: flag } : {}),
     };
   });
@@ -542,6 +614,8 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}, { schemeF
   // a scheme chosen in the Read window for the whole invoice is what goes on the items, whatever the papers settle
   const chosenScheme = plain(schemeForAll);
   if (chosenScheme && !(settled.length === 1 && settled[0] === chosenScheme)) warnings.push(`Scheme ${chosenScheme} is put on every item of this invoice, as chosen here. Change single items on the Items tab (Change Scheme/RITC Code).`);
+  else if (settled.length === 1 && settled[0] === '99') warnings.push('The papers say the goods have no commercial value - scheme 99 (NFEI) is put on the items.');
+  else if (settled.length === 1 && settled[0] === '60') warnings.push('The papers claim RoSCTL - scheme 60 (Drawback and RoSCTL) is put on the items. Check the Drawback and RoSCTL rows on the Scheme tab.');
   else if (settled.length === 1 && settled[0] === '21') warnings.push('The papers say 100% EOU - scheme 21 is put on the items.');
   else if (settled.length === 1 && settled[0] === '19') warnings.push('The items have a drawback serial - scheme 19 is put on the items.');
   else if (settled.includes('')) warnings.push('The papers do not settle the scheme code - choose it above (Scheme for all items) or on the Items tab.');
@@ -565,6 +639,20 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}, { schemeF
   (shipment?.rulesApplied || []).forEach((line) => warnings.push(`Export AI Rules of the exporter: ${line}`));
   if (!items.length) warnings.push('No item was read for this invoice.');
   if (items.some((item) => String(item.ritc || '').replace(/\D/g, '').length !== 8)) warnings.push('An item has no 8 digit RITC - choose it on the Items tab.');
+  // what the papers say and no box takes by itself, or takes in a way the operator has to finish
+  if (shipment?.isNfei === true) warnings.push(`NFEI: the papers say the goods have no commercial value${plain(shipment.nfeiReason) ? ` ("${plain(shipment.nfeiReason)}")` : ''} - NFEI is set to Yes on the SB Header and the payment to NA. Choose the NFEI Category on the SB Header.`);
+  if (shipment?.isReExport === true) warnings.push('RE-EXPORT: the papers say the goods were imported earlier - fill the Re-Export details (Bill of Entry no, date, item) on every item: Items tab > Re-Export [Y].');
+  const benefit = capitals(shipment?.tradeBenefit).replace(/[^A-Z0-9]/g, '');
+  if (benefit && benefit !== 'NCPTI') warnings.push(`The invoice prints the trade benefit ${benefit} - the SW Info row ORC / EPT of the items is NCPTI (no claim). Change its Info Code on the items if a trade agreement is claimed.`);
+  if (manufacturerOfPapers(shipment, job).manfDetails) warnings.push(`The papers name the manufacturer ${capitals(shipment.manufacturer.name)} - it is put in Manf. Details of the items. Check the code, the state and the PIN there.`);
+  const containers = containersOfPapers(shipment);
+  if (containers.length) warnings.push(`The papers list ${containers.length} container(s): ${containers.join(', ')} - enter them in SB Header > Container Details.`);
+  const invoiceCurrency = capitals(invoice.currency).slice(0, 3);
+  [['Freight', invoice.freight, invoice.freightCurrency], ['Insurance', invoice.insurance, invoice.insuranceCurrency]].forEach(([name, amount, currency]) => {
+    const printed = capitals(currency).slice(0, 3);
+    if (numberOf(amount) > 0 && printed && printed !== invoiceCurrency) warnings.push(`${name} ${numberOf(amount)} is printed in ${printed}, not in ${invoiceCurrency || 'the invoice currency'} - it is put in ${printed}; check it on the Invoices tab.`);
+  });
+  if (!numberOf(shipment?.commissionPercent) && (numberOf(invoice.commissionAmount) || numberOf(shipment?.commissionAmount)) > 0) warnings.push(`Commission ${numberOf(invoice.commissionAmount) || numberOf(shipment?.commissionAmount)} ${invoiceCurrency} is printed as an amount - it is put as an amount on the Invoices tab.`);
   const terms = capitals(invoice.incoterm);
   if (/^(DDP|DAP|DPU|DAT|DDU|CIF|CIP|C ?& ?F|CFR|CNF|CPT)/.test(terms) && !numberOf(invoice.freight)) warnings.push(`The terms are ${terms} but no freight is printed - enter the freight on the Invoices tab, or the FOB will be too high.`);
   const iec = capitals(shipment?.exporter?.iec);

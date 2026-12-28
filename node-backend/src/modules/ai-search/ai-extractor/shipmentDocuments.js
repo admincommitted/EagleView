@@ -14,7 +14,7 @@ You are given the papers of ONE export shipment: commercial invoice(s) and packi
 of Excel sheets, and possibly the text of the client's mail.
 Return ONLY a valid JSON object of this structure (no markdown, no comments):
 {
-  "exporter": { "name": "", "address": "the exporter's address as printed on the invoice, on one line", "pinCode": "6 digits", "iec": "10 characters", "gstin": "", "branchCode": "branch code / branch serial number if printed", "adCode": "7 digit AD code", "state": "", "district": "the revenue district the exporter's address lies in, see the rule below" },
+  "exporter": { "name": "", "address": "the exporter's address as printed on the invoice, on one line", "pinCode": "6 digits", "iec": "10 characters", "gstin": "", "pan": "the exporter's PAN (10 characters) if printed", "branchCode": "branch code / branch serial number if printed", "adCode": "7 digit AD code", "state": "", "district": "the revenue district the exporter's address lies in, see the rule below" },
   "consignee": { "name": "", "afterName": "words the client asks to print after the consignee's name, else empty", "address": "", "country": "" },
   "buyer": { "name": "", "address": "" },
   "portOfLoading": "", "portOfDischarge": "", "finalDestination": "", "destinationCountry": "",
@@ -25,12 +25,17 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
   "igstStatus": "P when the supply is with payment of integrated tax, LUT when under bond / LUT, else empty",
   "endUse": "ICEGATE end use code of the goods, see the rules", "endUseReason": "one short line: why this code",
   "isEou": false, "isReExport": false,
+  "isNfei": false, "nfeiReason": "the words of the papers that say so, else empty",
+  "tradeBenefit": "the trade benefit / preferential trade code the invoice prints (NCPTI, ...), else empty",
+  "manufacturer": { "name": "", "address": "", "gstin": "" },
+  "containers": [{ "containerNo": "", "sealNo": "", "size": "20 or 40" }],
   "claims": { "rodtep": false, "drawback": false, "rosctl": false },
   "invoices": [
     {
       "invoiceNo": "", "invoiceDate": "YYYY-MM-DD", "currency": "3 letters",
       "incoterm": "delivery terms as printed (FOB, CIF, C&F, EX-WORKS, DDP ...)",
-      "totalValue": 0, "gstAmount": 0, "freight": 0, "insurance": 0, "paymentDays": 0,
+      "totalValue": 0, "gstAmount": 0, "freight": 0, "freightCurrency": "", "insurance": 0, "insuranceCurrency": "",
+      "commissionAmount": 0, "contractNo": "the buyer's order / contract number if printed", "paymentDays": 0,
       "paymentTerms": "the payment terms as printed on the invoice or asked for in the mail, else empty",
       "paymentNature": "AP, LC, DA or DP - see the rules; empty when the papers do not say",
       "taxableValueInr": 0, "igstAmountInr": 0,
@@ -42,7 +47,7 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
       "notes": ["a doubt or instruction that is about THIS invoice only"],
       "papers": [{ "file": "the name of the file, as given in the line FILE n above it", "kind": "commercial invoice, packing list, GST tax invoice, SLI, annexure, declaration ..." }],
       "items": [
-        { "desc": "", "ritc": "8 digit HS / RITC code", "qty": 0, "unit": "", "unitPrice": 0, "amount": 0, "netWeightKg": 0, "drawbackSerial": "" }
+        { "desc": "", "ritc": "8 digit HS / RITC code", "qty": 0, "unit": "", "unitPrice": 0, "amount": 0, "igstRate": 0, "netWeightKg": 0, "drawbackSerial": "" }
       ]
     }
   ],
@@ -94,6 +99,19 @@ Rules:
 - A tax or registration number the invoice prints with the consignee's address (EIN, VAT no, tax id) stays in that
   "address", as its last part and as printed. A remitter the invoice names with the buyer goes at the end of the
   buyer's "address" as "REMITTER: <as printed>".
+- "freightCurrency" / "insuranceCurrency": the currency the freight / the insurance is printed in, only when it is
+  not the invoice currency (an invoice in USD with "Insurance INR 51.32"); else empty.
+- "commissionAmount": a commission printed as an amount, in the invoice currency; "commissionPercent" when it is
+  printed as a percentage. Never work one out from the other.
+- "igstRate" of an item: the GST / IGST rate % printed for that item (5, 12, 18 ...); 0 when the papers print none.
+- "isNfei" is true only when the papers say the goods have no commercial value or are sent free of charge ("No
+  commercial value", "Free of cost", "Free sample - not for sale", "Value for customs purpose only"); give those
+  words in "nfeiReason". A sample that is sold at a price is not NFEI.
+- "tradeBenefit" is the code as printed ("Trade Benefit - NCPTI" gives NCPTI). Do not make one up from the country.
+- "manufacturer": only when the papers name a manufacturer or supporting manufacturer that is not the exporter.
+- "containers": the containers of a sea shipment the papers list, each with its seal number and size; else [].
+- "isReExport" is true when the papers say the goods were imported earlier and go back or go on (re-export, return
+  to supplier, "imported vide Bill of Entry ..."); put the Bill of Entry number and date in "notes".
 - "paymentNature" is how the buyer pays, and only when the invoice or the mail says it:
   AP = advance payment (advance, TT in advance, prepaid, payment before shipment);
   LC = letter of credit (L/C, at sight or usance);

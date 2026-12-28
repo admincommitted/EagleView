@@ -1,4 +1,5 @@
 import { contractFromTerms, DEFAULT_PMV_PERCENT } from '@/utils/exportFob';
+import { rateForAmount } from '@/utils/exportShipmentRead';
 
 const ADD_FREIGHT_BY_TERMS = { CIF: 'B', CI: 'I', CF: 'F', FOB: 'N' };
 const DAY_FIRST_DATE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/;
@@ -15,10 +16,14 @@ const amountOf = (value) => {
   return Number.isFinite(number) ? number : 0;
 };
 
+const currencyOf = (value) => (/^[A-Z]{3}$/.test(String(value || '').trim().toUpperCase()) ? String(value).trim().toUpperCase() : '');
+
 function itemFromExtract(line, index) {
   const qty = amountOf(line.qty);
-  const rate = amountOf(line.unitPrice);
-  const amount = amountOf(line.amount) || qty * rate;
+  const printedRate = amountOf(line.unitPrice);
+  const amount = amountOf(line.amount) || qty * printedRate;
+  // the rate that gives the printed amount: 11.4203 x 15 is 171.3045, the invoice says 171.30, so the rate is 11.42
+  const rate = rateForAmount(qty, printedRate, amount);
   const unit = String(line.unit || '').toUpperCase().slice(0, 3);
   return {
     id: Date.now() + index + 1, invSr: 1, itemSr: index + 1, scheme: '',
@@ -51,8 +56,9 @@ export function invoiceFromExtract(extract) {
     contractType: terms,
     natureOfContract: terms,
     addFreight: ADD_FREIGHT_BY_TERMS[terms] || 'N',
-    ...(freightIn ? { freightAmount: String(freight), freightCurr: currency } : {}),
-    ...(insuranceIn ? { insuranceAmount: String(insurance), insuranceCurr: currency } : {}),
+    // a charge printed in another currency than the invoice ("Insurance INR 51.32" on a USD invoice) keeps its own
+    ...(freightIn ? { freightAmount: String(freight), freightCurr: currencyOf(extract.freightCurrency) || currency } : {}),
+    ...(insuranceIn ? { insuranceAmount: String(insurance), insuranceCurr: currencyOf(extract.insuranceCurrency) || currency } : {}),
   };
   const buyerName = extract.buyerName ? String(extract.buyerName).toUpperCase().slice(0, 35) : '';
   return { invoice, items, buyerName };
