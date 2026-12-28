@@ -326,6 +326,7 @@ export function headerFromShipment(shipment, job = {}, masters = {}) {
     rows.push({ label: 'NFEI', value: `Yes - ${plain(shipment.nfeiReason) || 'no commercial value'}`, key: 'nfeiFlag', state: already ? 'kept' : 'put', now: plain(job.nfeiFlag) });
   }
   show('Trade benefit printed', capitals(shipment?.tradeBenefit));
+  show('Origin declaration printed', plain(shipment?.originDeclaration));
   show('Manufacturer (other than exporter)', joined(shipment?.manufacturer?.name, shipment?.manufacturer?.address));
   show('Containers', containersOfPapers(shipment).join(', '));
 
@@ -591,11 +592,24 @@ export function buyerOfInvoice(shipment) {
 }
 
 /** The lines the operator must read before the job is trusted: the model's own notes and what the figures show. */
+/**
+ * A note that only says "quantity x rate works out to 3,696.67, the invoice prints 3,696.66": the two amounts are a few
+ * hundredths apart because the reader rounded the rate itself. It is no doubt about the invoice, so it is not shown.
+ */
+export function isRoundingNote(line) {
+  const text = plain(line);
+  if (!/\d\s*[x×*]\s*(?:[A-Z]{3}\s*)?\d/i.test(text)) return false;
+  const amounts = (text.match(/\d[\d,]*(?:\.\d+)?/g) || []).map((found) => Number(found.replace(/,/g, '')));
+  if (amounts.length < 2) return false;
+  const gap = Math.abs(amounts[amounts.length - 1] - amounts[amounts.length - 2]);
+  return gap > 0 && gap <= 0.05;
+}
+
 export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}, { schemeForAll = '' } = {}) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
   // what the server set right comes first: it changed a figure, so it must be read
   const ofThisInvoice = (line) => !invoice.invoiceNo || !/^Invoice /.test(line) || line.startsWith(`Invoice ${invoice.invoiceNo}:`);
-  const warnings = [...(shipment?.corrections || []).filter(ofThisInvoice), ...(shipment?.notes || [])];
+  const warnings = [...(shipment?.corrections || []).filter(ofThisInvoice), ...(shipment?.notes || []).filter((line) => !isRoundingNote(line))];
   const items = invoice.items || [];
   const itemsTotal = items.reduce((sum, item) => sum + (numberOf(item.amount) || numberOf(item.qty) * numberOf(item.unitPrice)), 0);
   const stated = numberOf(invoice.totalValue);
@@ -644,6 +658,8 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}, { schemeF
   if (shipment?.isReExport === true) warnings.push('RE-EXPORT: the papers say the goods were imported earlier - fill the Re-Export details (Bill of Entry no, date, item) on every item: Items tab > Re-Export [Y].');
   const benefit = capitals(shipment?.tradeBenefit).replace(/[^A-Z0-9]/g, '');
   if (benefit && benefit !== 'NCPTI') warnings.push(`The invoice prints the trade benefit ${benefit} - the SW Info row ORC / EPT of the items is NCPTI (no claim). Change its Info Code on the items if a trade agreement is claimed.`);
+  const origin = plain(shipment?.originDeclaration);
+  if (origin && (!benefit || benefit === 'NCPTI')) warnings.push(`The invoice carries a declaration of preferential origin (${origin}) - the SW Info row ORC / EPT of the items is NCPTI (no claim). Change its Info Code on the items if the preference is to be claimed on the shipping bill.`);
   if (manufacturerOfPapers(shipment, job).manfDetails) warnings.push(`The papers name the manufacturer ${capitals(shipment.manufacturer.name)} - it is put in Manf. Details of the items. Check the code, the state and the PIN there.`);
   const containers = containersOfPapers(shipment);
   if (containers.length) warnings.push(`The papers list ${containers.length} container(s): ${containers.join(', ')} - enter them in SB Header > Container Details.`);

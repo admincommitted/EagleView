@@ -27,6 +27,7 @@ Return ONLY a valid JSON object of this structure (no markdown, no comments):
   "isEou": false, "isReExport": false,
   "isNfei": false, "nfeiReason": "the words of the papers that say so, else empty",
   "tradeBenefit": "the trade benefit / preferential trade code the invoice prints (NCPTI, ...), else empty",
+  "originDeclaration": "a declaration of preferential origin the invoice prints, in a few words with its number (REX no ..., GSP, the trade agreement it names), else empty",
   "manufacturer": { "name": "", "address": "", "gstin": "" },
   "containers": [{ "containerNo": "", "sealNo": "", "size": "20 or 40" }],
   "claims": { "rodtep": false, "drawback": false, "rosctl": false },
@@ -108,6 +109,9 @@ Rules:
   commercial value", "Free of cost", "Free sample - not for sale", "Value for customs purpose only"); give those
   words in "nfeiReason". A sample that is sold at a price is not NFEI.
 - "tradeBenefit" is the code as printed ("Trade Benefit - NCPTI" gives NCPTI). Do not make one up from the country.
+- "originDeclaration": only when the invoice itself declares preferential origin - a "statement on origin", a
+  Registered Exporter (REX) number, GSP, or a trade agreement named for these goods (CEPA, ECTA, FTA ...). "Country
+  of origin: India" alone is not one.
 - "manufacturer": only when the papers name a manufacturer or supporting manufacturer that is not the exporter.
 - "containers": the containers of a sea shipment the papers list, each with its seal number and size; else [].
 - "isReExport" is true when the papers say the goods were imported earlier and go back or go on (re-export, return
@@ -148,6 +152,15 @@ Rules:
   or with payment of IGST, and the buyer when other than the consignee; its other instructions go into "notes" or
   "otherInstructions". With more than one invoice, put what the SLI says inside the invoice it belongs to. Where
   the SLI and the invoice print different values, keep the invoice's value and name both in that invoice's "notes".
+- A packing list (a second sheet of the Excel or its own file) can print something else than the invoice of the
+  same number: another consignee or delivery address, other quantities or values, or charges the invoice does not
+  print (freight, insurance, service charges). Keep what the invoice prints, do not use the packing list's charges,
+  and say in that invoice's "notes" what the packing list prints differently, with its figures ("The packing list
+  sheet prints the delivery address ... and Freight Charges 130, Insurance 0.89 - not on the invoice").
+- Use a rate as it is written, with all its decimals (an Excel cell can hold 49.954864 where the print shows 49.95).
+  A quantity times its rate that differs from the printed amount by a few hundredths is rounding, not a doubt:
+  never write a note about it. Write one only when the difference is more than 1 in the invoice currency, or when
+  the items do not add up to the invoice total.
 - A value that is not in the papers stays empty or 0. Never guess an IEC, a code or a figure.`;
 
 /**

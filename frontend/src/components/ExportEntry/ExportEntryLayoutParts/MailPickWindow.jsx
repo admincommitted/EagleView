@@ -157,6 +157,8 @@ export default function MailPickWindow({ onPick, onClose }) {
                 <TableCell>{whenText(mail.date)}</TableCell>
                 <TableCell className="tw:max-w-[180px] tw:truncate" title={mail.fromAddress}>{mail.from}</TableCell>
                 <TableCell className="tw:whitespace-normal tw:normal-case">
+                  {/* one block: on a narrow screen the row is shown as a card and would put these lines side by side */}
+                  <div className="tw:min-w-0 tw:flex-1">
                   {mail.subject}
                   {mail.hasChecklist && <div className="tw:text-[11px] tw:text-amber-700">A checklist is attached too - this may be a reply about a job already made.</div>}
                   {othersOf(mail).length > 0 && (
@@ -171,6 +173,7 @@ export default function MailPickWindow({ onPick, onClose }) {
                       Read also the reply without files of {written.from}, {whenText(written.date)}{written.isOwnOffice ? ' (our own office)' : ''}
                     </label>
                   ))}
+                  </div>
                 </TableCell>
                 <TableCell className="tw:whitespace-normal tw:normal-case">{mail.files.join(', ')}</TableCell>
                 <TableCell><Button size="sm" variant="default" disabled={openingUid !== null} onClick={() => openMail(mail)}>{openingUid === mail.uid ? 'Opening...' : 'Use'}</Button></TableCell>

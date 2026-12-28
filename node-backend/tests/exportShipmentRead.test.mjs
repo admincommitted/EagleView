@@ -744,6 +744,39 @@ test('what the papers say about the kind of export settles the scheme, the payme
   assert.ok(warnings.some((line) => line.includes('ABCD1234567 (seal 99)')));
 });
 
+test('a rounding note of the reader is not shown, a real difference and an origin declaration are', async () => {
+  const { shipmentWarnings, isRoundingNote, headerFromShipment } =
+    await import('../../frontend/src/utils/exportShipmentRead.js');
+  const rounding = 'ERX/26/DEC/0521: 74 x USD 49.955 works out to USD 3,696.67, while the invoice prints USD 3,696.66.';
+  const real = 'INV/7: 2 x USD 10 works out to USD 20, while the invoice prints USD 25.';
+  assert.equal(isRoundingNote(rounding), true);
+  assert.equal(isRoundingNote(real), false);
+  assert.equal(isRoundingNote('Net and gross weight are both printed as 37.00 kg; confirm the net weight.'), false);
+  const shipment = {
+    notes: [rounding, real],
+    originDeclaration: 'Statement on origin, REX no INREX0288049306EC028 (EU GSP)',
+    invoices: [
+      { invoiceNo: 'INV/7', totalValue: 20, items: [{ qty: 2, unitPrice: 10, amount: 20, ritc: '90015000' }] },
+    ],
+  };
+  const warnings = shipmentWarnings(shipment, 0, {});
+  assert.equal(warnings.includes(rounding), false);
+  assert.ok(warnings.includes(real));
+  assert.ok(
+    warnings.some((line) =>
+      line.includes('declaration of preferential origin (Statement on origin, REX no INREX0288049306EC028'),
+    ),
+  );
+  // a trade benefit code printed beside it already has its own line
+  assert.equal(
+    shipmentWarnings({ ...shipment, tradeBenefit: 'ISFTA' }, 0, {}).some((line) =>
+      line.includes('declaration of preferential origin'),
+    ),
+    false,
+  );
+  assert.ok(headerFromShipment(shipment, {}).rows.some((row) => row.label === 'Origin declaration printed'));
+});
+
 test('a commission amount, a contract number and charges in their own currency', () => {
   const shipment = {
     invoices: [

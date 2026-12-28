@@ -467,7 +467,8 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     const line = await tariffLineOf(item.ritc).catch(() => null);
     const schedule = rodteps.find((one) => String(one.tariffItem || '') === String(item.ritc || ''));
     const placed = { ...item, ...(origin || {}) };
-    return { ...placed, swInfo: 'Y', swInfos: firstSwInfoRows({ item: placed, stateCode: origin?.stateCode, districtCode: origin?.districtCode, tariffUnit: line?.uqc, scheduleUnit: schedule?.uqc, firstId: Date.now() + index * 10 }) };
+    // SW Statement starts at Y as on a new item typed by hand; the operator sets it to N where it is not wanted
+    return { ...placed, swInfo: 'Y', swStatement: placed.swStatement || 'Y', swInfos: firstSwInfoRows({ item: placed, stateCode: origin?.stateCode, districtCode: origin?.districtCode, tariffUnit: line?.uqc, scheduleUnit: schedule?.uqc, firstId: Date.now() + index * 10 }) };
   }));
 
   const putInJob = async () => {
