@@ -9,6 +9,7 @@ import { asList } from '@/utils/asList';
 import { areBeFiguresTyped, isReExportRowTouched, newReExportRow, RE_EXPORT_BE_FIGURES, withReExportValue } from '@/utils/itemWindowRules';
 import { exportEntryApi } from '../../../exportEntryApi';
 import { answerOf } from '../answerOf';
+import { monthNameDate } from '@/utils/monthNameDate';
 
 const number = (value) => {
   const parsed = parseFloat(String(value ?? '').replace(/,/g, ''));
@@ -23,7 +24,8 @@ const toIsoDate = (value) => {
   const yearFirst = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(text);
   if (yearFirst) return `${yearFirst[1]}-${yearFirst[2]}-${yearFirst[3]}`;
   const dayFirst = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(text);
-  return dayFirst ? `${dayFirst[3]}-${dayFirst[2].padStart(2, '0')}-${dayFirst[1].padStart(2, '0')}` : text;
+  // a date with the month's name (26-Dec-2026) comes from a CSV file as the text that was typed
+  return dayFirst ? `${dayFirst[3]}-${dayFirst[2].padStart(2, '0')}-${dayFirst[1].padStart(2, '0')}` : monthNameDate(text) || text;
 };
 const showDate = (value) => {
   const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));

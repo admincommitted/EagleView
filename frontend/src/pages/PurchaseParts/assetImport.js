@@ -2,6 +2,7 @@
 // filled sheet into rows for /assets/import. Dates may be typed as 22/12/2026, 2026-12-22 or come as Excel dates;
 // anything else is sent as typed and the server names the row.
 import { writeSheet } from './assetStock';
+import { monthNameDate } from '../../utils/monthNameDate';
 
 export const IMPORT_COLUMNS = [
   { key: 'assetName', header: 'Asset Name', sample: 'DELL LATITUDE 3420' },
@@ -42,7 +43,7 @@ export const downloadImportTemplate = (category) => {
 
 const two = (number) => String(number).padStart(2, '0');
 
-/** A sheet date as YYYY-MM-DD: an Excel day number, a Date, dd/mm/yyyy (or dd-mm-yyyy) or yyyy-mm-dd. */
+/** A sheet date as YYYY-MM-DD: an Excel day number, a Date, dd/mm/yyyy (or dd-mm-yyyy), yyyy-mm-dd or 31-Mar-2027. */
 export function isoDay(value) {
   if (value === null || value === undefined || value === '') return '';
   if (value instanceof Date && !Number.isNaN(value.getTime())) return `${value.getFullYear()}-${two(value.getMonth() + 1)}-${two(value.getDate())}`;
@@ -52,7 +53,7 @@ export function isoDay(value) {
   if (found) return `${found[1]}-${two(found[2])}-${two(found[3])}`;
   found = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(typed);
   if (found) return `${found[3]}-${two(found[2])}-${two(found[1])}`;
-  return typed;
+  return monthNameDate(typed) || typed;
 }
 
 const plain = (title) => String(title || '').trim().toLowerCase().replace(/\s+/g, ' ');

@@ -6,6 +6,7 @@ import { Button, FileButton } from '@/components/ui';
 import { GridEntryModal } from '@/components/JobEntry/Tabs/JobHeaderTabParts/sections/GridEntryModal';
 import { editColumn, removeColumn } from '@/components/JobEntry/Tabs/JobHeaderTabParts/sections/rowActionColumns';
 import { PACKAGE_OPTIONS, packageName } from '@/utils/packageCodes';
+import { monthNameDate } from '@/utils/monthNameDate';
 
 
 const CONTAINER_NO_PATTERN = /^[A-Z]{4}\d{7}$/;
@@ -84,7 +85,7 @@ const excelDate = (value) => {
   if (typeof value === 'number') return new Date(Math.round((value - 25569) * 86400000)).toISOString().slice(0, 10);
   const text = String(value).trim();
   const match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(text);
-  return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : text;
+  return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : monthNameDate(text) || text;
 };
 
 const plainHeader = (text) => String(text).toLowerCase().replace(/[^a-z]/g, '');

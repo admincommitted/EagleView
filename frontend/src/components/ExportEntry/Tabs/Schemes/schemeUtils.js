@@ -1,6 +1,7 @@
 // Shared helpers of the Scheme tab (Dbk / License / RoDTEP / RoSCTL / AR4), the S/B checklist and useExportCalc.
 import { asList } from '../../../../utils/asList';
 import { dbkLineOf, dbkLinesOfType, isBrandRateDbk } from '../../../../utils/exportBrandRateDbk';
+import { monthNameDate } from '../../../../utils/monthNameDate';
 
 export const num = (value) => {
   const number = parseFloat(String(value ?? '').replace(/,/g, ''));
@@ -119,7 +120,8 @@ export const claimWhy = ({ qty, rateAdv, rateSpe, cap }) => {
   return '';
 };
 
-// Excel cell -> 'YYYY-MM-DD' (date cells come as serial numbers, text as dd-mm-yyyy / dd/mm/yyyy / yyyy-mm-dd)
+// Excel cell -> 'YYYY-MM-DD' (date cells come as serial numbers, text as dd-mm-yyyy / dd/mm/yyyy / yyyy-mm-dd /
+// 26-Dec-2026)
 export const toIsoDate = (value) => {
   if (value === undefined || value === null || value === '') return '';
   if (typeof value === 'number' && value > 20000 && value < 80000) return new Date(Math.round((value - 25569) * 86400000)).toISOString().slice(0, 10);
@@ -128,7 +130,7 @@ export const toIsoDate = (value) => {
   if (match) return `${match[1]}-${match[2]}-${match[3]}`;
   match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(text);
   if (match) return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
-  return text;
+  return monthNameDate(text) || text;
 };
 
 // RoSCTL: % of FOB, limited by the cap per unit (same rule as RoDTEP)
