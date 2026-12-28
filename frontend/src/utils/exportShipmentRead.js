@@ -640,6 +640,10 @@ export function shipmentWarnings(shipment, invoiceIndex = 0, job = {}, { schemeF
       ? 'IGST Status is not said on the papers and the invoice charges no IGST - Export Under Bond (LUT) is put on the items. Change it on the Items tab if the exporter has no LUT and pays IGST.'
       : 'IGST Status is not said on the papers and the exporter has no GSTIN - Not Applicable (NA) is put on the items. Change it on the Items tab if that is not so.');
   }
+  // against payment of IGST, but no rate or amount of it on the papers: the items go in without one
+  if (paysIgstByPapers(shipment, invoice) && !hasPaperTax(shipment, invoice) && items.length && !items.some((item) => numberOf(item.igstRate) > 0)) {
+    warnings.push('IGST Status is Export Against Payment (P) but the papers print no IGST rate or amount - enter the IGST Rate % on every item (Items tab); the amount is worked out from it. To have it filled each time, write the rate in the Export AI Rules of the exporter.');
+  }
   // the nature of payment: where it came from, or what is put when the papers say none
   const nature = paymentNatureOf(invoice);
   const printedTerms = plain(invoice.paymentTerms);

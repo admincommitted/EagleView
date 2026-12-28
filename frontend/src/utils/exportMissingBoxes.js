@@ -61,11 +61,19 @@ export const ITEM_MUST_FILL = [
   { key: 'rateUnit', label: 'Rate UQC' },
   { key: 'endUse', label: 'End Use' },
   { key: 'igstPayStatus', label: 'IGST Status' },
+  // goods exported against payment of IGST must say how much was paid: the rate, which works out the amount.
+  // An invoice that prints no IGST leaves it empty, and a shipping bill with status P and no IGST is refused.
+  { key: 'igstRate', label: 'IGST Rate %', number: true, when: (form) => paysIgst(form) },
   { key: 'stateCode', label: 'Source State' },
   { key: 'districtCode', label: 'District' },
 ];
 
-const isEmptyItemBox = ({ key, number }, form) => {
+const paysIgst = (form) => /\(P\)|^P$/i.test(String(form.igstPayStatus || '').trim());
+
+const isEmptyItemBox = ({ key, number, when }, form) => {
+  if (when && !when(form)) return false;
+  // the amount typed by hand (IGST Based On: MANUAL) says it as well as a rate does
+  if (key === 'igstRate') return isZero(form.igstRate) && isZero(form.igstAmt);
   if (number) return isZero(form[key]);
   return isBlank(form[key]) || (key === 'igstPayStatus' && form[key] === 'Select');
 };

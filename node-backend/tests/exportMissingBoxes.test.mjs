@@ -96,6 +96,16 @@ test('an item: a quantity or rate of 0 and an IGST Status left on "Select" are s
   ]);
 });
 
+test('an item against payment of IGST needs its IGST rate; under LUT it does not', () => {
+  const paid = { ...FULL_ITEM, igstPayStatus: 'Export Against Payment (P)', igstRate: '0', igstAmt: '0' };
+  assert.deepEqual(emptyItemBoxes(paid), ['IGST Rate %']);
+  assert.deepEqual(emptyItemBoxes({ ...paid, igstRate: '5' }), []);
+  // the amount typed by hand (IGST Based On: MANUAL) is enough
+  assert.deepEqual(emptyItemBoxes({ ...paid, igstRate: '', igstAmt: '13288' }), []);
+  assert.deepEqual(emptyItemBoxes({ ...paid, igstPayStatus: 'Export Under Bond (LUT)' }), []);
+  assert.deepEqual(emptyItemBoxes({ ...paid, igstPayStatus: 'Not Applicable (NA)' }), []);
+});
+
 test('the items are read through the item form, so a list row that keeps other names is not called empty', () => {
   const row = { ...FULL_ITEM, unit: undefined, rate: undefined, uqc: 'PCS', price: '85.15', itemSr: 3 };
   const formOf = (item) => ({ ...item, unit: item.unit || item.uqc, rate: item.rate ?? item.price });

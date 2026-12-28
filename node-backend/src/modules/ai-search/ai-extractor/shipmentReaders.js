@@ -46,7 +46,49 @@ export function claudeContent(files, text, prompt) {
   return blocks;
 }
 
-/** The JSON inside Claude's answer: its text blocks joined, a markdown fence or words around the object dropped. */
+// what may follow the quote that closes a JSON string: the end of a key, of an object, of a list, or a comma
+// before the next key, string, object or list
+const CLOSES_STRING = /^\s*(:|\}|\]|$|,\s*(?:"|\{|\[|\}|\]|-?\d|true\b|false\b|null\b))/;
+
+/**
+ * A JSON text in which a string holds a bare double quote - the inch mark of 1/2" HOSE, a "quoted" word - with
+ * those quotes escaped, so it can be parsed. A quote inside a string closes it only when what follows is what JSON
+ * allows after a string; any other quote there is part of the text. Line breaks inside a string are escaped too.
+ */
+export function withInnerQuotesEscaped(text) {
+  let out = '';
+  let inString = false;
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at];
+    if (!inString) {
+      if (char === '"') inString = true;
+      out += char;
+    } else if (char === '\\') {
+      out += char + (text[at + 1] ?? '');
+      at += 1;
+    } else if (char === '"') {
+      if (CLOSES_STRING.test(text.slice(at + 1, at + 40))) {
+        inString = false;
+        out += char;
+      } else {
+        out += '\\"';
+      }
+    } else if (char === '\n') {
+      out += '\\n';
+    } else if (char === '\r') {
+      out += '\\r';
+    } else {
+      out += char;
+    }
+  }
+  return out;
+}
+
+/**
+ * The JSON inside Claude's answer: its text blocks joined, a markdown fence or words around the object dropped.
+ * An answer that does not parse because of a bare quote inside a description is mended and read; one that was cut
+ * off because it grew past the answer limit says so, instead of a parse error nobody can act on.
+ */
 export function claudeAnswerJson(answer) {
   const text = ((answer && answer.content) || [])
     .filter((block) => block && block.type === 'text')
@@ -56,7 +98,19 @@ export function claudeAnswerJson(answer) {
   const from = text.indexOf('{');
   const to = text.lastIndexOf('}');
   if (from < 0 || to <= from) throw new Error('Claude did not answer with JSON');
-  return JSON.parse(text.slice(from, to + 1));
+  const json = text.slice(from, to + 1);
+  try {
+    return JSON.parse(json);
+  } catch (error) {
+    if (answer.stop_reason === 'max_tokens') {
+      throw new Error('the answer was cut off because it is too long - read fewer files at a time');
+    }
+    try {
+      return JSON.parse(withInnerQuotesEscaped(json));
+    } catch {
+      throw error;
+    }
+  }
 }
 
 const lettersOf = (value) =>

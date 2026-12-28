@@ -12,7 +12,7 @@ const MAX_RULES_TEXT = 4000;
 export const SHIPMENT_PROMPT = `You are an expert Indian Customs (ICEGATE) export documentation clerk.
 You are given the papers of ONE export shipment: commercial invoice(s) and packing list(s) as PDF and / or as the text
 of Excel sheets, and possibly the text of the client's mail.
-Return ONLY a valid JSON object of this structure (no markdown, no comments):
+Return ONLY a valid JSON object of this structure (no markdown, no comments). Inside a text value write a double quote - the inch mark of 1/2" too - as \\" so that the JSON stays valid:
 {
   "exporter": { "name": "", "address": "the exporter's address as printed on the invoice, on one line", "pinCode": "6 digits", "iec": "10 characters", "gstin": "", "pan": "the exporter's PAN (10 characters) if printed", "branchCode": "branch code / branch serial number if printed", "adCode": "7 digit AD code", "state": "", "district": "the revenue district the exporter's address lies in, see the rule below" },
   "consignee": { "name": "", "afterName": "words the client asks to print after the consignee's name, else empty", "address": "", "country": "" },
@@ -60,6 +60,10 @@ Rules:
 - One entry in "invoices" for every commercial invoice number. A packing list or a GST tax invoice (e-invoice) of the
   same number is the same invoice: take weights and packages from the packing list, taxableValueInr and igstAmountInr
   from the GST tax invoice, and nothing else from them - but for an item's HS code, as said in the next rule.
+- The buyer's invoice and the GST tax invoice of the SAME goods (same consignee, same items and value) sometimes
+  carry two different numbers. That is one invoice, not two: "invoiceNo" and "invoiceDate" are then those of the GST
+  tax invoice - the number declared to GST, which the declarations of the shipment cite and the office files - and
+  everything else is read as usual. Add a note to that invoice naming both numbers and saying which one was taken.
 - An item's "ritc" is the 8 digit code of the commercial invoice. When the GST tax invoice prints another 8 digit
   HSN for the same goods, take the code of the GST tax invoice (it is the one declared to GST and the one the office
   files) and add a note to that invoice naming both codes.

@@ -7,7 +7,42 @@ import {
   readerPlan,
   shipmentDifferences,
   tokensUsed,
+  withInnerQuotesEscaped,
 } from '../src/modules/ai-search/ai-extractor/shipmentReaders.js';
+
+const answerOf = (text, more = {}) => ({ content: [{ type: 'text', text }], ...more });
+
+test('an answer with an inch mark inside a description is still read', () => {
+  // what Claude wrote for a mail of hose invoices: the inch mark is a bare quote inside the text
+  const broken =
+    '{"invoices":[{"invoiceNo":"2450009600","items":[{"desc":"HOSE ASSY 1/2" ID, 3/4" OD","qty":25},{"desc":"PIPE 2" X 4"","qty":3}]}],"notes":["size is 1/2""]}';
+  assert.throws(() => JSON.parse(broken));
+  const read = claudeAnswerJson(answerOf(broken));
+  assert.equal(read.invoices[0].items[0].desc, 'HOSE ASSY 1/2" ID, 3/4" OD');
+  assert.equal(read.invoices[0].items[0].qty, 25);
+  assert.equal(read.invoices[0].items[1].desc, 'PIPE 2" X 4"');
+  assert.deepEqual(read.notes, ['size is 1/2"']);
+});
+
+test('a quoted word and a line break inside a text are mended, a good answer is left as it is', () => {
+  const read = claudeAnswerJson(
+    answerOf('{"marks":"MADE IN "INDIA" ONLY","notes":["line one\nline two"],"packages":4,"ok":true}'),
+  );
+  assert.equal(read.marks, 'MADE IN "INDIA" ONLY');
+  assert.equal(read.notes[0], 'line one\nline two');
+  assert.equal(read.packages, 4);
+  const good = '{"a":"x \\"y\\" z","b":[1,"two",{"c":null}],"d":"1/2\\" hose"}';
+  assert.equal(withInnerQuotesEscaped(good), good);
+  assert.deepEqual(claudeAnswerJson(answerOf(good)), JSON.parse(good));
+});
+
+test('an answer cut off at the limit says so; one that cannot be mended keeps its own error', () => {
+  assert.throws(
+    () => claudeAnswerJson(answerOf('{"invoices":[{"invoiceNo":"1"},{"invoiceNo":"2}', { stop_reason: 'max_tokens' })),
+    /cut off because it is too long/,
+  );
+  assert.throws(() => claudeAnswerJson(answerOf('{"a":1,,"b":2}')), /JSON|Unexpected|Expected/);
+});
 
 test('the reader is claude unless the setting names gemini or both', () => {
   assert.equal(readerOf('Claude'), 'claude');

@@ -263,10 +263,11 @@ function GstOriginFields({ ctx }) {
         <SelectBox options={IGST_STATUSES} value={formData.igstPayStatus} onValueChange={(status) => handleFormChange('igstPayStatus', status)} />
       </Field></MustFill>
       <Field label="Taxable ₹" labelWidth="86px">{igstBox('taxableValue', { readOnly: taxableWorkedOut, tabIndex: taxableWorkedOut ? -1 : undefined, title: taxableTitle })}</Field>
-      <Field label="IGST % / ₹" labelWidth="86px">
-        {igstBox('igstRate', { className: 'tw:w-[30%] tw:flex-none', title: 'IGST rate %' })}
+      {/* against payment of IGST the rate must be given: an invoice that prints none leaves it for the operator */}
+      <MustFill on={Boolean(marked && igstPaid)} number><Field label="IGST % / ₹" labelWidth="86px">
+        {igstBox('igstRate', { className: 'tw:w-[30%] tw:flex-none', title: 'IGST rate % - needed when the IGST Status is Export Against Payment (P)' })}
         {igstBox('igstAmt', { title: 'IGST amount (INR)' })}
-      </Field>
+      </Field></MustFill>
       <MustFill on={marked}><Field label="Source State" labelWidth="86px">
         <ComboInput placeholder="State Name" options={indianStates(states)} getValue={(state) => state.stateName} filter={stateMatches} renderOption={stateOption}
           value={formData.sourceState} onValueChange={typeState} onSelect={pickState} onBlur={completeState} />

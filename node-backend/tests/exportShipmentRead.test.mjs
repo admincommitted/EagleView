@@ -345,7 +345,20 @@ test('the two real shipments read clean, and what is wrong is said', () => {
     /^End use |^No end use was read|settle the scheme code|scheme (19|21) is put|^Nature of Payment |^Marks & Numbers: /.test(
       line,
     );
-  const doubts = (shipment, ...rest) => shipmentWarnings(shipment, ...rest).filter((line) => !standing(line));
+  // both invoices are against payment of IGST and print no rate of it: that is said on each, and is the one thing
+  // of them still to fill
+  const noIgstRate = (line) =>
+    /^IGST Status is Export Against Payment \(P\) but the papers print no IGST rate/.test(line);
+  const doubts = (shipment, ...rest) =>
+    shipmentWarnings(shipment, ...rest).filter((line) => !standing(line) && !noIgstRate(line));
+  assert.equal(shipmentWarnings(LENSES).filter(noIgstRate).length, 1);
+  assert.equal(shipmentWarnings(HOSES).filter(noIgstRate).length, 1);
+  // an item that prints its own rate needs no such line
+  const withRate = {
+    ...LENSES,
+    invoices: [{ ...LENSES.invoices[0], items: LENSES.invoices[0].items.map((item) => ({ ...item, igstRate: 5 })) }],
+  };
+  assert.equal(shipmentWarnings(withRate).filter(noIgstRate).length, 0);
   assert.deepEqual(doubts(LENSES), []);
   assert.deepEqual(doubts(HOSES), []);
   assert.deepEqual(shipmentWarnings(LENSES).filter(standing), [
