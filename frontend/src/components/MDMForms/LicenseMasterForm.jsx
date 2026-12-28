@@ -15,9 +15,15 @@ import { ALL_ROWS, toDashDate } from './CustomsMasterParts/scheduleConfig';
 const EMPTY_LICENSE = {
   id: '', licenseNumber: '', licenseDate: '', partyName: '', iecNo: '', regNo: '', regDate: '', schemeCode: '', licenseType: 'DEEC',
   validUpTo: '', totalCif: '', cifCurrency: 'INR', isActive: true, exportItems: [], importItems: [],
+  uniqueRefNo: '', portCode: '', baseOn: 'Q', dutyTotal: '', addlDutyExemption: '', notificationNo: '', notificationSrNo: '',
 };
+// iCAFFE's Licence Master (Import): a licence is debited by quantity, or - a duty credit scrip - by the duty it allows
+const BASE_ON = [{ value: 'Q', label: 'Base On Quantity' }, { value: 'D', label: 'Base On Duty' }];
+const ADDL_DUTY_EXEMPTION = [{ value: 'Y', label: 'Y - Yes' }, { value: 'N', label: 'N - No' }, { value: 'E', label: 'E' }];
+const PORT_CODE = /^[A-Z]{2}[A-Z0-9]{3,4}$/;
 const SEARCH_FIELDS = ['licenseNumber', 'partyName', 'regNo', 'iecNo'];
-const LICENSE_TYPES = ['DEEC', 'EPCG', 'DFIA', 'ADVANCE AUTHORISATION', 'STPI', 'EOU'];
+// SEZ: iCAFFE keeps SEZ licences in a master of their own with the same boxes; here they are one more type
+const LICENSE_TYPES = ['DEEC', 'EPCG', 'DFIA', 'ADVANCE AUTHORISATION', 'STPI', 'EOU', 'SEZ'];
 const ITEM_TYPES = [{ value: 'IMP', label: 'IMP - Imported' }, { value: 'IND', label: 'IND - Indigenous' }];
 
 const text = (value) => String(value ?? '').trim();
@@ -38,6 +44,9 @@ const validateLicense = (license) => {
   if (!/^\d{2}$/.test(text(license.schemeCode))) return 'Please Enter Scheme Code!! (2 digits)';
   if (!text(license.licenseType)) return 'Please Enter Licence type!!';
   if (!license.validUpTo) return 'Valid up to date is required';
+  if (text(license.portCode) && !PORT_CODE.test(text(license.portCode).toUpperCase())) return 'Port Code must be like INDEL4';
+  if (license.baseOn === 'D' && !(number(license.dutyTotal) > 0)) return 'Please Enter Duty Total..!! (the licence is Base On Duty)';
+  if (text(license.notificationSrNo) && !text(license.notificationNo)) return 'Please Enter Notification No..!! (a Serial No is filled)';
   return '';
 };
 
@@ -60,6 +69,8 @@ const toFormRecord = (record) => ({
   ...record,
   licenseDate: text(record.licenseDate).slice(0, 10),
   regDate: text(record.regDate).slice(0, 10),
+  // a licence from before these boxes is debited by quantity
+  baseOn: record.baseOn === 'D' ? 'D' : 'Q',
   exportItems: (record.exportItems || []).map((item) => ({ ...item, key: newKey() })),
   importItems: (record.importItems || []).map((item) => ({ ...item, key: newKey() })),
 });
@@ -68,6 +79,10 @@ const prepareSave = (form) => ({
   ...form,
   iecNo: text(form.iecNo).toUpperCase(),
   totalCif: text(form.totalCif) === '' ? null : number(form.totalCif),
+  portCode: text(form.portCode).toUpperCase(),
+  baseOn: form.baseOn === 'D' ? 'D' : 'Q',
+  // a licence debited by quantity has no duty total, as iCAFFE hides the box
+  dutyTotal: form.baseOn === 'D' && text(form.dutyTotal) !== '' ? number(form.dutyTotal) : null,
   exportItems: (form.exportItems || []).map(({ key, id, ...item }) => item),
   importItems: (form.importItems || []).map(({ key, id, ...item }) => item),
 });
@@ -181,6 +196,19 @@ export default function LicenseMasterForm() {
             <CheckField master={master} />
           </div>
         </div>
+
+        <section className="tw:flex tw:flex-col tw:gap-2">
+          <span className="tw:text-[12px] tw:font-bold tw:text-head">Import use (as in the Licence Master of the Import side)</span>
+          <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:md:grid-cols-4">
+            <TextField master={master} name="uniqueRefNo" label="Unique Ref. No" upper maxLength={50} />
+            <TextField master={master} name="portCode" label="Port Code (registered at)" upper maxLength={6} placeholder="e.g. INDEL4" />
+            <SelectField master={master} name="baseOn" label="Base On" options={BASE_ON} />
+            <NumberField master={master} name="dutyTotal" label="Duty Total" disabled={master.form.baseOn !== 'D'} placeholder={master.form.baseOn === 'D' ? '0.00' : 'only for Base On Duty'} />
+            <SelectField master={master} name="addlDutyExemption" label="Addl. Duty Exemption Reqd" options={ADDL_DUTY_EXEMPTION} />
+            <TextField master={master} name="notificationNo" label="Notification" maxLength={10} placeholder="e.g. 018/2015" />
+            <TextField master={master} name="notificationSrNo" label="Serial No." upper maxLength={10} />
+          </div>
+        </section>
 
         <section className="tw:flex tw:flex-col tw:gap-2">
           <div className="tw:flex tw:items-center tw:justify-between">

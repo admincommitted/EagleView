@@ -93,7 +93,7 @@ export function BcdExemptionsPanel({ exemptions, onUse, onHide }) {
         return (
           <SuggestionRow key={index} onUse={() => onUse(option)}>
             <span className="tw:font-extrabold">{option.notifNo}{option.serialNo ? ` Sl ${option.serialNo}` : ''}</span>
-            <span className="tw:font-bold">BCD {percentOrDash(option.rate)}</span>
+            <span className="tw:font-bold">BCD {option.amount > 0 && option.basis === 'S' ? '' : percentOrDash(option.rate)}{option.amount > 0 ? ` ${option.basis === 'S' ? '' : '/ '}Rs ${option.amount} per ${option.uqc || 'unit'}` : ''}</span>
             {option.used > 0
               ? <span className="tw:font-semibold tw:text-success">filed on {option.used} of {itemsFiled} item(s){share ? ` (${share}%)` : ''}, {option.importers} importer(s){lastUsed ? `, last ${lastUsed}` : ''}</span>
               : <span className="tw:font-semibold tw:text-warning">in the Notification master - not filed here yet</span>}

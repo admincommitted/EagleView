@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DataTable, Field, Input, Section, SelectBox } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { FLAG_NAMES, itemAssessableINR, computeItemDuty, refreshItemDutyBoxes, dutyBasisText } from '../helpers';
 import PopupFlagField from './PopupFlagField';
+import { BCD_BASIS_EVENT } from '../hooks/itemForm';
 import { BE_ITEM_LIMITS } from '@/components/JobEntry/beTextLimits';
 import LengthCheckedInput from './LengthCheckedInput';
 
@@ -39,6 +40,7 @@ const RATE_BASIS_OPTIONS = [
   { value: 'H', label: 'Whichever is higher' },
   { value: 'L', label: 'Whichever is lower' },
   { value: 'B', label: 'Both added' },
+  { value: 'D', label: 'Rate less specific' },
 ];
 
 // the RSP flag is a code (Y/S/N/Q/T/D) - only Y opens the popup
@@ -118,6 +120,15 @@ export default function ItemSDutySection({ ctx }) {
     setRateBasis(value);
     setRefreshAfterRender(() => recalcDuty);
   };
+  // the Tariff master or a notification brought an amount per unit: its basis is put in here (anything else = Auto).
+  // The listener is put on once and calls the newest changeRateBasis, so the duty is worked out for the item now open.
+  const changeRateBasisNow = useRef(changeRateBasis);
+  changeRateBasisNow.current = changeRateBasis;
+  useEffect(() => {
+    const takeBasis = (event) => changeRateBasisNow.current(RATE_BASIS_OPTIONS.some((option) => option.value === event.detail) ? event.detail : '');
+    window.addEventListener(BCD_BASIS_EVENT, takeBasis);
+    return () => window.removeEventListener(BCD_BASIS_EVENT, takeBasis);
+  }, []);
 
   // duty estimate on the assessable value in INR (exchange rate + freight / insurance share); ICEGATE calculates the real duty
   const assessableText = () => {

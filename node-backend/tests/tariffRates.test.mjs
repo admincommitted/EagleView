@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   healthCessFromTariff,
   igstFromTariff,
+  specificBcdFromTariff,
   swsExemptionFromTariff,
 } from '../../frontend/src/components/JobEntry/Tabs/tariffRates.js';
 
@@ -61,4 +62,14 @@ test('SWS exemption: not over a typed rate or notification, 56C not with a healt
   assert.equal(swsExemptionFromTariff(dental, {}, form).srNo, '56C');
   assert.equal(swsExemptionFromTariff(dental, { healthCessNotificationNo: '008/2020' }, form), null);
   assert.equal(swsExemptionFromTariff({}, {}, form), null);
+});
+
+test('BCD: the amount per unit of the tariff line comes with its unit and basis, once', () => {
+  const knitted = { exact: true, bcdRate: 20, bcd: { rate: 20, amount: 115, uqc: 'kgs', basis: 'H' } };
+  assert.deepEqual(specificBcdFromTariff(knitted, { bcdSpecAmount: '' }), { amount: '115', unit: 'KGS', basis: 'H' });
+  // typed already, a line with Rs 0, a rate-only line, and the nearest line of a heading: nothing is filled
+  assert.equal(specificBcdFromTariff(knitted, { bcdSpecAmount: '120' }), null);
+  assert.equal(specificBcdFromTariff({ exact: true, bcd: { rate: 10, amount: 0, basis: 'A' } }, {}), null);
+  assert.equal(specificBcdFromTariff({ exact: true, bcdRate: 10 }, {}), null);
+  assert.equal(specificBcdFromTariff({ ...knitted, exact: false }, {}), null);
 });

@@ -19,7 +19,8 @@ const PAGE_SIZE = 50;
 const EMPTY_PAGE = { rows: [], total: 0, limit: PAGE_SIZE };
 const CALCULATED_ON = ['%AGE OF LANDED VALUE', '%AGE OF CIF', 'SPECIFIC ON QTY'];
 // the flag of an anti-dumping row: S is a specific amount for a unit, A a rate on the value
-const ADD_FLAGS = ['S', 'A'];
+// iCAFFE's Antidumping Master: Specific, Advalorem, Higher, Lower and "-" (Difference)
+const ADD_FLAGS = ['S', 'A', 'H', 'L', '-'];
 
 const isBlank = (value) => value === null || value === undefined || value === '';
 const amount = (value, decimals = 2) => (isBlank(value) ? '-' : Number(value).toLocaleString('en-IN', { maximumFractionDigits: decimals }));
@@ -52,18 +53,20 @@ const LISTS = [
     fields: [
       { name: 'notifNo', label: 'Notification No', span: 2, required: true, maxLength: 20, placeholder: '031/2026' },
       { name: 'notifDate', label: 'Notification Date', span: 2, date: true },
+      { name: 'issueDate', label: 'Issue Date', span: 2, date: true },
       { name: 'endDate', label: 'Valid Till', span: 2, date: true },
       { name: 'serialNo', label: 'Sr No', span: 1, maxLength: 10 },
       { name: 'cthSlNo', label: 'CTH Sl', span: 1, maxLength: 10 },
       { name: 'cth', label: 'CTH', span: 2, required: true, maxLength: 8, digits: true, placeholder: '4, 6 or 8 digits' },
       { name: 'originCountry', label: 'Origin', span: 1, maxLength: 2, placeholder: 'CN' },
       { name: 'exportCountry', label: 'Export', span: 1, maxLength: 2, placeholder: 'any' },
-      { name: 'flag', label: 'Flag (S amount / A rate %)', span: 2, options: ADD_FLAGS },
+      { name: 'flag', label: 'Flag (S amount / A rate % / H higher / L lower / - difference)', span: 4, options: ADD_FLAGS },
       { name: 'rate', label: 'Rate %', span: 2, number: true },
       { name: 'amount', label: 'Amount', span: 2, number: true },
       { name: 'currency', label: 'Currency', span: 1, maxLength: 3, placeholder: 'USD' },
       { name: 'uqc', label: 'Unit', span: 1, maxLength: 6, placeholder: 'MTS' },
       { name: 'specSeries', label: 'Spec Series', span: 1, maxLength: 10 },
+      { name: 'factor', label: 'Factor', span: 1, number: true },
       { name: 'memorandum', label: 'Memorandum', span: 12, maxLength: 500 },
     ],
     columns: [
@@ -71,7 +74,8 @@ const LISTS = [
       { key: 'cthSlNo', header: 'CTH Sl' }, { key: 'cth', header: 'CTH' }, { key: 'originCountry', header: 'Origin' },
       { key: 'exportCountry', header: 'Export' }, { key: 'flag', header: 'Flag' }, { key: 'rate', header: 'Rate %', format: amount, align: 'right' },
       { key: 'amount', header: 'Amount', format: amount, align: 'right' }, { key: 'currency', header: 'Cur' }, { key: 'uqc', header: 'Unit' },
-      { key: 'endDate', header: 'Valid till', format: dashDate },
+      { key: 'specSeries', header: 'Series' }, { key: 'factor', header: 'Factor', align: 'right' },
+      { key: 'issueDate', header: 'Issued', format: dashDate }, { key: 'endDate', header: 'Valid till', format: dashDate },
     ],
   },
   {
@@ -142,6 +146,35 @@ const LISTS = [
       { key: 'notifNo', header: 'Notification' }, { key: 'serialNo', header: 'Sr No' }, { key: 'cth', header: 'CTH' },
       { key: 'description', header: 'Goods', wide: true }, { key: 'tariffValue', header: 'Tariff value', format: amount, align: 'right' },
       { key: 'currency', header: 'Cur' }, { key: 'uqc', header: 'Unit' }, { key: 'effectiveDate', header: 'Effective', format: dashDate },
+    ],
+  },
+  {
+    key: 'agencycth',
+    name: 'Agency-wise CTH',
+    hint: 'Search CTH (from the first digits) or agency',
+    note: 'Which other government agency (FSSAI, PQIS, AQCS, CDRUG, WCCB, SIMS, CHEM ...) clears goods of a CTH, as in iCAFFE\'s Agencywise CTH master. The import item screen warns from this list when a RITC is typed. The list is filled from iCAFFE\'s data the first time this screen is opened; add a line for a new CTH, switch off one that no longer applies.',
+    emptyText: 'No rows yet. Use "Add row" to enter one by hand.',
+    fields: [
+      { name: 'agency', label: 'Agency Code', span: 2, required: true, maxLength: 10, placeholder: 'FSSAI' },
+      { name: 'cth', label: 'CTH', span: 2, required: true, maxLength: 8, digits: true, placeholder: '8 digits' },
+    ],
+    columns: [{ key: 'cth', header: 'CTH' }, { key: 'agency', header: 'Agency' }],
+  },
+  {
+    key: 'notifcountry',
+    name: 'Notification Country',
+    hint: 'Search notification no, country code or name',
+    note: 'Which customs notification belongs to which country (FTA / preferential rates), as in iCAFFE\'s Notification Country master. The import item screen offers such a notification only for its countries of origin and asks for the certificate of origin. Filled from iCAFFE\'s data the first time this screen is opened.',
+    emptyText: 'No rows yet. Use "Add row" to enter one by hand.',
+    fields: [
+      { name: 'notifNo', label: 'Notification No', span: 2, required: true, maxLength: 20, placeholder: '022/2022' },
+      { name: 'countryCode', label: 'Country Code', span: 1, required: true, maxLength: 2, placeholder: 'AE' },
+      { name: 'countryName', label: 'Country Name', span: 3, maxLength: 60 },
+      { name: 'subtype', label: 'Kind', span: 2, options: ['CUSTOM', 'SAFEGUARD', 'SAPTA'] },
+    ],
+    columns: [
+      { key: 'notifNo', header: 'Notification' }, { key: 'countryCode', header: 'Country' }, { key: 'countryName', header: 'Country name', wide: true },
+      { key: 'subtype', header: 'Kind' },
     ],
   },
 ];
