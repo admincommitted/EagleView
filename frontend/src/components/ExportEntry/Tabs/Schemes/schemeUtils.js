@@ -1,5 +1,6 @@
 // Shared helpers of the Scheme tab (Dbk / License / RoDTEP / RoSCTL / AR4), the S/B checklist and useExportCalc.
 import { asList } from '../../../../utils/asList';
+import { dbkLineOf, dbkLinesOfType, isBrandRateDbk } from '../../../../utils/exportBrandRateDbk';
 
 export const num = (value) => {
   const number = parseFloat(String(value ?? '').replace(/,/g, ''));
@@ -73,13 +74,9 @@ export const rosctlSplit = (description) => {
   return match ? { stateRate: num(match[1]), stateCap: num(match[2]), centralRate: num(match[3]), centralCap: num(match[4]) } : null;
 };
 
-// drawback schedule row of a DBK No: schedule code, else the code with the ICEGATE suffix B (610901 -> 610901B), else tariff item
-export const findDbk = (master, dbkNo) => {
-  const key = upper(dbkNo);
-  if (!key) return null;
-  const byCode = (code) => (master || []).find((row) => upper(row.schemeCode) === code);
-  return byCode(key) || (/\d$/.test(key) ? byCode(key + 'B') : null) || (master || []).find((row) => upper(row.tariffItem) === key) || null;
-};
+// drawback schedule row of a DBK No: schedule code, else the code with the ICEGATE suffix B (610901 -> 610901B), else
+// tariff item; a brand-rate number (9801, 9807 + the schedule number) is answered from the schedule (exportBrandRateDbk)
+export const findDbk = dbkLineOf;
 
 // A claim is never guessed: when the schedule caps it per unit (or the rate is per unit) and no quantity is keyed,
 // the amount is null and the screens say why - claiming the full percentage of FOB would over-claim.
@@ -254,16 +251,12 @@ export const licenceRowErrors = (row) => {
   return missing;
 };
 
-// The Drawback Type of iCAFFE's DBK No search: Branded lists only the brand-rate lines of the schedule (DBK No 98..,
-// e.g. 9801, 98070101B), Standard the schedule lines without them, All every line.
+// The Drawback Type of iCAFFE's DBK No search: Branded lists only the brand-rate numbers (DBK No 98.., e.g. 9801,
+// 98070101B), Standard the schedule lines without them, All every line. The brand-rate numbers are not lines of the
+// master: they are made from the schedule (exportBrandRateDbk).
 export const DBK_TYPES = ['All', 'Standard', 'Branded'];
-export const isBrandRateDbk = (dbkNo) => /^98/.test(String(dbkNo || '').trim());
-export const dbkRowsOfType = (rows, type, dbkNoOf) => {
-  const list = Array.isArray(rows) ? rows : [];
-  if (type === 'Branded') return list.filter((row) => isBrandRateDbk(dbkNoOf(row)));
-  if (type === 'Standard') return list.filter((row) => !isBrandRateDbk(dbkNoOf(row)));
-  return list;
-};
+export { isBrandRateDbk };
+export const dbkRowsOfType = dbkLinesOfType;
 
 export const AR4_REQUIRED_FIELDS = ['ar4No', 'ar4Date', 'commissionerate', 'division', 'ar4Range'];
 export const ar4Missing = (item) => AR4_REQUIRED_FIELDS.filter((field) => isBlankText(item[field]));

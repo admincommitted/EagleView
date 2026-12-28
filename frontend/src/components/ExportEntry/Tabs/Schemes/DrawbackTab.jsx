@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Button, ComboInput, Input, NumberInput, SelectBox } from '@/components/ui';
 import { useExportContext } from '../../ExportContext';
@@ -49,7 +49,8 @@ export default function DrawbackTab() {
   const master = useMasterList('/masters/drawbacks');
   // iCAFFE's Drawback Type: which lines of the schedule the DBK No list offers (a DBK No typed in full is always found)
   const [dbkType, setDbkType] = useState('All');
-  const dbkOptions = dbkRowsOfType(master, dbkType, dbkNoOf);
+  // worked out once for a schedule and a type: Branded makes a 9807 number for every line of the schedule
+  const dbkOptions = useMemo(() => dbkRowsOfType(master, dbkType, dbkNoOf), [master, dbkType]);
 
   const itemOf = (row) => (items || []).find((item, index) => (row.itemId != null && item.id === row.itemId)
     || (invOf(item) === String(row.invNo) && itemNoOf(item, index) === String(row.itemNo))) || null;
@@ -192,7 +193,7 @@ export default function DrawbackTab() {
         title="Drawback (scheme 19 / 60)"
         actions={(
           <>
-            <label className="tw:flex tw:items-center tw:gap-1 tw:text-[11px] tw:text-muted-foreground" title="Which lines of the drawback schedule the DBK No list shows: Branded = brand rate lines (DBK No 98..)">
+            <label className="tw:flex tw:items-center tw:gap-1 tw:text-[11px] tw:text-muted-foreground" title="Which numbers the DBK No list shows: Standard = the schedule lines, Branded = brand rate (9801, and 9807 + the schedule number)">
               Drawback Type
               <SelectBox className="tw:w-[96px]" options={DBK_TYPES} value={dbkType} onValueChange={setDbkType} />
             </label>
