@@ -10,6 +10,17 @@ import {
 } from '../../frontend/src/utils/exportPortCode.js';
 import { filedPortCode as filedInTheSb } from '../src/utils/customs/sbPortCode.js';
 import { commissionBasisFor } from '../../frontend/src/utils/exportFob.js';
+import { eouFlag } from '../src/utils/customs/sbEouFlags.js';
+
+test('the Y / N boxes of an EOU row go as chosen, and as a dot when nobody filled them', () => {
+  assert.equal(eouFlag('Y'), 'Y');
+  assert.equal(eouFlag('yes'), 'Y');
+  assert.equal(eouFlag('N'), 'N');
+  assert.equal(eouFlag(' n '), 'N');
+  assert.equal(eouFlag('.'), '.');
+  assert.equal(eouFlag(''), '.');
+  assert.equal(eouFlag(undefined), '.');
+});
 
 test('an air job files the 3-letter airport code, a sea job the code it holds', () => {
   // iCAFFE job 33401: Indianapolis is IND in the flat file and in the JSON

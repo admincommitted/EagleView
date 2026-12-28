@@ -12,6 +12,7 @@ import { runningNo } from './icegateJobNo.js';
 import { noteCut, withCutLog } from './textCuts.js';
 import { goesInTheFile } from './sbDocumentChecks.js';
 import { filedPortCode } from './sbPortCode.js';
+import { eouFlag } from './sbEouFlags.js';
 import { keepTariffUnits, ritcOf, standardQuantityOf, tariffUnitMap } from './tariffUnits.js';
 
 // is this customs location an Inland Container Depot? The Port master's category (ICD) decides; a code
@@ -355,7 +356,6 @@ function n(v) {
 // a figure typed the way it is written on paper: "1,250" is 1250
 const typedNumber = (v) => n(String(v ?? '').replace(/,/g, ''));
 
-const yesNo = (value) => (/^y/i.test(String(value ?? '').trim()) ? 'Y' : 'N');
 const typed = (value) => String(value ?? '').trim();
 
 // EOU Detail of the Scheme tab is typed against the items, but the file has no item on these rows: the same
@@ -2688,8 +2688,9 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
         division: s(row.division, 20),
         range: s(row.range, 20),
         sealNo: s(row.sealNo, 100),
-        itemValuesVerifiedByExaminingOfficer: yesNo(row.itemValueVerified),
-        sampleForwarded: yesNo(row.sample),
+        // chosen: Y / N; said by nobody: a dot, as the office's own files have it (sbEouFlags.js)
+        itemValuesVerifiedByExaminingOfficer: eouFlag(row.itemValueVerified),
+        sampleForwarded: eouFlag(row.sample),
       })),
       // one row for every invoice currency (standard ones too, INR at 1), as the production SB files.
       // built from the invoices on the screen, so a changed or added invoice currency gets its row. A file row is

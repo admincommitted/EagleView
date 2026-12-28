@@ -126,7 +126,8 @@ const EOU_NEEDS = [
   ['iecCode', 'Enter IE Code of the EOU .'],
   ['branchSrNo', 'Enter Branch Sr Number of IE.'],
 ];
-const isYesNo = (value) => ['Y', 'N'].includes(typed(value).toUpperCase());
+// Y or N; a dot stands for "not said", as a job read from an iCAFFE file can have it (and the file takes it)
+const isYesNo = (value) => ['Y', 'N', '.'].includes(typed(value).toUpperCase());
 
 /** What iCAFFE would stop an EOU Detail row for ('' = nothing). */
 export function eouRowProblem(row) {

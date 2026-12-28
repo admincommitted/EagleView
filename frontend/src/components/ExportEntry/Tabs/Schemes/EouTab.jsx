@@ -14,7 +14,8 @@ import { SchemeFootnote, SchemeGrid, SchemeSummary, SummaryNote } from './Scheme
 // of another item that nobody typed in is left alone. The Shipping Bill has no item on these details, so the same examination typed
 // against several items goes into the file once. F7 on IEC Code opens iCAFFE's search of the exporters, and F7 on
 // Branch Sr No the addresses of the job's own exporter, as iCAFFE does.
-const YES_NO = [{ value: 'Y', label: 'Y' }, { value: 'N', label: 'N' }];
+// the dot is "not said": a job read from an iCAFFE file can carry it in these two boxes, and it is filed as it is
+const YES_NO = [{ value: 'Y', label: 'Y' }, { value: 'N', label: 'N' }, { value: '.', label: '. (not said)' }];
 const INCOMPLETE_ROW = 'tw:bg-warning/10 tw:even:bg-warning/10';
 
 export default function EouTab() {
