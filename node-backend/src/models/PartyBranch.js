@@ -12,6 +12,9 @@ const PartyBranch = sequelize.define('PartyBranch', {
   state: { type: DataTypes.STRING },
   country: { type: DataTypes.STRING },
   pinCode: { type: DataTypes.STRING },
+  // the district of origin Customs files for goods of this branch (SW Info ORC / DOO), a code of the ICEGATE district
+  // directory; chosen once in the Party Master so no job has to guess it (column added at start by ensureColumns)
+  districtCode: { type: DataTypes.STRING },
   ctxType: { type: DataTypes.STRING },
   ctxState: { type: DataTypes.STRING },
   regNo: { type: DataTypes.STRING },

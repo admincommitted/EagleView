@@ -141,10 +141,10 @@ export function JobWorkParticularsReport({ d, items }) {
 export function CessParticularsReport({ d, items }) {
   const rows = (items || []).flatMap((item, index) => (/^Y/i.test(typed(item.cess)) ? asList(item.cessRows) : [])
     .filter((row) => typed(row.cessActCode))
-    .map((row, rowIndex) => [invoiceSrOf(item), itemSrOf(item, index), rowIndex + 1, typed(row.cessActCode).toUpperCase(), formatAmount(row.quantity, 3), yesOrNo(row.itemCessValue)]));
+    .map((row, rowIndex) => [invoiceSrOf(item), itemSrOf(item, index), rowIndex + 1, typed(row.cessActCode).toUpperCase(), typed(row.cessRate), typed(row.quantity) ? formatAmount(row.quantity, 3) : '', yesOrNo(row.itemCessValue)]));
   return (
     <GridSheet title="Cess Particulars" d={d}>
-      <NumberedGrid headings={['Inv Sr No', 'Item Sr No', 'Sr No', 'Cess Act Code', 'Quantity', 'Cess on Value']} rows={rows} emptyText="No item with Cess = Y in this job" />
+      <NumberedGrid headings={['Inv Sr No', 'Item Sr No', 'Cess No', 'Cess Serial No', 'Cess Rate', 'Quantity', 'Cess on Value']} rows={rows} emptyText="No item with Cess = Y in this job" />
     </GridSheet>
   );
 }

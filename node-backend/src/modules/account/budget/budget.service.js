@@ -1,6 +1,7 @@
 import { Op } from 'sequelize';
 import { BadRequestError, NotFoundError } from '../../../core/http/index.js';
 import { AccountGroup, AccountLedger, Budget, CostCentre, Voucher, VoucherDetail } from '../../../models/index.js';
+import { idChunks } from '../../../utils/db/idChunks.js';
 
 const BUDGET_BASES = ['LEDGER', 'GROUP', 'COST_CENTRE'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -77,7 +78,11 @@ async function utilisationOf(budget) {
   if (!voucherIds.length) return { used: 0, lines: 0, target: '' };
   const target = await budgetTarget(budget);
   if (!target.lineFilter) return { used: 0, lines: 0, target: target.name };
-  const lines = await VoucherDetail.findAll({ where: { voucherId: { [Op.in]: voucherIds }, ...target.lineFilter } });
+  // in pieces: one query listing the ids of a whole year's vouchers is refused by MS SQL
+  const lines = [];
+  for (const ids of idChunks(voucherIds)) {
+    lines.push(...(await VoucherDetail.findAll({ where: { voucherId: { [Op.in]: ids }, ...target.lineFilter } })));
+  }
   // spend is the Dr side; a credit back to the head reduces it
   const used = lines.reduce((sum, line) => sum + (parseFloat(line.amount) || 0) * (line.dc === 'Dr' ? 1 : -1), 0);
   return { used: round2(used), lines: lines.length, target: target.name };

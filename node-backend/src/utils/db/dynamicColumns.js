@@ -11,7 +11,10 @@
 import { DataTypes } from '../../config/database.js';
 
 const VALID_COLUMN_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
+// columns the server keeps for itself (jobYear: utils/customs/jobYearRule.js); never a form field, never sent to a screen
+const SERVER_KEPT_COLUMNS = new Set(['jobYear']);
 const NEVER_A_COLUMN = new Set([
+  ...SERVER_KEPT_COLUMNS,
   'invoices',
   'Invoices',
   'items',
@@ -87,6 +90,7 @@ async function registerDbColumns(Model) {
   if (!columns) return [];
   const extra = Object.keys(columns).filter(
     (column) =>
+      !SERVER_KEPT_COLUMNS.has(column) &&
       !Model.rawAttributes[column] &&
       !Object.values(Model.rawAttributes).some((attribute) => attribute.field === column),
   );

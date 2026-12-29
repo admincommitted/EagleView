@@ -7,7 +7,8 @@ import { Button, Input, Label } from '@/components/ui';
 import { authApi } from './authApi';
 
 const MIN_LENGTH = 8;
-const PASSWORD_BOX = 'tw:h-auto tw:rounded-lg tw:py-3 tw:pr-10 tw:pl-10 tw:text-[15px]';
+// tw:normal-case: when the eye shows the password it reads the way it was typed, not in the capitals of the other screens
+const PASSWORD_BOX = 'tw:h-auto tw:rounded-lg tw:py-3 tw:pr-10 tw:pl-10 tw:text-[15px] tw:normal-case';
 
 function PasswordBox({ id, label, children }) {
   return (

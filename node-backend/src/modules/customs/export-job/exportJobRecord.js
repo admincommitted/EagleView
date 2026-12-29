@@ -29,6 +29,7 @@ const ITEM_LISTS = [
   'eSanchitList',
   'supportDocs',
   'cessRows',
+  'strRows',
   'constRows',
   'prodRows',
   'ctrlRows',

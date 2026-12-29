@@ -46,3 +46,14 @@ export function swsExemptionFromTariff(tariff, item, { usualRateIsBlank = false 
   if (serialKey(exemption.srNo) === '56C' && !isBlank(item.healthCessNotificationNo)) return null;
   return exemption;
 }
+
+/**
+ * The amount-per-unit side of the BCD of a tariff line ("20% or Rs 115 per kg, whichever is higher"), for an item
+ * whose Specific rate box is blank: { amount, unit, basis }, else null. A master line with Rs 0 is no specific rate,
+ * and the nearest line of a heading is not the item's own. Without it such an item was worked out at the rate alone.
+ */
+export function specificBcdFromTariff(tariff, item) {
+  const bcd = tariff?.bcd;
+  if (!bcd || tariff.exact === false || !(parseFloat(bcd.amount) > 0) || !isBlank(item?.bcdSpecAmount)) return null;
+  return { amount: String(bcd.amount), unit: String(bcd.uqc || '').trim().toUpperCase(), basis: String(bcd.basis || '') };
+}

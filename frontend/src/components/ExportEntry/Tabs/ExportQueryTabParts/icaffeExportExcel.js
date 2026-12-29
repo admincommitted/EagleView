@@ -189,6 +189,18 @@ function pmvFromRow(row) {
   return { pmv, pmvPer: percent || (pmv ? '' : DEFAULT_PMV_PERCENT) };
 }
 
+// The SW info columns of an item row as rows of the item's SW Info window. Only what the sheet gives is made: the
+// preference code (SWI_EPT), the statistical quantity (SWI_QTY in SWI_UQC) and the cess amount (SWI_GCESS_AMT in
+// SWI_GCESS_CUR). The state and the district go on the item itself; the other rows are made as for any item.
+function swInfoRowsFromSheet(get) {
+  const rows = [];
+  const info = (type, qualifier, code, measure, unit) => rows.push({ swInfoField1: type, swInfoField2: qualifier, swInfoField3: code, swInfoField4: '', swInfoField5: measure, swInfoField6: unit });
+  if (text(get('SWI_EPT'))) info('ORC', 'EPT', upper(get('SWI_EPT')), '', '');
+  if (numberText(get('SWI_QTY'))) info('CHR', 'SQC', '', numberText(get('SWI_QTY')), upper(get('SWI_UQC')));
+  if (numberText(get('SWI_GCESS_AMT'))) info('DTY', 'GCESS', '', numberText(get('SWI_GCESS_AMT')), upper(get('SWI_GCESS_CUR')) || 'INR');
+  return rows;
+}
+
 // one iCAFFE item row as the Items tab keeps an item (invSr / itemSr are given by the caller)
 export function itemFromIcaffeRow(row) {
   const get = rowReader(row);
@@ -208,7 +220,7 @@ export function itemFromIcaffeRow(row) {
     qty, unit, rate, rateUnit: upper(get('Unit of Rate', 'Rate Unit')) || unit, per, totalFc,
     pmvOption: !pmvPer && pmv ? 'Manual' : 'Percentage', pmvPer, pmv,
     accessoryDesc: text(get('Accessories')), accessory: text(get('Accessories')) ? 'Y' : 'N',
-    cess: yesNo(get('Cess')), thirdParty: yesNo(get('Third Party')), ar4: yesNo(get('AR4')), reward: yesNo(get('REWARD')),
+    cess: yesNo(get('Cess')), thirdParty: yesNo(get('Third Party')), ar4: yesNo(get('AR4')), reward: yesNo(get('REWARD')), str: yesNo(get('STR')),
     endUse: upper(get('END_USE', 'End Use')),
     igstPayStatus: igstStatusOf(get('IGST_PAYMENT_STATUS', 'IGST Status')),
     taxableValue: numberText(get('TAXABLE_VALUE')) || '0', igstRate: numberText(get('IGST_RATE')) || '0', igstAmt: numberText(get('IGST_AMOUNT')) || '0',
@@ -224,8 +236,14 @@ export function itemFromIcaffeRow(row) {
     drawbackSrNo: upper(get('DBK_SRNO')), dbkQty: numberText(get('DBK_QUANTITY')),
     rodtep: text(get('RODTEP_FLG')) ? yesNo(get('RODTEP_FLG')) : 'N',
     identifiersInfoCode: upper(get('IDENTIFIERS_INFO_CODE')),
+    swInfos: swInfoRowsFromSheet(get),
   };
 }
+
+/** The item lines of a sheet with the row each stands on (row 1 is the headings); an empty line is no item. */
+export const sheetItemEntries = (rows) => (rows || [])
+  .map((row, index) => ({ rowNo: index + 2, item: itemFromIcaffeRow(row) }))
+  .filter(({ item }) => item.ritc || item.desc);
 
 // items numbered 1, 2, 3 ... per invoice after `lastSerial` (invoice -> last item no); rows of an invoice the job does
 // not have are skipped

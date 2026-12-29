@@ -1,8 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { QueryTypes } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { BadRequestError, NotFoundError } from '../../../core/http/index.js';
-import { cess, cvd, tariffvalue } from '../../../utils/customs/dutyListTables.js';
-import { createIndexIfMissing, tableExists } from '../../../utils/db/sqlServer.js';
+import { TARIFF_LOOKUP_DIR } from '../../../config/env.js';
+import { agencycth, cess, cvd, notifcountry, tariffvalue } from '../../../utils/customs/dutyListTables.js';
+import { addColumnIfMissing, createIndexIfMissing, tableExists } from '../../../utils/db/sqlServer.js';
 
 /*
  * Customs duty lists, mounted at /api/tariff/dutylists:
@@ -10,6 +13,8 @@ import { createIndexIfMissing, tableExists } from '../../../utils/db/sqlServer.j
  *   cvd          countervailing duty rows    table CvdDutyRates
  *   cess         export cess rows            table ExportCessRates
  *   tariffvalue  tariff values (36/2001)     table TariffValueRates
+ *   agencycth    agencies that clear a CTH   table AgencyCthRows     (iCAFFE's Agencywise CTH master)
+ *   notifcountry countries of a notification table NotifCountryRows  (iCAFFE's Notification Country master)
  * Rows of all four are added, changed and switched off from the screen; a row is never deleted. The last three
  * tables are made on first use (only when missing), so the screen works before any loader ran. The anti-dumping
  * table comes with its load from iCAFFE: it is not made here, and it has no "source" column. CBIC rescinds or ends
@@ -19,8 +24,15 @@ const TEXT = 's';
 const NUMBER = 'n';
 const column = (name, type, options = {}) => ({ name, type, ...options });
 
-// The flag of an anti-dumping row: S is a specific amount for a unit, A a rate on the value (ad valorem).
-const ADD_FLAGS = ['S', 'A'];
+// The flag of an anti-dumping row, as iCAFFE's Antidumping Master lists it: S is a specific amount for a unit, A a
+// rate on the value (ad valorem); H / L take the higher / lower of the two and "-" their difference.
+const ADD_FLAGS = ['S', 'A', 'H', 'L', '-'];
+const BOTH_SIDES_FLAGS = ['H', 'L', '-'];
+// boxes of iCAFFE's master that the first load did not bring: they are added to the table when it is there
+const ADD_EXTRA_COLUMNS = [
+  ['factor', 'FLOAT NULL'],
+  ['issueDate', 'NVARCHAR(10) NULL'],
+];
 
 /**
  * A row typed by hand has to carry what the import item screen takes from it: the notification date (the look-up
@@ -32,11 +44,35 @@ function newAntiDumpingRowProblem(values) {
   if (!values.notifDate) return 'notifDate is required: the item screen lists the newest notification first';
   if (!values.flag) return 'flag is required: S for an amount per unit, A for a rate %';
   if (values.flag === 'A') return values.rate === null ? 'rate is required for flag A' : null;
-  if (values.amount === null) return 'amount is required for flag S (0 when the duty is nil)';
-  if (!values.uqc) return 'uqc is required for flag S';
-  if (!values.currency) return 'currency is required for flag S';
+  if (BOTH_SIDES_FLAGS.includes(values.flag) && values.rate === null)
+    return `rate is required for flag ${values.flag}: it takes the rate % and the amount per unit together`;
+  if (values.amount === null) return `amount is required for flag ${values.flag} (0 when the duty is nil)`;
+  if (!values.uqc) return `uqc is required for flag ${values.flag}`;
+  if (!values.currency) return `currency is required for flag ${values.flag}`;
   return null;
 }
+
+function lookupFileOf(fileName) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(TARIFF_LOOKUP_DIR, fileName), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+// The rows the two look-up tables start with: what the Import item screen read from the files until now.
+const agencyRowsOfFile = () =>
+  Object.entries(lookupFileOf('agency_cth.json')).flatMap(([cth, agencies]) =>
+    (Array.isArray(agencies) ? agencies : []).map((agency) => ({ agency: String(agency).toUpperCase(), cth })),
+  );
+const countryRowsOfFile = () =>
+  Object.entries(lookupFileOf('notif_country.json')).flatMap(([notifNo, notification]) =>
+    ((notification && notification.countries) || []).map((countryCode) => ({
+      notifNo,
+      countryCode: String(countryCode).toUpperCase(),
+      subtype: String((notification && notification.subtype) || '').toUpperCase() || null,
+    })),
+  );
 
 const KINDS = {
   add: {
@@ -47,6 +83,7 @@ const KINDS = {
     cols: [
       column('notifNo', TEXT, { req: true, max: 20 }),
       column('notifDate', TEXT, { date: true }),
+      column('issueDate', TEXT, { date: true }),
       column('endDate', TEXT, { date: true }),
       column('serialNo', TEXT, { max: 10 }),
       column('cthSlNo', TEXT, { max: 10 }),
@@ -59,6 +96,7 @@ const KINDS = {
       column('amount', NUMBER),
       column('uqc', TEXT, { max: 6 }),
       column('currency', TEXT, { max: 3 }),
+      column('factor', NUMBER),
       column('memorandum', TEXT, { max: 500 }),
     ],
     search: ['notifNo', 'cth', 'originCountry', 'exportCountry', 'memorandum'],
@@ -119,9 +157,38 @@ const KINDS = {
     ddl: tariffvalue.ddl,
     idx: tariffvalue.idx,
   },
+  agencycth: {
+    table: 'AgencyCthRows',
+    order: 'cth, agency',
+    cols: [column('agency', TEXT, { req: true, max: 10 }), column('cth', TEXT, { req: true, max: 8 })],
+    search: ['cth', 'agency'],
+    unique: ['agency', 'cth'],
+    ddl: agencycth.ddl,
+    idx: agencycth.idx,
+    firstRows: agencyRowsOfFile,
+  },
+  notifcountry: {
+    table: 'NotifCountryRows',
+    order: 'notifNo, countryCode',
+    cols: [
+      column('notifNo', TEXT, { req: true, max: 20 }),
+      column('countryCode', TEXT, { req: true, max: 2 }),
+      column('countryName', TEXT, { max: 60 }),
+      column('subtype', TEXT, { max: 20 }),
+    ],
+    search: ['notifNo', 'countryCode', 'countryName'],
+    unique: ['notifNo', 'countryCode'],
+    ddl: notifcountry.ddl,
+    idx: notifcountry.idx,
+    firstRows: countryRowsOfFile,
+  },
 };
 
 const UPPER_CASE_COLUMNS = [
+  'agency',
+  'countryCode',
+  'countryName',
+  'subtype',
   'cth',
   'ritc',
   'originCountry',
@@ -155,12 +222,41 @@ async function createIndexOrCarryOn(table, column) {
   }
 }
 
+// MS SQL takes 2,100 values in one statement: 300 rows of up to 7 columns stay under it
+const FIRST_ROWS_PER_INSERT = 300;
+
+/**
+ * A look-up table that is still empty gets the rows of its file, marked ICAFFE - once: a table with any row (even
+ * one switched off) is left alone, so lines taken off on the screen do not come back.
+ */
+async function fillFromFileWhenEmpty(kind) {
+  const [{ n }] = await sequelize.query(`SELECT count(*) n FROM ${kind.table}`, { type: QueryTypes.SELECT });
+  if (n > 0) return;
+  const stamp = nowSql();
+  const rows = kind
+    .firstRows()
+    .map((row) => ({ ...row, source: 'ICAFFE', isActive: 1, createdAt: stamp, updatedAt: stamp }));
+  if (!rows.length) return;
+  const names = Object.keys(rows[0]);
+  for (let start = 0; start < rows.length; start += FIRST_ROWS_PER_INSERT) {
+    const batch = rows.slice(start, start + FIRST_ROWS_PER_INSERT);
+    await sequelize.query(
+      `INSERT INTO ${kind.table} (${names.join(', ')}) VALUES ${batch.map(() => `(${names.map(() => '?').join(', ')})`).join(', ')}`,
+      { replacements: batch.flatMap((row) => names.map((name) => row[name])) },
+    );
+  }
+  console.log(`[duty lists] ${kind.table}: ${rows.length} rows taken from the look-up file`);
+}
+
 async function createTables() {
   for (const kind of Object.values(KINDS)) {
     if (!kind.ddl) continue;
     await sequelize.query(kind.ddl);
     for (const indexColumn of kind.idx || []) await createIndexOrCarryOn(kind.table, indexColumn);
+    if (kind.firstRows) await fillFromFileWhenEmpty(kind);
   }
+  // nothing happens while the anti-dumping table is not loaded, or once it has the columns
+  for (const [name, typeSql] of ADD_EXTRA_COLUMNS) await addColumnIfMissing(KINDS.add.table, name, typeSql);
 }
 
 /** The editable tables are created once, on first use; a failed attempt is tried again next time. */
@@ -304,6 +400,18 @@ export async function addRow(kindName, body) {
   const values = cleanRow(kind, body);
   const problem = kind.checkNew ? kind.checkNew(values) : null;
   if (problem) throw failed(BadRequestError, problem);
+  if (kind.unique) {
+    // a look-up line is there once; one that was switched off is switched on again instead of typed twice
+    const [same] = await sequelize.query(
+      `SELECT TOP 1 id, isActive FROM ${kind.table} WHERE ${kind.unique.map((name) => `${name} = ?`).join(' AND ')}`,
+      { replacements: kind.unique.map((name) => values[name]), type: QueryTypes.SELECT },
+    );
+    if (same)
+      throw failed(
+        BadRequestError,
+        `${kind.unique.map((name) => values[name]).join(' / ')} is already in the list${same.isActive ? '' : ' (switched off - switch it on)'}`,
+      );
+  }
   const stamp = nowSql();
   // what a new row gets besides the boxes of the form; the anti-dumping table has no column to mark it MANUAL
   const row = {

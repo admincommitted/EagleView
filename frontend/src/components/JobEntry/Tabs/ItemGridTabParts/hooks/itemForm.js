@@ -10,6 +10,11 @@ export const itemFieldValue = (name, form = getItemForm()) => (form && form.elem
 
 export const itemFieldText = (name, form = getItemForm()) => String(itemFieldValue(name, form)).trim();
 
+// The Basis box of the BCD line is a select the duty section keeps itself: a value for it is sent as this event
+// ('' = Auto), and the section puts it in and works the duty out again.
+export const BCD_BASIS_EVENT = 'item-bcd-basis';
+export const announceBcdBasis = (basis) => window.dispatchEvent(new CustomEvent(BCD_BASIS_EVENT, { detail: String(basis || '') }));
+
 export const setItemField = (name, value) => {
   const element = document.querySelector(`#${ITEM_FORM_ID} [name="${name}"]`);
   if (element) element.value = value;

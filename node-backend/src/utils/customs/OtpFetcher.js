@@ -28,7 +28,8 @@ async function findOtpInUnseenMails(client) {
     const parsed = await simpleParser(msg.source);
     const otp = otpInText(parsed.text || parsed.html || '');
     if (!otp) continue;
-    console.log(`[OTP Fetcher] Found OTP: ${otp}`);
+    // the code itself stays out of the log: whoever can read the log file must not be able to use it
+    console.log('[OTP Fetcher] OTP found in the mailbox');
     await client.messageFlagsAdd(msg.uid, ['\\Seen'], { uid: true });
     return otp;
   }

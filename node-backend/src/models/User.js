@@ -32,6 +32,10 @@ const User = sequelize.define('User', {
   branch: {
     type: DataTypes.STRING,
   },
+  // where he sits (seat / desk number): shown to the Help Desk on his tickets and to Asset & Stock beside his assets
+  seatNo: {
+    type: DataTypes.STRING,
+  },
   reportingTo1: {
     type: DataTypes.STRING,
   },

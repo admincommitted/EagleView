@@ -4,6 +4,7 @@ import { BadRequestError, NotFoundError } from '../../../core/http/index.js';
 import { TariffComponent, TariffHeader } from '../../../models/index.js';
 import { cleanBody } from '../shared/cleanBody.js';
 import { checkMasterNotInUse } from '../shared/masterInUse.js';
+import { dutyLineProblem, tidyDutyLine } from '../../../utils/customs/dutyFlags.js';
 
 const DEFAULT_LIST_LIMIT = 5000;
 const MAX_LIST_LIMIT = 20000;
@@ -62,16 +63,38 @@ export async function deleteTariffHeader(id) {
   });
 }
 
+/**
+ * A duty line as it is kept: the flag as its word (Advalorem, Specific, Sum, Difference, Lower, Higher, Blank) and
+ * only the side the flag uses. A line that lacks what its flag needs is refused - "Higher" with no amount would be
+ * worked out as the rate alone.
+ */
+function checkedDutyLine(component) {
+  const line = { flag: component.calculationFlag, rate: component.rate, amount: component.amount, uqc: component.uqc };
+  const problem = dutyLineProblem(line, String(component.dutyCategory || 'Duty'));
+  if (problem) throw failed(BadRequestError, problem);
+  const tidy = tidyDutyLine(line);
+  return { ...component, calculationFlag: tidy.flag, rate: tidy.rate ?? 0, amount: tidy.amount, uqc: tidy.uqc };
+}
+
 export async function createTariffComponent(body) {
   const component = cleanBody(TariffComponent, body);
   if (!component.tariffHeaderId) throw failed(BadRequestError, 'Choose the tariff line first');
-  return TariffComponent.create(component);
+  return TariffComponent.create(checkedDutyLine(component));
 }
 
 export async function updateTariffComponent(id, body) {
   const component = await TariffComponent.findByPk(id);
   if (!component) throw failed(NotFoundError, 'Duty line not found');
-  await component.update(cleanBody(TariffComponent, body));
+  const changes = cleanBody(TariffComponent, body);
+  // the line is checked as it will stand: what is not sent stays as it is
+  const merged = checkedDutyLine({ ...component.get({ plain: true }), ...changes });
+  await component.update({
+    ...changes,
+    calculationFlag: merged.calculationFlag,
+    rate: merged.rate,
+    amount: merged.amount,
+    uqc: merged.uqc,
+  });
   return component;
 }
 

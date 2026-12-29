@@ -1,7 +1,7 @@
 // The S/B checklist as one Excel sheet - the same values as the checklist on the screen.
 import { hidesInsurance, igstPayStatusOf } from './checklistData';
 import {
-  LICENCE_HEADINGS, exporterClassText, headerExtrasOf, invoiceExtrasOf, licenceCells, licencesOf, sampleAccompanied, thirdPartyLinesOf,
+  LICENCE_HEADINGS, eouUnitRowsOf, exporterClassText, headerExtrasOf, invoiceExtrasOf, licenceCells, licencesOf, sampleAccompanied, thirdPartyLinesOf,
 } from './checklistExtras';
 
 const ITEM_HEADINGS = ['INV SR', 'INV NO', 'ITEM NO', 'RITC', 'DESCRIPTION', 'QTY', 'UNIT', 'RATE', 'RATE PER', 'TOTAL VALUE', 'FOB (FC)', 'FOB (INR)', 'SCHEME', 'REWARD', 'RODTEP',
@@ -10,12 +10,12 @@ const ITEM_HEADINGS = ['INV SR', 'INV NO', 'ITEM NO', 'RITC', 'DESCRIPTION', 'QT
 export const SB_NOT_READ = 'NOT COMPLETE: the Shipping Bill could not be read from the server, so containers, AR4, re-export and similar parts are missing here. Refresh and take the checklist again.';
 const amountText = (amount) => (amount === null ? '' : (amount || 0).toFixed(2));
 
-function invoiceBlock({ invoice, index, no, date, valInr, fobInr, fobFc, contract, rate, buyer, buyerAddr, charges }, invoiceCount) {
+function invoiceBlock({ invoice, index, no, date, valFc, valInr, fobInr, fobFc, contract, rate, buyer, buyerAddr, charges }, invoiceCount) {
   const noInsurance = hidesInsurance(contract);
   return [
     [],
     ['INVOICE DETAILS', `INVOICE NO. ${index + 1} of ${invoiceCount}`],
-    ['INV. VAL', invoice.value || invoice.invoiceValue || '', invoice.currency || '', valInr ? valInr + ' (INR)' : ''],
+    ['INV. VAL', valFc, invoice.currency || '', valInr ? valInr + ' (INR)' : ''],
     ['FOB VAL (INR)', fobInr, 'FOB FC', fobFc ? `${fobFc} (${invoice.currency || ''})` : ''],
     ['INVOICE NO.', no, 'INVOICE DATE', date],
     ['INV CURR', invoice.currency || '', 'NATURE OF CONTRACT', contract],
@@ -46,10 +46,12 @@ const itemLine = (row) => {
 // a titled block of rows, left out when there are no rows
 const block = (title, headings, lines, totalLine) => (lines.length ? [[], [title], headings, ...lines, ...(totalLine ? [totalLine] : [])] : []);
 
-export function checklistSheetRows({ exportData, containers, licenseItems, checklist, singleWindow, extraSections, sbRead, totals, infoCodeText, docTypeText }) {
+export function checklistSheetRows({ exportData, containers, licenseItems, checklist, singleWindow, extraSections, sbRead, totals, infoCodeText, docTypeText, softwareName }) {
   const job = exportData || {};
   const { statements, infos, docs } = singleWindow;
+  const eouUnit = eouUnitRowsOf(job, checklist.schemes, checklist);
   return [
+    ...(softwareName ? [[softwareName]] : []),
     ['INDIAN CUSTOM EDI SYSTEM/EXPORT (ICES/E)'],
     ['SHIPPING BILL FOR EXPORT'],
     ...(checklist.chaName ? [[checklist.chaName]] : []),
@@ -86,6 +88,7 @@ export function checklistSheetRows({ exportData, containers, licenseItems, check
     ...headerExtrasOf(job).map(([label, value]) => [label.toUpperCase(), value]),
     ['MARKS & NO.', `${job.autoField_16 || ''}\n${job.thisDisplayOnlyInChecklistNotInCustomFlatFile || ''}`.trim()],
     ['TOTAL TAXABLE VALUE', totals.taxable, 'TOTAL IGST AMT', totals.igst],
+    ...(eouUnit.length ? [[], ['EOU DETAILS'], ...eouUnit.map(([label, value]) => [label.toUpperCase(), value])] : []),
     ...checklist.invoices.flatMap((invoice) => invoiceBlock(invoice, checklist.invoices.length)),
     [],
     ['ITEM DETAILS'],

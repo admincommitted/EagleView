@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addInMiddleProblem,
+  detailsLostWithN,
+  isListedUnit,
   fieldsFromTemplate,
+  indianStates,
   infoCodeNeeded,
   stateByCode,
   stateByName,
+  statementLevelOf,
   statementProblem,
   templateFromItem,
   withHeaderState,
@@ -48,6 +52,15 @@ test('the start of a name is enough only when one state has it; foreign states a
   assert.equal(stateByName(states, 'ARKANSAS', true), null);
   assert.equal(stateByCode(states, '6').stateName, 'HARYANA');
   assert.equal(stateByCode(states, ''), null);
+  // a country kept as one state (NATIONAL, tax code 0) is not an Indian state
+  const withNational = [
+    ...states,
+    { stateName: 'NATIONAL', stateCode: 'NAT', taxCode: '0' },
+    { stateName: 'NATIONAL', stateCode: 'NAT', taxCode: '0' },
+  ];
+  assert.equal(indianStates(withNational).length, indianStates(states).length);
+  assert.equal(stateByName(withNational, 'NATIONAL', true), null);
+  assert.equal(stateByCode(withNational, '0'), null);
 });
 
 test('a new item follows the state of the SB Header until the user picks another one', () => {
@@ -91,6 +104,21 @@ test('an opened item shows Y where it holds details, so nothing goes unseen', ()
   );
 });
 
+test('Supp Docs at N takes the documents of the item out, and Y shows where an item has some', () => {
+  const documents = [
+    { irn: '2026122600000001', docCode: '380000' },
+    { irn: '2026122600000001', docCode: '271000' },
+  ];
+  assert.equal(detailsLostWithN('suppDocs', { eSanchitList: documents }), 2);
+  assert.equal(detailsLostWithN('suppDocs', {}), 0);
+  assert.deepEqual(withoutRefusedDetails({ suppDocs: 'N', eSanchitList: documents }).eSanchitList, []);
+  assert.deepEqual(withoutRefusedDetails({ suppDocs: 'Y', eSanchitList: documents }).eSanchitList, documents);
+  // an item without documents is left as it is: no empty list is added to it
+  assert.deepEqual(withoutRefusedDetails({ suppDocs: 'N', desc: 'A' }), { suppDocs: 'N', desc: 'A' });
+  assert.equal(withTrueSwitches({ suppDocs: 'N', eSanchitList: documents }).suppDocs, 'Y');
+  assert.equal(withTrueSwitches({ suppDocs: 'N', eSanchitList: [] }).suppDocs, 'N');
+});
+
 test('SW info: only the cess and quantity rows may leave the code empty', () => {
   assert.equal(infoCodeNeeded({ swInfoField1: 'DTY', swInfoField2: 'GCESS' }), false);
   assert.equal(infoCodeNeeded({ swInfoField1: 'CHR', swInfoField2: 'SQC' }), false);
@@ -105,6 +133,35 @@ test('an empty or repeated SW statement is not added', () => {
     statementProblem({ typeCode: 'DEC', statementCode: 'DB001' }, [{ typeCode: 'DEC', statementCode: 'DB001' }]),
     /already/,
   );
+});
+
+test('Statement For: a statement stands on the item, its invoice or the Shipping Bill', () => {
+  assert.deepEqual(['M', 'N'].map(statementLevelOf), ['SB', 'INVOICE']); // iCAFFE's codes
+  assert.deepEqual(['SB', 'sb', 'INVOICE', 'Invoice', 'I', 'ITEM', '', undefined, 'Select'].map(statementLevelOf), [
+    'SB',
+    'SB',
+    'INVOICE',
+    'INVOICE',
+    'ITEM',
+    'ITEM',
+    'ITEM',
+    'ITEM',
+    'ITEM',
+  ]);
+  // the same declaration may stand once on the item and once on the Shipping Bill, not twice on one of them
+  const onItem = [{ typeCode: 'DEC', statementCode: 'DB001', statementFor: 'I' }];
+  assert.equal(statementProblem({ typeCode: 'DEC', statementCode: 'DB001', statementFor: 'SB' }, onItem), '');
+  assert.match(statementProblem({ typeCode: 'DEC', statementCode: 'DB001' }, onItem), /already/);
+});
+
+test('a unit box takes only a unit of the unit list', () => {
+  const codes = new Set(['KGS', 'NOS']);
+  assert.deepEqual(
+    ['KGS', ' kgs ', 'KIT', '', undefined].map((unit) => isListedUnit(unit, codes)),
+    [true, true, false, true, true],
+  );
+  // the master not read yet (or empty): nothing is refused
+  assert.deepEqual([isListedUnit('KIT', new Set()), isListedUnit('KIT', undefined)], [true, true]);
 });
 
 test('Add In Middle needs an item of that number', () => {

@@ -11,16 +11,18 @@ const PERMISSION_CACHE_TTL_MS = 30000;
 const DIRECTOR_PO_READ = /^\/api\/po(\/\d+)?\/?$/;
 const DIRECTOR_PO_ACTION = /^\/api\/po\/\d+\/action\/?$/;
 
-// STRICT_PERMISSIONS=true in .env: a user with no rights saved may do nothing (as if every box were unticked), instead
-// of everything. Off by default, because users made before User Management had rights have none saved and would be
-// locked out: save their rights first (the server log lists them at every start), then switch this on.
-export const strictPermissions = () => /^(1|true|on|yes)$/i.test(String(process.env.STRICT_PERMISSIONS || '').trim());
+// A user with no rights saved may do nothing, as if every box were unticked: a new user whose rights were forgotten
+// is stopped everywhere instead of being let in everywhere. STRICT_PERMISSIONS=false in .env brings back the rule
+// from before User Management had rights (none saved = everything a non-admin can do), for an installation that
+// still has such old users; the server log names them at every start. Anything else, or no line at all, is strict.
+const STRICT_SWITCHED_OFF = /^(0|false|off|no)$/i;
+export const strictPermissions = () => !STRICT_SWITCHED_OFF.test(String(process.env.STRICT_PERMISSIONS || '').trim());
 
 const permissionCache = new Map(); // userId -> { checkedAt, perms: { moduleName: row } | null (null = no rows) }
 
 /**
- * The user's module rights keyed by module name, or null when none are saved (= unrestricted, legacy). With
- * STRICT_PERMISSIONS on, none saved = {} (no right at all).
+ * The user's module rights keyed by module name. None saved = {} (no right at all); only with STRICT_PERMISSIONS
+ * switched off is it null (= unrestricted, the old rule).
  */
 export async function loadPerms(userId) {
   const cached = permissionCache.get(userId);

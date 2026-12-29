@@ -7,6 +7,9 @@ const DAY_MS = 86400000;
 const HOUR_MS = 3600000;
 const TABLE_COLUMNS_CACHE_MS = 10 * 60 * 1000;
 const TRACKED_JOBS = 3000;
+// the figures take about 2 seconds to read; they are kept so that opening the dashboard does not wait for them
+const TRACKING_FRESH_MS = 30 * 1000;
+const TRACKING_USABLE_MS = 5 * 60 * 1000;
 const RECENT_JOBS_SHOWN = 60;
 const RISK_JOBS_SHOWN = 10;
 const ACTIVITY_SHOWN = 8;
@@ -299,8 +302,7 @@ const recentActivity = (jobs) =>
     .slice(0, ACTIVITY_SHOWN)
     .map((job) => ({ id: job.id, jobNo: job.jobNo, at: job.oocAt || job.updatedAt, text: activityText(job) }));
 
-/** Import dashboard (0. Dashboard tab): stage counts, TAT, risk radar and activity of the newest jobs. */
-export async function importLiveTracking() {
+async function readLiveTracking() {
   const slim = await slimJobs(TRACKED_JOBS);
   const finalDocs = await finalDocsOf(slim);
   const phones = await importerPhones(slim);
@@ -319,4 +321,46 @@ export async function importLiveTracking() {
     tatCount,
     activity: recentActivity(jobs),
   };
+}
+
+let tracking = null; // { at, answer }
+let trackingRead = null;
+let trackingGeneration = 0;
+
+/** Drops the kept figures: an import job was saved, filed, amended or deleted on this server. */
+export function clearImportTracking() {
+  tracking = null;
+  trackingGeneration++;
+}
+
+async function startTrackingRead() {
+  const generation = trackingGeneration;
+  try {
+    const answer = await readLiveTracking();
+    if (generation === trackingGeneration) tracking = { at: Date.now(), answer };
+    return { answer, stale: generation !== trackingGeneration };
+  } finally {
+    trackingRead = null;
+  }
+}
+
+/**
+ * Import dashboard (0. Dashboard tab): stage counts, TAT, risk radar and activity of the newest jobs.
+ *
+ * Figures read in the last 30 seconds are given as they are. Older ones (up to 5 minutes) are still given at once,
+ * while new ones are read for the next call. Only with nothing usable in hand - first use, a long gap, or a job
+ * just saved here - does the caller wait for the read; callers that come meanwhile share it.
+ */
+export async function importLiveTracking() {
+  const age = tracking ? Date.now() - tracking.at : Infinity;
+  if (age <= TRACKING_FRESH_MS) return tracking.answer;
+  if (!trackingRead) trackingRead = startTrackingRead();
+  if (age <= TRACKING_USABLE_MS) {
+    // nobody is waiting for this read; a failure leaves the figures in hand and the next call tries again
+    trackingRead.catch(() => {});
+    return tracking.answer;
+  }
+  const { answer, stale } = await trackingRead;
+  // a job was saved while the figures were being read: read once more
+  return stale ? importLiveTracking() : answer;
 }

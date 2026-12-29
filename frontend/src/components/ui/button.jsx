@@ -11,12 +11,12 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: `tw:border-primary tw:bg-primary tw:text-primary-foreground tw:hover:border-primary-dark tw:hover:bg-primary-dark ${RAISED}`,
-        outline: `tw:border-input tw:bg-background tw:text-head tw:hover:border-input-hover tw:hover:bg-page ${RAISED}`,
+        outline: `tw:border-input tw:bg-background tw:text-foreground tw:hover:border-input-hover tw:hover:bg-page ${RAISED}`,
         success: `tw:border-input tw:bg-background tw:text-success tw:hover:border-success/50 tw:hover:bg-success/5 ${RAISED}`,
         destructive: `tw:border-destructive/40 tw:bg-background tw:text-destructive tw:hover:border-destructive/60 tw:hover:bg-destructive/5 ${RAISED}`,
         warning: `tw:border-input tw:bg-background tw:text-warning tw:hover:border-warning/50 tw:hover:bg-warning/5 ${RAISED}`,
-        secondary: `tw:border-border tw:bg-secondary tw:text-secondary-foreground tw:hover:bg-accent ${RAISED}`,
-        ghost: "tw:border-transparent tw:bg-transparent tw:text-head tw:hover:bg-accent",
+        secondary: `tw:border-border tw:bg-secondary tw:text-foreground tw:hover:bg-accent ${RAISED}`,
+        ghost: "tw:border-transparent tw:bg-transparent tw:text-foreground tw:hover:bg-accent",
         link: "tw:border-transparent tw:bg-transparent tw:px-0 tw:text-primary tw:underline-offset-2 tw:hover:underline tw:active:scale-100",
         header: "tw:border-transparent tw:bg-transparent tw:text-white tw:hover:bg-white/20 tw:focus-visible:ring-white/50 tw:focus-visible:ring-offset-0 tw:data-[state=open]:bg-white/20",
       },

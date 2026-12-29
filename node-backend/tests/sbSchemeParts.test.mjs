@@ -118,6 +118,29 @@ check(
   ['EOU Detail, Inv 1 Item 2: Enter Seal NO.', 'Job Work, Inv 1 Item 1: Enter BE Date.'],
 );
 
+// ---- STR Detail: an item with STR = Y needs a row, and every row its item code
+const strItems = [
+  { invSr: 1, itemSr: 1, str: 'Y', strRows: [{ itemCode: 'S101', description: 'PORT SERVICE' }] },
+  { invSr: 1, itemSr: 2, str: 'Y', strRows: [{ itemCode: 'S101' }, { description: 'TRANSPORT', rate: '2' }] },
+  { invSr: 2, itemSr: 1, str: 'Y', strRows: [{}] },
+  { invSr: 2, itemSr: 2, str: 'N', strRows: [{ description: 'LEFT FROM BEFORE' }] },
+  { invSr: 2, itemSr: 3 },
+];
+check(
+  'STR Detail is said after Job Work, for the items with STR = Y only',
+  [schemePartProblems({}, { items: strItems }), screenProblems({}, { items: strItems })],
+  [
+    [
+      'STR Detail, Inv 1 Item 2: Enter Item Code as per STR Directory.',
+      'STR Detail, Inv 2 Item 1: Enter Item Code as per STR Directory.',
+    ],
+    [
+      'STR Detail, Inv 1 Item 2: Enter Item Code as per STR Directory.',
+      'STR Detail, Inv 2 Item 1: Enter Item Code as per STR Directory.',
+    ],
+  ],
+);
+
 // ---- the same jobs through the screen's rules: a few hand-made ones, then many made by chance (the same every run)
 let seed = 20261214;
 const chance = () => {
@@ -170,6 +193,15 @@ const madeItems = () =>
     ...maybe('jobWorkNotificationNo', ['32/97', '']),
     ...maybe('scheme', ['19 - DRAWBACK', '00', '98', '60 - DRAWBACK + ROSCTL', '03', ' ', '']),
     ...maybe('rodtep', ['Y', 'N', 'y', '']),
+    ...maybe('str', ['Y', 'N', 'y', '']),
+    ...maybe('strRows', [
+      [{ itemCode: 'S101' }],
+      [{ itemCode: 'S101' }, { description: 'PORT SERVICE', rate: '2' }],
+      [{}, null],
+      '[{"itemCode":"S7"}]',
+      [],
+      'oops',
+    ]),
   }));
 const madeJob = () => ({
   ...maybe('rotationNo', ['44', '', ' ']),

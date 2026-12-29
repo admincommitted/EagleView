@@ -32,7 +32,9 @@ import importFileRoutes from './modules/customs/import-file/importFile.routes.js
 import warehouseBeRoutes from './modules/customs/warehouse-be/warehouseBe.routes.js';
 import exportJobRoutes from './modules/customs/export-job/exportJob.routes.js';
 import exportDashboardRoutes from './modules/customs/export-dashboard/exportDashboard.routes.js';
+import exportMailRoutes from './modules/customs/export-mail/exportMail.routes.js';
 import importDashboardRoutes from './modules/customs/import-dashboard/importDashboard.routes.js';
+import { clearImportTrackingOnWrite } from './modules/customs/import-dashboard/importDashboard.controller.js';
 import assetsRoutes from './modules/purchase/assets/assets.routes.js';
 import statusRoutes from './modules/master/status/status.routes.js';
 import documentSeriesRoutes from './modules/account/document-series/documentSeries.routes.js';
@@ -60,6 +62,7 @@ import consolManifestRoutes from './modules/freight/consol-manifest/consolManife
 import csnRoutes from './modules/freight/csn/csn.routes.js';
 import inventoryRoutes from './modules/purchase/inventory/inventory.routes.js';
 import consumablesRoutes from './modules/purchase/consumables/consumables.routes.js';
+import helpdeskRoutes from './modules/purchase/helpdesk/helpdesk.routes.js';
 import adminDashboardRoutes from './modules/purchase/admin-dashboard/adminDashboard.routes.js';
 import bulkZipRoutes from './modules/customs/bulk-zip/bulkZip.routes.js';
 import aiExtractorRoutes from './modules/ai-search/ai-extractor/aiExtractor.routes.js';
@@ -101,6 +104,7 @@ const PROTECTED_ROUTES = [
   ['/warehouse-be', warehouseBeRoutes],
   ['/export-jobs', exportJobRoutes],
   ['/export-dashboard', exportDashboardRoutes],
+  ['/export-mail', exportMailRoutes],
   ['/dashboard', importDashboardRoutes],
   ['/assets', assetsRoutes],
   ['/status-master', statusRoutes],
@@ -129,15 +133,28 @@ const PROTECTED_ROUTES = [
   ['/csn', csnRoutes],
   ['/inventory', inventoryRoutes],
   ['/consumables', consumablesRoutes],
+  ['/helpdesk', helpdeskRoutes],
   ['/admin-dashboard', adminDashboardRoutes],
   ['/bulk-zip', bulkZipRoutes],
   ['/ai-extractor', aiExtractorRoutes],
   ['/chatbot', chatbotRoutes],
 ];
 
+// the calls that can change an import job; the import dashboard reads its kept figures again after any of them
+const IMPORT_JOB_WRITE_PATHS = [
+  '/import-jobs',
+  '/import-file',
+  '/icegate',
+  '/be-amendments',
+  '/warehouse-be',
+  '/job-files',
+  '/timeline',
+];
+
 /** The /api routes that need a login, mounted in their fixed order (app.js puts the login check in front). */
 export function createProtectedApiRouter() {
   const router = Router();
+  router.use(IMPORT_JOB_WRITE_PATHS, clearImportTrackingOnWrite);
   for (const [path, moduleRouter] of PROTECTED_ROUTES) router.use(path, moduleRouter);
   return router;
 }

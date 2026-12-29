@@ -7,7 +7,7 @@
 // (iCAFFE job 16518: commission USD 223, FOB Rs 21,14,825.00 = value - freight).
 // An item gets its share of the invoice FOB in proportion to its value; with packing the FOB is more than the value
 // (job 32721: item USD 9,043.20, packing USD 4,176, item FOB USD 13,219.20).
-import { perUnit, normCur } from './cbicExchange';
+import { perUnit, normCur } from './cbicExchange.js';
 
 const num = (v) => { const x = parseFloat(String(v ?? '').replace(/,/g, '')); return isFinite(x) ? x : 0; };
 const pick = (o, ...keys) => { for (const k of keys) { const v = o && o[k]; if (v !== undefined && v !== null && String(v).trim() !== '') return v; } return ''; };
@@ -29,6 +29,11 @@ export const contractFromTerms = (terms, { insured = false } = {}) => {
   const known = CONTRACT_OF_TERM.find(([pattern]) => pattern.test(plain));
   return known ? known[1] : typed;
 };
+
+// What a commission % is taken of. On an invoice that carries freight iCAFFE takes it of the invoice value - jobs
+// 33401, 33403, 33406, 33409 and 33411 of 28-Dec-2026, all CIF: 5.3% of USD 4,035.52 = 213.88, where the FOB
+// (2,412.43) would have given 127.86. On a FOB invoice it is the FOB, as before.
+export const commissionBasisFor = (contract) => (['CIF', 'CF', 'CI'].includes(String(contract ?? '').trim().toUpperCase()) ? 'CIF' : 'FOB');
 
 export const contractOf = (inv) => contractFromTerms(pick(inv, 'contractType', 'natureOfContract', 'incoterm'), {
   insured: num(pick(inv, 'insuranceAmount', 'insAmt')) > 0 || num(inv && inv.insuranceRate) > 0,
@@ -73,6 +78,31 @@ export const invoiceFobInr = (inv, currencies) => {
     fob += sign * num(amt) * r;
   }
   return Math.round(fob * 100) / 100;
+};
+
+// The invoice value as iCAFFE and Logi-Sys print it: what the buyer pays. The box "Invoice Value" of the Invoices tab
+// holds the value of the goods; the packing is added to it and the discount and other deductions are taken off
+// (Logi-Sys, 27-Dec-2026: goods 1028.20, packing 82, other deduction 205, discount 10 -> invoice value 895.20; iCAFFE
+// job 33300: goods 974.52, packing 82, other deduction 205 -> Inv. Val 851.52). Commission changes nothing, and freight
+// and insurance stay inside it. In the invoice currency; null when there is no value, or a charge is in a currency
+// whose rate is not known here - the caller then shows the box as typed.
+export const invoicePayableFc = (inv, currencies) => {
+  const value = num(pick(inv, 'value', 'invoiceValue'));
+  if (!value) return null;
+  const adjustments = [
+    [pick(inv, 'discountAmount'), pick(inv, 'discountCurr'), -1],
+    [pick(inv, 'otherAmount', 'otherDeductionsAmount'), pick(inv, 'otherCurr', 'otherDeductionsCurr'), -1],
+    [...packingOf(inv), 1],
+  ].filter(([amount]) => num(amount) !== 0);
+  if (!adjustments.length) return value;
+  const own = invoiceRate(inv);
+  let payable = value;
+  for (const [amount, currency, sign] of adjustments) {
+    const rate = chargeRate(inv, currency, currencies);
+    if (!own || rate === null) return null;
+    payable += sign * num(amount) * rate / own;
+  }
+  return Math.round(payable * 100) / 100;
 };
 
 // amount of a charge given as a % of the invoice value (or of `base`, in the invoice currency), in the charge's own

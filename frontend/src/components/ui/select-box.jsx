@@ -9,6 +9,7 @@ function SelectBox({
   placeholder = "Select...",
   clearable = false,
   clearLabel = "(none)",
+  emptyText = "Nothing to choose from",
   name,
   id,
   required,
@@ -25,6 +26,8 @@ function SelectBox({
       </SelectTrigger>
       <SelectContent className={contentClassName}>
         {clearable && <SelectItem value={NONE} className="tw:italic tw:text-muted-foreground">{clearLabel}</SelectItem>}
+        {/* a list with nothing in it opened as a thin empty box; it now says why there is nothing to pick */}
+        {options.length === 0 && !clearable && <div role="note" className="tw:px-2 tw:py-1.5 tw:text-entry tw:text-muted-foreground">{emptyText}</div>}
         {options.map((o) => {
           const val = String(typeof o === "object" ? o.value : o)
           const label = typeof o === "object" ? (o.label ?? o.value) : o

@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
 import { asNfeiItem, isExBondJob, isNfeiJob, rodtepFlagFor, schemeCodeOf } from '@/utils/exportSchemeParts';
+import { STANDING_KINDS, measureUnitOf } from '@/utils/swInfoRules';
+import { ritcInfoRowOf } from '@/utils/swInfoRitcRows';
+import { useTariffUnit } from '../tariffLines';
 
-const GENERATED_KEYS = ['CHR/SQC', 'ORC/STO', 'ORC/DOO', 'DTY/RDT', 'ORC/EPT', 'DTY/GCESS'];
 const MOOWR_KEY = 'DIR/MOOWR';
 
 const infoKey = (type, qualifier) => `${String(type || '').toUpperCase()}/${String(qualifier || '').toUpperCase()}`;
@@ -20,6 +22,7 @@ const signature = (rows) => JSON.stringify(rows.map((row) => [row.swInfoField1, 
  * of other types typed in the SW Info window are kept.
  */
 export default function useSwInfoRows({ formData, setFormData, selectedRowId, exportData, rodtepsMaster }) {
+  const tariffUnit = useTariffUnit(formData.ritc);
   // an NFEI job has scheme 99 on every item: the form takes it by itself, as iCAFFE's does
   const nfei = isNfeiJob(exportData);
   useEffect(() => {
@@ -38,6 +41,12 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
     lastPick.current = { row: selectedRowId, scheme, ritc };
     if (previous.scheme === undefined || previous.row !== selectedRowId) return;
     if (previous.scheme === scheme && previous.ritc === ritc) return;
+    // an Ex-Bond job sends out goods of a Bill of Entry: iCAFFE turns Re-Export to Y as soon as the scheme code of
+    // an item is keyed, and the item then needs its Re-Export details
+    if (isExBondJob(exportData) && previous.scheme !== scheme && schemeCodeOf(scheme) && !/^y/i.test(String(formData.reExport || ''))) {
+      setFormData((form) => ({ ...form, reExport: 'Y' }));
+      toast('Re-Export set to Y: this is an Ex-Bond job - give the Bill of Entry in Re-Export', { icon: 'ℹ️', duration: 6000 });
+    }
     // and 99 typed on any other job is taken out again
     if (!nfei && schemeCodeOf(scheme) === '99' && schemeCodeOf(previous.scheme) !== '99') {
       setFormData((form) => ({ ...form, scheme: '' }));
@@ -55,7 +64,12 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
     }
   }, [formData.scheme, formData.ritc, selectedRowId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const lastUnits = useRef({ row: undefined, isItemUnit: undefined });
+  const lastRitcRow = useRef({ row: undefined, kind: '', code: '' });
   useEffect(() => {
+    // the unit of SQC / RDT comes from the Tariff master: wait for its answer, so that a quantity keyed in that unit
+    // is not replaced by the item's own for a moment
+    if (tariffUnit === undefined) return;
     const qty = formData.qty || '';
     const uqc = formData.unit || '';
     const stateCode = firstPart(formData.stateCode || exportData?.stateOriginCode);
@@ -64,8 +78,10 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
     const oldRow = (type, qualifier) => oldRows.find((row) => rowKey(row) === infoKey(type, qualifier));
 
     const generated = [];
-    if (stateCode) generated.push({ type: 'ORC', qual: 'STO', code: stateCode, msr: '', uqc: '' });
-    if (districtCode) generated.push({ type: 'ORC', qual: 'DOO', code: districtCode, msr: '', uqc: '' });
+    // both rows are there from the start, as in iCAFFE's window, and stay empty until the item has its Source State
+    // and District (an empty one is not written to the Shipping Bill)
+    generated.push({ type: 'ORC', qual: 'STO', code: stateCode, msr: '', uqc: '' });
+    generated.push({ type: 'ORC', qual: 'DOO', code: districtCode, msr: '', uqc: '' });
     const preference = oldRow('ORC', 'EPT');
     generated.push({ type: 'ORC', qual: 'EPT', code: firstPart(preference && (preference.swInfoField3 || preference.code)) || 'NCPTI', msr: '', uqc: '' });
     const cess = oldRow('DTY', 'GCESS');
@@ -74,24 +90,37 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
       msr: (cess && (cess.swInfoField5 || cess.msr)) || (formData.cessAmount > 0 ? String(formData.cessAmount) : '0'), uqc: 'INR',
     });
 
-    // SQC / RDT are in the unit of the RoDTEP schedule (iCAFFE: 11 NOS of 83071000 -> 139.7 KGS): the item qty only when
-    // the item unit is the schedule's; otherwise the measurement keyed in SW info (or kept with the job) stays
+    // SQC / RDT are in the standard unit of the RITC, from the Tariff master as in iCAFFE (11 NOS of 83071000 ->
+    // 139.7 KGS, blouses sold in PCS -> NOS); the RoDTEP schedule's unit only for a RITC the Tariff master does not
+    // have. The item qty goes in only when the item is in that unit (or in PCS where the tariff says NOS: the same
+    // count); otherwise the measurement keyed in SW info (or kept with the job) stays, and an empty one is left for
+    // the operator
     const schedule = rodtepsMaster.find((row) => String(row.tariffItem || '') === String(formData.ritc || '').replace(/\D/g, ''));
-    const scheduleUnit = String(schedule?.uqc || '').toUpperCase();
+    const standard = measureUnitOf({ tariffUnit, scheduleUnit: schedule?.uqc, itemUnit: uqc });
+    // while the item was in the tariff's unit the rows simply carried the item qty. Once its unit (or its RITC) is
+    // changed away from that, the figure is no longer a quantity in the tariff's unit - 11 typed while the unit box
+    // still said KGS is not 11 KGS of an item sold in NOS - so it is emptied rather than kept as if it had been keyed
+    const unitsBefore = lastUnits.current;
+    lastUnits.current = { row: selectedRowId, isItemUnit: standard.isItemUnit };
+    const wasItemQty = unitsBefore.row === selectedRowId && unitsBefore.isItemUnit === true && !standard.isItemUnit;
     const jobRow = (type, qualifier) => asList(exportData?._infoTypes).find((row) => String(row.infoType || '').toUpperCase() === type
       && String(row.infoQualifier || '').toUpperCase() === qualifier
       && String(parseInt(row.invoiceSerialNumber, 10) || 1) === String(parseInt(formData.invSr, 10) || 1)
       && String(parseInt(row.itemSerialNumber, 10) || 0) === String(parseInt(formData.itemSr, 10) || 0));
     const keptMeasure = (type, qualifier) => {
+      if (wasItemQty) return '';
       const own = oldRow(type, qualifier);
-      if (own && String(own.swInfoField6 || own.uqc || '').toUpperCase() === scheduleUnit) return own.swInfoField5 || own.msr || '';
+      if (own && String(own.swInfoField6 || own.uqc || '').toUpperCase() === standard.unit) return own.swInfoField5 || own.msr || '';
       const kept = jobRow(type, qualifier);
-      return kept && String(kept.infouqc || '').toUpperCase() === scheduleUnit ? String(kept.infoMeasure || '') : '';
+      return kept && String(kept.infouqc || '').toUpperCase() === standard.unit ? String(kept.infoMeasure || '') : '';
     };
-    const sameUnit = !scheduleUnit || String(uqc).toUpperCase() === scheduleUnit;
-    const sqcMeasure = sameUnit ? qty : keptMeasure('CHR', 'SQC');
-    const rdtMeasure = sameUnit ? qty : (keptMeasure('DTY', 'RDT') || sqcMeasure);
-    const measureUnit = sameUnit ? uqc : scheduleUnit;
+    // both rows state the same quantity in the same unit: keyed on one of them (here, or on Scheme > RoDTEP) it
+    // serves the other too
+    const keyedSqc = keptMeasure('CHR', 'SQC');
+    const keyedRdt = keptMeasure('DTY', 'RDT');
+    const sqcMeasure = standard.isItemUnit ? qty : (keyedSqc || keyedRdt);
+    const rdtMeasure = standard.isItemUnit ? qty : (keyedRdt || keyedSqc);
+    const measureUnit = standard.unit;
     generated.push({ type: 'CHR', qual: 'SQC', code: '', msr: sqcMeasure, uqc: measureUnit });
     // shown from the start and under every scheme, as on iCAFFE's screen
     generated.push({ type: 'DTY', qual: 'RDT', code: formData.rodtep === 'Y' ? 'RODTEPY' : 'RODTEPN', msr: rdtMeasure, uqc: measureUnit });
@@ -102,7 +131,24 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
       generated.push({ type: 'DIR', qual: 'MOOWR', code: (moowrRow && (moowrRow.swInfoField3 || moowrRow.code)) || 'MOOWRY', msr: '', uqc: '' });
     }
 
-    const generatedKeys = new Set([...GENERATED_KEYS, ...(moowr ? [MOOWR_KEY] : [])]);
+    // the row iCAFFE's master puts on an item of this RITC (an Ayush medicine, a medicinal plant, some machinery):
+    // it comes with a starting code, which the operator changes to the code of the goods. When the RITC of the open
+    // item is changed, the row of the RITC it had goes, and a starting code nobody changed gives way to the new one
+    const ritcRow = ritcInfoRowOf(formData.ritc);
+    const ritcRowBefore = lastRitcRow.current.row === selectedRowId ? lastRitcRow.current : { kind: '', code: '' };
+    lastRitcRow.current = { row: selectedRowId, kind: ritcRow?.kind || '', code: ritcRow?.code || '' };
+    const leftKind = ritcRowBefore.kind && ritcRowBefore.kind !== ritcRow?.kind ? ritcRowBefore.kind : '';
+    if (ritcRow) {
+      const own = oldRow(ritcRow.type, ritcRow.qualifier);
+      const ownCode = String((own && (own.swInfoField3 || own.code)) || '').trim();
+      const isOldStart = ownCode && ownCode === ritcRowBefore.code && ritcRowBefore.code !== ritcRow.code;
+      generated.push({
+        type: ritcRow.type, qual: ritcRow.qualifier, code: ownCode && !isOldStart ? ownCode : ritcRow.code,
+        msr: (own && (own.swInfoField5 || own.msr)) || '', uqc: (own && (own.swInfoField6 || own.uqc)) || '',
+      });
+    }
+
+    const generatedKeys = new Set([...STANDING_KINDS, ...(moowr ? [MOOWR_KEY] : []), ...(ritcRow ? [ritcRow.kind] : []), ...(leftKind ? [leftKind] : [])]);
     const typedRows = oldRows.filter((row) => !generatedKeys.has(rowKey(row)));
     const swInfos = [
       ...generated.map((row, index) => {
@@ -115,5 +161,5 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
       ...typedRows,
     ];
     if (signature(oldRows) !== signature(swInfos)) setFormData((form) => ({ ...form, swInfos }));
-  }, [formData.qty, formData.unit, formData.rodtep, formData.scheme, formData.cessAmount, formData.stateCode, formData.districtCode, formData.swInfos, exportData?.stateOriginCode, exportData?.autoField_31, formData.ritc, rodtepsMaster]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [formData.qty, formData.unit, formData.rodtep, formData.scheme, formData.cessAmount, formData.stateCode, formData.districtCode, formData.swInfos, exportData?.stateOriginCode, exportData?.autoField_31, formData.ritc, rodtepsMaster, tariffUnit]); // eslint-disable-line react-hooks/exhaustive-deps
 }

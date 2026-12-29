@@ -2,7 +2,7 @@
 import { Fragment } from 'react';
 import { ReportBody, ReportRow, ReportTableHeader } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
 import { hidesInsurance } from '../checklistData';
-import { exporterClassText, headerExtrasOf, invoiceExtrasOf, thirdPartyLinesOf } from '../checklistExtras';
+import { eouUnitRowsOf, exporterClassText, headerExtrasOf, invoiceExtrasOf, thirdPartyLinesOf } from '../checklistExtras';
 import { CheckCell, CheckFieldTable, CheckHeadCell, CheckRule, CheckSectionTitle, CheckTable, KEEP_TOGETHER } from '../checklistParts';
 
 const GSTIN_TYPE_CODES = { GSTIN: 'GSN' };
@@ -21,7 +21,7 @@ function PartyBlock({ title, children }) {
 }
 
 function InvoiceBlock({ invoiceRow, invoiceCount, job, dbkValue }) {
-  const { invoice, index, no, date, valInr, fobInr, fobFc, contract, rate, buyer, buyerAddr, charges } = invoiceRow;
+  const { invoice, index, no, date, valFc, valInr, fobInr, fobFc, contract, rate, buyer, buyerAddr, charges } = invoiceRow;
   const noInsurance = hidesInsurance(contract);
   const boldValue = (value, colSpan) => ({ value, colSpan, look: 'line', className: 'tw:font-bold' });
   return (
@@ -29,7 +29,7 @@ function InvoiceBlock({ invoiceRow, invoiceCount, job, dbkValue }) {
       <CheckSectionTitle className="tw:uppercase">INVOICE DETAILS &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; INVOICE NO. {index + 1} of {invoiceCount}</CheckSectionTitle>
       <CheckFieldTable
         rows={[
-          ['Inv. Val', { value: valInr ? `${valInr} (INR)` : '', colSpan: 2 }, { value: `${invoice.value || invoice.invoiceValue || ''} ${invoice.currency ? `(${invoice.currency})` : ''}`, colSpan: 2 }],
+          ['Inv. Val', { value: valInr ? `${valInr} (INR)` : '', colSpan: 2 }, { value: `${valFc} ${invoice.currency ? `(${invoice.currency})` : ''}`, colSpan: 2 }],
           ['FOB Val (INR)', { value: fobInr, colSpan: 2 }, 'FOB FC', fobFc ? `${fobFc} (${invoice.currency || ''})` : ''],
           ['Add Freight', { value: invoice.addFreight || job.AddFreightInsurance || ADD_FREIGHT_BY_CONTRACT[contract] || '', colSpan: 2 }, 'DBK Val', dbkValue.toFixed(2)],
           ['INVOICE NO.', boldValue(no, 2), 'INVOICE DATE', boldValue(date)],
@@ -79,9 +79,10 @@ function InvoiceBlock({ invoiceRow, invoiceCount, job, dbkValue }) {
 }
 
 export default function IndianCustomEdiSection({ ctx }) {
-  const { checklist, chaDisplayName, containers, totals, exportData } = ctx;
+  const { checklist, chaDisplayName, containers, totals, exportData, softwareName } = ctx;
   const job = exportData || {};
   const isSea = (job.shipmentMode || 'AIR') === 'SEA';
+  const eouUnit = eouUnitRowsOf(job, checklist.schemes, checklist);
   const dbkOfInvoice = (index) => checklist.dbkRows
     .filter((row) => String(row.invNo || row.invSr || 1) === String(index + 1))
     .reduce((sum, row) => sum + (row.amt || 0), 0);
@@ -96,6 +97,7 @@ export default function IndianCustomEdiSection({ ctx }) {
     <>
       <div className="tw:mb-[10px] tw:text-center">
         <div className="tw:mb-[15px] tw:text-center tw:text-[14px] tw:font-bold">
+          {softwareName && <div>{softwareName}</div>}
           <div>INDIAN CUSTOM EDI SYSTEM/EXPORT (ICES/E)</div>
           <div>Shipping bill for Export</div>
           {checklist.chaName && <div className="tw:mt-[5px]">{checklist.chaName}</div>}
@@ -160,6 +162,14 @@ export default function IndianCustomEdiSection({ ctx }) {
       />
 
       <CheckRule />
+
+      {eouUnit.length > 0 && (
+        <div className={KEEP_TOGETHER}>
+          <CheckSectionTitle>EOU Details</CheckSectionTitle>
+          <CheckFieldTable rows={[[eouUnit[0][0], eouUnit[0][1], eouUnit[2][0], eouUnit[2][1]], [eouUnit[1][0], eouUnit[1][1], eouUnit[3][0], eouUnit[3][1]]]} />
+          <CheckRule />
+        </div>
+      )}
 
       {checklist.invoices.length === 0 && <div className="tw:p-[6px]">No invoice in this job</div>}
       {checklist.invoices.map((invoiceRow) => (

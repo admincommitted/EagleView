@@ -1,14 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, Edit2, FileUp, Plus, Save, Search, Trash2, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { asList } from '@/utils/asList';
+import { consigneeParty, exporterParty, newDocumentDefaults, partyAs } from '@/utils/esanchitDefaults';
+import { documentListKey, unkeptDocumentsMessage } from '@/utils/esanchitChanges';
 import { downloadPdf, shortPdfName } from '@/utils/downloadPdf';
+import { documentAddressFields, documentMatches, documentRows, isF7, partyAddressRows, partyOf } from '@/utils/f7Lookups';
+import { getParties } from '@/utils/partiesCache';
 import { localSigner, signPdf } from '@/utils/dscSigner';
 import { errorMessage } from '@/services/axiosInstance';
 import askConfirm from '@/components/common/askConfirm';
 import { Button, Checkbox, DataTable, DateInput, Field, FileButton, Input, Label, Modal, SelectBox } from '@/components/ui';
 import { exportEntryApi } from '../../../exportEntryApi';
+import LookupWindow, { ADDRESS_COLUMNS } from '../../../LookupWindow';
 import { SB_DOCUMENT_REFERENCE_LIMIT } from '../../../sbTextLimits';
 import { answerOf } from '../answerOf';
 
@@ -60,6 +65,11 @@ function normDoc(doc, index = 0) {
   };
 }
 
+// A job read from a Shipping Bill file keeps its invoice-level documents on the job, each with the invoice it
+// belongs to (_icegate). This window works on one item and the whole SB, so such a row stays as it was read: shown
+// here as "SB" it would be filed for the whole SB, and it could belong to another invoice than this item's.
+const isInvoiceRowOfFile = (doc) => Boolean(doc?._icegate && +doc._icegate.invoiceSerialNumber && !+doc._icegate.itemSerialNumber);
+
 // ICEGATE checks of one document (SUPPORTINGDOCS: IRN, doc code, issuing party, place and date of issue, beneficiary)
 function missingOf(doc) {
   const missing = [];
@@ -82,26 +92,48 @@ function missingOf(doc) {
   return missing;
 }
 
-function DocField({ label, name, form, onChange, max, upper, date, placeholder, className }) {
+// onF7: what F7 on the box opens (iCAFFE's help key); `title` says so on the box
+function DocField({ label, name, form, onChange, max, upper, date, placeholder, className, onF7, title }) {
+  const openHelp = (event) => {
+    if (!onF7 || !isF7(event)) return;
+    event.preventDefault();
+    onF7();
+  };
   return (
     <Field label={label} layout="col" className={className}>
       {date
         ? <DateInput value={form[name] || ''} onValueChange={(value) => onChange(name, value)} />
-        : <Input data-allow-text="" maxLength={max} placeholder={placeholder} value={form[name] || ''} onChange={(event) => onChange(name, upper ? event.target.value.toUpperCase() : event.target.value)} />}
+        : <Input data-allow-text="" maxLength={max} placeholder={placeholder} title={title} value={form[name] || ''} onKeyDown={onF7 ? openHelp : undefined}
+            onChange={(event) => onChange(name, upper ? event.target.value.toUpperCase() : event.target.value)} />}
     </Field>
   );
 }
 
-function PartyBox({ prefix, title, form, onChange, onSameAsExporter }) {
+// iCAFFE's list behind F7 on IRN and on Doc. Ref. No.
+const DOCUMENT_COLUMNS = [
+  { key: 'jobNo', header: 'JOB NO', width: 110 },
+  { key: 'irn', header: 'IRN', width: 140, className: 'tw:font-semibold' },
+  { key: 'drn', header: 'DRN', width: 150 },
+  { key: 'docCode', header: 'DOC TYP CD', width: 90 },
+  { key: 'fileName', header: 'DOC FILE NAME', className: 'tw:whitespace-normal' },
+  { key: 'issuerName', header: 'DOC ISSUPARTY NAME', className: 'tw:whitespace-normal' },
+  { key: 'beneficiaryName', header: 'BNF ISSUPARTY NAME', className: 'tw:whitespace-normal' },
+  { key: 'docFor', header: 'STMNT FOR', width: 80 },
+];
+
+// shortcuts: [{ label, onClick }] - the buttons that fill the box from a party of the job; onAddressHelp: F7 on Address 1
+function PartyBox({ prefix, title, form, onChange, shortcuts, onAddressHelp }) {
   const box = (label, part, extra) => <DocField label={label} name={prefix + part} form={form} onChange={onChange} upper {...extra} />;
   return (
     <div className={BOX}>
       <div className="tw:flex tw:items-center tw:justify-between">
         <strong className="tw:text-entry tw:text-foreground">{title}</strong>
-        <Button variant="secondary" onClick={onSameAsExporter}>Same as exporter</Button>
+        <span className="tw:flex tw:flex-wrap tw:justify-end tw:gap-1.5">
+          {shortcuts.map((shortcut) => <Button key={shortcut.label} variant="secondary" onClick={shortcut.onClick}>{shortcut.label}</Button>)}
+        </span>
       </div>
       <div className="tw:grid tw:grid-cols-[1fr_2fr] tw:gap-2">{box('Code', 'Code', { max: 17 })}{box('Name *', 'Name', { max: 70 })}</div>
-      {box('Address 1 *', 'Address1', { max: 70 })}
+      {box('Address 1 *', 'Address1', { max: 70, onF7: onAddressHelp, title: 'F7: the addresses of this party in the Party Master' })}
       {box('Address 2', 'Address2', { max: 70 })}
       <div className="tw:grid tw:grid-cols-[2fr_1fr] tw:gap-2">{box('City', 'City', { max: 35 })}<DocField label="Pin" name={`${prefix}Pin`} form={form} onChange={onChange} max={10} /></div>
     </div>
@@ -114,7 +146,7 @@ function PartyBox({ prefix, title, form, onChange, onSameAsExporter }) {
  * (uploads/esanchit_archive/<job no>/...); a job not saved yet files under "draft" and the server moves it on Save.
  */
 export default function ESanchitDocsModal({
-  open, onClose, onSave, itemRows, exportData, setExportData, items, setItems, itemLabel, esanchitMasters, icegateProfiles, defaultIcegateId,
+  open, onClose, onSave, itemRows, exportData, setExportData, items, setItems, itemLabel, invoiceDate, esanchitMasters, icegateProfiles, defaultIcegateId,
   selectedIcegateProfile, setSelectedIcegateProfile,
 }) {
   const [rows, setRows] = useState([]);
@@ -126,6 +158,8 @@ export default function ESanchitDocsModal({
   const [askPin, setAskPin] = useState(false);
   const [signerTool, setSignerTool] = useState(undefined);
   const [busy, setBusy] = useState(false);
+  const [openedKey, setOpenedKey] = useState('[]'); // the list as the window opened with it
+  const askingToLeave = useRef(false);
 
   useEffect(() => {
     const detectSigner = async () => {
@@ -138,18 +172,20 @@ export default function ESanchitDocsModal({
     detectSigner();
   }, []);
 
-  const exporter = useMemo(() => ({
-    Name: exportData?.shipperName || '', Code: exportData?.shipperIec || '', Address1: exportData?.shipperAddress1 || '',
-    Address2: exportData?.shipperAddress2 || '', City: exportData?.shipperCity || '', Pin: exportData?.shipperPin || '',
-  }), [exportData]);
-  const exporterAs = (prefix) => Object.fromEntries(Object.entries(exporter).map(([part, value]) => [prefix + part, value]));
-  const freshForm = () => ({ ...EMPTY, ...exporterAs('beneficiary'), placeOfIssue: exportData?.shipperCity || '' });
+  const exporter = useMemo(() => exporterParty(exportData), [exportData]);
+  const consignee = useMemo(() => consigneeParty(exportData), [exportData]);
+  const fillFrom = (prefix, party) => () => setForm((previous) => ({ ...previous, ...partyAs(prefix, party) }));
+  // A new document opens as iCAFFE's window does: issued by the exporter, in the name of the consignee, for the
+  // invoice, dated as the invoice. (It used to open with no issuing party and the exporter as the beneficiary.)
+  const freshForm = () => ({ ...EMPTY, ...newDocumentDefaults(exportData, ymd(invoiceDate)) });
 
   useEffect(() => {
     if (!open) return;
     const ownRows = asList(itemRows).map(normDoc);
-    const sbRows = asList(exportData?.eSanchitList).map((doc, index) => ({ ...normDoc(doc, index), docFor: 'SB' }));
-    setRows([...ownRows.filter((row) => row.docFor !== 'SB'), ...sbRows]);
+    const sbRows = asList(exportData?.eSanchitList).filter((doc) => !isInvoiceRowOfFile(doc)).map((doc, index) => ({ ...normDoc(doc, index), docFor: 'SB' }));
+    const opened = [...ownRows.filter((row) => row.docFor !== 'SB'), ...sbRows];
+    setRows(opened);
+    setOpenedKey(documentListKey(opened));
     setForm(freshForm());
     setEditId(null);
     setAskPin(false);
@@ -157,6 +193,44 @@ export default function ESanchitDocsModal({
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setValue = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
+
+  // F7, as on iCAFFE. On IRN / Doc. Ref. No.: the documents already uploaded - those of this job first (of every
+  // item and of the SB, saved or not), then those of the other Export jobs - and the one picked fills the form, to
+  // be added for this item. On Address 1 of a party box: the addresses the Party Master has for the party named in
+  // the box.
+  const [help, setHelp] = useState(null); // { kind: 'document' } | { kind: 'address', prefix }
+  const [otherJobsDocuments, setOtherJobsDocuments] = useState(null); // null until the server has answered
+  const openDocumentHelp = () => {
+    setHelp({ kind: 'document' });
+    answerOf(exportEntryApi.esanchitDocuments())
+      .then((answer) => setOtherJobsDocuments(asList(answer?.data).map((doc) => ({ ...normDoc(doc), jobNo: doc.jobNo }))))
+      .catch(() => setOtherJobsDocuments([]));
+  };
+  const [partyList, setPartyList] = useState(null); // null until the Party Master is read
+  const openAddressHelp = (prefix) => () => {
+    setHelp({ kind: 'address', prefix });
+    getParties().then((list) => setPartyList(Array.isArray(list) ? list : [])).catch(() => setPartyList([]));
+  };
+  const thisJob = (doc) => ({ ...doc, jobNo: exportData?.jobNo || 'THIS JOB' });
+  const jobDocuments = help?.kind === 'document'
+    ? documentRows([
+      ...rows.map(thisJob),
+      ...asList(items).flatMap((item) => asList(item.eSanchitList).map((doc) => thisJob(normDoc(doc)))),
+      ...asList(exportData?.eSanchitList).map((doc) => thisJob({ ...normDoc(doc), docFor: 'SB' })),
+      ...asList(otherJobsDocuments),
+    ])
+    : [];
+  const pickDocument = (row) => {
+    const { jobNo, ...picked } = row.doc;
+    setForm((previous) => ({ ...previous, ...picked, id: previous.id, docFor: previous.docFor, file: undefined, signedOnly: false }));
+    if (jobNo) toast.success(`Document ${row.irn} of job ${jobNo} put in the form - check it and click Add document`);
+    setHelp(null);
+  };
+  const helpParty = help?.kind === 'address' ? partyOf(partyList, { iec: form[`${help.prefix}Code`], name: form[`${help.prefix}Name`] }) : null;
+  const pickAddress = (row) => {
+    setForm((previous) => ({ ...previous, ...documentAddressFields(help.prefix, row) }));
+    setHelp(null);
+  };
   const masters = (esanchitMasters || [])
     .filter((master) => !codeQuery || String(master.documentCode).includes(codeQuery) || String(master.description || '').toLowerCase().includes(codeQuery.toLowerCase()))
     .slice(0, MAX_MASTER_OPTIONS);
@@ -354,6 +428,24 @@ export default function ESanchitDocsModal({
     }
   };
 
+  // Cancel, the cross and Esc all come here. A document added but not kept with OK used to be lost without a word.
+  const leave = async () => {
+    if (askingToLeave.current) return;
+    const message = unkeptDocumentsMessage(openedKey, rows, form);
+    if (message) {
+      askingToLeave.current = true;
+      const close = await askConfirm({
+        title: 'Documents not kept',
+        message,
+        note: 'Close anyway: what was done in this window is dropped.\nStay here: nothing is lost - press "OK - keep" when the list is right.',
+        okLabel: 'Close anyway', cancelLabel: 'Stay here', tone: 'warn',
+      });
+      askingToLeave.current = false;
+      if (!close) return;
+    }
+    onClose();
+  };
+
   const save = async () => {
     const incomplete = rows.map((row) => ({ row, missing: missingOf(row) })).filter((entry) => entry.missing.length);
     if (incomplete.length && !(await askConfirm({
@@ -362,7 +454,10 @@ export default function ESanchitDocsModal({
       note: 'ICEGATE rejects incomplete documents.',
       okLabel: 'Save anyway', cancelLabel: 'Go back', tone: 'warn',
     }))) return;
-    setExportData((previous) => ({ ...previous, eSanchitList: rows.filter((row) => row.docFor === 'SB').map((row) => ({ ...row, file: undefined })) }));
+    setExportData((previous) => ({
+      ...previous,
+      eSanchitList: [...asList(previous.eSanchitList).filter(isInvoiceRowOfFile), ...rows.filter((row) => row.docFor === 'SB').map((row) => ({ ...row, file: undefined }))],
+    }));
     onSave(rows.filter((row) => row.docFor !== 'SB').map((row) => ({ ...row, file: row.irn ? undefined : row.file })));
   };
 
@@ -413,6 +508,7 @@ export default function ESanchitDocsModal({
     },
   ];
 
+  const keptAsRead = asList(exportData?.eSanchitList).filter(isInvoiceRowOfFile).length;
   const signButtonTitle = signerTool
     ? 'Sign with the DSC token of this PC - EagleView Signer asks the PIN in its own window; the signed PDF is kept with the job. Then upload it on the e-Sanchit portal and enter the IRN'
     : 'Sign the attached PDFs with your DSC token (Local Signer, port 5050); the signed PDF is kept with the job. Then upload it on the e-Sanchit portal and enter the IRN';
@@ -437,22 +533,22 @@ export default function ESanchitDocsModal({
     <Modal
       open={open}
       title="e-Sanchit Supporting Documents"
-      description={`${itemLabel} · Job ${exportData?.jobNo || 'not saved'} · Exporter ${exportData?.shipperName || '-'}`}
+      description={`${itemLabel} · Job ${exportData?.jobNo || 'not saved'} · Exporter ${exportData?.shipperName || '-'}${keptAsRead ? ` · ${keptAsRead} invoice document(s) read from the SB file stay as read (not listed here)` : ''}`}
       width={1180}
       closeOnOutside={false}
-      onClose={onClose}
+      onClose={leave}
       footer={(
         <>
           <div className="tw:mr-auto tw:flex tw:flex-wrap tw:items-center tw:gap-2">{signControls}</div>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={leave}>Cancel</Button>
           <Button variant="success" onClick={save}><Save /> OK - keep {rows.length} document(s)</Button>
         </>
       )}
     >
       <div className={cn(BOX, 'tw:grid-cols-1 tw:items-end tw:md:grid-cols-3 tw:lg:grid-cols-[1.2fr_1.2fr_1fr_2fr_1.4fr]')}>
-        <DocField label="IRN (16 digits)" name="irn" form={form} onChange={setValue} max={16} placeholder="from e-Sanchit" />
+        <DocField label="IRN (16 digits)" name="irn" form={form} onChange={setValue} max={16} placeholder="from e-Sanchit" onF7={openDocumentHelp} title="F7: the documents already uploaded (this job and the other Export jobs)" />
         <DocField label="DRN" name="drn" form={form} onChange={setValue} max={35} />
-        <DocField label="Doc. Ref. No." name="refNo" form={form} onChange={setValue} max={SB_DOCUMENT_REFERENCE_LIMIT} upper placeholder="empty = DRN" />
+        <DocField label="Doc. Ref. No." name="refNo" form={form} onChange={setValue} max={SB_DOCUMENT_REFERENCE_LIMIT} upper placeholder="empty = DRN" onF7={openDocumentHelp} title="F7: the documents already uploaded (this job and the other Export jobs)" />
         <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-1">
           <Field label="Doc. Code *" layout="col">
             <Input className="tw:w-[90px] tw:flex-none" maxLength={6} placeholder="CODE" value={form.docCode || ''} onChange={(event) => setValue('docCode', event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ''))} />
@@ -471,8 +567,10 @@ export default function ESanchitDocsModal({
       </div>
 
       <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:lg:grid-cols-2">
-        <PartyBox prefix="issuer" title="Document issued by" form={form} onChange={setValue} onSameAsExporter={() => setForm((previous) => ({ ...previous, ...exporterAs('issuer') }))} />
-        <PartyBox prefix="beneficiary" title="Beneficiary (in whose name)" form={form} onChange={setValue} onSameAsExporter={() => setForm((previous) => ({ ...previous, ...exporterAs('beneficiary') }))} />
+        <PartyBox prefix="issuer" title="Document issued by" form={form} onChange={setValue} onAddressHelp={openAddressHelp('issuer')}
+          shortcuts={[{ label: 'Same as exporter', onClick: fillFrom('issuer', exporter) }]} />
+        <PartyBox prefix="beneficiary" title="Beneficiary (in whose name)" form={form} onChange={setValue} onAddressHelp={openAddressHelp('beneficiary')}
+          shortcuts={[{ label: 'Same as consignee', onClick: fillFrom('beneficiary', consignee) }, { label: 'Same as exporter', onClick: fillFrom('beneficiary', exporter) }]} />
       </div>
 
       <div className={cn(BOX, 'tw:grid-cols-1 tw:items-end tw:sm:grid-cols-2 tw:lg:grid-cols-[1.4fr_1fr_1fr_.8fr_1.1fr_1.6fr]')}>
@@ -506,6 +604,13 @@ export default function ESanchitDocsModal({
 
       <DataTable columns={columns} rows={rows} selectedKey={editId} emptyText="No document yet - fill the form above and click Add document"
         containerClassName="tw:max-h-[230px] tw:rounded-lg tw:border tw:border-border" />
+
+      <LookupWindow open={help?.kind === 'document'} title="e-Sanchit Documents" width={980} columns={DOCUMENT_COLUMNS} rows={jobDocuments} onPick={pickDocument} onClose={() => setHelp(null)}
+        findLabel="Find By : IRN / DRN / File" matches={documentMatches}
+        emptyText={otherJobsDocuments === null ? 'Reading the documents of the other jobs...' : 'No Export job has a document with an IRN yet.'} />
+      <LookupWindow open={help?.kind === 'address'} title={help?.prefix === 'beneficiary' ? 'Beneficiary Address' : 'Issuing Party Address'} columns={ADDRESS_COLUMNS}
+        rows={partyList === null ? null : partyAddressRows(helpParty)} onPick={pickAddress} onClose={() => setHelp(null)} readingText="Reading the Party Master..."
+        emptyText={helpParty ? 'This party has no address in the Party Master.' : 'The party named in the box is not in the Party Master (the name or code must match).'} />
     </Modal>
   );
 }

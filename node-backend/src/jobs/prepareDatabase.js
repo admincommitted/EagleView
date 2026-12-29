@@ -7,6 +7,7 @@ import {
   WhatsappNotificationQueue,
 } from '../models/index.js';
 import { ready as settingsTablesReady } from '../utils/common/settingsStore.js';
+import { prepareJobYearRule } from '../utils/customs/jobYearRule.js';
 import { migrateBeFields } from '../utils/db/beFieldsMigrate.js';
 import { ensureJobIndexes, optimizeDb } from '../utils/db/dbIndexes.js';
 import { ensureFieldColumns, registerDbColumns } from '../utils/db/dynamicColumns.js';
@@ -122,6 +123,16 @@ async function prepareIndexes() {
   }
 }
 
+// one job per job number within a financial year, kept by the database (utils/customs/jobYearRule.js); it reports its
+// own trouble and never stops the start
+async function prepareJobNoRule() {
+  try {
+    await prepareJobYearRule();
+  } catch (error) {
+    console.warn('[DB] job no rule warning:', error.message);
+  }
+}
+
 async function syncTableAndColumns(model, label) {
   try {
     await model.sync();
@@ -146,5 +157,6 @@ export async function prepareDatabase() {
   await removeListLengthLimits();
   await moveBeFieldsToColumns();
   await prepareIndexes();
+  await prepareJobNoRule();
   for (const [model, label] of LATE_SYNC_TABLES) syncTableAndColumns(model, label);
 }

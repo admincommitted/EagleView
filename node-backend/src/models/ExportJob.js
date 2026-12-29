@@ -86,6 +86,8 @@ const ExportJob = sequelize.define(
     shipperCity: { type: DataTypes.STRING, allowNull: true },
     shipperState: { type: DataTypes.STRING, allowNull: true },
     shipperPin: { type: DataTypes.STRING, allowNull: true },
+    // the district of origin of the exporter's branch (Party Master): a new item starts with it (added by ensureColumns)
+    shipperDistrictCode: { type: DataTypes.STRING, allowNull: true },
     nfeiFlag: { type: DataTypes.STRING, allowNull: true },
     shipperGstinType: { type: DataTypes.STRING, allowNull: true },
     shipperGstin: { type: DataTypes.STRING, allowNull: true },

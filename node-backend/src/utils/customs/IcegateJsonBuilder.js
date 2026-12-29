@@ -6,10 +6,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { IcegateProfile, Port, Country, Currency, State } from '../../models/index.js';
+import { IcegateProfile, Port, Country, Currency, State, TariffHeader } from '../../models/index.js';
 import { historyOf } from './cbicExchangeRates.js';
 import { runningNo } from './icegateJobNo.js';
 import { noteCut, withCutLog } from './textCuts.js';
+import { goesInTheFile } from './sbDocumentChecks.js';
+import { filedPortCode } from './sbPortCode.js';
+import { eouFlag } from './sbEouFlags.js';
+import { keepTariffUnits, ritcOf, standardQuantityOf, tariffUnitMap } from './tariffUnits.js';
 
 // is this customs location an Inland Container Depot? The Port master's category (ICD) decides; a code
 // not in the master is taken as an ICD when it ends in 6 (INTKD6 Tughlakabad, INPPG6 Patparganj ...).
@@ -352,7 +356,6 @@ function n(v) {
 // a figure typed the way it is written on paper: "1,250" is 1250
 const typedNumber = (v) => n(String(v ?? '').replace(/,/g, ''));
 
-const yesNo = (value) => (/^y/i.test(String(value ?? '').trim()) ? 'Y' : 'N');
 const typed = (value) => String(value ?? '').trim();
 
 // EOU Detail of the Scheme tab is typed against the items, but the file has no item on these rows: the same
@@ -380,6 +383,57 @@ function eouRowsOf(value) {
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
+  });
+}
+
+// Single Window statements typed on the Items tab. "Statement For" says where a statement stands: on the item, on
+// its invoice (item 0) or on the whole Shipping Bill (invoice 0, item 0) - the same places a supporting document
+// has. A statement of the invoice or of the Shipping Bill typed on two items is written once. iCAFFE's codes
+// (M = SB, N = Invoice, I = Item) are read the same way.
+function statementLevelOf(statementFor) {
+  const level = typed(statementFor).toUpperCase();
+  if (level === 'SB' || level === 'M') return 'SB';
+  return level === 'N' || level.startsWith('INV') ? 'INVOICE' : 'ITEM';
+}
+function statementsOfItems(items) {
+  const seen = new Set();
+  return (items || []).flatMap((item, i) =>
+    (Array.isArray(item.swStatements) ? item.swStatements : [])
+      .filter((r) => r && r.typeCode && r.typeCode !== 'Select')
+      .map((r) => {
+        const level = statementLevelOf(r.statementFor);
+        return {
+          invoiceSerialNumber: level === 'SB' ? 0 : n(item.invSr || 1) || 1,
+          itemSerialNumber: level === 'ITEM' ? n(item.itemSr || i + 1) || i + 1 : 0,
+          statementSerialNo: 0, // numbered through the whole Shipping Bill when the file is made
+          statementType: s(r.typeCode, 3),
+          statementCode: s(r.statementCode && r.statementCode !== 'Select' ? r.statementCode : '', 7),
+          statementText: s(r.text || '', 4000),
+        };
+      })
+      .filter((row) => {
+        if (row.itemSerialNumber) return true;
+        const key = [row.invoiceSerialNumber, row.statementType, row.statementCode, row.statementText].join('|');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }),
+  );
+}
+
+// STR Detail (service tax refund) of the items with STR = Y: the item code of the STR directory, the rows of an item
+// numbered 1, 2, 3. A row without its item code is not written; Description and Rate of the window stay with the job.
+function strRowsOfItems(items) {
+  return (items || []).flatMap((item, i) => {
+    if (!item || !/^Y/i.test(typed(item.str))) return [];
+    return rowsOf(item.strRows)
+      .filter((row) => row && typed(row.itemCode))
+      .map((row, k) => ({
+        invoiceSerialNumber: n(item.invoiceSrNo || item.invSrNo || item.invSr || 1) || 1,
+        itemNo: n(item.itemSr || item.itemSrNo) || i + 1,
+        srNo: k + 1,
+        itemCode: s(typed(row.itemCode).toUpperCase(), 8),
+      }));
   });
 }
 
@@ -2187,7 +2241,29 @@ const sbContainerRows = (d) => listOrNull(d.Containers) || listOrNull(d.containe
  * (cutsOf in textCuts.js), so that the checks can refuse it instead of letting it go to customs shortened.
  */
 function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {}) {
-  return withCutLog(() => buildShippingBillJson(exportData, rowsOf(items), rowsOf(invoices), opts));
+  return withCutLog(async () => {
+    const itemRows = rowsOf(items);
+    const tariffUnits = await tariffUnitsOfItems(itemRows);
+    const file = await buildShippingBillJson(exportData, itemRows, rowsOf(invoices), { ...opts, tariffUnits });
+    return keepTariffUnits(file, tariffUnits);
+  });
+}
+
+const itemRitcOf = (item) => ritcOf(item && (item.ritc || item.hsnCode || item.hsCode || item.hsn_code));
+
+// The standard unit of every RITC on the Shipping Bill, from the Tariff master (RITC -> unit). SW Info CHR / SQC is
+// stated in it. Without the master the map is empty and an item keeps its own unit.
+async function tariffUnitsOfItems(items) {
+  const ritcs = [...new Set(items.map(itemRitcOf).filter((ritc) => ritc.length === 8))];
+  if (!ritcs.length) return new Map();
+  try {
+    return tariffUnitMap(
+      await TariffHeader.findAll({ where: { hsnCode: ritcs }, attributes: ['hsnCode', 'uqc'], raw: true }),
+    );
+  } catch {
+    /* master not available */
+    return new Map();
+  }
 }
 
 async function buildShippingBillJson(exportData, items = [], invoices = [], opts = {}) {
@@ -2268,7 +2344,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
     ),
     packingCharges: n(inv.packingAmount || 0),
     exporterContractNumber: s(inv.contractNo || inv.exporterContractNumber || '', 30),
-    natureOfPayment: s(inv.pymtNature || inv.natureOfPayment || 'NA', 2),
+    // never guessed: an invoice without one is stopped by the check ("Nature of Payment is mandatory"), as in iCAFFE
+    natureOfPayment: s(inv.pymtNature || inv.natureOfPayment || '', 2),
     periodOfPayment: s(inv.pymtPeriod || inv.periodOfPayment || '0', 3),
     thirdPartyName: s(inv.tpName || '', 70),
     thirdPartyAddress1: s(inv.tpAddress1 || '', 70),
@@ -2373,7 +2450,9 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
       ),
       itemManufacturerProducerGrowerPin: s(item.manfProdPin || item.mfgPin || '', 10),
       itemManufacturerCountry: s(String(item.manfProdCountry || item.mfgCountry || '').toUpperCase(), 2),
-      sourceState: s(stateCodeOf(item.stateCode) || stateCodeOf(item.sourceState) || '', 35),
+      // left empty, as iCAFFE files it: none of the 649 items of 76 filed sea Shipping Bills (December 2026) has it,
+      // and neither has iCAFFE's JSON. The state of origin goes on the item's SW Info row ORC / STO.
+      sourceState: '',
       transitCountry: s(String(item.transitCountry || '').toUpperCase(), 2),
       // 0 = no accessories, 1 / 2 from the Accessories window.
       accessoryStatus: /^Y/i.test(String(item.accessory || ''))
@@ -2460,10 +2539,11 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           rbiWaiverDate: fmtDate(d.rbiWaiverDate || d.RBIWaiverDate),
           // the Loading Port box first (an ICD job is filed at the ICD but loaded at the sea / air port); customs location only when it is empty.
           portOfLoading: s(d.loadingPortCode || d.customsPortCode || d.autoField_5 || d.loadingPort || portCode, 6),
-          portOfFinalDestination: s(d.destPortCode || d.destPort || '', 6),
+          // an air job files the 3-letter airport code of a foreign port (sbPortCode.js)
+          portOfFinalDestination: s(filedPortCode(d.destPortCode || d.destPort || '', d.destCountryCode || d.DestinationCountry, d.shipmentMode), 6),
           countryOfFinalDestination: s(d.destCountryCode || d.DestinationCountry || '', 2),
           countryOfDischarge: s(d.discCountryCode || d.discCountry || '', 2),
-          portOfDischarge: s(d.discPortCode || d.discPort || '', 6),
+          portOfDischarge: s(filedPortCode(d.discPortCode || d.discPort || '', d.discCountryCode || d.discCountry || d.destCountryCode, d.shipmentMode), 6),
           sealType: s(d.sealType || '', 1),
           natureOfCargo: s(d.natureOfCargo || '', 2),
           // SB2 Details screen keeps these in autoField_14..24 (Total Pkgs, Marks, Loose, Gross/Net Wt, MAWB/HAWB).
@@ -2610,8 +2690,9 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
         division: s(row.division, 20),
         range: s(row.range, 20),
         sealNo: s(row.sealNo, 100),
-        itemValuesVerifiedByExaminingOfficer: yesNo(row.itemValueVerified),
-        sampleForwarded: yesNo(row.sample),
+        // chosen: Y / N; said by nobody: a dot, as the office's own files have it (sbEouFlags.js)
+        itemValuesVerifiedByExaminingOfficer: eouFlag(row.itemValueVerified),
+        sampleForwarded: eouFlag(row.sample),
       })),
       // one row for every invoice currency (standard ones too, INR at 1), as the production SB files.
       // built from the invoices on the screen, so a changed or added invoice currency gets its row. A file row is
@@ -2736,7 +2817,9 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
                 infouqc: s(r.swInfoField6 || '', 3),
               };
             })
-            .filter((r) => !(r.infoQualifier === 'RDT' && r.infoCode === 'RODTEPN' && isRosctlClaim(item)));
+            .filter((r) => !(r.infoQualifier === 'RDT' && r.infoCode === 'RODTEPN' && isRosctlClaim(item)))
+            // the screen shows the state / district row from the start; one that is still empty is not a row yet
+            .filter((r) => !(r.infoType === 'ORC' && ['STO', 'DOO'].includes(r.infoQualifier) && !r.infoCode));
           if (!has(inv, itm)) {
             const got = (t, q) => rows.some((r) => r.infoType === t && r.infoQualifier === q);
             const st = String(
@@ -2781,15 +2864,22 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
                 infoMeasure: String(n(item.cessAmount)),
                 infouqc: 'INR',
               });
-            if (!got('CHR', 'SQC'))
+            // the statistical quantity is in the tariff's unit of the RITC: the item's own quantity only when the
+            // item is in that unit, else left empty for the operator (the checks then ask for it)
+            if (!got('CHR', 'SQC')) {
+              const standard = standardQuantityOf(
+                { qty: item.qty || item.quantity || '', unit: item.unit || item.uqc || '', ritc: itemRitcOf(item) },
+                opts.tariffUnits,
+              );
               rows.push({
                 infoType: 'CHR',
                 infoQualifier: 'SQC',
                 infoCode: '',
                 infoText: '',
-                infoMeasure: String(item.qty || item.quantity || ''),
-                infouqc: s(item.unit || item.uqc || '', 3),
+                infoMeasure: standard.measure,
+                infouqc: s(standard.unit, 3),
               });
+            }
             // every item says whether it claims RoDTEP. An item saved before the screen made this row for all
             // schemes gets its RODTEPN here, with the quantity of its CHR / SQC row; a claim is never made up.
             if (!got('DTY', 'RDT') && isRodtepRefused(item)) {
@@ -2927,22 +3017,8 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
         typed(d.rotationNo) && typed(d.rotationDate)
           ? [{ rotationDate: fmtDate(d.rotationDate), rotationNumber: n(d.rotationNo) }]
           : [],
-      servTaxRefund: [],
-      statement: [
-        ...(opts.statements || d._statements || []),
-        ...(items || []).flatMap((item, i) =>
-          (Array.isArray(item.swStatements) ? item.swStatements : [])
-            .filter((r) => r && r.typeCode && r.typeCode !== 'Select')
-            .map((r, k) => ({
-              invoiceSerialNumber: n(item.invSr || 1) || 1,
-              itemSerialNumber: n(item.itemSr || i + 1) || i + 1,
-              statementSerialNo: k + 1,
-              statementType: s(r.typeCode, 3),
-              statementCode: s(r.statementCode && r.statementCode !== 'Select' ? r.statementCode : '', 7),
-              statementText: s(r.text || '', 4000),
-            })),
-        ),
-      ],
+      servTaxRefund: strRowsOfItems(items),
+      statement: [...(opts.statements || d._statements || []), ...statementsOfItems(items)],
       stuffModel: [
         {
           factoryStuffed: s(/^Y/i.test(String(d.factoryStuffed || '')) ? 'Y' : 'N', 1),
@@ -2974,7 +3050,9 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
             push({ ...doc._icegate, icegateId: s(doc._icegate.icegateId || icegateId, 35) });
             return;
           }
-          if (!doc || !(doc.irn || doc.drn)) return;
+          // no IRN, no row: a document with a DRN only used to go in with an empty IRN, while the check on the screen
+          // said it was left out. The check names it, so the operator still has to finish or remove it.
+          if (!goesInTheFile(doc)) return;
           const lvl = String(doc.docFor || 'Item').toUpperCase();
           push({
             invoiceSerialNumber: lvl === 'SB' ? 0 : invSr,
@@ -3352,4 +3430,4 @@ function conformBE(json, opts = {}) {
   return res;
 }
 
-export { buildBE_CACHI01, buildSB_CACHE01, fmtDate };
+export { buildBE_CACHI01, buildSB_CACHE01, fmtDate, statementsOfItems, strRowsOfItems };

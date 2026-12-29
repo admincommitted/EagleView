@@ -5,10 +5,12 @@ import useItemForm from './hooks/useItemForm';
 import useSourceState from './hooks/useSourceState';
 import useItemTemplates from './hooks/useItemTemplates';
 import useSwInfoRows from './hooks/useSwInfoRows';
+import useCessByRitc from './hooks/useCessByRitc';
 import useItemCalculations from './hooks/useItemCalculations';
 import useItemList from './hooks/useItemList';
 import useItemPopups from './hooks/useItemPopups';
 import useItemActions from './hooks/useItemActions';
+import useItemExcel from './hooks/useItemExcel';
 
 export default function useExportItemTab() {
   const { items, setItems, licenseItems, setLicenseItems, exportData, setExportData, registerPendingEdits, remapItemRows } = useExportContext();
@@ -17,10 +19,12 @@ export default function useExportItemTab() {
   const form = useItemForm({ registerPendingEdits });
   useSourceState({ ...form, states: masters.states, exportData });
   useSwInfoRows({ ...form, exportData, rodtepsMaster: masters.rodtepsMaster });
+  useCessByRitc(form);
   useItemCalculations({ ...form, exportData, drawbacksMaster: masters.drawbacksMaster, currencies });
   const list = useItemList({ ...form, items, setItems, exportData, currencies, remapItemRows, states: masters.states });
   const popups = useItemPopups({ handleFormChange: form.handleFormChange, updateItem: list.updateItem });
   const templates = useItemTemplates(form);
-  const ctx = { items, setItems, licenseItems, setLicenseItems, exportData, setExportData, ...masters, ...form, ...list, ...popups, ...templates };
+  const itemExcel = useItemExcel({ items, setItems, exportData, schemesList: masters.schemesList });
+  const ctx = { items, setItems, licenseItems, setLicenseItems, exportData, setExportData, ...masters, ...form, ...list, ...popups, ...templates, ...itemExcel };
   return { ...ctx, ...useItemActions(ctx) };
 }

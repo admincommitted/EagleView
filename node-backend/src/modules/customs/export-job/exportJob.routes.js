@@ -3,6 +3,7 @@ import { asyncHandler } from '../../../core/http/index.js';
 import { errorOnly, handleRoute } from '../shared/handleRoute.js';
 import {
   deleteJob,
+  esanchitDocuments,
   getJob,
   invoiceNoCheck,
   jobLogs,
@@ -18,6 +19,7 @@ const router = Router();
 router.get('/next-sequence', handleRoute(nextSequence, { status: 200 }));
 router.get('/licence-history', handleRoute(licenceHistory, { errorBody: errorOnly }));
 router.get('/invoice-no-check', handleRoute(invoiceNoCheck, { errorBody: errorOnly }));
+router.get('/esanchit-documents', handleRoute(esanchitDocuments, { errorBody: errorOnly }));
 router.post('/', asyncHandler(saveJob));
 router.get('/:id', handleRoute(getJob, { errorBody: errorOnly }));
 router.get('/', handleRoute(listJobs, { errorBody: errorOnly }));

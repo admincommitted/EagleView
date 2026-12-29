@@ -6,6 +6,7 @@ import { TARIFF_LOOKUP_DIR } from '../../../config/env.js';
 import { NotFoundError } from '../../../core/http/index.js';
 import { TariffComponent, TariffDutyComponent, TariffHeader } from '../../../models/index.js';
 import { columnNames } from '../../../utils/db/sqlServer.js';
+import { basisLetterOf } from '../../../utils/customs/dutyFlags.js';
 
 const MAX_EXEMPTIONS = 6;
 const MAX_OTHER_NOTIFICATIONS = 8;
@@ -54,34 +55,69 @@ const igstOptionsOf = (cth) =>
 const usualIgstOption = (options) =>
   options.reduce((usual, option) => (!usual || option.rate > usual.rate ? option : usual), null);
 
-const agenciesOf = (cth) => lookupFile('agencyCth', 'agency_cth.json')[cth] || [];
+// Agencywise CTH and Notification Country are tables of the Duty Lists screen once it was opened (it fills them from
+// these files); until then, or if a table cannot be read, the files answer as before. "Has the table rows?" and the
+// notification map are remembered for a minute, so a look-up does not read them every time.
+const LOOKUP_TABLE_MEMORY_MS = 60 * 1000;
+const lookupTables = { AgencyCthRows: { at: 0, filled: false }, NotifCountryRows: { at: 0, filled: false, map: null } };
 
-const notificationCountries = () => lookupFile('notifCountry', 'notif_country.json');
+async function tableIsFilled(table) {
+  const memory = lookupTables[table];
+  if (Date.now() - memory.at < LOOKUP_TABLE_MEMORY_MS) return memory.filled;
+  try {
+    const [{ n }] = await sequelize.query(`SELECT count(*) n FROM ${table}`, { type: QueryTypes.SELECT });
+    memory.filled = n > 0;
+  } catch {
+    memory.filled = false; // the table is not made yet
+  }
+  memory.at = Date.now();
+  memory.map = null;
+  return memory.filled;
+}
 
-/*
- * Rate basis of a duty line: 'A' ad-valorem only | 'S' specific only | 'H' higher of the two | 'L' lower of the two |
- * 'B' both added - so "20% or Rs 115 per kg, whichever is higher" reaches the duty estimate in full.
- */
-const BASIS = {
-  A: 'A',
-  ADVALOREM: 'A',
-  'AD-VALOREM': 'A',
-  PERCENT: 'A',
-  P: 'A',
-  S: 'S',
-  SPECIFIC: 'S',
-  Q: 'S',
-  H: 'H',
-  HIGHER: 'H',
-  MAX: 'H',
-  'WHICHEVER IS HIGHER': 'H',
-  L: 'L',
-  LOWER: 'L',
-  MIN: 'L',
-  B: 'B',
-  BOTH: 'B',
-  SUM: 'B',
-};
+/** The other government agencies (FSSAI, PQIS, AQCS ...) that clear goods of a CTH. */
+async function agenciesOf(cth) {
+  if (await tableIsFilled('AgencyCthRows')) {
+    try {
+      const rows = await sequelize.query(
+        'SELECT agency FROM AgencyCthRows WHERE isActive = 1 AND cth = ? ORDER BY id',
+        {
+          replacements: [cth],
+          type: QueryTypes.SELECT,
+        },
+      );
+      return rows.map((row) => row.agency);
+    } catch {
+      // the file below answers
+    }
+  }
+  return lookupFile('agencyCth', 'agency_cth.json')[cth] || [];
+}
+
+/** { notification no: { subtype, countries: [code, ...] } } - the notifications that belong to countries (FTA). */
+async function notificationCountries() {
+  if (await tableIsFilled('NotifCountryRows')) {
+    const memory = lookupTables.NotifCountryRows;
+    if (memory.map) return memory.map;
+    try {
+      const rows = await sequelize.query(
+        'SELECT notifNo, countryCode, subtype FROM NotifCountryRows WHERE isActive = 1 ORDER BY id',
+        { type: QueryTypes.SELECT },
+      );
+      const map = {};
+      for (const row of rows) {
+        if (!map[row.notifNo]) map[row.notifNo] = { subtype: row.subtype || 'CUSTOM', countries: [] };
+        const notification = map[row.notifNo];
+        if (!notification.countries.includes(row.countryCode)) notification.countries.push(row.countryCode);
+      }
+      memory.map = map;
+      return map;
+    } catch {
+      // the file below answers
+    }
+  }
+  return lookupFile('notifCountry', 'notif_country.json');
+}
 
 const DUTY_CATEGORIES = {
   bcd: /BCD|BASIC/i,
@@ -116,7 +152,9 @@ function dutyOf(components, categoryPattern) {
   let fallbackBasis = 'A';
   if (amount != null && rate != null) fallbackBasis = 'H';
   else if (amount != null) fallbackBasis = 'S';
-  return { rate, amount, uqc: component.uqc || null, flag: flag || null, basis: BASIS[flag] || fallbackBasis };
+  // the flag as the item screen takes it: A | S | H higher | L lower | B both added | D rate less amount. So "20% or
+  // Rs 115 per kg, whichever is higher" reaches the duty estimate in full, and iCAFFE's "+" and "-" are read too.
+  return { rate, amount, uqc: component.uqc || null, flag: flag || null, basis: basisLetterOf(flag) || fallbackBasis };
 }
 
 /** 024/2005 style: leading zeros of the number padded to 3 digits. */
@@ -196,8 +234,9 @@ async function addFiledExemptions(ritc, exemptions) {
 /** The CUSTOM notification rows of the Notification master whose tariff head covers the RITC. */
 async function masterExemptionRows(ritc) {
   try {
+    // d.* so the amount-per-unit side of a serial (dutyFlag, dutyAmount, dutyUqc) comes along where the table has it
     return await sequelize.query(
-      `SELECT h.notifNo, h.effectiveDate, d.serialNo, d.tariffHead, d.dutyRate, d.itemDescription, d.conditionNo
+      `SELECT d.*, h.notifNo
                FROM DutyNotifDetails d JOIN DutyNotifHeaders h ON h.id = d.headerId
               WHERE upper(h.type) = 'CUSTOM' AND h.isActive = 1 AND LEN(replace(d.tariffHead, ' ', '')) >= 4 AND ? LIKE replace(d.tariffHead, ' ', '') + '%'`,
       { replacements: [ritc], type: QueryTypes.SELECT },
@@ -226,7 +265,26 @@ function markFiledRowsInMaster(rows, exemptions) {
     exemption.conditionNo = row.conditionNo || '';
     exemption.masterRate = isBlank(row.dutyRate) ? null : Number(row.dutyRate);
     if (exemption.rate === null && exemption.masterRate !== null) exemption.rate = exemption.masterRate;
+    Object.assign(exemption, specificSideOf(row));
   }
+}
+
+/**
+ * The amount-per-unit side of a serial ("Rs 35 per kg", "10% or Rs 50 per piece, whichever is lower"): the amount,
+ * its unit and how it goes with the rate. Nothing for a serial that is a rate only.
+ */
+function specificSideOf(row) {
+  const amount = numberOrNull(row.dutyAmount);
+  if (!amount || amount <= 0) return {};
+  const basis = basisLetterOf(row.dutyFlag) || (isBlank(row.dutyRate) ? 'S' : 'H');
+  return {
+    amount,
+    uqc:
+      String(row.dutyUqc || '')
+        .trim()
+        .toUpperCase() || null,
+    basis,
+  };
 }
 
 function masterOnlyExemption(notificationNo, row) {
@@ -234,14 +292,15 @@ function masterOnlyExemption(notificationNo, row) {
   return {
     notifNo: notificationNo,
     serialNo: String(row.serialNo || '').trim(),
-    rate: Number(row.dutyRate),
+    rate: isBlank(row.dutyRate) ? null : Number(row.dutyRate),
     used: 0,
     jobs: 0,
     importers: 0,
     lastUsed: null,
     inMaster: true,
-    masterRate: Number(row.dutyRate),
+    masterRate: isBlank(row.dutyRate) ? null : Number(row.dutyRate),
     conditionNo: row.conditionNo || '',
+    ...specificSideOf(row),
     ...(description && description.toUpperCase() !== 'BCD'
       ? { description: description.slice(0, MAX_DESCRIPTION_LENGTH) }
       : {}),
@@ -264,7 +323,8 @@ function addMasterExemptions(rowsByNotification, exemptions, notificationMap, or
     markFiledRowsInMaster(rows, exemptions);
     const freshRows = rows.filter((row) => !exemptions.has(exemptionKey(row.notifNo, row.serialNo)));
     if (!freshRows.length) continue;
-    const ratedRows = freshRows.filter((row) => !isBlank(row.dutyRate));
+    // a serial that is an amount per unit has a duty too, though its rate is not given
+    const ratedRows = freshRows.filter((row) => !isBlank(row.dutyRate) || Number(row.dutyAmount) > 0);
     const countryFits = !countries.length || (origin && countries.includes(origin));
     if (freshRows.length === 1 && ratedRows.length === 1 && countryFits) {
       const [row] = ratedRows;
@@ -273,7 +333,9 @@ function addMasterExemptions(rowsByNotification, exemptions, notificationMap, or
       otherNotifications.push({
         notifNo: notificationNo,
         serials: freshRows.length,
-        minRate: ratedRows.length ? Math.min(...ratedRows.map((row) => Number(row.dutyRate))) : null,
+        minRate: ratedRows.some((row) => !isBlank(row.dutyRate))
+          ? Math.min(...ratedRows.filter((row) => !isBlank(row.dutyRate)).map((row) => Number(row.dutyRate)))
+          : null,
         countries,
         scheme: schemeOf(notification),
       });
@@ -294,7 +356,7 @@ const generalFirstThenNumber = (a, b) =>
  * Sl 24). Two sources merged by notification + serial: what the office files, and the Notification master.
  */
 export async function bcdExemptions(ritc, originText) {
-  const notificationMap = notificationCountries();
+  const notificationMap = await notificationCountries();
   const exemptions = new Map();
   const itemsFiled = await addFiledExemptions(ritc, exemptions);
   const masterRows = await masterExemptionRows(ritc);
@@ -322,7 +384,7 @@ export async function ftaConcessions(cth, originText) {
   const origin = String(originText || '')
     .trim()
     .toUpperCase();
-  const notificationMap = notificationCountries();
+  const notificationMap = await notificationCountries();
   const notificationNos = Object.keys(notificationMap).filter(
     (notificationNo) => !origin || (notificationMap[notificationNo].countries || []).includes(origin),
   );
@@ -451,7 +513,7 @@ export async function tariffLookup(ritc) {
       igstSrNo: usualIgst ? usualIgst.srNo : null,
       igstOptions,
       igstRateVaries: new Set(igstOptions.map((option) => option.rate)).size > 1,
-      pgaAgencies: exact ? agenciesOf(matchedCode) : [],
+      pgaAgencies: exact ? await agenciesOf(matchedCode) : [],
       uqc: header ? header.uqc : null,
       components,
     },

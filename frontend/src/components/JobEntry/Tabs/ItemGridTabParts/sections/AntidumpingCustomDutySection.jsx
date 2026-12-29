@@ -25,9 +25,15 @@ const hasNoAmount = (row) => !Number(row.amount);
 // some notifications are loaded with flag A though their duty is an amount per unit, so the flag alone does not decide it
 const isSpecific = (row) => String(row.flag || '').toUpperCase() === 'S' || (hasNoRate(row) && !hasNoAmount(row));
 
+const COMBINED_FLAGS = { H: 'or (higher)', L: 'or (lower)', '-': 'less' };
+
 const dutyText = (row) => {
   if (hasNoRate(row) && hasNoAmount(row)) return 'Nil - check';
-  return isSpecific(row) ? `${row.amount} ${row.currency || ''}/${row.uqc || ''}` : `${row.rate}%`;
+  const perUnit = `${row.amount} ${row.currency || ''}/${row.uqc || ''}`;
+  // H, L and "-" take the rate and the amount together: both are shown, the operator works out which applies
+  const joiner = COMBINED_FLAGS[String(row.flag || '').toUpperCase()];
+  if (joiner && !hasNoRate(row) && !hasNoAmount(row)) return `${row.rate}% ${joiner} ${perUnit}`;
+  return isSpecific(row) ? perUnit : `${row.rate}%`;
 };
 
 const masterColumns = (onUse) => [

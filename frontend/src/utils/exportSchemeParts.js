@@ -50,6 +50,23 @@ export const JOB_WORK_BOXES = [
   { key: 'insurance', label: 'Insurance', type: 'number', optional: true, width: 'tw:w-[96px]' },
 ];
 
+// STR Detail (service tax refund) of an item with STR = Y, kept on the item itself (item.strRows): iCAFFE's boxes
+// SRNO (the row's number), Item Code as per STR Dir, Description, Rate. Only the item code goes into the Shipping Bill.
+export const STR_BOXES = [
+  { key: 'itemCode', label: 'Item Code as per STR Dir', max: 8, width: 'tw:w-[190px]' },
+  { key: 'description', label: 'Description', max: 100, optional: true },
+  { key: 'rate', label: 'Rate', type: 'number', optional: true, width: 'tw:w-[120px]' },
+];
+export const STR_CODE_MISSING = 'Enter Item Code as per STR Directory.';
+export const claimsStr = (item) => /^y/i.test(typed(item && item.str));
+export const isStrRowTyped = (row) => STR_BOXES.some((box) => typed(row && row[box.key]));
+/** '' or what stops the STR Detail of an item with STR = Y: it needs a row, and every row its item code. */
+export function strItemProblem(item) {
+  if (!claimsStr(item)) return '';
+  const rows = rowsOf(item.strRows).filter(isStrRowTyped);
+  return !rows.length || rows.some((row) => !typed(row.itemCode)) ? STR_CODE_MISSING : '';
+}
+
 const invOf = (item) => String((item && (item.invSr || item.invNo)) || 1);
 const itemNoOf = (item, index) => String((item && (item.itemSr || item.itemNo)) || index + 1);
 const itemOf = (row) => String(row.invSr || 1) + '/' + String(row.itemSr || 1);
@@ -109,7 +126,8 @@ const EOU_NEEDS = [
   ['iecCode', 'Enter IE Code of the EOU .'],
   ['branchSrNo', 'Enter Branch Sr Number of IE.'],
 ];
-const isYesNo = (value) => ['Y', 'N'].includes(typed(value).toUpperCase());
+// Y or N; a dot stands for "not said", as a job read from an iCAFFE file can have it (and the file takes it)
+const isYesNo = (value) => ['Y', 'N', '.'].includes(typed(value).toUpperCase());
 
 /** What iCAFFE would stop an EOU Detail row for ('' = nothing). */
 export function eouRowProblem(row) {
@@ -173,6 +191,70 @@ const claimsRodtep = (item) => /^y/i.test(typed(item && item.rodtep));
 const NFEI_SCHEME = '99';
 // an item read from a file may have its code only under schemeCode
 const itemSchemeCode = (item) => schemeCodeOf(item && (item.scheme || item.schemeCode));
+
+// ---- The EOU Detail the office files
+// Every item under an EOU scheme goes to Customs with an EOU Detail row, also when nobody examined the goods at the
+// unit: the unit's own IEC and branch, the invoice date as the examination date, a dot in the officer,
+// commissionerate, division, range and seal boxes, value verified Y, sample N. That is how the office's jobs stand in
+// iCAFFE, and what iCAFFE writes into the Shipping Bill file (job 33300, read 27-Dec-2026):
+// "0288049306|7|20261226|.|.|.|.|.|.|.|.|Y|N". The screen puts that row by itself; the operator changes what differs.
+export const EOU_SCHEME_CODES = ['21', '49'];
+const EOU_DOT_BOXES = ['examinerName', 'examinerDesig', 'supervisorName', 'supervisorDesig', 'commissionerate', 'division', 'range', 'sealNo'];
+const invoiceDateOf = (job, invSr) => {
+  const invoice = rowsOf(job && job.invoices)[Number(invSr) - 1] || {};
+  return typed(invoice.date || invoice.invoiceDate).slice(0, 10);
+};
+
+/** The EOU Detail row of the office for an item of invoice `invSr` of this job. */
+export function officeEouRow(job, invSr) {
+  return {
+    iecCode: typed(job && job.shipperIec).toUpperCase(),
+    branchSrNo: typed(job && job.shipperBranchSrNo),
+    examDate: invoiceDateOf(job, invSr),
+    ...Object.fromEntries(EOU_DOT_BOXES.map((key) => [key, '.'])),
+    itemValueVerified: 'Y',
+    sample: 'N',
+  };
+}
+
+/**
+ * The EOU rows after Reset on the EOU tab: one empty row per item, marked `leftEmpty` so the office's row is not put
+ * back at once (it used to be, and Reset looked as if it did nothing). Rows of items that are gone are dropped.
+ */
+export function clearedEouRows(items) {
+  return eouRowsFor([], items).map((row) => ({ ...row, byOffice: false, leftEmpty: true }));
+}
+
+/**
+ * The EOU rows of the job with the office's row on every item under an EOU scheme that has none; null when nothing
+ * changes. A row the office put (`byOffice`) follows the job - another exporter, branch or invoice date - until the
+ * operator changes a box of it, and goes again when its item leaves the EOU scheme. A row typed by hand is left alone,
+ * and so is a row emptied with Reset (`leftEmpty`).
+ */
+export function withOfficeEouRows(saved, items, job) {
+  const list = items || [];
+  let changed = false;
+  const rows = eouRowsFor(saved, list).map((row, index) => {
+    if (row.isGone || index >= list.length) return row;
+    const isEouItem = EOU_SCHEME_CODES.includes(itemSchemeCode(list[index]));
+    if (!isEouItem) {
+      if (!row.byOffice && !row.leftEmpty) return row;
+      changed = true;
+      // the item left the EOU scheme: the office's row goes, and a Reset is forgotten - back under the scheme it is filled again
+      return row.byOffice
+        ? { ...row, ...blankBoxes(EOU_BOXES), itemValueVerified: 'N', sample: 'N', byOffice: false, leftEmpty: false }
+        : { ...row, leftEmpty: false };
+    }
+    // emptied with Reset: it stays empty until the operator types in it himself
+    if (row.leftEmpty && !isEouRowTyped(row)) return row;
+    if (isEouRowTyped(row) && !row.byOffice) return row;
+    const office = { ...row, ...officeEouRow(job, row.invSr), byOffice: true };
+    if (row.byOffice && EOU_BOXES.every((box) => typed(office[box.key]) === typed(row[box.key]))) return row;
+    changed = true;
+    return office;
+  });
+  return changed ? rows : null;
+}
 /** The job's NFEI box: 'Yes' / 'No' on the screen, 'Y' / 'N' in an iCAFFE file. */
 export const isNfeiJob = (job) => /^y/i.test(typed(job && job.nfeiFlag));
 /** What is wrong between the job's NFEI box and an item's scheme code; '' when they agree (or no scheme is typed). */
@@ -251,6 +333,10 @@ export function schemePartProblems(job, { items, unitCodes } = {}) {
   for (const row of jobWorkRows.filter(isJobWorkRowTyped)) {
     const problem = jobWorkRowProblem(row, unitCodes);
     if (problem) problems.push(where('Job Work', row) + problem);
+  }
+  for (const [index, item] of (Array.isArray(items) ? items : []).entries()) {
+    const problem = strItemProblem(item);
+    if (problem) problems.push(where('STR Detail', { invSr: invOf(item), itemSr: itemNoOf(item, index) }) + problem);
   }
   return problems;
 }

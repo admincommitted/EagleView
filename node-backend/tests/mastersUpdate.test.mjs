@@ -122,6 +122,47 @@ test('what it adds is found on the next run', () => {
   assert.deepEqual(again, []);
 });
 
+test('a RoDTEP line gets the unit the schedule prints; a line that has it, or is switched off, is left alone', () => {
+  const line = (id, tariffItem, uqc, isActive = 1) => ({ id, tariffItem, uqc, rate: 0.9, cap: 0, isActive });
+  const changes = updatesOf({
+    rodtep: [
+      line(1, '64029910', 'NOS'),
+      line(2, '64029990', 'PRS'),
+      line(3, '69010030', 'KGS'),
+      line(4, '44012100', 'KGS'),
+      line(5, '44072600', 'KGS'),
+      line(6, '64031200', 'NOS', 0),
+      line(7, '84713010', 'NOS'),
+    ],
+  }).filter((change) => change.table === 'Rodteps');
+  assert.deepEqual(
+    changes.map((change) => [change.id, change.values]),
+    [
+      [1, { uqc: 'PRS' }],
+      [3, { uqc: 'MTS' }],
+      [4, { uqc: 'MTS' }],
+      [5, { uqc: 'CBM' }],
+    ],
+  );
+});
+
+test('an export policy line of chapter 5 or 6 that was left in square metres goes back to kilograms', () => {
+  const changes = updatesOf({
+    exportPolicies: [
+      { id: 1, tariffItem: '05010010', uqc: 'SQM' },
+      { id: 2, tariffItem: '06031100', uqc: 'SQM' },
+      { id: 3, tariffItem: '05021020', uqc: 'KGS' },
+    ],
+  });
+  assert.deepEqual(
+    changes.map((change) => [change.id, change.values]),
+    [
+      [1, { uqc: 'KGS' }],
+      [2, { uqc: 'KGS' }],
+    ],
+  );
+});
+
 test('a master that is not in the database is left out, the rest goes on', () => {
   const plan = planAll({ ...EMPTY, tariffValues: null }, data);
   assert.ok(plan.find((section) => section.title.startsWith('Tariff values')).skipped);

@@ -1,12 +1,12 @@
 export const EMPTY_USER_FORM = {
   username: '', fullName: '', email: '', contactNumber: '',
-  designation: '', department: '', branch: '', reportingTo1: '', reportingTo2: '',
+  designation: '', department: '', seatNo: '', branch: '', reportingTo1: '', reportingTo2: '',
   limitMin: '', limitMax: '', sessionTimeout: 30, allowStatusUpdates: true, role: 'user',
 };
 
 export const formFromUser = (user) => ({
   username: user.username || '', fullName: user.fullName || '', email: user.email || '', contactNumber: user.contactNumber || '',
-  designation: user.designation || '', department: user.department || '', branch: user.branch || '',
+  designation: user.designation || '', department: user.department || '', seatNo: user.seatNo || '', branch: user.branch || '',
   reportingTo1: user.reportingTo1 || '', reportingTo2: user.reportingTo2 || '', limitMin: user.limitMin || '', limitMax: user.limitMax || '',
   sessionTimeout: user.sessionTimeout || 30, allowStatusUpdates: user.allowStatusUpdates ?? true, role: user.role || 'user',
 });

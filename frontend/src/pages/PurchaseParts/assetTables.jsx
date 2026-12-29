@@ -32,11 +32,11 @@ export function AssetInwardTable({ rows, onReceive, onReceiveStock }) {
       // or, for consumables (paper, toner ...), the whole quantity goes into consumable stock as a count
       cell: (row) => (
         <div className="tw:flex tw:flex-nowrap tw:gap-1.5">
-          <Button variant="success" size="sm" onClick={() => onReceive(row)}>
-            <Plus /> {row.inStock ? `Receive remaining ${row.toReceive}` : `Receive ${row.toReceive} unit${row.toReceive === 1 ? '' : 's'}`}
+          <Button variant="success" size="sm" title="Every unit becomes its own asset with a tag (laptop, printer ...). For paper, labels, toner use Receive to Stock" onClick={() => onReceive(row)}>
+            <Plus /> {row.inStock ? `Receive remaining ${row.toReceive} as Assets` : `Receive ${row.toReceive} as Asset${row.toReceive === 1 ? '' : 's'}`}
           </Button>
           {onReceiveStock && !row.inStock && !row.item.isReceived && (
-            <Button size="sm" onClick={() => onReceiveStock(row)}><PackageOpen className="tw:text-primary" /> Receive to Stock</Button>
+            <Button size="sm" title="Consumables: the whole quantity goes into consumable stock as a count" onClick={() => onReceiveStock(row)}><PackageOpen className="tw:text-primary" /> Receive to Stock</Button>
           )}
         </div>
       ),

@@ -11,7 +11,7 @@ export const BLANK_ITEM_FORM = {
   endUse: '', igstPayStatus: 'Select', taxableValue: '', igstRate: '', igstAmt: '',
   rodtep: 'N', swInfo: 'N', swStatement: 'Y', suppDocs: 'N', reExport: 'N', manfDetails: 'N',
   sourceState: '', stateCode: '', hawb: '', totalPkgs: '', swConst: 'N', swProd: 'N', swCtrl: 'N',
-  accessory: 'N', cess: 'N', thirdParty: 'N', ar4: 'N', reward: 'N', addInTemplate: false, addInMiddle: '', copyLicence: '',
+  accessory: 'N', cess: 'N', thirdParty: 'N', ar4: 'N', str: 'N', reward: 'N', addInTemplate: false, addInMiddle: '', copyLicence: '',
 };
 
 const SWITCHES_WITH_DETAILS = ['manf', 'cess', 'thirdParty', 'accessory', 'swConst', 'swProd', 'swCtrl'];
@@ -37,11 +37,15 @@ const capitals = (value) => String(value ?? '').toUpperCase();
 
 // the list keeps both the screen names and the names the SB builder / grid read; the descriptions are kept in capitals,
 // as the screen shows them
-export const buildItemRow = (form) => ({
-  ...withoutRefusedDetails(form), ...ONE_TIME_FIELDS, desc: capitals(form.desc), chkDesc: capitals(form.chkDesc), ritc: String(form.ritc || '').replace(/\D/g, ''), uqc: form.unit, price: form.rate, total: form.totalFc,
-  pmvType: form.pmvOption === 'Percentage' ? '%' : 'M', unitPmv: form.pmv, totalPmv: form.totalPmv,
-  suppDocs: asList(form.eSanchitList).length ? 'Y' : (form.suppDocs || 'N'),
-});
+export const buildItemRow = (form) => {
+  // Supp Docs typed to N takes the item's documents out, so the switch is read from what is really kept
+  const kept = withoutRefusedDetails(form);
+  return {
+    ...kept, ...ONE_TIME_FIELDS, desc: capitals(form.desc), chkDesc: capitals(form.chkDesc), ritc: String(form.ritc || '').replace(/\D/g, ''), uqc: form.unit, price: form.rate, total: form.totalFc,
+    pmvType: form.pmvOption === 'Percentage' ? '%' : 'M', unitPmv: form.pmv, totalPmv: form.totalPmv,
+    suppDocs: asList(kept.eSanchitList).length ? 'Y' : (form.suppDocs || 'N'),
+  };
+};
 
 // serial 1, 2, 3 ... inside each invoice
 export function renumberItems(list) {
@@ -77,6 +81,8 @@ export function missingItemFields(form, exportData) {
     const detail = detailMissing(key, form);
     if (detail) missing.push(detail);
   });
+  // iCAFFE: 'Please enter Re-Export details.!'
+  if (/^y/i.test(String(form.reExport || '')) && !asList(form.reExports).length) missing.push('Re-Export details (Re-Export is Y)');
   return missing;
 }
 

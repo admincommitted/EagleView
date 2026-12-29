@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import ExportQueryTab from './Tabs/ExportQueryTab';
@@ -36,6 +36,11 @@ import { usePredictedJobNo } from './ExportEntryLayoutParts/usePredictedJobNo';
 import { useEnterMovesFocus, useSaveShortcuts } from './ExportEntryLayoutParts/useScreenShortcuts';
 import ExportHeaderBar from './ExportEntryLayoutParts/ExportHeaderBar';
 import ExportEntryTabStrip from './ExportEntryLayoutParts/ExportEntryTabStrip';
+import { useMissingBoxMarks } from './ExportEntryLayoutParts/useMissingBoxMarks';
+import { missingBoxes } from '@/utils/exportMissingBoxes';
+import { formFromItem } from './Tabs/ExportItemTabParts/itemForm';
+import { isDbkItem } from './Tabs/Schemes/schemeUtils';
+import ReadDocumentsWindow from './ExportEntryLayoutParts/ReadDocumentsWindow';
 import SbJsonPreviewModal from './ExportEntryLayoutParts/SbJsonPreviewModal';
 
 function useAllowedTabs(activeTab, setActiveTab) {
@@ -81,6 +86,7 @@ function ExportEntryScreen() {
   const filing = useSbFiling({ screen, stopForUnsavedEdits, showValidation: setValidationResult, saveJob: saveDraft });
   const sbFiles = useSbFiles({ screen, showValidation: setValidationResult });
   const aiExtract = useAiPdfExtract({ exportData, items, setExportData, setItems });
+  const [isReadDocumentsOpen, setIsReadDocumentsOpen] = useState(false);
   const runAfterOpen = useRunAfterOpen(exportData, { startIcegateSend: filing.startIcegateSend, askIcegateId: sbFiles.askIcegateId });
   useSaveShortcuts(saveDraft);
 
@@ -100,6 +106,15 @@ function ExportEntryScreen() {
       if (!leave) return;
     }
     setActiveTab(tab);
+  };
+
+  // AI Read Documents > "Put in a new job": the next invoice of a kept reading gets a clean screen, asked for the
+  // same way as New Job; true when the screen was cleared
+  const startJobForNextInvoice = async () => {
+    if (!(await askToClearScreen('Start a new job for this invoice?'))) return false;
+    resetExportContext();
+    setActiveTab('header');
+    return true;
   };
 
   const confirmNewJob = async () => {
@@ -141,6 +156,7 @@ function ExportEntryScreen() {
       validate: filing.validateJob,
       saveDraft,
       aiExtract: aiExtract.chooseInvoicePdf,
+      readDocuments: () => setIsReadDocumentsOpen(true),
       sendToIcegate: filing.startIcegateSend,
     },
   });
@@ -182,7 +198,13 @@ function ExportEntryScreen() {
     if (reply.state !== 'pending') filing.setIcegateState((state) => ({ ...state, result: null }));
   };
 
-  const tabs = exportEntryTabs({ invoiceCount: exportData.invoices?.length || 0, itemCount: items?.length || 0 })
+  // the must-fill boxes that are still empty: marked on the screen, and counted on the tabs
+  const screenRef = useRef(null);
+  useMissingBoxMarks(screenRef);
+  // the job has drawback items by the same rule as the SB Header, which then asks for the Drawback A/C No
+  const hasDrawback = (items || []).some(isDbkItem) || (screen.dbkItems || []).some((row) => row.dbkNo);
+  const missing = useMemo(() => missingBoxes(exportData, items, (item) => formFromItem(item, exportData, []), { hasDrawback }), [exportData, items, hasDrawback]);
+  const tabs = exportEntryTabs({ invoiceCount: exportData.invoices?.length || 0, itemCount: items?.length || 0, missing })
     .filter((tab) => allowedTabs.includes(tab.key));
 
   return (
@@ -207,7 +229,7 @@ function ExportEntryScreen() {
         </IcegateBanner>
       )}
 
-      <div className="glass-panel entry-lg tw:flex tw:flex-1 tw:flex-col tw:overflow-hidden tw:rounded-t-none tw:p-0">
+      <div ref={screenRef} className="glass-panel entry-lg tw:flex tw:flex-1 tw:flex-col tw:overflow-hidden tw:rounded-t-none tw:p-0">
         <ExportEntryTabStrip tabs={tabs} activeTab={activeTab} onTabChange={changeTab} onShowTimeline={() => openTimeline()} />
 
         <div className="entry-lg-body tw:min-w-0 tw:flex-1 tw:overflow-y-auto tw:p-2 tw:md:p-4">
@@ -233,6 +255,10 @@ function ExportEntryScreen() {
 
       {importWindow.open && (
         <ImportFileModal type="sb" initialTab={importWindow.tab} onImport={applyImport} onClose={() => setImportWindow({ open: false, tab: null })} />
+      )}
+
+      {isReadDocumentsOpen && (
+        <ReadDocumentsWindow exportData={exportData} items={items} setExportData={setExportData} setItems={setItems} onNewJob={startJobForNextInvoice} onClose={() => setIsReadDocumentsOpen(false)} />
       )}
 
       <ValidationResultModal result={validationResult} onClose={() => setValidationResult(null)} />

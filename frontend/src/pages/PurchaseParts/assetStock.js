@@ -59,8 +59,10 @@ export function employeeHoldings(assets) {
     const employee = text(asset.assignedTo);
     if (asset.status !== 'ASSIGNED' || !employee) return;
     const key = employee.toUpperCase();
-    if (!byName.has(key)) byName.set(key, { key, employee, departments: new Set(), assets: [], value: 0 });
+    if (!byName.has(key)) byName.set(key, { key, employee, userId: null, departments: new Set(), assets: [], value: 0 });
     const row = byName.get(key);
+    // the user it was given to from the user list, to show where he sits and how to reach him
+    if (!row.userId && asset.assignedUserId) row.userId = Number(asset.assignedUserId);
     row.assets.push(asset);
     row.value += Number(asset.purchaseValue) || 0;
     if (text(asset.assignedDepartment)) row.departments.add(text(asset.assignedDepartment));
@@ -68,6 +70,15 @@ export function employeeHoldings(assets) {
   return [...byName.values()]
     .map((row) => ({ ...row, departments: [...row.departments].join(', '), count: row.assets.length }))
     .sort((one, other) => one.employee.localeCompare(other.employee));
+}
+
+/** The IP address and computer name of a machine in one line, or '' for an asset that has neither. */
+export function networkText(asset) {
+  let details = asset && asset.details;
+  if (typeof details === 'string') {
+    try { details = JSON.parse(details || '{}'); } catch { details = {}; }
+  }
+  return ['ipAddress', 'computerName'].map((key) => text(details && details[key])).filter(Boolean).join(' / ');
 }
 
 /** The PO number an asset came in on, read from its "Received via PO: ..." description. */

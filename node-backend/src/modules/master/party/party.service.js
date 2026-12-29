@@ -12,8 +12,12 @@ import { columnNames } from '../../../utils/db/sqlServer.js';
  * job screens) is built once, kept in memory and sent gzip-compressed. It is read with plain SQL through Sequelize;
  * several GETs share one build; after a party write the cache is rebuilt in the background, and a generation counter
  * drops a build that started before that write.
+ *
+ * Reading the list keeps the server busy for a few seconds, so it is not read again just because time has passed. Every
+ * 10 minutes a small mark of the party tables is looked at; the list is read again only when that mark has moved (a
+ * change made outside this server), and the copy in hand goes out meanwhile.
  */
-const PARTY_CACHE_TTL_MS = 10 * 60 * 1000;
+const PARTY_CHECK_EVERY_MS = 10 * 60 * 1000;
 const CACHE_REBUILD_DELAY_MS = 1500;
 const GZIP_OPTIONS = { level: 6 };
 const PARTIES_PER_SLICE = 2000;
@@ -62,7 +66,7 @@ export const partyIncludes = () => [
   { model: PartyDrawbackAccount, as: 'drawbackAccounts' },
 ];
 
-let partyCache = null; // { json, gz, cjson, cgz, at }
+let partyCache = null; // { json, gz, cjson, cgz, at (built or last checked), mark }
 let partyGeneration = 0;
 let partyBuild = null;
 let partyRebuildTimer = null;
@@ -188,10 +192,32 @@ async function buildPartyJson() {
   return { json, compact };
 }
 
+/**
+ * A small mark of the four party tables: rows, newest id and newest change of each. null when it could not be read.
+ * It is one quick SELECT, where reading the list itself takes seconds.
+ */
+async function partyTablesMark() {
+  try {
+    const sql = Object.keys(PARTY_TABLES)
+      .map((table) => `SELECT '${table}' AS t, count_big(*) AS n, max(id) AS i, max(updatedAt) AS u FROM ${table}`)
+      .join(' UNION ALL ');
+    const rows = await sequelize.query(sql, { type: QueryTypes.SELECT });
+    const stamp = (value) => (value instanceof Date ? value.toISOString() : String(value ?? ''));
+    return rows
+      .map((row) => [row.t, row.n, row.i, stamp(row.u)].join(':'))
+      .sort()
+      .join('|');
+  } catch {
+    return null;
+  }
+}
+
 async function buildPartyListCache() {
+  // the mark is taken first: a change made while the list is being read then shows up at the next look
+  const mark = await partyTablesMark();
   const built = await buildPartyJson();
   const [gz, cgz] = await Promise.all([gzipAsync(built.json, GZIP_OPTIONS), gzipAsync(built.compact, GZIP_OPTIONS)]);
-  return { json: built.json, gz, cjson: built.compact, cgz };
+  return { json: built.json, gz, cjson: built.compact, cgz, mark };
 }
 
 async function startPartyBuild() {
@@ -206,9 +232,29 @@ async function startPartyBuild() {
   }
 }
 
-/** The cached full party list ({ json, gz, cjson, cgz }); built when missing or older than 10 minutes. */
+/** Looks at the mark of the party tables and reads the list again, in the background, only when it has moved. */
+async function rebuildPartyCacheIfChanged(cache) {
+  // stamped at once, so the GETs that follow do not start a look of their own
+  cache.at = Date.now();
+  try {
+    const mark = await partyTablesMark();
+    if (partyCache !== cache || (mark && mark === cache.mark)) return;
+    if (!partyBuild) partyBuild = startPartyBuild();
+    await partyBuild;
+  } catch {
+    // the copy in hand stays; the next look tries again
+  }
+}
+
+/**
+ * The cached full party list ({ json, gz, cjson, cgz }). A copy in hand is given at once - nobody waits for a new one;
+ * the list is built here only when there is none (first use, or a party was just saved).
+ */
 export async function partyCacheReady() {
-  if (partyCache && Date.now() - partyCache.at <= PARTY_CACHE_TTL_MS) return partyCache;
+  if (partyCache) {
+    if (Date.now() - partyCache.at > PARTY_CHECK_EVERY_MS) rebuildPartyCacheIfChanged(partyCache);
+    return partyCache;
+  }
   if (!partyBuild) partyBuild = startPartyBuild();
   const { cache, stale } = await partyBuild;
   // a party was saved while the list was being read: read once more

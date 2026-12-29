@@ -44,7 +44,7 @@ function ItemBlock({ row }) {
       <ReportRow>
         <CheckCell colSpan={7}>
           {row.checklistDesc && <div className="tw:py-[2px]">{row.checklistDesc}</div>}
-          <CheckFactLine facts={[['PMV IS RS.:', row.unitPmv], ['TOTAL PMV IS RS.:', row.totalPmv], ['STR(N)']]} />
+          <CheckFactLine facts={[['PMV IS RS.:', row.unitPmv], ['TOTAL PMV IS RS.:', row.totalPmv], [/^Y/i.test(String(item?.str || '')) ? 'STR(Y)' : 'STR(N)']]} />
           <CheckFactLine
             facts={[
               ['SCHEME DESC .:', row.scheme], ['END USE OF ITEM:', item?.endUse || ''], ['IGST PAY STATUS:', igstPayStatusOf(item)],

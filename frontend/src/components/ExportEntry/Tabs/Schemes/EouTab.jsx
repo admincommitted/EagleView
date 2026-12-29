@@ -10,10 +10,12 @@ import { SchemeFootnote, SchemeGrid, SchemeSummary, SummaryNote } from './Scheme
 
 // Scheme > EOU, laid out as iCAFFE's "EOU Detail": one row for every item with the examination at the unit - the
 // EOU's IEC and branch, the examining and supervising officers, commissionerate, division, range and the seal.
-// A row nobody typed in is left alone. The Shipping Bill has no item on these details, so the same examination typed
+// An item under an EOU scheme gets the office's row by itself (utils/exportSchemeParts.js: withOfficeEouRows); a row
+// of another item that nobody typed in is left alone. The Shipping Bill has no item on these details, so the same examination typed
 // against several items goes into the file once. F7 on IEC Code opens iCAFFE's search of the exporters, and F7 on
 // Branch Sr No the addresses of the job's own exporter, as iCAFFE does.
-const YES_NO = [{ value: 'Y', label: 'Y' }, { value: 'N', label: 'N' }];
+// the dot is "not said": a job read from an iCAFFE file can carry it in these two boxes, and it is filed as it is
+const YES_NO = [{ value: 'Y', label: 'Y' }, { value: 'N', label: 'N' }, { value: '.', label: '. (not said)' }];
 const INCOMPLETE_ROW = 'tw:bg-warning/10 tw:even:bg-warning/10';
 
 export default function EouTab() {
@@ -25,7 +27,8 @@ export default function EouTab() {
   const incomplete = typedRows.filter((row) => eouRowProblem(row)).length;
 
   const change = (work) => setExportData((previous) => ({ ...previous, eouRows: work(eouRowsFor(previous.eouRows, items)) }));
-  const update = (id, key, value) => change((list) => list.map((row) => (row.id === id ? { ...row, [key]: value } : row)));
+  // a box changed by hand: the row is the operator's from now on and no longer follows the job (withOfficeEouRows)
+  const update = (id, key, value) => change((list) => list.map((row) => (row.id === id ? { ...row, [key]: value, byOffice: false } : row)));
   // iCAFFE's "Copy To Invoice/Item": the first row that is filled goes to every item
   const copyToAll = () => change((list) => {
     const first = list.find(isEouRowTyped);

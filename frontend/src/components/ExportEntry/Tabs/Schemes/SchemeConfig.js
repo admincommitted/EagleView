@@ -6,7 +6,8 @@ import Ar4Tab from './Ar4Tab';
 import MoowrTab from './MoowrTab';
 import EouTab from './EouTab';
 import JobWorkTab from './JobWorkTab';
-import { eouRowsFor, isEouRowTyped, isJobWorkRowTyped, jobWorkRowsFor } from '../../../../utils/exportSchemeParts';
+import StrTab from './StrTab';
+import { claimsStr, eouRowsFor, isEouRowTyped, isJobWorkRowTyped, jobWorkRowsFor } from '../../../../utils/exportSchemeParts';
 import { isDbkItem, isLicenceItem, isRodtepItem, isRosctlItem, schemeCodeOf } from './schemeUtils';
 
 // iCAFFE shows EOU Detail and Job Work only for a job that has them (its scheme list of the job), not for every job:
@@ -26,6 +27,7 @@ export const SCHEME_CONFIG = [
   { key: 'rodtep', label: 'RoDTEP', component: RodtepTab, condition: (items) => (items || []).some(isRodtepItem) },
   { key: 'license', label: 'License', component: LicenseTab, condition: (items) => (items || []).some(isLicenceItem) },
   { key: 'ar4', label: 'AR4', component: Ar4Tab, condition: (items) => (items || []).some((item) => String(item.ar4 || '').toUpperCase() === 'Y') },
+  { key: 'str', label: 'STR', component: StrTab, condition: (items) => (items || []).some(claimsStr) },
   { key: 'moowr', label: 'MOOWR Details', component: MoowrTab, condition: (items, exportData) => !!exportData && exportData.autoField_31 === 'Yes' },
   { key: 'eou', label: 'EOU', component: EouTab, condition: (items, exportData) => hasScheme(items, EOU_SCHEMES) || hasEouRows(exportData) },
   { key: 'jobwork', label: 'Job Work', component: JobWorkTab, condition: (items, exportData) => hasScheme(items, JOB_WORK_SCHEMES) || hasJobWorkRows(exportData) },

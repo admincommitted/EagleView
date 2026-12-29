@@ -6,6 +6,9 @@ const Asset = sequelize.define('Asset', {
   photoUrl: { type: DataTypes.STRING },
   status: { type: DataTypes.ENUM('IN_STOCK', 'ASSIGNED', 'DISCARDED'), defaultValue: 'IN_STOCK' },
   assignedTo: { type: DataTypes.STRING },
+  // the user of EagleView who holds it, chosen from the user list (assignedTo keeps his name as it was that day);
+  // empty on an asset given out before that, until "Match old names" finds its user
+  assignedUserId: { type: DataTypes.INTEGER },
   assignedDepartment: { type: DataTypes.STRING },
   branch: { type: DataTypes.STRING, defaultValue: 'Head Office' },
   category: { type: DataTypes.STRING, defaultValue: 'General' },

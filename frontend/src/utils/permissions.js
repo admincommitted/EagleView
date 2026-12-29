@@ -1,7 +1,8 @@
 // Module-wise user rights on the frontend.
 // Source of truth is the backend: /users/modules (catalog with routes) and /users/my-permissions.
 // Rules (same as node-backend/middleware/permissions.js):
-//   admin -> everything; user with no rights saved -> everything (legacy); otherwise canView per module.
+//   admin -> everything; otherwise canView per module. A user with no rights saved gets an empty list from the
+//   server (= nothing); null (= everything) comes only where STRICT_PERMISSIONS is switched off in the server's .env.
 import { useAuthStore } from '@/store/authStore';
 import { usePermissionsStore } from '@/store/permissionsStore';
 

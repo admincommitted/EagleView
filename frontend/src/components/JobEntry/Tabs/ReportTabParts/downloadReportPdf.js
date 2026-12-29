@@ -165,6 +165,13 @@ function stampPages(pdf, watermark) {
   }
 }
 
+// html2canvas first copies the whole page it is on, and only then draws the one block it was given - on a job screen
+// that is thousands of boxes copied for nothing, and most of the wait. html2pdf puts the report in a block of its own
+// right under BODY ("html2pdf__overlay"); everything else under BODY is the screen, and is left out of the copy.
+// The styles live in HEAD and stay. The picture comes out the same; the same checklist takes about a quarter of the time.
+const isBesideTheReport = (node) =>
+  node.parentElement === document.body && !String(node.className || '').includes('html2pdf__');
+
 export async function downloadReportPdf(el, { fileName = 'Report', landscape = false, watermark = '' } = {}) {
   if (!el) return 'none';
   const { copy, sheet, remove } = shrunkCopy(el, landscape);
@@ -185,7 +192,7 @@ export async function downloadReportPdf(el, { fileName = 'Report', landscape = f
       margin: [14, 6, 10, 6], // top, left, bottom, right (mm)
       filename: `${fileName}.pdf`,
       image: { type: 'jpeg', quality: parts.length > 1 ? 0.9 : 0.98 },
-      html2canvas: { scale, scrollY: 0, logging: false, backgroundColor: '#ffffff' },
+      html2canvas: { scale, scrollY: 0, logging: false, backgroundColor: '#ffffff', ignoreElements: isBesideTheReport },
       jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' },
       pagebreak: { avoid: ['tr', '.section-avoid-break'] },
     };

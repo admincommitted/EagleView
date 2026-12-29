@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  adCodeChangeMessage,
+  adCodeForExporter,
+  addressInTwoLines,
+  addressLostMessage,
+  onlyAdCode,
   branchAddressText,
   branchLabel,
   branchRegistration,
@@ -8,6 +13,9 @@ import {
   stateOfExporter,
   stateOfGstin,
   withStateOfOrigin,
+  repeatedBranches,
+  repeatedBranchMessage,
+  rowsWithWords,
 } from '../../frontend/src/utils/partyBranch.js';
 
 const manesar = {
@@ -127,4 +135,131 @@ test('options come in the order of the Sr No and keep the Sr No of an old job', 
   );
   assert.deepEqual(branchSelectOptions(branches, '9').at(-1), { value: '9', label: '9 (on this job)' });
   assert.deepEqual(branchSelectOptions(undefined, ''), []);
+});
+
+test('address lines that fit the Shipping Bill are kept as the Party Master has them', () => {
+  assert.deepEqual(addressInTwoLines(' PLOT NO. 154 M, SECTOR-7, ', 'PHASE-2, IMT MANESAR'), {
+    address1: 'PLOT NO. 154 M, SECTOR-7,',
+    address2: 'PHASE-2, IMT MANESAR',
+    lost: '',
+  });
+  assert.deepEqual(addressInTwoLines(null, undefined), { address1: '', address2: '', lost: '' });
+});
+
+test('a line longer than 35 characters is written over the two lines, whole words at a time', () => {
+  const long = 'KHASRA NO. 1234/56, VILLAGE BEHRAMPUR ROAD, NEAR OLD POWER HOUSE';
+  const lines = addressInTwoLines(long, '');
+  assert.equal(lines.address1, 'KHASRA NO. 1234/56, VILLAGE');
+  assert.equal(lines.address2, 'BEHRAMPUR ROAD, NEAR OLD POWER');
+  assert.equal(lines.lost, 'HOUSE');
+  assert.ok(lines.address1.length <= 35 && lines.address2.length <= 35);
+  // the second line of the master follows the first: nothing is dropped while there is room
+  const joined = addressInTwoLines('PLOT NO. 12, OKHLA INDUSTRIAL AREA PHASE I', 'NEW DELHI');
+  assert.deepEqual(joined, { address1: 'PLOT NO. 12, OKHLA INDUSTRIAL AREA', address2: 'PHASE I NEW DELHI', lost: '' });
+  assert.match(addressLostMessage(lines.lost), /Left out: "HOUSE"/);
+  assert.equal(addressLostMessage(''), '');
+});
+
+test('a word longer than a line is broken, not dropped', () => {
+  const lines = addressInTwoLines('A'.repeat(40), 'B');
+  assert.equal(lines.address1, 'A'.repeat(35));
+  assert.equal(lines.address2, 'AAAAA B');
+  assert.equal(lines.lost, '');
+});
+
+test('an exporter with one AD code gets it; the same code kept twice is one code', () => {
+  assert.equal(onlyAdCode([{ adCode: '6450006' }]), '6450006');
+  assert.equal(onlyAdCode([{ adCode: '6450006' }, { adCode: ' 6450006 ' }]), '6450006');
+  assert.equal(onlyAdCode([{ adCode: '6450006' }, { adCode: '0510005' }]), '');
+  assert.equal(onlyAdCode([]), '');
+  assert.equal(onlyAdCode(undefined), '');
+});
+
+test("the AD code of the exporter chosen before is not carried on to another exporter's job", () => {
+  const two = [{ adCode: '6450006' }, { adCode: '0510005' }];
+  // no code in the Party Master, or several: the old code goes, unless it is one of this exporter's own
+  assert.equal(adCodeForExporter([], '0240003'), '');
+  assert.equal(adCodeForExporter(two, '0240003'), '');
+  assert.equal(adCodeForExporter(two, '0510005'), '0510005');
+  assert.equal(adCodeForExporter(two, ''), '');
+  // one code in the Party Master: that one
+  assert.equal(adCodeForExporter([{ adCode: '6450006' }], '0240003'), '6450006');
+  assert.equal(adCodeForExporter([{ adCode: '6450006' }], ''), '6450006');
+});
+
+test('the operator is told when the AD code on the job was changed or removed', () => {
+  assert.match(adCodeChangeMessage([], '0240003'), /0240003 is not in this exporter's Party Master - it was removed/);
+  assert.match(adCodeChangeMessage([{ adCode: '6450006' }], '0240003'), /changed to 6450006/);
+  assert.equal(adCodeChangeMessage([{ adCode: '6450006' }], '6450006'), '');
+  assert.equal(adCodeChangeMessage([{ adCode: '6450006' }], ''), '');
+  assert.equal(adCodeChangeMessage([{ adCode: 'A' }, { adCode: 'B' }], 'b'), '');
+});
+
+test('a branch address entered twice is found, and the operator is told to check the branch code with DGFT', () => {
+  // the exporter seen on 26-Dec-2026: every unit but the first and the last twice, so Gurgaon is 14 here and 7 in DGFT
+  const unit = (branchSrNo, address1, city, pinCode) => ({ branchSrNo, address1, city, pinCode });
+  const branches = [
+    unit('1', 'P-4, KASBA INDUSTRIAL ESTATE', 'KOLKATA, WEST BENGAL', '700107'),
+    unit('2', 'E-26, B/1 EXTENSION, MOHAN CO-OP', 'NEW DELHI', '110044'),
+    unit('3', 'E-26, B/1 Extension, Mohan Co-op', 'New Delhi', '110044'),
+    unit('4', 'VALLANKI TOWER,', 'COCHIN', '682035'),
+    unit('5', 'VALLANKI TOWER', 'COCHIN', '682035'),
+    unit('6', 'A 15, INFOCITY,', 'GURGAON, HARYANA', '122201'),
+  ];
+  assert.deepEqual(repeatedBranches(branches), [
+    ['2', '3'],
+    ['4', '5'],
+  ]);
+  assert.match(
+    repeatedBranchMessage(branches),
+    /^This exporter has 2 branch address\(es\) entered twice .*\(branch 2 and 3, 4 and 5\).*DGFT button/,
+  );
+  // different units, and branches with no address at all, raise nothing
+  assert.equal(repeatedBranchMessage(branches.filter((branch) => !['3', '5'].includes(branch.branchSrNo))), '');
+  assert.equal(repeatedBranchMessage([unit('1', '', '', ''), unit('2', '', '', '')]), '');
+  assert.equal(repeatedBranchMessage(undefined), '');
+});
+
+test('a branch number taken from DGFT shows the address of the job, not the unit the Party Master keeps under it', () => {
+  // seen on 27-Dec-2026: DGFT's branch 7 is the Gurugram unit, the Party Master's 7 an office in Cochin
+  const branches = [
+    { branchSrNo: '7', address1: 'VALLANKI TOWER,', city: 'COCHIN' },
+    { branchSrNo: '14', address1: 'A 15, INFOCITY,', city: 'GURGAON' },
+  ];
+  const shown = branchSelectOptions(branches, '7', 'PLOT NO. A-15 & A-14 & A-2');
+  assert.match(
+    shown.find((option) => option.value === '7').label,
+    /^7 - PLOT NO\. A-15 & A-14 & A-2 \(on this job; the Party Master has another address under 7\)$/,
+  );
+  assert.match(shown.find((option) => option.value === '14').label, /^14 - .*A 15, INFOCITY/);
+  // the same unit, however the line ends, keeps the master's own label
+  assert.match(
+    branchSelectOptions(branches, '7', 'Vallanki Tower, Krishna Swamy Road').find((option) => option.value === '7')
+      .label,
+    /VALLANKI TOWER/,
+  );
+  assert.match(branchSelectOptions(branches, '7').find((option) => option.value === '7').label, /VALLANKI TOWER/);
+});
+
+test('the DGFT branch list is narrowed by the words typed, and a row keeps its place in the whole list', () => {
+  const branches = [
+    { srNo: '1', address: 'PLOT NO.39, SECTOR-68, IMT FARIDABAD', pinCode: '121004', gstin: '06AAACI0645J1ZS' },
+    { srNo: '7', address: 'A-15, Infocity, Sector 33-34, Gurgaon', pinCode: '122001', gstin: '' },
+    { srNo: '41', address: 'Plot 12, Sector 68, IMT, Faridabad', pinCode: '121004', gstin: '06AAACI0645J2ZR' },
+  ];
+  const textOf = (branch) => [branch.srNo, branch.address, branch.pinCode, branch.gstin].join(' ');
+  const found = (typed) => rowsWithWords(branches, typed, textOf).map(({ index }) => index);
+  assert.deepEqual(found(''), [0, 1, 2]);
+  assert.deepEqual(found('  '), [0, 1, 2]);
+  // capitals and commas make no difference; every word has to be there
+  assert.deepEqual(found('faridabad'), [0, 2]);
+  assert.deepEqual(found('sector 68 imt plot no'), [0]);
+  // a part of a word is enough, as while typing: "farid", the first digits of a PIN
+  assert.deepEqual(found('infoc gurg'), [1]);
+  assert.deepEqual(found('1220'), [1]);
+  assert.deepEqual(found('122001'), [1]);
+  assert.deepEqual(found('j2zr'), [2]);
+  assert.deepEqual(found('mumbai'), []);
+  assert.deepEqual(rowsWithWords(undefined, 'x', textOf), []);
+  assert.equal(rowsWithWords(branches, 'gurgaon', textOf)[0].row, branches[1]);
 });

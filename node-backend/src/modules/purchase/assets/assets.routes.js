@@ -6,7 +6,8 @@ import { UPLOADS_DIR } from '../../../config/env.js';
 import { asyncHandler } from '../../../core/http/index.js';
 import { validate } from '../../../middlewares/validate.middleware.js';
 import {
-  assetHistory, assignAssets, attachBill, attachPhoto, closeRepair, createAsset, discardAsset, importAssets, listAssets, listExpiringWarranties,
+  assetHistory, assignAssets, attachBill, attachPhoto, closeRepair, createAsset, discardAsset, importAssets, linkOldHolders, listAssets, listEmployees,
+  listExpiringWarranties,
   listRepairs, moveToBranch, receivePoLine, returnAssets, saveWarrantyMailSettings, sendForRepair, sendWarrantyMailNow, updateAsset,
   warrantyMailSettings,
 } from './assets.controller.js';
@@ -41,6 +42,9 @@ router.get('/alerts/expiring', asyncHandler(listExpiringWarranties));
 // units of a PO line into stock, giving out / taking back several assets at once, and the history
 router.post('/receive/:itemId', asyncHandler(receivePoLine));
 router.post('/assign', asyncHandler(assignAssets));
+// the user list an asset is given from, and matching the names typed before it
+router.get('/employees', asyncHandler(listEmployees));
+router.post('/link-holders', asyncHandler(linkOldHolders));
 router.post('/return', asyncHandler(returnAssets));
 router.get('/history', asyncHandler(assetHistory));
 router.get('/:id/history', asyncHandler(assetHistory));

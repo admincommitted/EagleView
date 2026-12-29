@@ -14,6 +14,8 @@ const ACCOUNT_FIELDS = [
 const ORGANIZATION_FIELDS = [
   { field: 'designation', label: 'Designation', placeholder: 'e.g. Manager' },
   { field: 'department', label: 'Department', placeholder: 'e.g. IT & Admin' },
+  // where he sits: the Help Desk reads it on his tickets, Asset & Stock beside his assets
+  { field: 'seatNo', label: 'Seat No.', placeholder: 'e.g. 2F-14', caps: true, maxLength: 30 },
 ];
 const MANAGER_FIELDS = [
   { field: 'reportingTo1', label: 'Reporting Manager 1', placeholder: 'Manager Name' },
@@ -29,9 +31,11 @@ export default function UserDetailsSection({ ctx }) {
     .filter((branch) => String(branch.status || '').toLowerCase() !== 'inactive' || branch.branchCode === formData.branch)
     .map((branch) => ({ value: branch.branchCode, label: `${branch.branchName} (${branch.branchCode})` }));
 
-  const textField = ({ field, label, required, placeholder, type, wide }) => (
+  // a box marked caps is kept in capitals like the other screens; the rest (name, mail ...) stay as typed
+  const textField = ({ field, label, required, placeholder, type, wide, caps, maxLength }) => (
     <Field key={field} label={label} required={required} labelWidth={LABEL_WIDTH} className={cn(wide && 'tw:md:col-span-2')}>
-      <Input data-allow-text="" type={type} required={required} placeholder={placeholder} value={formData[field]} onChange={(event) => setField(field, event.target.value)} />
+      <Input data-allow-text={caps ? undefined : ''} type={type} required={required} placeholder={placeholder} maxLength={maxLength} value={formData[field]}
+        onChange={(event) => setField(field, caps ? event.target.value.toUpperCase() : event.target.value)} />
     </Field>
   );
 

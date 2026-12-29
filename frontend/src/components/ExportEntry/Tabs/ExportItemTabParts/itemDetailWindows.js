@@ -7,7 +7,8 @@ export const DETAIL_WINDOWS = {
     title: 'Manufacturer / Producer / Grower', flag: 'manfDetails', kind: 'form', columns: 4,
     hint: 'Goods not made by the exporter: the maker of this item (ICEGATE item manufacturer fields).',
     fields: [
-      { key: 'manfProdName', label: 'Name (for checklist)', max: 70, span: 2 },
+      // picked from the Party Master the name brings the address with it, as in iCAFFE's window
+      { key: 'manfProdName', label: 'Name (for checklist)', max: 70, span: 2, party: 'manufacturer', placeholder: 'Type the name - or pick it from the Party Master' },
       { key: 'manfProdCdType', label: 'Code type *', max: 1, required: true, upper: true, placeholder: 'e.g. G', title: 'Manufacturer code type (1 character, as per the ICEGATE code list)' },
       { key: 'manfProdCode', label: 'Code *', max: 17, required: true, upper: true, placeholder: 'GSTIN / PAN / IEC' },
       { key: 'manfProdAddress1', label: 'Address 1 *', max: 70, required: true, span: 2 },
@@ -15,17 +16,19 @@ export const DETAIL_WINDOWS = {
       { key: 'manfProdCity', label: 'City *', max: 35, required: true },
       { key: 'manfProdSubDiv', label: 'State / subdivision', max: 35 },
       { key: 'manfProdPin', label: 'PIN', max: 10 },
-      { key: 'manfProdCountry', label: 'Country (2 letters) *', max: 2, required: true, upper: true, pattern: /^[A-Z]{2}$/, placeholder: 'IN' },
-      { key: 'transitCountry', label: 'Transit country (2 letters)', max: 2, upper: true, pattern: /^[A-Z]{2}$/ },
+      { key: 'manfProdCountry', label: 'Country *', max: 2, required: true, upper: true, pattern: /^[A-Z]{2}$/, placeholder: 'IN', country: true },
+      { key: 'transitCountry', label: 'Transit country', max: 2, upper: true, pattern: /^[A-Z]{2}$/, country: true },
     ],
   },
   thirdParty: {
     title: 'Third Party Exporter', flag: 'thirdParty', kind: 'form', columns: 4,
     hint: 'Item exported on behalf of another exporter (ICEGATE THIRD PARTY table).',
     fields: [
-      { key: 'tpExpIec', label: 'IEC *', max: 10, required: true, upper: true, pattern: /^[A-Z0-9]{10}$/ },
-      { key: 'tpExpBranch', label: 'Branch Sr No *', max: 3, required: true, digits: true },
-      { key: 'tpExpName', label: 'Exporter name *', max: 50, required: true, upper: true, span: 2 },
+      // F7 as on iCAFFE's Third Party rows: on IEC the exporters of the Party Master, on Branch Sr No the addresses of that IEC
+      { key: 'tpExpIec', label: 'IEC *', max: 10, required: true, upper: true, pattern: /^[A-Z0-9]{10}$/, help: 'iec', placeholder: 'F7', title: 'F7: search the exporters of the Party Master by IEC' },
+      { key: 'tpExpBranch', label: 'Branch Sr No *', max: 3, required: true, digits: true, help: 'branch', placeholder: 'F7', title: 'F7: the addresses of this IEC in the Party Master' },
+      // picked from the Party Master the exporter brings its IEC, branch, address and GSTIN, as on iCAFFE's Scheme tab
+      { key: 'tpExpName', label: 'Exporter name *', max: 50, required: true, upper: true, span: 2, party: 'thirdParty', placeholder: 'TYPE THE NAME - OR PICK IT FROM THE PARTY MASTER' },
       { key: 'tpExpAddress1', label: 'Address 1 *', max: 35, required: true, upper: true, span: 2 },
       { key: 'tpExpAddress2', label: 'Address 2', max: 35, upper: true, span: 2 },
       { key: 'tpExpCity', label: 'City *', max: 35, required: true, upper: true },
@@ -42,7 +45,8 @@ export const DETAIL_WINDOWS = {
     title: 'Accessories', flag: 'accessory', kind: 'form', columns: 4,
     hint: 'Accessories sent with this item.',
     fields: [
-      { key: 'accessoryStatus', label: 'Accessory status *', required: true, options: [['1', '1 - Included in the item price'], ['2', '2 - Invoiced separately']] },
+      // the names of the two statuses are iCAFFE's (its 0 - Not associated is an item with Accessory = N)
+      { key: 'accessoryStatus', label: 'Accessory status *', required: true, options: [['1', '1 - Free of cost'], ['2', '2 - Under tariff head']] },
       { key: 'accessoryValue', label: 'Accessories have value (Y/N)', yesNo: true },
       { key: 'accessoryDesc', label: 'Description of accessories *', max: 500, required: true, span: 4, area: true },
     ],
@@ -60,12 +64,29 @@ export const DETAIL_WINDOWS = {
     ],
   },
   cess: {
-    title: 'Export Cess', flag: 'cess', kind: 'grid', rowsKey: 'cessRows', maxRows: 99,
-    hint: 'Cess act code and quantity for each cess on this item (ICEGATE CESS table).',
+    // Cess can be Y with no row: iCAFFE sets it to Y by itself for a cess RITC and saves the item as it is
+    // The columns are iCAFFE's: Cess No (the row's number), Cess Serial No, Cess Rate. ICEGATE's CESS table takes the
+    // Cess Serial No (the Cess Act code and the item's Sr No in the export tariff, such as 6 or 6.9.1) and the
+    // quantity, which it asks for only when the cess is worked out on quantity. The rate is kept and printed.
+    title: 'Export Cess', flag: 'cess', kind: 'grid', rowsKey: 'cessRows', maxRows: 99, rowsOptional: true, serialHeader: 'Cess No',
+    hint: 'One row for each Act the item pays cess under. Cess Serial No = Cess Act code + the item Sr No of the export tariff (6 or 6.9.1).',
     fields: [
-      { key: 'cessActCode', label: 'Cess act code *', max: 10, required: true, upper: true, width: 160 },
-      { key: 'quantity', label: 'Quantity *', number: true, required: true, width: 120 },
+      // F7 as on iCAFFE: the cess directory - the serial numbers the item's RITC has, each with its rate
+      { key: 'cessActCode', label: 'Cess Serial No *', max: 10, required: true, upper: true, width: 150, placeholder: 'F7', help: 'cess', title: 'F7: the cess directory. Cess Act code + item Sr No in the export tariff directory (ICEGATE: Cess Serial Number)' },
+      { key: 'cessRate', label: 'Cess Rate', max: 20, width: 110, title: 'Kept with the job and printed; the Shipping Bill file has no place for the rate' },
+      { key: 'quantity', label: 'Quantity', number: true, width: 120, title: 'Needed when the cess is worked out on quantity (unit as in the cess schedule)' },
       { key: 'itemCessValue', label: 'Cess on value (Y/N)', yesNo: true, width: 140 },
+    ],
+  },
+  str: {
+    // iCAFFE's STR Detail (service tax refund): SRNO, Item Code as per STR Dir, Description, Rate. ICEGATE's STR
+    // table takes the item code; description and rate are kept and printed.
+    title: 'STR Detail', flag: 'str', kind: 'grid', rowsKey: 'strRows', maxRows: 99, serialHeader: 'SRNO',
+    hint: 'Service tax refund: the item code of the STR directory for each claim on this item (ICEGATE STR table). The same rows as Scheme / DBK > STR.',
+    fields: [
+      { key: 'itemCode', label: 'Item Code as per STR Dir *', max: 8, required: true, upper: true, width: 190, help: 'str', title: 'F7: the STR directory' },
+      { key: 'description', label: 'Description', max: 100, width: 320 },
+      { key: 'rate', label: 'Rate', number: true, width: 110 },
     ],
   },
   swConst: {
@@ -128,8 +149,9 @@ export function detailMissing(key, formData) {
   const detail = DETAIL_WINDOWS[key];
   if (!detail || String(formData[detail.flag] || 'N').toUpperCase() !== 'Y') return '';
   if (detail.kind === 'grid') {
-    const rows = asList(formData[detail.rowsKey]);
-    if (!rows.length) return `${detail.title}: add at least one row`;
+    // a row with nothing in it (an empty row of Scheme > STR) is not a row
+    const rows = asList(formData[detail.rowsKey]).filter((row) => detail.fields.some((field) => !isBlank(row[field.key])));
+    if (!rows.length) return detail.rowsOptional ? '' : `${detail.title}: add at least one row`;
     return rows.some((row) => detail.fields.some((field) => fieldError(field, row[field.key]))) ? `${detail.title}: complete the rows` : '';
   }
   return detail.fields.some((field) => fieldError(field, formData[field.key])) ? `${detail.title}: fill the details` : '';

@@ -6,6 +6,7 @@ import ChargesSection from './ExportInvoiceTabParts/sections/ChargesSection';
 import InvoiceActionsBar from './ExportInvoiceTabParts/sections/InvoiceActionsBar';
 import OtherDetailsModal from './ExportInvoiceTabParts/sections/OtherDetailsModal';
 import BuyerDetailsModal from './ExportInvoiceTabParts/sections/BuyerDetailsModal';
+import InvoiceExtraWindows from './ExportInvoiceTabParts/sections/InvoiceExtraWindows';
 
 export default function ExportInvoiceTab() {
   const ctx = useExportInvoiceTab();
@@ -26,6 +27,7 @@ export default function ExportInvoiceTab() {
       <InvoiceActionsBar ctx={ctx} />
       <OtherDetailsModal ctx={ctx} />
       <BuyerDetailsModal ctx={ctx} />
+      <InvoiceExtraWindows ctx={ctx} />
     </div>
   );
 }

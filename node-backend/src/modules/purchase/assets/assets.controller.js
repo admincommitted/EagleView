@@ -3,12 +3,23 @@ import * as assetsService from './assets.service.js';
 import * as importService from './assetImport.service.js';
 import * as repairsService from './assetRepairs.service.js';
 import * as warrantyMail from './assetWarrantyMail.service.js';
+import * as holders from './assetHolder.js';
 
 const HTTP_CREATED = 201;
 
 // the login that did it, for the asset history
 const doneByOf = (req) => (req.user && (req.user.fullName || req.user.name || req.user.username)) || '';
 const uploadedFileUrl = (file) => (file ? '/uploads/assets/' + file.filename : undefined);
+
+/** The users an asset can be given to. */
+export async function listEmployees(req, res) {
+  ApiResponse.send(res, await holders.employees());
+}
+
+/** Puts the user on the assets given out by a typed name, where the name is exactly one user's. */
+export async function linkOldHolders(req, res) {
+  ApiResponse.send(res, await holders.linkOldHolders());
+}
 
 export async function listAssets(req, res) {
   ApiResponse.send(res, await assetsService.listAssets());

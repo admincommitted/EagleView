@@ -21,6 +21,7 @@ const ADDRESS_COLUMNS = [
   textColumn('city', 'City'),
   textColumn('pinCode', 'Pin Code', (address) => address.pinCode || address.zip),
   textColumn('state', 'State'),
+  { key: 'districtCode', header: 'District' }, // its cell is set in the section: the name comes from the state's list
   textColumn('country', 'Country'),
   textColumn('ctxType', 'CTX Type'),
   textColumn('ctxState', 'CTX State'),
@@ -41,12 +42,15 @@ const ADDRESS_COLUMNS = [
 
 export default function PartyAddressSection({ ctx }) {
   const {
-    addressFormData, setAddressField, setAddressCountry, setAddressCtxState, setAddressPin, isIndia, statesOf,
+    addressFormData, setAddressField, setAddressCountry, setAddressState, districtsOfAddress, setAddressCtxState, setAddressPin, isIndia, statesOf,
     isEditingAddress, editAddress, saveAddress, deleteAddress, makeDefaultAddress, selectedParty, globalLocations,
   } = ctx;
   const addresses = selectedParty?.addresses || [];
   const stateOptions = [...new Set(statesOf(addressFormData.country).map((state) => state.stateName).filter(Boolean))];
   const countryOptions = globalLocations.map((location) => ({ value: location.code, label: `${location.code} - ${location.name}` }));
+  // the district of origin of the branch: Customs' own list for the state, so the code that is filed is the one chosen
+  const districtOptions = districtsOfAddress(addressFormData).map(([code, name]) => ({ value: String(code), label: String(name).toUpperCase() }));
+  const districtNameOf = (address) => (districtsOfAddress(address).find(([code]) => String(code) === String(address.districtCode || '')) || [])[1] || '';
 
   const textField = (field, label, placeholder, { labelWidth = '80px', required, limitToLine, value, onChange, after, ...input } = {}) => {
     const text = value ?? addressFormData[field] ?? '';
@@ -73,7 +77,7 @@ export default function PartyAddressSection({ ctx }) {
       key: 'default', header: 'Default', align: 'center',
       cell: (address, index) => <Checkbox aria-label="Default address" checked={Boolean(address.default)} onCheckedChange={(checked) => checked === true && makeDefaultAddress(index)} />,
     },
-    ...ADDRESS_COLUMNS,
+    ...ADDRESS_COLUMNS.map((column) => (column.key === 'districtCode' ? { ...column, cell: (address) => String(districtNameOf(address)).toUpperCase() } : column)),
   ];
 
   return (
@@ -100,7 +104,7 @@ export default function PartyAddressSection({ ctx }) {
           <SelectBox options={countryOptions} value={addressFormData.country || ''} onValueChange={setAddressCountry} placeholder="SELECT COUNTRY" clearable clearLabel="SELECT COUNTRY" />
         </Field>
         <Field label="State" required labelWidth="80px">
-          <SelectBox options={stateOptions} value={addressFormData.state || ''} onValueChange={(value) => setAddressField('state', value)} placeholder="SELECT STATE" clearable clearLabel="SELECT STATE" />
+          <SelectBox options={stateOptions} value={addressFormData.state || ''} onValueChange={setAddressState} placeholder="SELECT STATE" clearable clearLabel="SELECT STATE" />
         </Field>
         {textField('pinCode', 'Pin', 'PIN CODE', {
           labelWidth: '60px', required: true, onChange: setAddressPin, maxLength: isIndia ? 6 : 9,
@@ -124,6 +128,13 @@ export default function PartyAddressSection({ ctx }) {
         {textField('email2', 'Email2', 'EMAIL ID 2')}
         {textField('website', 'Website', 'WEBSITE', { labelWidth: '60px' })}
 
+        {/* the district the goods of this branch come from: an export job fills its items' District of origin with it */}
+        <div title="District of origin of this branch's goods - an export job puts it on its items (SW Info ORC / DOO)">
+          <Field label="District" labelWidth="80px">
+            <SelectBox options={districtOptions} value={String(addressFormData.districtCode || '')} onValueChange={(value) => setAddressField('districtCode', value)}
+              placeholder={districtOptions.length ? 'SELECT DISTRICT' : 'CHOOSE THE STATE FIRST'} clearable clearLabel="SELECT DISTRICT" disabled={!districtOptions.length} />
+          </Field>
+        </div>
         {textField('tanNo', 'TAN No', 'PARTY TAN NO')}
         {textField('unlocCity', 'UNLOC City', 'UNLOC CODE CITY', { labelWidth: '100px' })}
         <div className="tw:flex tw:items-center tw:gap-4">

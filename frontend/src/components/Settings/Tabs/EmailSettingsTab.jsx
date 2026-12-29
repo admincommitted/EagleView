@@ -3,6 +3,7 @@ import { Loader2, Mail, Save, Send, Settings2, TestTube2 } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
 import { settingsApi } from '../settingsApi';
 import CbicWatchCard from './CbicWatchCard';
+import ExportMailboxesCard from './ExportMailboxesCard';
 import PoApprovalContacts from './PoApprovalContacts';
 import { EmailTemplateEditor, EmailTypeList } from './SettingsParts/EmailTemplateEditor';
 import { defaultTypeConfigs, EMAIL_TYPES, templateSettingKey } from './SettingsParts/emailTemplates';
@@ -120,6 +121,7 @@ export default function EmailSettingsTab() {
       <SettingsHeading icon={Mail} title="Email Notification Settings" description="Configure SMTP, templates and schedules for each notification type" />
 
       <PoApprovalContacts />
+      <ExportMailboxesCard />
       <CbicWatchCard />
 
       <SettingsCard icon={Settings2} title="SMTP Configuration">

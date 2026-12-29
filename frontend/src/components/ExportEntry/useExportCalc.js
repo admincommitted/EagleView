@@ -8,8 +8,26 @@ import { getMaster } from '../../utils/masterCache';
 import { loadForeignPorts } from '../../utils/foreignPorts';
 import { igstBasisFromItems, invoiceFobInr, itemFobFromInvoice, withItemPmv } from '../../utils/exportFob';
 import { num, schemeCodeOf, isDbkItem, invOf, itemNoOf, itemFobInr, findDbk, dbkAmount, claimText, claimWhy, flagOn } from './Tabs/Schemes/schemeUtils';
+import { dbkUnitFor, isDbkInItemUnit } from '../../utils/dbkRowRules';
+import { withOfficeEouRows } from '../../utils/exportSchemeParts';
+import { isLockedSb } from './ExportEntryLayoutParts/exportFiledLock';
 
 const listOf = (reply) => (Array.isArray(reply) ? reply : (reply && Array.isArray(reply.data) ? reply.data : []));
+
+// the same list with how far it is: 'loading', 'ready' or 'failed' - for a screen that must not say "not in the
+// master" while the master is still on its way, or could not be read at all
+export function useMasterListState(url) {
+  const [answer, setAnswer] = useState({ list: [], state: 'loading' });
+  useEffect(() => {
+    let live = true;
+    setAnswer({ list: [], state: 'loading' });
+    getMaster(url)
+      .then((reply) => { if (live) setAnswer({ list: listOf(reply), state: 'ready' }); })
+      .catch(() => { if (live) setAnswer({ list: [], state: 'failed' }); });
+    return () => { live = false; };
+  }, [url]);
+  return answer;
+}
 
 // a master list shared by every part of the screen (one fetch per list, see utils/masterCache)
 export function useMasterList(url, enabled = true) {
@@ -53,14 +71,18 @@ function filledDbkRow(row, item, dbkMaster) {
   const autoFlag = row.dbkQtyAuto;
   // rows saved before the flag existed follow the item when their qty is the item's qty (or blank)
   row.dbkQtyAuto = (autoFlag === undefined || autoFlag === null || autoFlag === '') ? (!String(row.dbkQty ?? '').trim() || num(row.dbkQty) === num(itemQty)) : flagOn(autoFlag);
-  if (row.dbkQtyAuto && itemQty && num(row.dbkQty) !== num(itemQty)) row.dbkQty = itemQty;
+  // the quantity follows the item only while the row is counted in the item's own unit: 20 PCS is not 20 KGS
+  if (row.dbkQtyAuto && itemQty && isDbkInItemUnit(row, item) && num(row.dbkQty) !== num(itemQty)) row.dbkQty = itemQty;
   if (row.dbkNo && !(num(row.dbkRtAdv) > 0 || num(row.dbkRtSpe) > 0) && dbkMaster.length) {
     const schedule = findDbk(dbkMaster, row.dbkNo);
     if (schedule) {
       row.dbkRtAdv = String(num(schedule.drawbackRate));
       row.dbkRtSpe = String(num(schedule.drawbackRateSpec));
       row.dbkCap = String(num(schedule.drawbackCap));
-      if (!row.accUnit) row.accUnit = schedule.uqc || 'NOS';
+      // found by its number alone ("840999" of the papers): the row carries the schedule's own serial, 840999B, as it
+      // does when the number is typed on the Drawback tab
+      if (schedule.schemeCode) row.dbkNo = String(schedule.schemeCode);
+      if (!row.accUnit) row.accUnit = dbkUnitFor(schedule, item) || 'NOS';
       row.valManual = false;
     }
   }
@@ -89,6 +111,8 @@ function dbkRowsFor(items, previousRows, dbkMaster) {
       ? { ...existing, id: item.id ?? existing.id ?? `${invoiceNo}/${itemNo}`, itemId: item.id, srNo: rowIndex + 1, invNo: invoiceNo, itemNo }
       : { ...blankDbkRow(item, index), srNo: rowIndex + 1 };
     if (!row.drawbackAvailable) row.drawbackAvailable = 'Y';
+    // a serial the papers gave for the item (AI Read) opens a row that has none yet; a serial already there stays
+    if (!String(row.dbkNo || '').trim() && item.dbkNo) row.dbkNo = String(item.dbkNo);
     return filledDbkRow(row, item, dbkMaster);
   });
 }
@@ -165,6 +189,14 @@ export default function useExportCalc() {
       return changed ? next : previous;
     });
   }, [items, invoices, currencies, setItems]);
+
+  // the EOU Detail of the items under an EOU scheme, as the office files it (a filed Shipping Bill is not touched)
+  useEffect(() => {
+    if (isLockedSb(exportData)) return;
+    const rows = withOfficeEouRows(exportData.eouRows, items, exportData);
+    if (rows) setExportData((previous) => ({ ...previous, eouRows: rows }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only what the row is made from
+  }, [items, exportData.eouRows, exportData.shipperIec, exportData.shipperBranchSrNo, invoices, setExportData]);
 
   // a job read from a file does not say NFEI: it is one when every item carries scheme 99
   useEffect(() => {

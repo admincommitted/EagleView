@@ -22,7 +22,8 @@ const imapConnectionSettings = ({ imapEmail, imapHost, imapPort }, password) => 
     port: imapPort || DEFAULT_IMAP_PORT,
     tls: true,
     authTimeout: IMAP_AUTH_TIMEOUT_MS,
-    tlsOptions: { rejectUnauthorized: tlsStrict },
+    // Without the server name in the TLS hello, Gmail hands back a self-signed certificate.
+    tlsOptions: { rejectUnauthorized: tlsStrict, servername: imapHost || DEFAULT_IMAP_HOST },
   },
 });
 

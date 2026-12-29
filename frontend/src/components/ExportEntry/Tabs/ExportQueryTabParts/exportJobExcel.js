@@ -3,6 +3,7 @@ import { toDisplayDate } from '@/lib/dates';
 import { getMaster } from '@/utils/masterCache';
 import { toNotation } from '@/utils/cbicExchange';
 import { contractFromTerms, DEFAULT_PMV_PERCENT } from '@/utils/exportFob';
+import { monthNameDate } from '@/utils/monthNameDate';
 import { sbNoOf, STAGE_TEXT } from './exportJobList';
 import {
   ICAFFE_SAMPLES, SHEETS_NOT_READ, containersFromRows, dbkRowsFromItems, downloadIcaffeSample, headerFromSb1, invoiceFromIcaffeRow, itemsFromIcaffeRows,
@@ -42,14 +43,14 @@ const ritcOf = (value) => {
   return digits.length === 7 ? `0${digits}` : digits;
 };
 
-// Excel keeps dates as day numbers (46296) or as text 01-10-2026 / 2026-10-01: the screen wants YYYY-MM-DD
+// Excel keeps dates as day numbers (46296) or as text 01-10-2026 / 2026-10-01 / 01-Oct-2026: the screen wants YYYY-MM-DD
 const excelDate = (value) => {
   const text = String(value || '').trim();
   if (/^\d{5}(\.\d+)?$/.test(text)) return new Date(EXCEL_DAY_ZERO + Math.round(parseFloat(text)) * DAY_MS).toISOString().slice(0, 10);
   let match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
   if (match) return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
   match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(text);
-  return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : text;
+  return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : monthNameDate(text) || text;
 };
 
 // a numeric IEC cell loses its leading 0

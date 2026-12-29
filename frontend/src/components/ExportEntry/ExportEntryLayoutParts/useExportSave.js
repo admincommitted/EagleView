@@ -4,6 +4,8 @@ import { errorMessage } from '@/services/axiosInstance';
 import askConfirm from '../../common/askConfirm';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import { apportionInvoiceCharges } from '../../../utils/calculations';
+import { sb2Problems } from '../../../utils/exportSb2Checks';
+import { getMaster } from '../../../utils/masterCache';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
 import { exportEntryApi } from '../exportEntryApi';
 import { invoicesWithItems } from './sbRequest';
@@ -11,6 +13,19 @@ import { LOCKED_SB_MESSAGE, isLockedSb, unlockFields } from './exportFiledLock';
 import { savedContainersWithNo, toSavedContainers } from './exportContainers';
 
 const SHOWN_PROBLEMS = 6;
+
+// the unit master as a Set of codes, for the weight Unit of SB2 Details; null when it cannot be read just now (the
+// save then takes the unit as typed rather than stopping for a list it cannot see)
+async function unitCodes() {
+  try {
+    const answer = await getMaster('/masters/uqcs');
+    const rows = Array.isArray(answer) ? answer : answer?.data;
+    const codes = (Array.isArray(rows) ? rows : []).map((row) => String(row.uqcCode || row.code || '').trim().toUpperCase()).filter(Boolean);
+    return codes.length ? new Set(codes) : null;
+  } catch {
+    return null;
+  }
+}
 
 function missingFieldMessage(payload) {
   if (!payload.shipmentMode) return 'Shipment Mode is mandatory.';
@@ -91,6 +106,12 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
       const missing = missingFieldMessage(payload);
       if (missing) {
         toast.error(missing, { id: toastId });
+        return false;
+      }
+      // what iCAFFE checks before it saves the SB2 tab (package unit, weight unit, AWB / BL number with its date)
+      const sb2 = sb2Problems(payload, { uqcCodes: await unitCodes() });
+      if (sb2.length) {
+        toast.error(problemsMessage(sb2), { id: toastId, duration: 10000 });
         return false;
       }
       if (!payload.jobNo) payload.jobNo = 'DRAFT';

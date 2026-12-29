@@ -1,5 +1,5 @@
 import toast from 'react-hot-toast';
-import askConfirm, { askText } from '@/components/common/askConfirm';
+import askConfirm from '@/components/common/askConfirm';
 import { asList } from '@/utils/asList';
 import { validateIcegateRules } from '@/utils/IcegateValidators';
 import { nfeiSchemeProblem, rodtepItemProblem } from '@/utils/exportSchemeParts';
@@ -7,11 +7,11 @@ import { addInMiddleProblem } from '@/utils/exportItemForm';
 import { isLicenceItem } from '../../Schemes/schemeUtils';
 import { copiedLicenceRows, licenceRowsOfItem } from '../../Schemes/licenceLines';
 import { buildItemRow, clearedItemForm, invoiceSerialOf, missingItemFields, newItemForm, renumberItems } from '../itemForm';
-import { readItemsSheet } from '../itemSheet';
 
 const OPEN_ITEM_FIRST = 'Open an item first (pencil icon in the list)';
 
-// the buttons of the Items tab: Save, Modify, Delete, Clear, Arrange, Duplicate, Validate, Add Item, Import Excel
+// the buttons of the Items tab: Save, Modify, Delete, Clear, Arrange, Duplicate, Validate, Add Item (the Item Excel
+// is useItemExcel)
 export default function useItemActions(ctx) {
   const {
     items, setItems, exportData, formData, setFormData, selectedRowId, setSelectedRowId, nextItemSr, putItems, clearFormEdits, leaveFormOk,
@@ -134,30 +134,22 @@ export default function useItemActions(ctx) {
     toast.success('Item deleted');
   };
 
-  // the items of the chosen invoice, or all
-  const deleteMultipleItems = async () => {
-    if (!items.length) {
-      toast.error('No items');
-      return;
-    }
-    const invSr = parseInt(formData.invSr, 10) || 1;
-    const ofInvoice = items.filter((item) => invoiceSerialOf(item) === invSr).length;
-    const invoiceCount = (exportData?.invoices || []).length;
-    const choice = invoiceCount > 1
-      ? await askText({
-        title: 'Delete multiple items', message: 'Which items are deleted?', label: 'Delete', okLabel: 'Delete',
-        choices: [{ value: 'I', label: `Items of invoice ${invSr} (${ofInvoice})` }, { value: 'ALL', label: `ALL ${items.length} items of the job` }],
-      })
-      : ((await askConfirm({ title: 'Delete all items', message: `Delete all ${items.length} item(s)?`, okLabel: 'Delete all', cancelLabel: 'Keep them', tone: 'danger' })) ? 'ALL' : null);
-    if (!choice) return;
-    if (String(choice).toUpperCase() === 'ALL') {
-      putItems([]);
-      toast.success('All items deleted');
-    } else if (String(choice).toUpperCase() === 'I') {
-      putItems(renumberItems(items.filter((item) => invoiceSerialOf(item) !== invSr)));
-      toast.success(`${ofInvoice} item(s) of invoice ${invSr} deleted`);
-    }
-    clearForm(invSr);
+  // Delete Multiple Item: the items ticked in the list (DeleteItemsWindow) go together, after one question. Answers
+  // true when they were deleted, so the window knows to close.
+  const deleteTickedItems = async (ticked) => {
+    if (!ticked.length) return false;
+    const everyItem = ticked.length === items.length;
+    const sure = await askConfirm({
+      title: 'Delete multiple items',
+      message: everyItem ? `Delete ALL ${items.length} item(s) of the job?` : `Delete the ${ticked.length} ticked item(s)?`,
+      okLabel: everyItem ? 'Delete all' : 'Delete', cancelLabel: 'Keep them', tone: 'danger',
+    });
+    if (!sure) return false;
+    const gone = new Set(ticked);
+    putItems(renumberItems(items.filter((item) => !gone.has(item))));
+    toast.success(`${ticked.length} item(s) deleted`);
+    clearForm(parseInt(formData.invSr, 10) || 1);
+    return true;
   };
 
   const arrangeSerials = () => {
@@ -197,26 +189,7 @@ export default function useItemActions(ctx) {
     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
   };
 
-  const importItemsFile = async ([file]) => {
-    if (!file) return;
-    const invoiceCount = (exportData?.invoices || []).length;
-    try {
-      const { items: rows, skipped } = await readItemsSheet(file, items, invoiceCount);
-      if (skipped.length) {
-        toast.error(`${skipped.length} row(s) left out - the job has ${invoiceCount || 'no'} invoice(s): ${skipped.slice(0, 4).join(', ')}${skipped.length > 4 ? '…' : ''}`, { duration: 8000 });
-      }
-      if (!rows.length) {
-        if (!skipped.length) toast.error('No items found. Columns needed: RITC, Description, Qty, Unit, Rate (optional InvSr, Scheme)');
-        return;
-      }
-      setItems((previous) => [...previous, ...rows]);
-      toast.success(`${rows.length} item(s) added from the file`);
-    } catch (error) {
-      toast.error(`Could not read the file: ${error.message}`);
-    }
-  };
-
   return {
-    editing, saveItem, modifyItem, deleteItem, deleteMultipleItems, clearForm, arrangeSerials, duplicateItem, validateJob, addNewItem, importItemsFile,
+    editing, saveItem, modifyItem, deleteItem, deleteTickedItems, clearForm, arrangeSerials, duplicateItem, validateJob, addNewItem,
   };
 }

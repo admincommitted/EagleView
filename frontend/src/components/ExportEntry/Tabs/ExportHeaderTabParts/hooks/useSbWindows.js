@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import askConfirm from '@/components/common/askConfirm';
 import { useExportContext } from '../../../ExportContext';
+import { sealTypeHasDetails } from '../sections/SealDetailsWindow';
 
 export const EMPTY_ETP = {
   JobNo: '', JobDate: '', SiteId: '', GatewayPort: '', StuffPort: '', CarrierCode: '', PortOfDischarge: '', CarrierNumber: '',
@@ -11,6 +13,15 @@ const FACTORY_ADDRESS_PROMPT = { title: 'Confirm Action', message: 'Do you want 
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const hasEtp = (details) => Boolean(details) && typeof details === 'object' && Object.values(details).some((value) => String(value ?? '').trim());
+
+// what iCAFFE's ETP window will not save without, in its order
+const ETP_NEEDS = [
+  ['JobNo', 'Job No'], ['JobDate', 'Job Date'], ['SiteId', 'Site Id'], ['GatewayPort', 'Gateway Port'], ['StuffPort', 'Stuff Port'],
+  ['CarrierCode', 'Carrier Code'], ['PortOfDischarge', 'Port Of Discharge'], ['CarrierNumber', 'Carrier Number'],
+  ['BondCode', 'Bond Code'], ['BondNumber', 'Bond Number'], ['BondDate', 'Bond Date'], ['BondSite', 'Bond Site'],
+];
+/** The names of the ETP boxes that are still empty ([] when the details are complete, or nothing is typed at all). */
+export const etpMissing = (details) => (hasEtp(details) ? ETP_NEEDS.filter(([key]) => !String(details[key] ?? '').trim()).map(([, label]) => label) : []);
 
 // Y/N switches of the SB2 rows and the windows they open (packing, containers / ULDs, ETP, NFEI category, factory
 // address, marks). The rows themselves live in exportData (PackingDetails, Containers, etpDetails ...).
@@ -26,7 +37,9 @@ export default function useSbWindows() {
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isFactoryAddressModalOpen, setIsFactoryAddressModalOpen] = useState(false);
   const [isMarksNoModalOpen, setIsMarksNoModalOpen] = useState(false);
+  const [isSealModalOpen, setIsSealModalOpen] = useState(false);
 
+  const sealList = listOf(exportData.sealRows);
   const packingList = listOf(exportData.PackingDetails);
   const containerList = listOf(exportData.Containers);
 
@@ -83,8 +96,14 @@ export default function useSbWindows() {
     if (value === 'Yes' && await askConfirm(FACTORY_ADDRESS_PROMPT)) setIsFactoryAddressModalOpen(true);
   };
 
-  // OK keeps what is typed; with nothing filled the job has no ETP details and the switch is N
+  // OK keeps what is typed; with nothing filled the job has no ETP details and the switch is N. Details that are
+  // begun have to be complete, as in iCAFFE
   const saveEtp = () => {
+    const missing = etpMissing(etpDetails);
+    if (missing.length) {
+      toast.error(`ETP: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} required`);
+      return;
+    }
     const flag = hasEtp(etpDetails) ? 'Y' : 'N';
     setExportData((prev) => ({ ...prev, etpDetails: flag === 'Y' ? etpDetails : null, etpFlag: flag }));
     setEtpFlag(flag);
@@ -115,6 +134,28 @@ export default function useSbWindows() {
     if (flag === 'Y') setIsEtpModalOpen(true);
   };
 
+  // Seal Type A or S opens Seal Details, as iCAFFE does. Any other type has no seal details: the rows of the job
+  // are taken out, after asking (iCAFFE keeps them only for A and S).
+  const changeSealType = async (value) => {
+    const sealType = String(value || '').toUpperCase();
+    if (!sealTypeHasDetails(sealType) && sealList.length) {
+      const remove = await askConfirm({
+        title: 'Remove the seal details?',
+        message: `Seal Details belong to Seal Type A or S. This removes the ${sealList.length} seal row(s) from this job.`,
+        okLabel: 'Remove', cancelLabel: 'Keep', tone: 'danger',
+      });
+      if (!remove) return;
+      setExportData((prev) => ({ ...prev, sealType, sealRows: [] }));
+      return;
+    }
+    setExportData((prev) => ({ ...prev, sealType }));
+    if (sealTypeHasDetails(sealType)) setIsSealModalOpen(true);
+  };
+  const saveSeal = (rows) => {
+    setExportData((prev) => ({ ...prev, sealRows: rows }));
+    setIsSealModalOpen(false);
+  };
+
   const resetWindows = () => {
     setPackingFlag('N');
     setContainerFlag('N');
@@ -132,6 +173,7 @@ export default function useSbWindows() {
     closePacking: closeRows(packingList, 'packingFlag', setPackingFlag, setIsPackingModalOpen),
     closeContainers: closeRows(containerList, 'containerFlag', setContainerFlag, setIsContainerModalOpen),
     changeFactoryStuffed, changeEtpFlag, saveEtp, cancelEtp, resetWindows,
+    sealList, changeSealType, saveSeal, isSealModalOpen, setIsSealModalOpen,
     isPackingModalOpen, setIsPackingModalOpen, isContainerModalOpen, setIsContainerModalOpen, isEtpModalOpen, setIsEtpModalOpen,
     isCategoryModalOpen, setIsCategoryModalOpen, isFactoryAddressModalOpen, setIsFactoryAddressModalOpen, isMarksNoModalOpen, setIsMarksNoModalOpen,
   };

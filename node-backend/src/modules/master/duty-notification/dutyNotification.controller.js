@@ -7,7 +7,7 @@ export async function notificationDetails(req, res) {
 }
 
 export async function listNotifications(req, res) {
-  res.json(await dutyNotificationService.listNotifications(req.query));
+  res.json(await dutyNotificationService.listNotifications());
 }
 
 export async function bulkUploadNotifications(req, res) {

@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { FileText, PlusCircle, Save, Search, Settings, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/services/axiosInstance';
+import { TARIFF_FLAGS, dutyLineProblem, dutyText, flagWord, sidesOfFlag, withFlag } from '@/utils/dutyFlags';
 import { Badge, Button, Card, CardContent, CardFooter, CardHeader, CardTitle, DataTable, Input } from '@/components/ui';
 import { askDelete } from './switchRow';
 import { masterRecordsApi, mastersFormApi } from './masterKit/masterRecordsApi';
@@ -11,7 +12,9 @@ import { CheckField, NumberField, SelectField, TextField } from './masterKit/mas
 const EMPTY_HEADER = { id: '', hsnCode: '', dutyType: 'STANDARD', description: '', isGstApplicable: true };
 const EMPTY_COMPONENT = { dutyCategory: 'BCD', calculationFlag: 'ADVALOREM', rate: '', amount: '', uqc: '' };
 const DUTY_TYPES = ['STANDARD', 'PREFERENTIAL', 'EXEMPT'];
-const CALCULATION_FLAGS = ['ADVALOREM', 'SPECIFIC', 'BLANK'];
+// iCAFFE's CTH / CETH Master has seven flags; "20% or Rs 115 per kg, whichever is higher" is HIGHER
+const CALCULATION_FLAGS = TARIFF_FLAGS;
+const flagLabel = (flag) => (TARIFF_FLAGS.find((option) => option.value === flagWord(flag)) || {}).label || flag || '-';
 const DUTY_CATEGORIES = [
   { value: 'BCD', label: 'BCD (Basic Customs Duty)' },
   { value: 'IGST', label: 'IGST (Integrated GST)' },
@@ -119,6 +122,11 @@ export default function HsnRitcMasterForm() {
   const addComponent = async () => {
     if (!headerReady || !headerForm.id) return;
     if (!componentRow.dutyCategory || !componentRow.calculationFlag) return;
+    const problem = dutyLineProblem({ flag: componentRow.calculationFlag, rate: componentRow.rate, amount: componentRow.amount, uqc: componentRow.uqc }, componentRow.dutyCategory);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     try {
       await mastersFormApi.addTariffComponent({
         ...componentRow,
@@ -144,14 +152,21 @@ export default function HsnRitcMasterForm() {
   };
 
   const header = formOf(headerForm, setHeaderForm);
-  const componentForm = formOf(componentRow, setComponentRow);
+  // a new flag empties the boxes it closes, as iCAFFE's master does: Advalorem keeps the rate, Specific the amount and its unit
+  const componentForm = {
+    form: componentRow,
+    setField: (name) => (value) => setComponentRow((current) => (name === 'calculationFlag' ? withFlag(current, value) : { ...current, [name]: value })),
+  };
+  const openSides = sidesOfFlag(componentRow.calculationFlag);
 
   const componentColumns = [
     { key: 'dutyCategory', header: 'Duty Category', className: 'tw:font-bold' },
-    { key: 'calculationFlag', header: 'Flag', className: 'tw:text-muted-foreground' },
+    { key: 'calculationFlag', header: 'Flag', className: 'tw:text-muted-foreground', cell: (component) => flagLabel(component.calculationFlag) },
     { key: 'rate', header: 'Rate (%)', align: 'right', className: 'tw:font-semibold tw:text-primary', cell: (component) => (component.rate > 0 ? `${component.rate}%` : '-') },
     { key: 'amount', header: 'Amount (Rs)', align: 'right', className: 'tw:font-semibold tw:text-primary', cell: (component) => (component.amount > 0 ? `₹${component.amount}` : '-') },
     { key: 'uqc', header: 'UQC', align: 'center', className: 'tw:text-muted-foreground', cell: (component) => component.uqc || '-' },
+    // the line as the tariff reads: "20% or Rs 115 / KGS (higher)"
+    { key: 'reads', header: 'Duty', className: 'tw:font-semibold', cell: (component) => dutyText({ flag: component.calculationFlag, rate: component.rate, amount: component.amount, uqc: component.uqc }) },
     {
       key: 'actions',
       header: 'Action',
@@ -204,9 +219,9 @@ export default function HsnRitcMasterForm() {
             <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-3 tw:rounded-md tw:border tw:border-dashed tw:border-border tw:bg-secondary tw:p-3 tw:sm:grid-cols-2 tw:lg:grid-cols-[1.5fr_1.5fr_1fr_1fr_1fr_auto]">
               <SelectField master={componentForm} name="dutyCategory" label="Duty Category" required options={DUTY_CATEGORIES} />
               <SelectField master={componentForm} name="calculationFlag" label="Calculation Flag" required options={CALCULATION_FLAGS} />
-              <NumberField master={componentForm} name="rate" label="Rate (%)" placeholder="0.00" />
-              <NumberField master={componentForm} name="amount" label="Amount (Rs)" placeholder="0.00" />
-              <TextField master={componentForm} name="uqc" label="UQC" upper placeholder="E.G. KGS" />
+              <NumberField master={componentForm} name="rate" label="Rate (%)" placeholder="0.00" disabled={!openSides.rate} />
+              <NumberField master={componentForm} name="amount" label="Amount (Rs)" placeholder="0.00" disabled={!openSides.amount} />
+              <TextField master={componentForm} name="uqc" label="UQC" upper placeholder="E.G. KGS" maxLength={3} disabled={!openSides.amount} />
               <Button onClick={addComponent}>+ ADD ROW</Button>
             </div>
             <DataTable columns={componentColumns} rows={components} containerClassName="tw:flex-1 tw:rounded-md tw:border tw:border-border"

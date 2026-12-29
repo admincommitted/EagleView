@@ -6,6 +6,7 @@ import { Button, FileButton } from '@/components/ui';
 import { GridEntryModal } from '@/components/JobEntry/Tabs/JobHeaderTabParts/sections/GridEntryModal';
 import { editColumn, removeColumn } from '@/components/JobEntry/Tabs/JobHeaderTabParts/sections/rowActionColumns';
 import { PACKAGE_OPTIONS, packageName } from '@/utils/packageCodes';
+import { monthNameDate } from '@/utils/monthNameDate';
 
 
 const CONTAINER_NO_PATTERN = /^[A-Z]{4}\d{7}$/;
@@ -41,7 +42,7 @@ const CONTAINER_BOX_RULES = {
 };
 const PACKING_BOX_RULES = { PackingNumberFrom: { pattern: /\D/g }, PackingNumberTo: { pattern: /\D/g } };
 
-const cleanTyped = (rule, value) => {
+export const cleanTyped = (rule, value) => {
   let text = String(value ?? '');
   if (!rule) return text;
   if (rule.pattern) text = text.replace(rule.pattern, '');
@@ -84,7 +85,7 @@ const excelDate = (value) => {
   if (typeof value === 'number') return new Date(Math.round((value - 25569) * 86400000)).toISOString().slice(0, 10);
   const text = String(value).trim();
   const match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(text);
-  return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : text;
+  return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : monthNameDate(text) || text;
 };
 
 const plainHeader = (text) => String(text).toLowerCase().replace(/[^a-z]/g, '');
@@ -123,7 +124,8 @@ function containerErrors(container, index, rows, isSea) {
 }
 
 // the rows being edited: a copy of the saved list, taken each time the window opens (Cancel drops the changes)
-function useRowEditor(open, list, emptyRow) {
+// the rows of a list window while it is open: a copy of the job's list, changed only when OK is pressed
+export function useRowEditor(open, list, emptyRow) {
   const [rows, setRows] = useState([]);
   const [form, setForm] = useState(emptyRow);
   const [editIndex, setEditIndex] = useState(-1);
@@ -150,7 +152,7 @@ function useRowEditor(open, list, emptyRow) {
   return { rows, setRows, form, setForm, editIndex, resetForm, putRow, editRow, removeRow };
 }
 
-function WindowFooter({ note, summary, extra, editing, onClearForm, onCancel, onOk }) {
+export function WindowFooter({ note, summary, extra, editing, onClearForm, onCancel, onOk }) {
   return (
     <div className="tw:flex tw:w-full tw:flex-wrap tw:items-center tw:gap-2">
       {extra}
@@ -165,7 +167,7 @@ function WindowFooter({ note, summary, extra, editing, onClearForm, onCancel, on
   );
 }
 
-const numberColumn = { key: 'number', header: '#', width: 40, cell: (_, index) => index + 1 };
+export const numberColumn = { key: 'number', header: '#', width: 40, cell: (_, index) => index + 1 };
 
 export function ContainerWindow({ open, onClose, list, onSave, mode, totalPackages, factoryStuffed }) {
   const isSea = mode !== 'AIR';

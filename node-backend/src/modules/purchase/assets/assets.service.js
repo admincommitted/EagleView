@@ -3,6 +3,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../../core/htt
 import { Asset, AssetAssignment, POItem, PurchaseOrder, sequelize } from '../../../models/index.js';
 import { badRequest, dayOr, errorBody, idsOf, tagOf, text, todayIst } from './assetCommon.js';
 import { openRepairsByAsset } from './assetRepairs.service.js';
+import { holderOf, userIdForName } from './assetHolder.js';
 
 const EDITABLE_FIELDS = [
   'assetName', 'description', 'status', 'assignedTo', 'assignedDepartment', 'branch', 'category', 'assetTag', 'purchaseValue',
@@ -60,6 +61,11 @@ export async function updateAsset(assetId, body, doneBy) {
   const before = { assignedTo: text(asset.assignedTo), department: text(asset.assignedDepartment), status: asset.status };
   await asset.update(editableFields(body || {}));
   const holderChanged = text(asset.assignedTo) !== before.assignedTo || text(asset.assignedDepartment) !== before.department;
+  // this edit carries a name only: the asset keeps a user when the name is exactly one user's, and none otherwise
+  if (text(asset.assignedTo) !== before.assignedTo || asset.status !== 'ASSIGNED') {
+    const stillHeld = asset.status === 'ASSIGNED' && text(asset.assignedTo);
+    await asset.update({ assignedUserId: stillHeld ? await userIdForName(asset.assignedTo) : null });
+  }
   if (asset.status === 'ASSIGNED' && (holderChanged || before.status !== 'ASSIGNED')) {
     await asset.update({ assignedDate: todayIst() });
     await AssetAssignment.create({
@@ -83,6 +89,7 @@ export async function discardAsset(assetId, body, photoUrl, doneBy) {
     discardReason: body.reason,
     discardPhotoUrl: photoUrl || asset.discardPhotoUrl,
     assignedTo: null,
+    assignedUserId: null,
     assignedDepartment: null,
   });
   return asset;
@@ -180,11 +187,14 @@ async function assetsForAction(body, transaction) {
   return assets;
 }
 
-/** Gives the chosen assets to one employee / department on a date (an asset someone else had is a transfer). */
+/**
+ * Gives the chosen assets to one employee / department on a date (an asset someone else had is a transfer). The
+ * employee is a user picked from the user list (see holderOf); a department alone is allowed too.
+ */
 export async function assignAssets(body, doneBy) {
-  const assignedTo = text(body && body.assignedTo);
+  const { assignedUserId, assignedTo } = await holderOf(body);
   const department = text(body && body.department);
-  if (!assignedTo && !department) throw new BadRequestError('Enter the employee name or the department', errorBody('Enter the employee name or the department'));
+  if (!assignedTo && !department) throw new BadRequestError('Choose the employee or enter the department', errorBody('Choose the employee or enter the department'));
   const day = dayOr(body && body.date, todayIst());
   const remarks = text(body && body.remarks) || null;
   const branch = text(body && body.branch) || null;
@@ -201,7 +211,7 @@ export async function assignAssets(body, doneBy) {
         doneBy, branch,
       }, { transaction });
       await asset.update({
-        status: 'ASSIGNED', assignedTo: assignedTo || null, assignedDepartment: department || null, assignedDate: day, ...(branch ? { branch } : {}),
+        status: 'ASSIGNED', assignedTo: assignedTo || null, assignedUserId, assignedDepartment: department || null, assignedDate: day, ...(branch ? { branch } : {}),
       }, { transaction });
     }
     return { updated: assets.length };
@@ -218,7 +228,7 @@ export async function returnAssets(body, doneBy) {
       await AssetAssignment.create({
         assetId: asset.id, action: 'RETURN', assignedTo: asset.assignedTo, department: asset.assignedDepartment, actionDate: day, remarks, doneBy,
       }, { transaction });
-      await asset.update({ status: 'IN_STOCK', assignedTo: null, assignedDepartment: null, assignedDate: null }, { transaction });
+      await asset.update({ status: 'IN_STOCK', assignedTo: null, assignedUserId: null, assignedDepartment: null, assignedDate: null }, { transaction });
     }
     return { updated: assets.length };
   });

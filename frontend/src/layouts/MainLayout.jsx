@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import AppHeader from '@/components/AppHeader/AppHeader';
 import SharedDataLists from '@/components/SharedDataLists';
 import ChatBotWidget from '@/components/ChatBotWidget';
+import ExchangeRateNotice from '@/components/ExchangeRateNotice';
 import GlobalSearch from '@/components/GlobalSearch';
 import { useGlobalHotkeys } from '@/hooks/useGlobalHotkeys';
 import { refreshPermissions, usePermissions } from '@/utils/permissions';
@@ -94,6 +95,7 @@ export default function MainLayout() {
       <AppFooter />
       <ChatBotWidget />
       <GlobalSearch />
+      <ExchangeRateNotice />
     </div>
   );
 }

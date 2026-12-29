@@ -16,7 +16,11 @@ module.exports = {
       autorestart: true,
       max_restarts: 20,
       restart_delay: 5000,
-      max_memory_restart: '1G',
+      // PM2 restarts the process above this. It was 1G, and on 27-Dec-2026 that cut the server off in the middle of a
+      // run of AI readings: Node lets its memory grow well past 1 GB before it tidies up, so a busy but healthy server
+      // crossed the line. Now it is only a last guard against a process that really runs away; the server writes its
+      // memory to the log (node-backend/src/utils/serverHealth.js) so a slow growth is seen long before this.
+      max_memory_restart: '3G',
       kill_timeout: 10000, // time to close the database and WhatsApp session cleanly
       out_file: path.join(logs, 'eagleview-out.log'),
       error_file: path.join(logs, 'eagleview-error.log'),

@@ -200,10 +200,20 @@ function rodtepGroups(rows, data) {
   const switchedOff = data.switchOff.flatMap((code) =>
     (byCode.get(code) || []).filter(isOn).map((row) => changeOf('Rodteps', row, { isActive: 0 }, code)),
   );
+  // The unit DGFT's schedule prints for the line (footwear in pairs, refractory bricks in tonnes, two kinds of wood
+  // chips in tonnes at Rs 400 a tonne). The RoDTEP tab works out the claim in this unit, so a wrong one gives a wrong
+  // estimate. Only the lines of data.units are touched; a line switched off is left as it is.
+  const unitOf = new Map(
+    Object.entries(data.units || {}).flatMap(([unit, codes]) => words(codes).map((code) => [code, unit])),
+  );
+  const units = rows
+    .filter((row) => isOn(row) && unitOf.has(text(row.tariffItem)))
+    .map((row) => changeOf('Rodteps', row, { uqc: unitOf.get(text(row.tariffItem)) }, text(row.tariffItem)));
   return [
     ['tariff items missing', missing],
     ['tariff items with another rate', changed],
     ['tariff items no longer in the schedule, to switch off', switchedOff],
+    ['tariff items with a wrong unit', units],
   ];
 }
 

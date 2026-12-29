@@ -49,6 +49,10 @@ export const purchaseApi = {
   /** every unit of a PO line still to come in becomes an asset */
   receiveAssetUnits: (itemId) => postData(`/assets/receive/${itemId}`),
   assignAssets: (body) => postData('/assets/assign', body),
+  /** the users an asset can be given to: [{ id, name, department }] */
+  assetEmployees: () => getData('/assets/employees'),
+  /** puts the user on assets given out by a typed name -> { linked, notFound: [{ name, assets }] } */
+  linkAssetHolders: () => postData('/assets/link-holders'),
   returnAssets: (body) => postData('/assets/return', body),
   /** filters: { assetId, from, to, department, person, action } */
   assetHistory: (filters) => getData('/assets/history', { params: filters }),

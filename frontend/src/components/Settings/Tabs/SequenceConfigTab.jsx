@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { AlertTriangle, Info, Plane, RotateCcw, Save, Settings2, Ship, Truck } from 'lucide-react';
+import { AlertTriangle, Info, PlaneLanding, PlaneTakeoff, RotateCcw, Save, Settings2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge, Button, DataTable, Input, SelectBox } from '@/components/ui';
 import askConfirm from '@/components/common/askConfirm';
@@ -9,17 +9,17 @@ import { settingsApi } from '../settingsApi';
 import { StatusBanner } from './SettingsParts/Notices';
 import { SettingsHeading } from './SettingsParts/SettingsCard';
 
-// Job number = prefix + next number. The backend gives the next job no really free (used numbers are skipped) and
-// refuses a start number whose job no already exists.
+// Job numbers run the way iCAFFE's do: one counter for all Import jobs of a branch and one for all Export jobs (Air,
+// Sea and Land together), and each starts again at 1 with every financial year. The screen shows the two counters of
+// the year picked at the top. Job number = prefix + next number; the backend gives the next job no really free (used
+// numbers are skipped) and refuses a start number whose job no already exists.
 const MODES = [
-  { id: 'AIR IMPORT', icon: Plane, short: 'AI' },
-  { id: 'SEA IMPORT', icon: Ship, short: 'SI' },
-  { id: 'LAND IMPORT', icon: Truck, short: 'LI' },
-  { id: 'AIR EXPORT', icon: Plane, short: 'AE' },
-  { id: 'SEA EXPORT', icon: Ship, short: 'SE' },
-  { id: 'LAND EXPORT', icon: Truck, short: 'LE' },
+  { id: 'IMPORT', icon: PlaneLanding, short: 'IMP', covers: 'Air, Sea and Land' },
+  { id: 'EXPORT', icon: PlaneTakeoff, short: 'EXP', covers: 'Air, Sea and Land' },
 ];
 const PREFIX_PATTERN = /^[A-Za-z0-9/\-_.{}]+$/;
+// a new year starts again at 1, so the year must be in the number or last year's job numbers would come back
+const YEAR_TOKEN = /\{(FY|YY)\}/i;
 const MAX_START_NUMBER = 99999999;
 
 const serverMessage = (error) => error.response?.data?.message || error.response?.data?.error || error.message;
@@ -58,7 +58,7 @@ export default function SequenceConfigTab() {
       setSaved(byMode);
       const typed = Object.fromEntries(MODES.map((mode) => {
         const sequence = byMode[mode.id] || {};
-        return [mode.id, { prefix: sequence.prefix || `${selectedBranch}-${mode.short}-`, startNumber: String(sequence.startNumber || 1001) }];
+        return [mode.id, { prefix: sequence.prefix || `{BR}/${mode.short}/{FY}/`, startNumber: String(sequence.startNumber || 1) }];
       }));
       setEdit(typed);
       setLoaded(typed);
@@ -82,6 +82,7 @@ export default function SequenceConfigTab() {
     if (!prefix) return 'Prefix is empty';
     if (prefix.length > 20) return 'Max 20 characters';
     if (!PREFIX_PATTERN.test(prefix)) return 'Only letters, numbers, / - _ . and {BR} {FY} {YY}';
+    if (!YEAR_TOKEN.test(prefix)) return 'Put {FY} or {YY} in the prefix: every year starts again at 1';
     if (!Number.isInteger(startNumber) || startNumber < 1 || startNumber > MAX_START_NUMBER) return 'Start number: whole number 1 - 99999999';
     const samePrefix = MODES.find((mode) => mode.id !== modeId && String((edit[mode.id] || {}).prefix || '').trim().toUpperCase() === prefix.toUpperCase());
     return samePrefix ? `Same prefix as ${samePrefix.id}` : '';
@@ -117,7 +118,7 @@ export default function SequenceConfigTab() {
         branchCode: selectedBranch, jobMode: mode.id, prefix: String(edit[mode.id].prefix).trim(), startNumber: parseInt(edit[mode.id].startNumber, 10),
       }));
       await settingsApi.saveJobSequences(sequences, activeYear && activeYear.id);
-      toast.success(`Sequences saved for ${selectedBranch}`);
+      toast.success(`Sequences saved for ${selectedBranch}${fyCode ? `, year ${fyCode}` : ''}`);
       await load();
     } catch (error) {
       const message = serverMessage(error);
@@ -130,13 +131,14 @@ export default function SequenceConfigTab() {
 
   const columns = [
     {
-      key: 'mode', header: 'JOB MODE', className: 'tw:font-bold',
+      key: 'mode', header: 'JOBS', className: 'tw:font-bold',
       cell: (mode) => {
         const Icon = mode.icon;
         return (
           <span className="tw:inline-flex tw:items-center tw:gap-2">
             <Icon className="tw:size-4 tw:text-primary" /> {mode.id}
-            {!(saved[mode.id] || {}).configured && <Badge variant="warning" title="Not saved yet: the default is used">DEFAULT</Badge>}
+            <span className="tw:font-normal tw:text-muted-foreground">({mode.covers})</span>
+            {!(saved[mode.id] || {}).configured && <Badge variant="warning" title="This year's counter is not made yet: its first job gets what is shown here">NEW YEAR</Badge>}
             {isChanged(mode.id) && <Badge variant="info">CHANGED</Badge>}
           </span>
         );
@@ -181,12 +183,12 @@ export default function SequenceConfigTab() {
 
   let saveState = 'All saved';
   if (changedCount) saveState = `${changedCount} row(s) changed - not saved`;
-  else if (MODES.some((mode) => !(saved[mode.id] || {}).configured)) saveState = 'DEFAULT rows are not saved yet';
+  else if (MODES.some((mode) => !(saved[mode.id] || {}).configured)) saveState = 'NEW YEAR rows are not saved yet: the first job of the year saves them';
 
   return (
     <div className="tw:flex tw:min-h-[500px] tw:flex-col tw:gap-4 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-4 tw:md:p-6">
-      <SettingsHeading icon={Settings2} title="Branch-Wise Sequence Config"
-        description="Job number = prefix + next number. The next number moves on by one with every new job."
+      <SettingsHeading icon={Settings2} title={`Branch-Wise Sequence Config${fyCode ? ` - Financial Year ${fyCode}` : ''}`}
+        description="One running number for all Import jobs and one for all Export jobs, starting again at 1 every financial year. Job number = prefix + next number."
         actions={(
           <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:rounded-lg tw:border tw:border-border tw:bg-page tw:px-4 tw:py-2">
             <span className="tw:text-entry tw:font-bold tw:text-muted-foreground">SELECT BRANCH</span>
@@ -197,7 +199,8 @@ export default function SequenceConfigTab() {
 
       <StatusBanner tone="neutral" icon={Info} className="tw:font-normal">
         Prefix tokens: <b>{'{BR}'}</b> branch ({selectedBranch || '-'}), <b>{'{FY}'}</b> financial year ({fyCode || '-'}), <b>{'{YY}'}</b> year ({yearDigits}).
-        {' '}E.g. <code>{'{BR}/AI/{YY}/'}</code> gives {jobNoOf('{BR}/AI/{YY}/', 1001)}. A number already used as a job no is skipped, and cannot be saved as the start number.
+        {' '}E.g. <code>{'{BR}/EXP/{FY}/'}</code> gives {jobNoOf('{BR}/EXP/{FY}/', 1)}. To carry on from another software, put its next job number in NEXT NUMBER.
+        {' '}A number already used as a job no is skipped, and cannot be saved as the start number. Another year: pick it at the top of the screen.
       </StatusBanner>
 
       {!branches.length && <div className="tw:p-4 tw:text-entry tw:text-warning">No branch found. Add one in Branch Master first.</div>}

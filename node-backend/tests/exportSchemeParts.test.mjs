@@ -54,6 +54,7 @@ check('EOU Detail has one row for every item, with what was typed for it', eouRo
 check('only a row with something typed counts', eouRows.map(isEouRowTyped), [false, true, false]);
 check('a typed row of an item that is gone stays, marked', eouRowsFor('[{"invSr":9,"itemSr":9,"sealNo":"X"}]', items).slice(-1).map((row) => [row.isGone, row.sealNo, eouRowProblem(row)]), [[true, 'X', 'Error while saving data. Please Update Item.']]);
 check('a complete EOU row passes', eouRowProblem(eouRows[1]), '');
+check('a dot in the two Y / N boxes (a job read from an iCAFFE file) passes, any other letter does not', [eouRowProblem({ ...eou, itemValueVerified: '.', sample: '.' }), eouRowProblem({ ...eou, itemValueVerified: 'X' })], ['', 'Item Value Verified must be Y or N']);
 check('Commissionerate is asked for last, after the Y / N boxes, as on iCAFFE', [eouRowProblem({ ...eou, commissionerate: ' ' }), eouRowProblem({ ...eou, commissionerate: '', sample: 'X' }), EOU_BOXES.find((box) => box.key === 'commissionerate').optional], ['Enter Commissionerate.', 'Sample must be Y or N', undefined]);
 const eouMessages = ['examDate', 'division', 'range', 'examinerName', 'examinerDesig', 'supervisorName', 'supervisorDesig', 'sealNo', 'iecCode', 'branchSrNo'].map((key) => eouRowProblem({ ...eou, [key]: ' ' }));
 check('EOU asks in the order and words of iCAFFE', eouMessages, [

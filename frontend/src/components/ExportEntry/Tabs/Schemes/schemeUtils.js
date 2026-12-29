@@ -1,5 +1,7 @@
 // Shared helpers of the Scheme tab (Dbk / License / RoDTEP / RoSCTL / AR4), the S/B checklist and useExportCalc.
 import { asList } from '../../../../utils/asList';
+import { dbkLineOf, dbkLinesOfType, isBrandRateDbk } from '../../../../utils/exportBrandRateDbk';
+import { monthNameDate } from '../../../../utils/monthNameDate';
 
 export const num = (value) => {
   const number = parseFloat(String(value ?? '').replace(/,/g, ''));
@@ -73,13 +75,9 @@ export const rosctlSplit = (description) => {
   return match ? { stateRate: num(match[1]), stateCap: num(match[2]), centralRate: num(match[3]), centralCap: num(match[4]) } : null;
 };
 
-// drawback schedule row of a DBK No: schedule code, else the code with the ICEGATE suffix B (610901 -> 610901B), else tariff item
-export const findDbk = (master, dbkNo) => {
-  const key = upper(dbkNo);
-  if (!key) return null;
-  const byCode = (code) => (master || []).find((row) => upper(row.schemeCode) === code);
-  return byCode(key) || (/\d$/.test(key) ? byCode(key + 'B') : null) || (master || []).find((row) => upper(row.tariffItem) === key) || null;
-};
+// drawback schedule row of a DBK No: schedule code, else the code with the ICEGATE suffix B (610901 -> 610901B), else
+// tariff item; a brand-rate number (9801, 9807 + the schedule number) is answered from the schedule (exportBrandRateDbk)
+export const findDbk = dbkLineOf;
 
 // A claim is never guessed: when the schedule caps it per unit (or the rate is per unit) and no quantity is keyed,
 // the amount is null and the screens say why - claiming the full percentage of FOB would over-claim.
@@ -122,7 +120,8 @@ export const claimWhy = ({ qty, rateAdv, rateSpe, cap }) => {
   return '';
 };
 
-// Excel cell -> 'YYYY-MM-DD' (date cells come as serial numbers, text as dd-mm-yyyy / dd/mm/yyyy / yyyy-mm-dd)
+// Excel cell -> 'YYYY-MM-DD' (date cells come as serial numbers, text as dd-mm-yyyy / dd/mm/yyyy / yyyy-mm-dd /
+// 26-Dec-2026)
 export const toIsoDate = (value) => {
   if (value === undefined || value === null || value === '') return '';
   if (typeof value === 'number' && value > 20000 && value < 80000) return new Date(Math.round((value - 25569) * 86400000)).toISOString().slice(0, 10);
@@ -131,15 +130,19 @@ export const toIsoDate = (value) => {
   if (match) return `${match[1]}-${match[2]}-${match[3]}`;
   match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(text);
   if (match) return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
-  return text;
+  return monthNameDate(text) || text;
 };
 
 // RoSCTL: % of FOB, limited by the cap per unit (same rule as RoDTEP)
 export const rosctlAmount = rodtepAmount;
 
-// Exports under Advance Authorisation / EOU / SEZ claim RoDTEP at the Appendix 4RE rates (lower), DTA exports at the
-// Appendix 4R rates (iCAFFE 16518, scheme 03: 29372200 at 0.4% (4RE), not 0.7% (4R)).
-const SCHEMES_4RE = new Set(['01', '02', '03', '04', '05', '16', '17', '34', '35', '39', '41', '44', '46', '63']);
+// Exports under Advance Authorisation, DFIA or by an EOU / SEZ unit claim RoDTEP at the Appendix 4RE rates (lower),
+// every other export at the Appendix 4R rates. The codes are the ones seen to take the lower rate, 27-Dec-2026:
+//   iCAFFE   - scheme 03 (job 16518: 29372200 at 0.4%, not 0.7%) and scheme 21 (job 33300: 90041000 at 0.3%, not 0.5%)
+//   Logi-Sys - every scheme code tried on its Product screen with 90041000, 84713010 and 03045200: these eighteen
+//              took the lower rate (and its lower cap); 04, 05, 25, 44, 46 and 63 took the full one.
+// 16, 34, 35 and 39 used to be here: an export licence and three reward scrips, none of them AA / EOU / SEZ.
+const SCHEMES_4RE = new Set(['01', '02', '03', '17', '21', '26', '41', '49', '50', '56', '59', '62', '64', '65', '71', '79', '80', '81']);
 export const isAppendix4RE = (item) => SCHEMES_4RE.has(schemeCodeOf(item));
 export const rodtepRowOf = (master, item) => {
   const ritc = String((item && (item.ritc || item.hsnCode)) || '').replace(/\D/g, '');
@@ -210,7 +213,7 @@ export const filedTotalPmv = (item) => {
   const quantity = num(item && (item.qty || item.quantity));
   return quantity > 0 ? round2(filedUnitPmv(item) * quantity / perOf(item)) : filedUnitPmv(item);
 };
-export const RDT_QTY_NEEDED = 'Quantity in the RoDTEP schedule unit is needed (SW info DTY / RDT, e.g. KGS for an item in NOS)';
+export const RDT_QTY_NEEDED = 'Quantity in the standard unit of the RITC is needed (SW info DTY / RDT, e.g. KGS for an item in NOS)';
 
 // one RoSCTL row per scheme 60 item: schedule row, levies, estimate (null = cap per unit, quantity not keyed)
 export const rosctlRowsOf = (items, dbkRows, master) => (items || [])
@@ -250,16 +253,12 @@ export const licenceRowErrors = (row) => {
   return missing;
 };
 
-// The Drawback Type of iCAFFE's DBK No search: Branded lists only the brand-rate lines of the schedule (DBK No 98..,
-// e.g. 9801, 98070101B), Standard the schedule lines without them, All every line.
+// The Drawback Type of iCAFFE's DBK No search: Branded lists only the brand-rate numbers (DBK No 98.., e.g. 9801,
+// 98070101B), Standard the schedule lines without them, All every line. The brand-rate numbers are not lines of the
+// master: they are made from the schedule (exportBrandRateDbk).
 export const DBK_TYPES = ['All', 'Standard', 'Branded'];
-export const isBrandRateDbk = (dbkNo) => /^98/.test(String(dbkNo || '').trim());
-export const dbkRowsOfType = (rows, type, dbkNoOf) => {
-  const list = Array.isArray(rows) ? rows : [];
-  if (type === 'Branded') return list.filter((row) => isBrandRateDbk(dbkNoOf(row)));
-  if (type === 'Standard') return list.filter((row) => !isBrandRateDbk(dbkNoOf(row)));
-  return list;
-};
+export { isBrandRateDbk };
+export const dbkRowsOfType = dbkLinesOfType;
 
 export const AR4_REQUIRED_FIELDS = ['ar4No', 'ar4Date', 'commissionerate', 'division', 'ar4Range'];
 export const ar4Missing = (item) => AR4_REQUIRED_FIELDS.filter((field) => isBlankText(item[field]));

@@ -53,6 +53,15 @@ const JOB_WORK_TYPED_BOXES = [
 const isEouRowTyped = (row) => EOU_TYPED_BOXES.some((box) => typed(row && row[box]));
 const isJobWorkRowTyped = (row) => JOB_WORK_TYPED_BOXES.some((box) => typed(row && row[box]));
 
+// STR Detail (service tax refund): an item with STR = Y needs a row, and every row its item code of the STR directory
+const STR_TYPED_BOXES = ['itemCode', 'description', 'rate'];
+const claimsStr = (item) => /^y/i.test(typed(item && item.str));
+function strItemProblem(item) {
+  if (!claimsStr(item)) return '';
+  const rows = rowsOf(item.strRows).filter((row) => STR_TYPED_BOXES.some((box) => typed(row[box])));
+  return !rows.length || rows.some((row) => !typed(row.itemCode)) ? 'Enter Item Code as per STR Directory.' : '';
+}
+
 const invOf = (item) => String((item && (item.invSr || item.invNo)) || 1);
 const itemNoOf = (item, index) => String((item && (item.itemSr || item.itemNo)) || index + 1);
 const itemOf = (row) => String(row.invSr || 1) + '/' + String(row.itemSr || 1);
@@ -182,7 +191,8 @@ function nfeiSchemeProblem(item, job) {
  */
 export function alignNfei(job, items) {
   const coded = items.filter(itemSchemeCode);
-  if (!typed(job.nfeiFlag) && coded.length && coded.every((item) => itemSchemeCode(item) === NFEI_SCHEME)) job.nfeiFlag = 'Yes';
+  if (!typed(job.nfeiFlag) && coded.length && coded.every((item) => itemSchemeCode(item) === NFEI_SCHEME))
+    job.nfeiFlag = 'Yes';
   if (isNfeiJob(job)) items.filter((item) => !itemSchemeCode(item)).forEach((item) => (item.scheme = '99 - NFEI'));
   return items.map((item) => ({ item, problem: nfeiSchemeProblem(item, job) })).filter(({ problem }) => problem);
 }
@@ -233,6 +243,10 @@ export function schemePartProblems(job, { items, unitCodes } = {}) {
   for (const row of jobWorkRows.filter(isJobWorkRowTyped)) {
     const problem = jobWorkRowProblem(row, unitCodes);
     if (problem) problems.push(where('Job Work', row) + problem);
+  }
+  for (const [index, item] of (hasItems ? items : []).entries()) {
+    const problem = strItemProblem(item);
+    if (problem) problems.push(where('STR Detail', { invSr: invOf(item), itemSr: itemNoOf(item, index) }) + problem);
   }
   return problems;
 }

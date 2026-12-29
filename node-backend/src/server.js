@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { createApp, initializeDatabase } from './app.js';
 import { createSocketServer } from './sockets/socket.server.js';
 import { startBackgroundJobs } from './jobs/index.js';
+import { startMemoryLog } from './utils/serverHealth.js';
 
 // the browsers started for PDFs and WhatsApp must not open console windows on the office PC
 const spawnProcess = childProcess.spawn;
@@ -55,6 +56,7 @@ async function startServer() {
   });
   httpServer.listen(env.port, () => {
     console.log(`Server running on http://localhost:${env.port}`);
+    startMemoryLog();
     startBackgroundJobs({ app });
   });
 }

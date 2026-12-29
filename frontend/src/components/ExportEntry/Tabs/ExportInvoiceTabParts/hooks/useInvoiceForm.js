@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import askConfirm from '@/components/common/askConfirm';
-import { contractOf, igstBasisOf } from '@/utils/exportFob';
+import { commissionBasisFor, contractOf, igstBasisOf } from '@/utils/exportFob';
 import useUnsavedEdits from './useUnsavedEdits';
 import { ADD_FLAG_OF_CONTRACT, EMPTY_BUYER, EMPTY_INVOICE_FORM, invoiceNoOf } from '../invoiceRules';
 
+const NEW_INVOICE_CONTRACT = 'FOB';
 const sameName = (a, b) => String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
 
 // the invoice in the form, with its Y/N choices; they belong to the invoice and are opened / emptied with it
@@ -11,9 +12,10 @@ export default function useInvoiceForm({ exportData, registerPendingEdits }) {
   const [formData, setFormData] = useState(EMPTY_INVOICE_FORM);
   const [selectedId, setSelectedId] = useState(null);
   const [thirdPartyDetails, setThirdPartyDetails] = useState('N');
-  const [natureOfContract, setNatureOfContract] = useState('CIF');
+  // a new invoice starts as FOB with nothing added (N), as iCAFFE's form does; the operator picks the contract
+  const [natureOfContract, setNatureOfContract] = useState(NEW_INVOICE_CONTRACT);
   const [igstBasedOn, setIgstBasedOn] = useState('CIF');
-  const [addFreightInsurance, setAddFreightInsurance] = useState('B');
+  const [addFreightInsurance, setAddFreightInsurance] = useState(ADD_FLAG_OF_CONTRACT[NEW_INVOICE_CONTRACT]);
   const [consigneeSame, setConsigneeSame] = useState('Y');
   const [buyerDetails, setBuyerDetails] = useState(EMPTY_BUYER);
   const [showBuyerModal, setShowBuyerModal] = useState(false);
@@ -45,6 +47,9 @@ export default function useInvoiceForm({ exportData, registerPendingEdits }) {
   const handleNatureOfContractChange = (contract) => {
     setNatureOfContract(contract);
     if (ADD_FLAG_OF_CONTRACT[contract]) setAddFreightInsurance(ADD_FLAG_OF_CONTRACT[contract]);
+    // the commission follows the contract: of the invoice value with freight in it, of the FOB without (the
+    // operator can still switch it on the Charges row)
+    setFormData((previous) => ({ ...previous, commType: commissionBasisFor(contract) }));
   };
 
   const handleConsigneeSameChange = (answer) => {
@@ -78,8 +83,8 @@ export default function useInvoiceForm({ exportData, registerPendingEdits }) {
     edits.clearEdits();
     setSelectedId(null);
     setFormData(EMPTY_INVOICE_FORM);
-    setNatureOfContract('CIF');
-    setAddFreightInsurance('B');
+    setNatureOfContract(NEW_INVOICE_CONTRACT);
+    setAddFreightInsurance(ADD_FLAG_OF_CONTRACT[NEW_INVOICE_CONTRACT]);
     setIgstBasedOn('CIF');
     setConsigneeSame('Y');
     setThirdPartyDetails('N');

@@ -1,4 +1,5 @@
 import { PER_100_CURRENCIES } from '../../../../utils/cbicExchange';
+import { basisLetterOf } from '../../../../utils/dutyFlags';
 import { getItemForm } from './hooks/itemForm';
 
 export { PER_100_CURRENCIES };
@@ -26,7 +27,7 @@ export const OTHER_DUTY_NAMES = ['Add1(SIA)', 'Add2(S2)', 'Other(TTA)', 'Cess', 
 
 const FREIGHT_INCLUDED_TERMS = ['CIF', 'CF', 'C&F', 'CFR'];
 const INSURANCE_INCLUDED_TERMS = ['CIF', 'CI'];
-const DUTY_BASIS_LETTERS = ['S', 'H', 'L', 'B', 'A'];
+const DUTY_BASIS_LETTERS = ['S', 'H', 'L', 'B', 'D', 'A'];
 
 const toNumber = (value) => parseFloat(String(value ?? '').replace(/,/g, '')) || 0;
 const hasValue = (value) => String(value ?? '').trim() !== '';
@@ -205,9 +206,11 @@ export function computeItemDuty(item, invoices = [], jobData = {}) {
   };
 
   // one duty line: the percentage side, the specific side, and which of them the tariff says to apply
-  // (basis S = specific, H = whichever higher, L = whichever lower, B = both added, A = ad valorem)
+  // (basis S = specific, H = whichever higher, L = whichever lower, B = both added, D = the rate less the specific
+  // amount, A = ad valorem). The flag may come as its letter, its word or iCAFFE's sign: "+" is B and "-" is D - read
+  // by its first letter, "SUM" was taken for Specific and "+" for whichever is higher.
   const dutyLine = (percent, specificRate, specificUqc, basisCode, typedAmount) => {
-    const basisLetter = String(basisCode || '').trim().toUpperCase().charAt(0);
+    const basisLetter = basisLetterOf(basisCode);
     const adValorem = hasValue(percent) ? av * toNumber(percent) / 100 : null;
     // a specific rate of Rs 0 is no specific rate
     const hasSpecific = hasValue(specificRate) && toNumber(specificRate) > 0;
@@ -223,6 +226,9 @@ export function computeItemDuty(item, invoices = [], jobData = {}) {
       amount = specific;
     } else if (basis === 'B') {
       amount = (adValorem || 0) + (specific || 0);
+    } else if (basis === 'D') {
+      // the specific amount comes off the duty by rate; a duty is never less than nothing
+      amount = Math.max((adValorem || 0) - (specific || 0), 0);
     } else if (basis === 'H' || basis === 'L') {
       if (adValorem !== null && specific !== null) {
         const higher = basis === 'H';
@@ -364,10 +370,12 @@ export function dutyBasisText(basis, saptaRelief = 0) {
   return parts.filter(Boolean).join('. ');
 }
 
+const APPLIED_TEXT = { S: 'specific applied', A: 'rate applied', B: 'both added', D: 'specific taken off the rate' };
+
 function bcdBasisText(basis) {
   if (!basis) return '';
   if (basis.needQty) return 'Specific rate is per ' + basis.uqc + ' - put the quantity in ' + basis.uqc + ' in "Qty in duty unit", else only the % is applied';
-  if (basis.adv !== null && basis.spec !== null) return 'BCD: ' + rupees(basis.adv) + ' by rate, ' + rupees(basis.spec) + ' at the specific rate - ' + (basis.applied === 'S' ? 'specific' : 'rate') + ' applied';
+  if (basis.adv !== null && basis.spec !== null) return 'BCD: ' + rupees(basis.adv) + ' by rate, ' + rupees(basis.spec) + ' at the specific rate - ' + (APPLIED_TEXT[basis.applied] || 'rate applied');
   if (basis.spec !== null) return 'BCD: specific rate only - ' + rupees(basis.spec) + ' on ' + basis.units + ' ' + basis.uqc;
   return '';
 }

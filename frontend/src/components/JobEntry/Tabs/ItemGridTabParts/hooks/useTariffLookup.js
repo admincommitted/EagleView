@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { jobEntryApi } from '@/components/JobEntry/jobEntryApi';
 import { refreshItemDutyBoxes } from '../helpers';
-import { healthCessFromTariff, igstFromTariff, swsExemptionFromTariff } from '../../tariffRates';
-import { getItemForm, itemFieldText, itemFieldValue, setItemField } from './itemForm';
+import { healthCessFromTariff, igstFromTariff, specificBcdFromTariff, swsExemptionFromTariff } from '../../tariffRates';
+import { announceBcdBasis, getItemForm, itemFieldText, itemFieldValue, setItemField } from './itemForm';
 import { asObjectOrNull, patchItem } from './popupValues';
 import responseBody from './responseBody';
 
@@ -153,8 +153,8 @@ export default function useTariffLookup(grid) {
       const response = await responseBody(jobEntryApi.tariffExemptions(ritc, /^[A-Z]{2}$/.test(origin) ? origin : undefined));
       if (!response || !response.success) { setBcdExemptions(null); return; }
       const tariffRate = tariffBcd === null || tariffBcd === undefined || tariffBcd === '' ? null : Number(tariffBcd);
-      // filed before, or a master row that is lower than the tariff rate
-      const options = (response.data || []).filter((option) => option.used > 0 || (option.rate !== null && (tariffRate === null || option.rate < tariffRate)));
+      // filed before, a master row that is lower than the tariff rate, or one that is an amount per unit
+      const options = (response.data || []).filter((option) => option.used > 0 || option.amount > 0 || (option.rate !== null && (tariffRate === null || option.rate < tariffRate)));
       if (!options.length) { setBcdExemptions(null); return; }
       setBcdExemptions({ ritc, tariffBcd: tariffRate, itemsFiled: response.itemsFiled || 0, options, also: response.also || [] });
     } catch {
@@ -172,12 +172,20 @@ export default function useTariffLookup(grid) {
     }
     setItemField('bcdNotificationNo', exemption.notifNo);
     setItemField('bcdSrNo', exemption.serialNo || '');
-    const hasRate = exemption.rate !== null && exemption.rate !== undefined;
+    // a serial can be an amount per unit, alone or with a rate ("Rs 35 per kg", "10% or Rs 50 per piece, the lower")
+    const specificOnly = exemption.amount > 0 && exemption.basis === 'S';
+    const hasRate = exemption.rate !== null && exemption.rate !== undefined && !specificOnly;
     if (hasRate) setItemField('bcdRate', String(exemption.rate));
+    if (exemption.amount > 0) {
+      setItemField('bcdSpecAmount', String(exemption.amount));
+      if (exemption.uqc) setItemField('bcdUnit', exemption.uqc);
+      announceBcdBasis(exemption.basis);
+    }
+    const dutyLabel = [hasRate ? exemption.rate + '%' : '', exemption.amount > 0 ? 'Rs ' + exemption.amount + ' per ' + (exemption.uqc || 'unit') : ''].filter(Boolean).join(' / ') || '(type the rate)';
     const pending = pendingIgstFor(bcdExemptions.ritc, savedRowId);
     refreshDutyEstimate(pending ? { ...savedRowItem, igstData: pending.igstData } : savedRowItem);
     setBcdExemptions(null);
-    toast.success(`BCD ${hasRate ? exemption.rate + '%' : '(type the rate)'} under ${exemption.notifNo}${exemption.serialNo ? ' Sl ' + exemption.serialNo : ''} - check that the goods meet the notification${exemption.conditionNo ? ' (condition ' + exemption.conditionNo + ')' : ''}, then ${savedRowId ? 'MODIFY' : 'SAVE'}`, { duration: 8000 });
+    toast.success(`BCD ${dutyLabel} under ${exemption.notifNo}${exemption.serialNo ? ' Sl ' + exemption.serialNo : ''} - check that the goods meet the notification${exemption.conditionNo ? ' (condition ' + exemption.conditionNo + ')' : ''}, then ${savedRowId ? 'MODIFY' : 'SAVE'}`, { duration: 8000 });
     if (Array.isArray(exemption.countries) && exemption.countries.length) {
       toast(`${exemption.notifNo} is a country notification (${exemption.countries.slice(0, 8).join(', ')}${exemption.countries.length > 8 ? ' ...' : ''}) - it needs a valid certificate of origin.${hasValue(itemFieldText('healthCessRate', form)) ? ' Its goods are usually free of health cess too (008/2020) - fill that notification and clear the rate.' : ''}`, { icon: '🌐', duration: 10000 });
     }
@@ -302,6 +310,14 @@ export default function useTariffLookup(grid) {
       const filled = [];
       if (!itemFieldText('desc', form) && tariff.description) { setItemField('desc', tariff.description); filled.push('description'); }
       if (!itemFieldText('bcdRate', form) && tariff.bcdRate != null) { setItemField('bcdRate', String(tariff.bcdRate)); filled.push('BCD ' + tariff.bcdRate + '%'); }
+      // the tariff's amount per unit and how it goes with the rate ("20% or Rs 115 per kg, whichever is higher")
+      const specificBcd = specificBcdFromTariff(tariff, { bcdSpecAmount: itemFieldText('bcdSpecAmount', form) });
+      if (specificBcd) {
+        setItemField('bcdSpecAmount', specificBcd.amount);
+        if (!itemFieldText('bcdUnit', form) && specificBcd.unit) setItemField('bcdUnit', specificBcd.unit);
+        announceBcdBasis(specificBcd.basis);
+        filled.push('BCD also Rs ' + specificBcd.amount + ' per ' + (specificBcd.unit || 'unit'));
+      }
       if (!itemFieldText('uqc', form) && tariff.uqc) { setItemField('uqc', tariff.uqc); filled.push('UQC ' + tariff.uqc); }
       if (!itemFieldText('cth', form)) setItemField('cth', ritc);
       let liveItem = rowId ? selectedItem : {};
@@ -367,6 +383,15 @@ export default function useTariffLookup(grid) {
         filled.push('description' + (exact ? '' : ' (nearest line)'));
       }
       if (exact && !current('bcdRate') && tariff.bcdRate != null) { update.bcdRate = String(tariff.bcdRate); setItemField('bcdRate', String(tariff.bcdRate)); filled.push('BCD ' + tariff.bcdRate + '%'); }
+      const specificBcd = exact ? specificBcdFromTariff(tariff, { bcdSpecAmount: current('bcdSpecAmount') }) : null;
+      if (specificBcd) {
+        update.bcdSpecAmount = specificBcd.amount;
+        setItemField('bcdSpecAmount', specificBcd.amount);
+        if (!current('bcdUnit') && specificBcd.unit) { update.bcdUnit = specificBcd.unit; setItemField('bcdUnit', specificBcd.unit); }
+        if (specificBcd.basis) update.bcdRateBasis = specificBcd.basis;
+        announceBcdBasis(specificBcd.basis);
+        filled.push('BCD also Rs ' + specificBcd.amount + ' per ' + (specificBcd.unit || 'unit'));
+      }
       if (!current('uqc') && tariff.uqc) { update.uqc = tariff.uqc; update.unit = tariff.uqc; setItemField('uqc', tariff.uqc); filled.push('UQC'); }
       if (!current('cth')) { update.cth = ritc; setItemField('cth', ritc); }
       const savedIgst = asObjectOrNull(selectedItem.igstData);

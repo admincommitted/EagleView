@@ -26,7 +26,7 @@ const REPORTS = [
   { id: 'dbkdetails', group: 'Schemes', name: 'Duty Drawback Details', sub: 'DBK Sr No, quantity and raw material columns (iCAFFE annexure)', icon: Calculator, landscape: true },
   { id: 'deecepcg', group: 'Schemes', name: 'DEEC / EPCG Licences Particulars', sub: 'Registration no, Part E / C, quantity, unit, indigenous / imported', icon: Tags, landscape: true },
   { id: 'dfia', group: 'Schemes', name: 'DFIA Licences Particulars', sub: 'Standard IO norms, quantity, file and licence number', icon: Tags, landscape: true },
-  { id: 'cesspart', group: 'Schemes', name: 'Cess Particulars', sub: 'Cess act code and quantity of each item', icon: BadgePercent, landscape: true },
+  { id: 'cesspart', group: 'Schemes', name: 'Cess Particulars', sub: 'Cess serial no, rate and quantity of each item', icon: BadgePercent, landscape: true },
   { id: 'thirdparty', group: 'Schemes', name: 'Third Party Exports', sub: 'Items exported for another exporter, with branch and address', icon: Receipt, landscape: true },
   { id: 'reexport', group: 'Schemes', name: 'Re-Export Particulars', sub: 'Import B/E of each re-exported item', icon: RefreshCw, landscape: true },
   { id: 'invparticulars', group: 'Invoice & Shipment', name: 'Invoice Particulars', sub: 'Values, terms, charges, payment, buyer', icon: Receipt, landscape: true },

@@ -19,7 +19,8 @@ export const COUNTRY_LIST = {
 
 export const PORT_LIST = {
   getValue: (port) => port.portCode,
-  getLabel: (port) => `${port.portName} (${port.category})`,
+  // a foreign port says its country too: on an air job two places can share a 3-letter code (PAR in FR and in US)
+  getLabel: (port) => `${port.portName}${port.countryCode ? `, ${port.countryCode}` : ''} (${port.category})`,
   filter: (port, query) => includesText(port.portName, query) || includesText(port.portCode, query),
 };
 

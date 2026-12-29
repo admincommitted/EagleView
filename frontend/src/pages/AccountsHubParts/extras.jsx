@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { askConfirm } from '@/components/common/askConfirm';
 import { accountsApi } from './accountsApi';
 import { Box, Btn, fmtDate } from './ui';
+import { monthNameDate } from '@/utils/monthNameDate';
 
 export const newDraftKey = () => 'acc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 const fileSize = (bytes) => (bytes > 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB');
@@ -143,7 +144,8 @@ const isoOf = (value) => {
     const [, day, month, year] = dayMonthYear;
     return `${year.length === 2 ? '20' + year : year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
   }
-  return text;
+  // a date with the month's name (26-Dec-2026) comes from a CSV file as the text that was typed
+  return monthNameDate(text) || text;
 };
 
 const HEADER_SEARCH_ROWS = 15;

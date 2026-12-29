@@ -1,3 +1,5 @@
+import { customsUnitProblem } from './customsUnits.js';
+
 export const validateIcegateRules = (exportData, items, invoices) => {
   const errors = [];
 
@@ -28,6 +30,9 @@ export const validateIcegateRules = (exportData, items, invoices) => {
       if (!itm.ritc) errors.push("Item " + (index + 1) + " is missing RITC (CTH/HS) Code.");
       if (itm.ritc && !/^[0-9]{8}$/.test(String(itm.ritc).trim())) errors.push("Item " + (index + 1) + " RITC Code must be exactly 8 digits.");
       if (!itm.qty) errors.push("Item " + (index + 1) + " is missing Quantity.");
+      // only the units of Customs' own list go on a Shipping Bill, whatever the UQC master has
+      [customsUnitProblem('Qty Unit', itm.unit || itm.uqc), customsUnitProblem('Rate UQC', itm.rateUnit)]
+        .filter(Boolean).forEach((problem) => errors.push("Item " + (index + 1) + " " + problem + "."));
     });
   }
 

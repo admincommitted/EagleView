@@ -236,6 +236,7 @@ const CESS_COLS = {
   9: 'cessActCode',
   10: 'quantity',
 };
+const STR_COLS = { 6: 'invoiceSerialNumber', 7: 'itemNo', 8: 'srNo', 9: 'itemCode' };
 const RAW_COLS = { 6: 'invoiceSerialNumber', 7: 'itemSerialNumberInvoice', 8: 'rawMaterialCode', 9: 'quantity' };
 const DEPB_COLS = {
   6: 'invoiceSerialNumber',
@@ -390,6 +391,7 @@ const FLAT_DEFS = [
   ['EOU', 'eouModel', EOU_COLS, 22, 'sb'],
   ['STUFF', 'stuffModel', STUFF_COLS, 6, 'job'],
   ['CONTAINER', 'containerModel', CONT_COLS, 12, 'job'],
+  ['STR', 'servTaxRefund', STR_COLS, 13, 'sb'],
   ['SW_INFO_TYPE', 'infoType', INFO_COLS, 15, 'sb'],
   ['SW_CONST', 'constituentFinal', CONST_COLS, 14, 'sb'],
   ['SW_PROD', 'production', PROD_COLS, 15, 'sb'],
@@ -692,7 +694,8 @@ function toExportScreen(doc) {
     );
     const igst = cleanText(r.igstPaymentStatus).toUpperCase();
     const reward = /^Y/i.test(cleanText(r.rewardItem)) ? 'Y' : 'N';
-    const totalFc = +(qty * rate).toFixed(4);
+    // the rate may be for 100 or 1000 units ("Per" of the item): 9000 NOS at 38.23 per 100 are 3440.70, not 344070
+    const totalFc = +((qty * rate) / (num(r.noOfUnit) || 1)).toFixed(4);
     const ex = rateOf(
       (m.invoiceModel || []).find((x) => (+cleanText(x.invoiceSerialNumber) || 1) === inv)?.invoiceCurrency,
     );
@@ -957,7 +960,7 @@ const rowsOfItem = (rows, inv, itm) =>
   (rows || []).filter(
     (r) =>
       (+cleanText(r.invoiceSerialNumber) || 1) === inv &&
-      +cleanText(r.itemSerialNumberInvoice ?? r.itemSerialNumber) === itm,
+      +cleanText(r.itemSerialNumberInvoice ?? r.itemSerialNumber ?? r.itemNo) === itm,
   );
 
 /** Detail windows of an item (Third Party, Accessory, AR4, Cess, SW rows, Re-Export), with the names the screen uses. */
@@ -1010,6 +1013,7 @@ function itemWindowsOf(m, inv, itm) {
     quantity: cleanText(r.quantity),
     itemCessValue: cleanText(r.itemCessValue),
   }));
+  grid('str', 'strRows', 'servTaxRefund', (r) => ({ itemCode: cleanText(r.itemCode) }));
   grid('swConst', 'constRows', 'constituentFinal', (r) => ({
     name: cleanText(r.constituentElementName),
     code: cleanText(r.constituentElementCode),

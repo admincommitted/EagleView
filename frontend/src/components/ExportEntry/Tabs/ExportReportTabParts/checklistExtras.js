@@ -2,6 +2,7 @@
 // on. They are read from the Shipping Bill the server builds (CACHE01), so the checklist shows exactly what will be
 // filed, and a part without rows is left out. The screen, the print and the Excel file all use these lists.
 import { toDashDate } from './checklistData';
+import { rowsOf } from '../../../../utils/exportSchemeParts';
 
 // the Shipping Bill writes numbers as "33.300000" - on paper 33.3 is enough
 const plainNumber = (value) => {
@@ -33,8 +34,8 @@ const PARTS = [
     cells: (row) => [pairOf(row), row.ar4Number, toDashDate(row.ar4Date), row.commissionerate, row.division, row.range, row.remarks],
   },
   {
-    table: 'cessModel', title: 'Cess Details', headings: ['Inv No/Item No', 'Cess Act Code', 'Quantity', 'On Value (Y/N)'],
-    cells: (row) => [pairOf(row), row.cessActCode, plainNumber(row.quantity), row.itemCessValue],
+    table: 'cessModel', title: 'Cess Details', headings: ['Inv No/Item No', 'Cess No', 'Cess Serial No', 'Quantity', 'On Value (Y/N)'],
+    cells: (row) => [pairOf(row), row.srno, row.cessActCode, plainNumber(row.quantity), row.itemCessValue],
   },
   {
     table: 'jobWorkModel', title: 'Job Work Details',
@@ -96,6 +97,27 @@ const EXPORTER_CLASSES = { P: 'PRIVATE', G: 'GOVERNMENT', U: 'UNDERTAKING', O: '
 export const exporterClassText = (job) => {
   const code = String(job?.shipperClass || 'P').toUpperCase();
   return EXPORTER_CLASSES[code] ? `${code} - ${EXPORTER_CLASSES[code]}` : code;
+};
+
+// "EOU Details" of the checklist, as iCAFFE prints it under the shipment facts when an item goes under an EOU scheme
+// (21, or 49 Drawback and EOU): the IEC and branch of the job's EOU Detail row (Scheme > EOU) - which the screen
+// fills with the exporter's own - and the exporter's name and address. A job without such a row shows the exporter's.
+const EOU_SCHEMES = ['21', '49'];
+const schemeCodeOfText = (text) => String(text ?? '').trim().split(/[\s-]/)[0];
+/** [label, value] rows of that block, or [] when no item of the job is under an EOU scheme. schemes: "21 - EOU/..." */
+export const eouUnitRowsOf = (exportData, schemes, exporter = {}) => {
+  const job = exportData || {};
+  if (!(schemes || []).some((scheme) => EOU_SCHEMES.includes(schemeCodeOfText(scheme)))) return [];
+  // an address line often ends in a comma of its own
+  const address = joined([joined([job.shipperAddress1, job.shipperAddress2], ' '), joined([job.shipperCity, job.shipperState, job.shipperPin], ' ')], ', ').replace(/,\s*,/g, ',');
+  const unit = rowsOf(job.eouRows).find((row) => row && !row.isGone && String(row.iecCode ?? '').trim()) || {};
+  const text = (value) => String(value ?? '').trim();
+  return [
+    ['IEC Code', text(unit.iecCode) || exporter.iec || job.shipperIec || ''],
+    ['Br. Code', text(unit.branchSrNo) || (exporter.branch ?? job.shipperBranchSrNo ?? '')],
+    ['Name', job.shipperName || ''],
+    ['Address', address],
+  ];
 };
 
 // SB Header boxes most jobs leave empty: [label, value], only the filled ones

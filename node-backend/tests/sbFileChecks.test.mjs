@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { validateIcegateJson } from '../src/utils/customs/icegateValidate.js';
 import { validateExportSave } from '../src/utils/customs/exportJobValidate.js';
 import { readShippingBill, writeFlat } from '../src/utils/customs/sbFileReader.js';
+import { documentsWithoutIrn, goesInTheFile } from '../src/utils/customs/sbDocumentChecks.js';
 
 let passed = 0;
 const check = (name, actual, expected) => {
@@ -85,7 +86,31 @@ const be = {
 const reexport = (row, more = {}) =>
   said({ itemModel: [item], reexport: [{ ...be, ...row }], ...more }).filter((text) => text.startsWith('Re-Export'));
 check('six declarations', reexport({}).length, 6);
-check('manual BE', reexport({ manualBe: 'Y' }).length, 11);
+check('manual BE', reexport({ manualBe: 'Y' }).length, 10);
+// a BE cleared at nil duty: 0 duty is taken, the other figures of a manual BE are still asked for
+const manualBe = {
+  manualBe: 'Y',
+  beItemDescription: 'NUT',
+  beUqc: 'NOS',
+  beAssessedValue: '100',
+  beDutyPaymentDate: '20260916',
+};
+check('manual BE at nil duty', reexport({ ...manualBe, beDutyPaid: '0' }).length, 6);
+has('manual BE', reexport({ ...manualBe, beDutyPaid: '-5' }), 'BE Duty Paid cannot be less than 0');
+hasNot('manual BE', reexport({ ...manualBe, beDutyPaid: '0' }), 'Duty Payment Date');
+
+// cess: the Cess Serial No is needed, the quantity only when the cess is worked out on it; STR: the item code
+const cessSaid = (row) =>
+  said({ itemModel: [item], cessModel: [{ ...item, srno: 1, ...row }] }).filter((text) => text.startsWith('Cess'));
+check('cess without quantity', cessSaid({ cessActCode: '6.9.1' }), []);
+has('cess', cessSaid({ quantity: '2' }), 'Cess Serial No');
+const strSaid = (row) =>
+  said({ itemModel: [item], servTaxRefund: [{ invoiceSerialNumber: '1', itemNo: '1', srNo: 1, ...row }] }).filter(
+    (text) => text.startsWith('STR Detail'),
+  );
+check('STR with its item code', strSaid({ itemCode: 'S101' }), []);
+has('STR', strSaid({}), 'Item Code as per STR Directory');
+has('STR', strSaid({ itemCode: 'S101', itemNo: '9' }), 'No item with this invoice / item number');
 check(
   'MOOWR goods',
   reexport({}, { infoType: [{ invoiceSerialNumber: '1', itemSerialNumber: '1', infoType: 'DIR' }] }),
@@ -102,6 +127,53 @@ const documentErrors = said({ supportingDocs: [{ imageReferenceNumber: '20261221
 ['Document reference no', 'Issuing party address 1', 'Beneficiary address 1'].forEach((label) =>
   has('document', documentErrors, label),
 );
+
+// a document with wrong dates or a long ICEGATE ID; a PDF with no IRN yet is not in the file and is named
+const dated = (row, kind) => said({ supportingDocs: [{ imageReferenceNumber: '2026122100181159', ...row }] }, {}, kind);
+has('document', dated({ documentIssueDate: '20990101' }), 'Issue date is in the future');
+has(
+  'document',
+  dated({ documentIssueDate: '20261220', documentExpiryDate: '20260101' }),
+  'Expiry date is before the issue date',
+);
+hasNot('document', dated({ documentIssueDate: '20261220', documentExpiryDate: '20270131' }), 'Expiry date');
+has('document', dated({ icegateId: 'OTHERUSERIDLONGERTHAN15' }, 'warnings'), 'flat file takes 15');
+hasNot('document', dated({ icegateId: 'CCCPL1998' }, 'warnings'), 'flat file takes 15');
+const waiting = { docCode: '380000', fileName: 'invoice.pdf' };
+const itemsWithDocs = [
+  { invSr: 1, itemSr: 2, eSanchitList: JSON.stringify([waiting, { irn: '2026122100181159', docCode: '271000' }]) },
+  { invSr: 1, itemSr: 3, additionalData: { eSanchitList: [{ docCode: '331000', drn: 'DRN9', signedOnly: true }] } },
+];
+const jobWithDocs = { eSanchitList: [{ docCode: '740000' }, { _icegate: { imageReferenceNumber: '' } }] };
+check(
+  'documents without IRN',
+  documentsWithoutIrn(jobWithDocs, itemsWithDocs).map((line) => line.split(' has no IRN')[0]),
+  ['Invoice 1 item 2: 380000 invoice.pdf', 'Invoice 1 item 3: 331000 DRN9', 'Whole SB: 740000'],
+);
+check('documents all with IRN', documentsWithoutIrn({}, [{ eSanchitList: [{ irn: '2026122100181159' }] }]), []);
+// the file is built with the same rule: what the check calls "not in the Shipping Bill" is really left out
+check(
+  'documents the file takes',
+  [
+    { irn: '2026122100181159', docCode: '380000' },
+    { drn: 'DRN9', docCode: '331000' },
+    { irn: '  ', drn: 'DRN9' },
+    waiting,
+    { _icegate: { imageReferenceNumber: '2026122100181159' } },
+    null,
+  ].map(goesInTheFile),
+  [true, false, false, false, true, false],
+);
+has(
+  'document',
+  said({}, { schemeParts: { job: jobWithDocs, items: itemsWithDocs, unitCodes: [] } }),
+  'NOT in the Shipping Bill',
+);
+
+// the CHA No box of the SB Header must be filled: the file would otherwise carry the ICEGATE ID as the CHA
+has('CHA', said({}, { chaTyped: '' }), 'CHA No is not chosen');
+hasNot('CHA', said({}, { chaTyped: 'AAACC1234ACH001' }), 'CHA No is not chosen');
+hasNot('CHA', said({}), 'CHA No is not chosen');
 
 // dates and sizes
 has('31 February', said({ ar4Model: [{ ar4Date: '20260231' }] }), '"20260231" is not a valid date');
@@ -192,6 +264,26 @@ const fullFile = writeFlat(
       thirdPartyModel: [{ ...at, iec: 'AFKFS1951B', exporterName: 'SAHU', city: 'NOIDA', gstnType: 'GSN' }],
       itemAccessModel: [{ ...at, descriptionOfAccessories: 'KEY' }],
       cessModel: [{ ...at, srno: 1, cessActCode: 'C1', quantity: '2' }],
+      servTaxRefund: [
+        { invoiceSerialNumber: 1, itemNo: 1, srNo: 1, itemCode: 'S101' },
+        { invoiceSerialNumber: 1, itemNo: 1, srNo: 2, itemCode: 'S102' },
+      ],
+      statement: [
+        {
+          invoiceSerialNumber: 0,
+          itemSerialNumber: 0,
+          statementSerialNo: 1,
+          statementType: 'DEC',
+          statementCode: 'DB001',
+        },
+        {
+          invoiceSerialNumber: 1,
+          itemSerialNumber: 0,
+          statementSerialNo: 2,
+          statementType: 'REM',
+          statementText: 'FOR THE INVOICE',
+        },
+      ],
       ar4Model: [{ ...at, ar4Number: 'A4', ar4Date: '20261201', range: 'R1' }],
       jobWorkModel: [{ ...at, srno: 1, beNumber: '123', beDate: '20261101', bePortCode: 'INDEL4', beQtyUsed: '5' }],
       packingListModel: [{ packingNumberFrom: 1, packingNumberTo: 9, packingCode: 'BOX' }],
@@ -224,6 +316,28 @@ check('accessory read', [first.accessory, first.accessoryDesc], ['Y', 'KEY']);
 check('AR4 read', [first.ar4No, first.ar4Date, first.ar4Range], ['A4', '2026-12-01', 'R1']);
 check('cess read', [first.cess, first.cessRows[0].cessActCode], ['Y', 'C1']);
 check(
+  'STR read',
+  [first.str, first.strRows.map((row) => row.itemCode), second.str],
+  ['Y', ['S101', 'S102'], undefined],
+);
+check(
+  'STR table written',
+  fullFile.includes('<TABLE>STR') && fullFile.indexOf('<TABLE>STR') < fullFile.indexOf('<TABLE>SW_CONST'),
+  true,
+);
+check(
+  'statements of the Shipping Bill and of the invoice are kept with the job',
+  read.exportData._statements.map((row) => [
+    Number(row.invoiceSerialNumber),
+    Number(row.itemSerialNumber),
+    row.statementCode || row.statementText,
+  ]),
+  [
+    [0, 0, 'DB001'],
+    [1, 0, 'FOR THE INVOICE'],
+  ],
+);
+check(
   'SW rows read',
   [first.constRows[0].name, first.prodRows[0].batch, first.ctrlRows[0].typeCode],
   ['ZINC', 'B1', 'T1'],
@@ -248,5 +362,31 @@ check('packing read', read.exportData.PackingDetails[0].PackingCode, 'BOX');
 check('0 is no PIN', read.exportData.shipperPin, undefined);
 check('container count read', read.exportData.autoField_20, '2');
 check('rotation read', [read.exportData.rotationNo, read.exportData.rotationDate], ['55', '2026-12-20']);
+
+// a rate for 100 units ("Per" of the item): 9000 NOS at 38.23 per 100 are 3440.70 on the item and in the invoice value
+const perHundred = readShippingBill(
+  writeFlat({
+    headerField: { jobNumber: 1, receiverID: 'INDER6' },
+    master: {
+      sbModel: [{}],
+      invoiceModel: [{ invoiceSerialNumber: '1', invoiceNumber: 'X/1', invoiceCurrency: 'EUR' }],
+      itemModel: [
+        {
+          invoiceSerialNumber: '1',
+          itemSerialNumberInvoice: '1',
+          quantity: '9000',
+          unitPrice: '38.23',
+          noOfUnit: '100',
+        },
+        { invoiceSerialNumber: '1', itemSerialNumberInvoice: '2', quantity: '10', unitPrice: '2.5', noOfUnit: '1' },
+      ],
+    },
+  }),
+);
+check(
+  'rate per 100',
+  [perHundred.items[0].per, perHundred.items[0].totalFc, perHundred.items[1].totalFc, perHundred.invoices[0].value],
+  ['100', '3440.7', '25', '3465.7'],
+);
 
 console.log(`sbFileChecks: ${passed} checks passed`);

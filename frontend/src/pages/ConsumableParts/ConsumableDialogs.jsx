@@ -1,4 +1,4 @@
-// The item form, the low stock mail settings and receiving a PO line into consumable stock.
+// The item form, the low stock mail settings, receiving a PO line into consumable stock and moving assets into it.
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Send } from 'lucide-react';
@@ -148,6 +148,59 @@ export function ReceiveToStockDialog({ row, onClose, onSaved }) {
             <Input inputMode="decimal" value={form.qty} onChange={(event) => set('qty')(numberOnly(event.target.value))} />
           </Field>
         </div>
+      </div>
+    </Modal>
+  );
+}
+
+// Asset Directory > Move to Consumables: units of a consumable taken in as separate assets by mistake become a count
+// in consumable stock, and their asset records are removed. The server says no for an asset that was ever used, and
+// for part of a PO line.
+export function MoveToStockDialog({ assets, onClose, onSaved }) {
+  const firstName = String(assets[0]?.assetName || '').trim().toUpperCase();
+  const [items, setItems] = useState([]);
+  const [form, setForm] = useState({ itemId: '', newItemName: firstName, unit: 'PCS' });
+  const [saving, setSaving] = useState(false);
+  const set = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
+  useEffect(() => {
+    consumableApi.items().then((list) => {
+      setItems(list.filter((item) => item.isActive));
+      const same = list.find((item) => item.name === firstName);
+      if (same) setForm((current) => ({ ...current, itemId: String(same.id) }));
+    }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const names = [...new Set(assets.map((asset) => String(asset.assetName || '').trim().toUpperCase()))];
+  const units = assets.reduce((sum, asset) => sum + Math.max(1, Math.round(Number(asset.quantity) || 1)), 0);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const reply = await consumableApi.moveAssetsToStock({ ...form, ids: assets.map((asset) => asset.id) });
+      toast.success(`${reply.qty} ${reply.unit} of ${reply.item} are in consumable stock now (${reply.refNo}); ${reply.removed} asset record(s) removed`, { duration: 8000 });
+      onSaved();
+    } catch (error) {
+      toast.error(errorMessage(error) || 'Could not move the assets', { duration: 12000 });
+      setSaving(false);
+    }
+  };
+  const options = [{ value: '', label: '+ New item (name below)' }, ...items.map((item) => ({ value: String(item.id), label: `${item.name} (${item.unit})` }))];
+  return (
+    <Modal open title="Move to Consumables" width={460} onClose={onClose}
+      footer={<Button variant="default" className="tw:w-full" disabled={saving} onClick={save}>{saving ? 'Moving...' : `Move ${units} unit(s) to Consumable Stock`}</Button>}>
+      <div className="tw:flex tw:flex-col tw:gap-3">
+        <p className="tw:m-0 tw:text-[11px] tw:text-muted-foreground">
+          {assets.length} asset record(s) - {names.slice(0, 2).join(', ')}{names.length > 2 ? ` and ${names.length - 2} more` : ''} - become a count in consumable stock,
+          at their own rate and branch. The asset records and their tags are removed for good. Only assets still In Stock and never used can go, and a PO line goes as a whole.
+        </p>
+        {names.length > 1 && <p className="tw:m-0 tw:text-[11px] tw:font-semibold tw:text-warning">The ticked assets have {names.length} different names: all of them go into the ONE item chosen here.</p>}
+        <Field label="Consumable Item" layout="col"><SelectBox options={options} value={form.itemId} onValueChange={(value) => set('itemId')(value || '')} /></Field>
+        {!form.itemId && (
+          <div className="tw:grid tw:grid-cols-[1fr_110px] tw:gap-3">
+            <Field label="New Item Name" layout="col">
+              <Input data-allow-text="" value={form.newItemName} onChange={(event) => set('newItemName')(event.target.value.toUpperCase())} />
+            </Field>
+            <Field label="Unit" layout="col"><SelectBox options={UNITS} value={form.unit} onValueChange={set('unit')} /></Field>
+          </div>
+        )}
       </div>
     </Modal>
   );

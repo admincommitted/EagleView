@@ -5,7 +5,11 @@ import SwStatementModal from './SwStatementModal';
 import SwInfoModal from './SwInfoModal';
 import ReExportModal from './ReExportModal';
 import ESanchitDocsModal from './ESanchitDocsModal';
+import { invoiceOfItem } from '@/utils/esanchitDefaults';
+import { isExBondJob } from '@/utils/exportSchemeParts';
 import CcrModal from './CcrModal';
+import ChangeSchemeRitcWindow from './ChangeSchemeRitcWindow';
+import ItemExcelWindow from './ItemExcelWindow';
 import ValidationModals from './ValidationModals';
 
 export default function ItemPopups({ ctx }) {
@@ -37,10 +41,13 @@ export default function ItemPopups({ ctx }) {
 
   return (
     <>
+      {/* before the code searches: a search opened from this window lies over it */}
+      <ChangeSchemeRitcWindow ctx={ctx} />
+      <ItemExcelWindow ctx={ctx} />
       <CodeSearchModals ctx={ctx} />
       {ctx.isSwStatementModalOpen && <SwStatementModal ctx={ctx} />}
       {ctx.isSwInfoModalOpen && <SwInfoModal ctx={ctx} />}
-      {isReExportModalOpen && <ReExportModal open onClose={closeReExport} formData={formData} handleFormChange={handleFormChange} isMoowr={/^Y/i.test(String(exportData?.autoField_31 || ''))} />}
+      {isReExportModalOpen && <ReExportModal open onClose={closeReExport} formData={formData} handleFormChange={handleFormChange} isMoowr={/^Y/i.test(String(exportData?.autoField_31 || ''))} isExBond={isExBondJob(exportData)} />}
       <ESanchitDocsModal
         open={isESanchitModalOpen}
         onClose={() => setIsESanchitModalOpen(false)}
@@ -48,6 +55,7 @@ export default function ItemPopups({ ctx }) {
         itemRows={asList(formData.eSanchitList)}
         exportData={exportData} setExportData={setExportData} items={items} setItems={setItems}
         itemLabel={`Item ${formData.itemSr || '-'} of invoice ${formData.invSr || 1}${formData.desc ? ` (${String(formData.desc).slice(0, 30)})` : ''}`}
+        invoiceDate={invoiceOfItem(exportData, formData.invSr)?.date || ''}
         esanchitMasters={esanchitMasters} icegateProfiles={icegateProfiles} defaultIcegateId={defaultIcegateId}
         selectedIcegateProfile={selectedIcegateProfile} setSelectedIcegateProfile={setSelectedIcegateProfile}
       />

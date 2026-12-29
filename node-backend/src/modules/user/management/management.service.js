@@ -41,7 +41,7 @@ export async function myPermissions(tokenUser) {
   return {
     success: true,
     role: tokenUser.role,
-    // none saved: null = unrestricted (legacy), or [] = nothing when STRICT_PERMISSIONS is on - as the API check does
+    // none saved: [] = nothing, or null = unrestricted when STRICT_PERMISSIONS is switched off - as the API check does
     permissions: rows.length ? normalizePermissions(rows.map((row) => row.toJSON())) : strictPermissions() ? [] : null,
   };
 }

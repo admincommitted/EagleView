@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Download, FileText, Mail, MapPin, Package, Plus, QrCode, RotateCcw, Search, Undo2, Upload, UserPlus, Wrench } from 'lucide-react';
+import { Download, FileText, Mail, MapPin, Package, PackageOpen, Plus, QrCode, RotateCcw, Search, Undo2, Upload, UserPlus, Wrench } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DateInput, Field, Input, SelectBox, Tabs, TabsList, TabsTrigger } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
@@ -114,14 +114,13 @@ export default function AssetManagement() {
     setCardId(asset.id);
   }, [assets]);
 
-  // every unit still to come on the PO line becomes its own asset
+  // Every unit still to come on the PO line becomes its own asset. The screen stays on Stock Inward: a PO has several
+  // lines, and the next one is received from the same list (the new assets are in the Asset Directory tab).
   const receiveItem = async ({ item, toReceive }) => {
     try {
       const reply = await purchaseApi.receiveAssetUnits(item.id);
-      toast.success(`${reply.created} unit(s) of ${item.itemName} added to stock (${reply.units} in all)`);
-      await loadAssets();
-      loadApprovedPOs();
-      setActiveTab('DIRECTORY');
+      toast.success(`${reply.created} unit(s) of ${item.itemName} added to stock (${reply.units} in all) - see Asset Directory`);
+      await Promise.all([loadAssets(), loadApprovedPOs()]);
     } catch (error) {
       toast.error(errorMessage(error) || `Could not add the ${toReceive} unit(s) to stock`);
     }
@@ -192,7 +191,7 @@ export default function AssetManagement() {
 
       {activeTab === 'CATEGORIES' && <AssetCategoriesTab categories={categories} assets={assets} onChanged={() => setCategoryKey((key) => key + 1)} />}
 
-      {activeTab === 'EMPLOYEE' && <AssetEmployeeTab assets={assets} onReturn={(held) => setDialog({ kind: 'return', assets: held })} />}
+      {activeTab === 'EMPLOYEE' && <AssetEmployeeTab assets={assets} onReturn={(held) => setDialog({ kind: 'return', assets: held })} onChanged={loadAssets} />}
 
       {(activeTab === 'DIRECTORY' || activeTab === 'DISCARDED') && (loading ? <div>Loading assets...</div> : (
         <>
@@ -220,6 +219,10 @@ export default function AssetManagement() {
                 </Button>
                 <Button disabled={!tickedAssets.length} onClick={() => setDialog({ kind: 'move', assets: tickedAssets })}>
                   <MapPin className="tw:text-primary" /> Move Branch
+                </Button>
+                <Button disabled={!tickedAssets.length} title="Consumables taken in as assets by mistake: they become a count in consumable stock"
+                  onClick={() => setDialog({ kind: 'toStock', assets: tickedAssets })}>
+                  <PackageOpen className="tw:text-warning" /> Move to Consumables
                 </Button>
               </div>
             )}

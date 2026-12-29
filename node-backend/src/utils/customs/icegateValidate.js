@@ -7,8 +7,12 @@
 
 import fs from 'node:fs';
 import { cutsOf } from './textCuts.js';
+import { measureUnitNote, tariffUnitsOf } from './tariffUnits.js';
+import { ritcInfoRowOf } from './swInfoRitcRows.js';
 import { schemePartProblems } from './sbSchemeParts.js';
 import { fieldProblemsOf } from './sbFieldRules.js';
+import { CUSTOMS_UNITS } from './uqcLists.js';
+import { documentsWithoutIrn } from './sbDocumentChecks.js';
 
 const IEC = /^[A-Z0-9]{10}$/;
 const GSTIN = /^[0-9]{2}[A-Z0-9]{10}[0-9A-Z][Z1-9A-Z][0-9A-Z]$/;
@@ -16,6 +20,8 @@ const PIN6 = /^[1-9][0-9]{5}$/;
 const CC2 = /^[A-Z]{2}$/;
 const CUR3 = /^[A-Z]{3}$/;
 const RITC8 = /^[0-9]{8}$/;
+// the units a Shipping Bill may carry (the screen's copy: frontend/src/utils/customsUnits.js)
+const CUSTOMS_UNIT_CODES = new Set(CUSTOMS_UNITS.map(([code]) => code));
 
 const str = (v) => (v === null || v === undefined ? '' : String(v)).trim();
 const num = (v) => {
@@ -1075,6 +1081,10 @@ function validateSB(json, opts = {}) {
   const mode = str(opts.mode).toUpperCase().slice(0, 1); // A / S / L (screen Shipment Mode)
   const W = 'Exporter';
   c.req(W, sb.chaLicenseNumber, 'CHA Licence No', 15);
+  // with no CHA chosen the file would carry the ICEGATE ID in the CHA's place and look complete (opts.chaTyped is
+  // the CHA No box of the SB Header, given by the filing screen)
+  if ('chaTyped' in opts && !str(opts.chaTyped))
+    c.err(W, 'CHA No is not chosen on the SB Header - the ICEGATE ID would go to Customs in its place');
   if (c.req(W, sb.importerExporterCode, 'IEC Code') && !IEC.test(str(sb.importerExporterCode).toUpperCase()))
     c.err(W, 'IEC Code must be 10 letters/digits');
   if (!/^\d{1,3}$/.test(str(sb.branchSrNoOfExporter))) c.err(W, 'Branch Sr. No. is mandatory (0 - 999, as in the IEC)');
@@ -1373,6 +1383,23 @@ function validateSB(json, opts = {}) {
   const schemes = new Set(items.map((it) => str(it.schemeCode)));
   if (schemes.has('99') && schemes.size > 1)
     c.err('Item', 'Scheme 99 (NFEI) cannot be mixed with other schemes in one SB');
+  // a SW Info row that is not complete never goes to customs (iCAFFE refuses it when the window is saved): every row
+  // has its type and qualifier, the quantity rows their unit, district and trade agreement their code
+  for (const r of m.infoType || []) {
+    const w = `SW Info (inv ${num(r.invoiceSerialNumber) || 1} item ${num(r.itemSerialNumber)})`;
+    const type = str(r.infoType).toUpperCase();
+    const qualifier = str(r.infoQualifier).toUpperCase();
+    if (!type || !qualifier) {
+      c.err(w, `a row has no Info ${type ? 'Qualifier' : 'Type'} - complete it or remove it (Items > SW Info)`);
+      continue;
+    }
+    const kind = `${type}/${qualifier}`;
+    if (['CHR/SQC', 'DTY/RDT', 'DTY/GCESS'].includes(kind) && !str(r.infouqc))
+      c.err(w, `${type} / ${qualifier} has no Info UQC (Items > SW Info)`);
+    if (['ORC/DOO', 'ORC/EPT'].includes(kind) && !str(r.infoCode))
+      c.err(w, `${type} / ${qualifier} has no Info Code (Items > SW Info)`);
+  }
+  const tariffUnits = tariffUnitsOf(json);
   // the SW info rows of every item, sorted out once: they are asked for several times per item below, and going
   // through the whole list each time made a Shipping Bill of some thousand items take seconds to check
   const infoByItem = new Map();
@@ -1392,6 +1419,18 @@ function validateSB(json, opts = {}) {
     if (!(num(it.quantity) > 0)) c.err(w, 'Quantity must be more than 0');
     if (!(num(it.unitPrice) > 0)) c.err(w, 'Unit Price must be more than 0');
     c.req(w, it.unitOfMeasurement, 'UQC', 3);
+    // only the units of Customs' own list go on a Shipping Bill, whatever the UQC master has
+    for (const [boxName, unit] of [
+      ['Qty Unit', it.unitOfMeasurement],
+      ['Rate UQC', it.unitOfRate],
+    ]) {
+      const code = str(unit).toUpperCase();
+      if (code && !CUSTOMS_UNIT_CODES.has(code))
+        c.err(
+          w,
+          `${boxName} "${code}" is not one of the 37 units Customs takes on a Shipping Bill (such as KGS, NOS, PCS, MTR, SET)`,
+        );
+    }
     if (str(it.igstPaymentStatus) === 'P' && !(num(it.igstAmount) > 0)) c.err(w, 'IGST paid (P) but IGST Amount is 0');
     if (!str(it.igstPaymentStatus)) c.err(w, 'IGST Pay Status is mandatory (NA / LUT / P)');
     else if (!['LUT', 'P', 'NIL', 'NA'].includes(str(it.igstPaymentStatus)))
@@ -1449,8 +1488,31 @@ function validateSB(json, opts = {}) {
       if (rdtq && str(rdtq.infoCode) === 'RODTEPY' && !(num(rdtq.infoMeasure) > 0))
         c.err(
           w,
-          `SW Info DTY / RDT (RODTEPY) quantity is empty - enter the quantity in ${str(rdtq.infouqc) || 'the RoDTEP schedule unit'} (Items > SW Info)`,
+          `SW Info DTY / RDT (RODTEPY) quantity is empty - enter the quantity in ${str(rdtq.infouqc) || 'the tariff unit'} (Items > SW Info)`,
         );
+      // both rows are stated in the tariff's unit of the RITC, not in the unit the item is invoiced in
+      for (const [kind, row] of [
+        ['CHR / SQC', sqc],
+        ['DTY / RDT', rdtq],
+      ]) {
+        const note = row ? measureUnitNote(kind, row.infouqc, it.ritcCode, tariffUnits) : '';
+        if (note) c.warn(w, note);
+      }
+    }
+    // some RITCs carry a row of their own (Ayush medicines, medicinal plants, some machinery): iCAFFE puts it on
+    // the item, so a Shipping Bill without it is pointed out
+    const ritcRow = ritcInfoRowOf(it.ritcCode);
+    if (ritcRow) {
+      const own = infoOf(it).find(
+        (r) => str(r.infoType) === ritcRow.type && str(r.infoQualifier) === ritcRow.qualifier,
+      );
+      const name = `SW Info ${ritcRow.type} / ${ritcRow.qualifier}`;
+      if (!own)
+        c.warn(
+          w,
+          `RITC ${str(it.ritcCode)} carries ${name}, which is missing - open the item and choose its Info Code (Items > SW Info)`,
+        );
+      else if (!str(own.infoCode)) c.warn(w, `${name} has no Info Code - choose it (Items > SW Info)`);
     }
     if (!has('ORC', 'STO'))
       c.err(w, 'SW Info ORC / STO (state of origin) is missing - pick the Source State of the item');
@@ -1516,7 +1578,23 @@ function validateSB(json, opts = {}) {
     c.req(w, sd.documentReferenceNo, 'Document reference no', 17);
     c.req(w, sd.documentIssuingPartyNameAddress1, 'Issuing party address 1', 70);
     c.req(w, sd.documentBeneficiaryPartyNameAddress1, 'Beneficiary address 1', 70);
+    // the window says these too, but lets the operator save anyway: the file must not go out like that
+    if (future(sd.documentIssueDate)) c.err(w, 'Issue date is in the future');
+    if (
+      validDate(sd.documentExpiryDate) &&
+      validDate(sd.documentIssueDate) &&
+      +str(sd.documentExpiryDate) < +str(sd.documentIssueDate)
+    )
+      c.err(w, 'Expiry date is before the issue date');
+    if (str(sd.icegateId).length > 15)
+      c.warn(
+        w,
+        `ICEGATE ID "${str(sd.icegateId)}" is ${str(sd.icegateId).length} characters: the Shipping Bill flat file takes 15, the rest would be left out`,
+      );
   }
+  // a document with a PDF but no IRN is not in the file at all (opts.schemeParts carries the job and its items)
+  if (opts.schemeParts)
+    documentsWithoutIrn(opts.schemeParts.job, opts.schemeParts.items).forEach((line) => c.err('Documents', line));
   for (const [i, a] of (m.ar4Model || []).entries()) {
     const w = `AR4 ${i + 1} (inv ${num(a.invoiceSerialNumber) || 1} item ${num(a.itemSerialNumberInvoice)})`;
     c.req(w, a.ar4Number, 'AR4 No', 17);
@@ -1571,8 +1649,16 @@ function validateSB(json, opts = {}) {
   for (const [k, r] of (m.cessModel || []).entries()) {
     const w = tag('Cess', r, k);
     own(w, r);
-    c.req(w, r.cessActCode, 'Cess act code', 10);
-    if (!(num(r.quantity) > 0)) c.err(w, 'Cess quantity must be more than 0');
+    // Cess Serial Number of the file: the Cess Act code and the item's Sr No in the export tariff (6 or 6.9.1).
+    // The quantity is asked for only when the cess is worked out on quantity, so an empty one is not stopped.
+    c.req(w, r.cessActCode, 'Cess Serial No', 10);
+    if (num(r.quantity) < 0) c.err(w, 'Cess quantity cannot be less than 0');
+  }
+  for (const [k, r] of (m.servTaxRefund || []).entries()) {
+    const w = `STR Detail ${k + 1} (inv ${num(r.invoiceSerialNumber) || 1} item ${num(r.itemNo)})`;
+    if (!keys.has(`${num(r.invoiceSerialNumber) || 1}/${num(r.itemNo)}`))
+      c.err(w, 'No item with this invoice / item number');
+    c.req(w, r.itemCode, 'Item Code as per STR Directory', 8);
   }
   for (const [k, t] of (m.thirdPartyModel || []).entries()) {
     const w = tag('Third party', t, k);
@@ -1639,7 +1725,8 @@ function validateSB(json, opts = {}) {
       c.req(w, r.beItemDescription, 'Description', 120);
       c.req(w, r.beUqc, 'BE UQC', 3);
       if (!(num(r.beAssessedValue) > 0)) c.err(w, 'BE Assessed Value is mandatory for a manual BE');
-      if (!(num(r.beDutyPaid) > 0)) c.err(w, 'BE Duty Paid is mandatory for a manual BE');
+      // 0 is a BE cleared at nil duty (the window asks for the box to be typed; the file cannot tell 0 from empty)
+      if (num(r.beDutyPaid) < 0) c.err(w, 'BE Duty Paid cannot be less than 0');
       if (!str(r.beDutyPaymentDate)) c.err(w, 'Duty Payment Date is mandatory for a manual BE');
     }
     for (const [key, label] of RE_EXPORT_DECLARATIONS)

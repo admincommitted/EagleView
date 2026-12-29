@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { FileText, Pencil, Plus, Send, X } from 'lucide-react';
+import { FileText, LifeBuoy, Pencil, Plus, Send, X } from 'lucide-react';
 import { errorMessage } from '@/services/axiosInstance';
 import { Badge, Button, Field, fieldGridClass, gridSpan, Section, SelectBox, Textarea } from '@/components/ui';
 import { purchaseApi } from './PurchaseParts/purchaseApi';
@@ -10,6 +10,8 @@ import POItemsEditor, { newItemDraft } from './PurchaseParts/POItemsEditor';
 import { canEditPo } from './PurchaseParts/poRowActions';
 import QuickVendorModal from './PurchaseParts/QuickVendorModal';
 import { branchRows, CATEGORY_OPTIONS, itemsTotals, poBranches, poItemProblem, rupees } from './PurchaseParts/purchaseFormat';
+import { helpdeskApi } from './HelpDeskParts/helpdeskApi';
+import { poFormForTicket } from './HelpDeskParts/helpdeskText';
 
 const PO_LABEL_WIDTH = '64px';
 
@@ -65,8 +67,10 @@ const NEW_PO_FORM = { vendorId: '', branch: DEFAULT_BRANCH, category: 'IT Assets
 /**
  * The Create New PO form. With editPo ({ id, poNumber }) it loads that PO, fills every field and saves the changes
  * with "Modify PO" instead (the server then sends a new approval request); onEditSaved / onCancelEdit leave edit mode.
+ * With forTicketId (opened from a Help Desk ticket) a new PO starts with the ticket's branch, a fitting category
+ * and remarks naming the ticket; once it is saved the PO is put on the ticket and onTicketPoSaved(ticketId) is called.
  */
-export default function AdvancedPO({ editPo = null, onEditSaved, onCancelEdit }) {
+export default function AdvancedPO({ editPo = null, forTicketId = null, onEditSaved, onCancelEdit, onTicketPoSaved, onLeaveTicket }) {
   const editing = Boolean(editPo);
   const [vendors, setVendors] = useState([]);
   const [showVendorModal, setShowVendorModal] = useState(false);
@@ -79,6 +83,19 @@ export default function AdvancedPO({ editPo = null, onEditSaved, onCancelEdit })
   const [saving, setSaving] = useState(false);
   const [branches, setBranches] = useState([]);
   const [departments, setDepartments] = useState([]);
+  // the Help Desk ticket this PO is for, once it is read
+  const [ticket, setTicket] = useState(null);
+
+  useEffect(() => {
+    if (!forTicketId) return;
+    helpdeskApi.ticket(forTicketId)
+      .then((found) => {
+        setTicket(found);
+        const start = poFormForTicket(found);
+        setFormData((current) => ({ ...current, ...start, branch: start.branch || current.branch }));
+      })
+      .catch((error) => toast.error(errorMessage(error) || 'Could not read the ticket this PO is for'));
+  }, [forTicketId]);
 
   const loadVendors = async () => {
     try {
@@ -153,8 +170,19 @@ export default function AdvancedPO({ editPo = null, onEditSaved, onCancelEdit })
   const createPo = async () => {
     setSaving(true);
     try {
-      await purchaseApi.createPurchaseOrder(poFormData());
+      const reply = await purchaseApi.createPurchaseOrder(poFormData());
       toast.success('PO Created successfully and sent to Director!');
+      // made for a Help Desk ticket: the ticket keeps the PO, and the screen goes back to it
+      if (ticket && reply && reply.poId) {
+        try {
+          await helpdeskApi.linkPurchase(ticket.id, reply.poId);
+          toast.success(`${reply.poNumber || 'The PO'} is put on ticket ${ticket.ticketNo}`);
+          onTicketPoSaved?.(ticket.id);
+          return;
+        } catch (error) {
+          toast.error(`The PO is made, but it could not be put on ticket ${ticket.ticketNo}: ${errorMessage(error) || 'try from the ticket again'}`);
+        }
+      }
       setFormData((current) => ({ ...current, justification: '' }));
       setItems([]);
       setItemDraft(newItemDraft());
@@ -229,6 +257,13 @@ export default function AdvancedPO({ editPo = null, onEditSaved, onCancelEdit })
         </div>
 
         {loadingPo && <Notice title={`Loading ${poNumber || 'the PO'}...`} />}
+        {ticket && !editing && (
+          <Notice icon={LifeBuoy} title={`This PO is for Help Desk ticket ${ticket.ticketNo}: ${ticket.subject}`}>
+            <span>Once it is saved, the PO is shown on the ticket and the one who raised the ticket is told.
+              {' '}<button type="button" className="tw:text-primary tw:underline" onClick={() => { setTicket(null); onLeaveTicket?.(); }}>Make a PO that is not for this ticket</button>
+            </span>
+          </Notice>
+        )}
 
         {/* four short boxes: each label right beside its box (the 5-column field grid left a wide gap after the labels) */}
         <Section title="PO Details" bodyClassName="tw:grid tw:grid-cols-1 tw:gap-x-6 tw:gap-y-2 tw:md:grid-cols-2 tw:xl:grid-cols-4">

@@ -1,5 +1,5 @@
 import {
-  Banknote, Briefcase, ClipboardList, Database, FileSearch, FileText, Grid, Home, LayoutDashboard, Navigation, Package, PackageOpen,
+  Banknote, Briefcase, ClipboardList, Database, FileSearch, FileText, Grid, Home, LayoutDashboard, LifeBuoy, Navigation, Package, PackageOpen,
   Plane, Settings, ShoppingCart, TrendingUp, Truck, Users,
 } from 'lucide-react';
 
@@ -21,6 +21,7 @@ export const NAV_MENU = [
           { label: 'Purchase Management', to: '/purchase-management', icon: ShoppingCart },
           { label: 'Asset & Stock (GRN)', to: '/asset-management', icon: Package },
           { label: 'Consumable Stock', to: '/consumables', icon: PackageOpen },
+          { label: 'Help Desk (Tickets)', to: '/helpdesk', icon: LifeBuoy, tone: 'success' },
         ],
       },
       {
@@ -125,7 +126,7 @@ export const NAV_MENU = [
             { label: 'BE Bond Code Master (Import)', to: '/master/bond' },
             { label: 'Importer License Master (Import)', to: '/master/license' },
             { label: 'RSP & Abatement Master (Import)', to: '/master/rsp' },
-            { label: 'Customs Duty Lists (ADD / CVD / Cess / Tariff Value)', to: '/master/duty-lists' },
+            { label: 'Customs Duty Lists (ADD / CVD / Cess / Tariff Value / Agency CTH / Notn Country)', to: '/master/duty-lists' },
             { label: 'Exemption Notifications (Import)', to: '/master/duty' },
             { label: 'Drawback Schedule (Export)', to: '/master/drawback' },
             { label: 'RoDTEP Schedule (Export)', to: '/master/rodtep' },

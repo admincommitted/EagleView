@@ -11,6 +11,7 @@ import * as jobDuplicates from '../../../utils/customs/jobDuplicates.js';
 import * as esanchitArchive from '../../../utils/customs/esanchitArchive.js';
 import * as jobSequence from '../../../utils/common/jobSequence.js';
 import { readBackSavedJob, rollbackQuietly } from '../../../utils/customs/afterJobSave.js';
+import { isJobNoClash, jobNoClashMessage, stampJobYear } from '../../../utils/customs/jobYearRule.js';
 import { lightBalances } from '../warehouse-be/warehouseBe.service.js';
 import {
   ESANCHIT_JOB_LIST,
@@ -136,6 +137,7 @@ function newJobSeries(payload) {
     shipmentMode: payload.shipmentMode,
     side: 'IMPORT',
     financialYearId: payload.financialYearId,
+    jobDate: payload.jobDate,
   });
 }
 
@@ -340,6 +342,8 @@ async function writeJob(payload, { user, series }, transaction) {
     : null;
   await checkJobMayBeChanged(existingJob, payload, user, transaction);
   const job = await writeJobRow(existingJob, payload, user, transaction);
+  // the database lets a job number be on one job only within a financial year; a clash here undoes this save
+  await stampJobYear(ImportJob, job, transaction);
 
   if (payload.invoices && Array.isArray(payload.invoices)) await writeInvoices(job, payload.invoices, transaction);
   if (payload.containers && Array.isArray(payload.containers))
@@ -404,7 +408,8 @@ export async function saveImportJob(payload, { user, allowNoInBond = false, impo
     await transaction.commit();
   } catch (error) {
     await rollbackQuietly(transaction);
-    throw saveFailure(error);
+    // a plain 400: on this screen a 409 reads as "the job is locked"
+    throw saveFailure(isJobNoClash(error) ? new BadRequestError(jobNoClashMessage(payload.jobNo)) : error);
   }
   // the job is saved from here on: whatever happens next, the answer must not say otherwise
   const data = await readBackSavedJob(() => loadSavedImportJob(job.id), {

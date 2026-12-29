@@ -5,27 +5,52 @@ import { Download, FileText, PlusCircle, RefreshCw, Save, Search, Settings, Uplo
 import { cn } from '@/lib/utils';
 import { downloadBlob } from '@/lib/download';
 import { errorMessage } from '@/services/axiosInstance';
+import { NOTIFICATION_FLAGS, dutyLineProblem, dutyText, flagWord, sidesOfFlag, withFlag } from '@/utils/dutyFlags';
 import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, FileButton, Input, Separator } from '@/components/ui';
 import switchRow, { askDelete } from './switchRow';
 import { masterRecordsApi, mastersFormApi } from './masterKit/masterRecordsApi';
 import { CheckField, DateField, NumberField, SelectField, TextField } from './masterKit/masterFields';
 
 const EMPTY_HEADER = { id: '', notifNo: '', type: 'CUSTOM', effectiveDate: '', isActive: true };
-const EMPTY_DETAIL = { serialNo: '', tariffHead: '', specificSeries: '', dutyRate: 0, itemDescription: '', conditionNo: '', effectiveDate: '' };
+// Effective Duty and Additional Duty (CVD) each have a flag, a rate %, an amount per unit and its unit, as on iCAFFE
+const EMPTY_DETAIL = {
+  serialNo: '', tariffHead: '', specificSeries: '', dutyRate: 0, itemDescription: '', conditionNo: '', effectiveDate: '',
+  dutyFlag: 'ADVALOREM', dutyAmount: '', dutyUqc: '', cvdFlag: 'BLANK', cvdRate: '', cvdAmount: '', cvdUqc: '',
+  subType: '', isConditional: false, countryFlag: false,
+};
+const DUTY_NAMES = { flag: 'dutyFlag', rate: 'dutyRate', amount: 'dutyAmount', uqc: 'dutyUqc' };
+const CVD_NAMES = { flag: 'cvdFlag', rate: 'cvdRate', amount: 'cvdAmount', uqc: 'cvdUqc' };
+const lineOf = (row, names) => ({ flag: row[names.flag], rate: row[names.rate], amount: row[names.amount], uqc: row[names.uqc] });
+// iCAFFE's Sub Type list of a serial
+const SUB_TYPES = [
+  { value: 'C', label: 'CUSTOMS' },
+  { value: 'D', label: 'ADDITIONAL CVD' },
+  { value: 'F', label: 'SAFE GUARD' },
+  { value: 'G', label: 'AGGREGATE' },
+  { value: 'R', label: 'REIMPORT' },
+  { value: 'S', label: 'SAPTA' },
+  { value: 'W', label: 'SOCIAL WELFARE SURCHARGE' },
+];
+const subTypeLabel = (code) => (SUB_TYPES.find((option) => option.value === String(code || '').toUpperCase()) || {}).label || '';
 const NOTIFICATION_TYPES = [
   { value: 'CUSTOM', label: 'CUSTOM (BCD)' },
   { value: 'IGST', label: 'IGST' },
   { value: 'SWS', label: 'SWS (SURCHARGE)' },
   { value: 'ADD', label: 'ANTI-DUMPING' },
   { value: 'EXCISE', label: 'EXCISE' },
+  { value: 'IGST_EXEMPTION', label: 'IGST EXEMPTION' },
+  { value: 'COMP_CESS', label: 'COMPENSATION CESS' },
+  { value: 'AIDC', label: 'AIDC' },
 ];
 const NOTIFICATION_NO = /^\d{1,3}\/\d{4}/;
 // IGST notifications from iCAFFE carry up to 20,000 serial rows (009/2025): the grid shows at most this many of the matching rows
 const DETAIL_LIMIT = 300;
 
-const TEMPLATE_CSV = 'NotifNo,Type,HeaderDate,SerialNo,TariffHead,SpecificSeries,DutyRate,DetailDate,ItemDescription,ConditionNo\n'
-  + '050/2017,CUSTOM,2017-06-30,1,8401,,5.00,2017-06-30,Nuclear reactors,9\n'
-  + '011/2018,SWS,2018-02-02,2,2710,,3.00,2018-02-02,Petroleum oils,\n';
+// DutyFlag, DutyAmount, DutyUqc, SubType and Conditional may be left out of a sheet: the master then keeps what it has
+const TEMPLATE_CSV = 'NotifNo,Type,HeaderDate,SerialNo,TariffHead,SpecificSeries,DutyRate,DetailDate,ItemDescription,ConditionNo,DutyFlag,DutyAmount,DutyUqc,SubType,Conditional\n'
+  + '050/2017,CUSTOM,2017-06-30,1,8401,,5.00,2017-06-30,Nuclear reactors,9,ADVALOREM,,,C,Y\n'
+  + '011/2018,SWS,2018-02-02,2,2710,,3.00,2018-02-02,Petroleum oils,,,,,W,\n'
+  + '050/2017,CUSTOM,2017-06-30,99,5201,,10.00,2017-06-30,Sample: 10% or Rs 35 per kg whichever is lower,,LOWER,35,KGS,C,\n';
 
 // a sheet column is found by its header name, whatever its case / spaces / punctuation
 const pickColumn = (sheetRow, ...names) => {
@@ -50,6 +75,11 @@ const toUploadRow = (sheetRow) => ({
   detailDate: pickColumn(sheetRow, 'detaildate', 'effectivedate'),
   itemDescription: pickColumn(sheetRow, 'itemdescription', 'description'),
   conditionNo: pickColumn(sheetRow, 'conditionno', 'condition'),
+  dutyFlag: pickColumn(sheetRow, 'dutyflag', 'flag'),
+  dutyAmount: pickColumn(sheetRow, 'dutyamount', 'amount'),
+  dutyUqc: pickColumn(sheetRow, 'dutyuqc', 'uqc', 'unit'),
+  subType: pickColumn(sheetRow, 'subtype'),
+  conditional: pickColumn(sheetRow, 'conditional', 'conditionalflag'),
 });
 
 const formOf = (form, setForm) => ({ form, setField: (name) => (value) => setForm((current) => ({ ...current, [name]: value })) });
@@ -195,6 +225,13 @@ export default function DutyNotifMasterForm() {
       toast.error('Please enter the serial no');
       return;
     }
+    // the CVD line is looked at only when it has a flag of its own
+    const cvdFilled = flagWord(detailRow.cvdFlag) && flagWord(detailRow.cvdFlag) !== 'BLANK';
+    const problem = dutyLineProblem(lineOf(detailRow, DUTY_NAMES), 'Effective Duty') || (cvdFilled ? dutyLineProblem(lineOf(detailRow, CVD_NAMES), 'Additional Duty (CVD)') : '');
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     try {
       const detail = { ...detailRow, headerId: headerForm.id };
       if (detailRow.id) await masterRecordsApi.update('dutynotifdetails', detailRow.id, detail);
@@ -211,10 +248,22 @@ export default function DutyNotifMasterForm() {
     serialNo: detail.serialNo || '',
     tariffHead: detail.tariffHead || '',
     specificSeries: detail.specificSeries || '',
-    dutyRate: detail.dutyRate || 0,
+    // a rate that was never given stays empty: opened as 0 it was saved back as "nil duty"
+    dutyRate: detail.dutyRate === null || detail.dutyRate === undefined ? '' : detail.dutyRate,
     itemDescription: detail.itemDescription || '',
     conditionNo: detail.conditionNo || '',
     effectiveDate: detail.effectiveDate || '',
+    // a row from before the flags: its rate is Advalorem, and one whose rate was never given stays Blank
+    dutyFlag: flagWord(detail.dutyFlag) || (detail.dutyRate === null || detail.dutyRate === undefined || detail.dutyRate === '' ? 'BLANK' : 'ADVALOREM'),
+    dutyAmount: Number(detail.dutyAmount) > 0 ? detail.dutyAmount : '',
+    dutyUqc: detail.dutyUqc || '',
+    cvdFlag: flagWord(detail.cvdFlag) || 'BLANK',
+    cvdRate: Number(detail.cvdRate) > 0 ? detail.cvdRate : '',
+    cvdAmount: Number(detail.cvdAmount) > 0 ? detail.cvdAmount : '',
+    cvdUqc: detail.cvdUqc || '',
+    subType: String(detail.subType || '').toUpperCase(),
+    isConditional: Boolean(detail.isConditional),
+    countryFlag: Boolean(detail.countryFlag),
   });
 
   const deleteDetail = async (detail) => {
@@ -239,7 +288,17 @@ export default function DutyNotifMasterForm() {
   const shownDetails = matchedDetails.slice(0, DETAIL_LIMIT);
 
   const header = formOf(headerForm, setHeaderForm);
-  const detailForm = formOf(detailRow, setDetailRow);
+  // a new flag empties the boxes it closes, as iCAFFE does: Advalorem keeps the rate, Specific the amount and its unit
+  const detailForm = {
+    form: detailRow,
+    setField: (name) => (value) => setDetailRow((current) => {
+      if (name === 'dutyFlag') return withFlag(current, value, DUTY_NAMES);
+      if (name === 'cvdFlag') return withFlag(current, value, CVD_NAMES);
+      return { ...current, [name]: value };
+    }),
+  };
+  const dutySides = sidesOfFlag(detailRow.dutyFlag);
+  const cvdSides = flagWord(detailRow.cvdFlag) === 'BLANK' || !flagWord(detailRow.cvdFlag) ? { rate: false, amount: false } : sidesOfFlag(detailRow.cvdFlag);
 
   const detailColumns = [
     { key: 'serialNo', header: 'Serial', className: 'tw:font-bold tw:text-primary' },
@@ -258,11 +317,20 @@ export default function DutyNotifMasterForm() {
     { key: 'conditionNo', header: 'Cond.', align: 'center', className: 'tw:font-bold tw:text-destructive', cell: (detail) => detail.conditionNo || '-' },
     {
       key: 'dutyRate',
-      header: 'Rate %',
+      header: 'Effective Duty',
       align: 'center',
       className: 'tw:font-bold tw:text-primary',
-      cell: (detail) => (detail.dutyRate === null || detail.dutyRate === undefined || detail.dutyRate === '' ? '-' : `${detail.dutyRate}%`),
+      // "5%", "Rs 35 / KGS", "10% or Rs 35 / KGS (lower)"
+      cell: (detail) => dutyText({ flag: detail.dutyFlag || 'ADVALOREM', rate: detail.dutyRate, amount: detail.dutyAmount, uqc: detail.dutyUqc }),
     },
+    {
+      key: 'cvdRate',
+      header: 'Addl. Duty (CVD)',
+      align: 'center',
+      className: 'tw:text-muted-foreground',
+      cell: (detail) => (flagWord(detail.cvdFlag) && flagWord(detail.cvdFlag) !== 'BLANK' ? dutyText({ flag: detail.cvdFlag, rate: detail.cvdRate, amount: detail.cvdAmount, uqc: detail.cvdUqc }) : '-'),
+    },
+    { key: 'subType', header: 'Sub Type', className: 'tw:text-muted-foreground', cell: (detail) => subTypeLabel(detail.subType) || '-' },
     {
       key: 'effectiveDate',
       header: 'Date',
@@ -333,12 +401,26 @@ export default function DutyNotifMasterForm() {
                 <TextField master={detailForm} name="serialNo" label="Serial No" required upper placeholder="E.G. 1, 2A" />
                 <TextField master={detailForm} name="tariffHead" label="Tariff Head" placeholder="HSN CODE" />
                 <TextField master={detailForm} name="specificSeries" label="Series" placeholder="OPTIONAL" />
-                <NumberField master={detailForm} name="dutyRate" label="Rate (%)" placeholder="0.00" />
                 <DateField master={detailForm} name="effectiveDate" label="Effective Date" />
+                <SelectField master={detailForm} name="subType" label="Sub Type" options={SUB_TYPES} />
               </div>
-              <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:md:grid-cols-[3fr_1fr_auto]">
+              <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-[1.6fr_1fr_1fr_0.7fr]">
+                <SelectField master={detailForm} name="dutyFlag" label="Effective Duty - Flag" required options={NOTIFICATION_FLAGS} />
+                <NumberField master={detailForm} name="dutyRate" label="Rate (%)" placeholder="0.00" disabled={!dutySides.rate} />
+                <NumberField master={detailForm} name="dutyAmount" label="Amount (Rs per unit)" placeholder="0.00" disabled={!dutySides.amount} />
+                <TextField master={detailForm} name="dutyUqc" label="UQC" upper placeholder="E.G. KGS" maxLength={3} disabled={!dutySides.amount} />
+              </div>
+              <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:sm:grid-cols-2 tw:lg:grid-cols-[1.6fr_1fr_1fr_0.7fr]">
+                <SelectField master={detailForm} name="cvdFlag" label="Additional Duty (CVD) - Flag" options={NOTIFICATION_FLAGS} />
+                <NumberField master={detailForm} name="cvdRate" label="Rate (%)" placeholder="0.00" disabled={!cvdSides.rate} />
+                <NumberField master={detailForm} name="cvdAmount" label="Amount (Rs per unit)" placeholder="0.00" disabled={!cvdSides.amount} />
+                <TextField master={detailForm} name="cvdUqc" label="UQC" upper placeholder="E.G. KGS" maxLength={3} disabled={!cvdSides.amount} />
+              </div>
+              <div className="tw:grid tw:grid-cols-1 tw:items-end tw:gap-4 tw:md:grid-cols-[3fr_1fr_auto_auto_auto]">
                 <TextField master={detailForm} name="itemDescription" label="Item Description (Goods)" placeholder="Description of goods exempted..." />
                 <TextField master={detailForm} name="conditionNo" label="Condition No." placeholder="E.g., 9" />
+                <CheckField master={detailForm} name="isConditional" label="Conditional" />
+                <CheckField master={detailForm} name="countryFlag" label="Country Flag" />
                 <Button variant={detailRow.id ? 'success' : 'outline'} onClick={saveDetail}>{detailRow.id ? '✓ UPDATE' : '+ ADD SERIAL'}</Button>
               </div>
             </div>

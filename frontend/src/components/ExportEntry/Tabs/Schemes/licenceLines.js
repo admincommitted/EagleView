@@ -126,6 +126,60 @@ export function nextLicenceRow(row) {
   };
 }
 
+const rowIsEmpty = (row) => !text(row.regNo) && !text(row.licNo) && !text(row.snE) && !text(row.snC) && !(number(row.qty) > 0);
+const sameItemRow = (a, b) => (a.itemId != null && b.itemId != null ? a.itemId === b.itemId : sameSerial(a.invNo || 1, b.invNo || 1) && sameSerial(a.itemNo, b.itemNo));
+// 1, 2, 3 ... again for the rows of one item, in the order they stand
+function withSerialsOfItem(rows, like) {
+  let srNo = 0;
+  return rows.map((row) => (sameItemRow(row, like) ? { ...row, srNo: ++srNo } : row));
+}
+
+/**
+ * iCAFFE's "Insert Multiple Rows": `count` rows under the picked row, for the same item. Each is the next row of the
+ * one before it (the same licence, the next Sr No C), so three rows after Sr No C 4 are 5, 6 and 7. `newId(row)` gives
+ * a row its id. Answers the new list and the id of the last row put in (iCAFFE moves its mark there); null when the
+ * picked row is not in the list or the count is not a number from 1 up.
+ */
+export function withInsertedLicenceRows(rows, pickedId, count, newId) {
+  const list = Array.isArray(rows) ? rows : [];
+  const at = list.findIndex((row) => row.id === pickedId);
+  const howMany = Math.floor(Number(count));
+  if (at < 0 || !(howMany >= 1)) return null;
+  const added = [];
+  let before = list[at];
+  for (let done = 0; done < howMany; done++) {
+    const next = { ...before, ...nextLicenceRow(before) };
+    next.id = newId(next);
+    added.push(next);
+    before = next;
+  }
+  return { rows: withSerialsOfItem([...list.slice(0, at + 1), ...added, ...list.slice(at + 1)], list[at]), lastId: before.id };
+}
+
+/**
+ * iCAFFE's "Copy Licence Item Wise": the picked licence row as a row of another item (`target`, an item of the job
+ * that has a licence scheme). Exp Qty is the new item's quantity and Qty is worked out at the rate of the copied row,
+ * as Copy Licence on the Items tab does. It takes the place of the item's empty row, else goes under its last row.
+ * Answers { rows, id } or { problem }.
+ */
+export function withLicenceRowForItem(rows, pickedId, source, target, newId) {
+  const list = Array.isArray(rows) ? rows : [];
+  const picked = list.find((row) => row.id === pickedId);
+  if (!picked) return { problem: 'Please select a row.' };
+  if (!text(picked.regNo) && !text(picked.licNo)) return { problem: 'The selected row has no licence yet: fill its Reg No first.' };
+  const [copy] = copiedLicenceRows([picked], source || {}, target);
+  copy.id = newId(copy);
+  const own = list.filter((row) => sameItemRow(row, copy));
+  const empty = own.length === 1 && rowIsEmpty(own[0]) ? own[0] : null;
+  let next;
+  if (empty) next = list.map((row) => (row === empty ? copy : row));
+  else {
+    const lastOwn = own.length ? list.lastIndexOf(own[own.length - 1]) : list.length - 1;
+    next = [...list.slice(0, lastOwn + 1), copy, ...list.slice(lastOwn + 1)];
+  }
+  return { rows: withSerialsOfItem(next, copy), id: copy.id };
+}
+
 /** The licence rows of an item: by its id, else by invoice / item no among the rows no item on the screen owns. */
 export function licenceRowsOfItem(rows, item, items) {
   const list = Array.isArray(rows) ? rows : [];

@@ -2,11 +2,15 @@ import { useState } from 'react';
 import { Box, Eye, EyeOff, Lock, ShieldCheck, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { startSession } from '@/services/session';
+import { markExchangeNoticeDue } from '@/utils/exchangeRateNoticeMark';
 import { Button, Checkbox, Input, Label } from '@/components/ui';
 import { authApi } from './authApi';
 
 const REMEMBERED_USER_KEY = 'rememberedUserId';
 
+// the User ID is shown the way it is typed, not in the capitals the rest of the screens use (login takes either case);
+// so is the password when the eye shows it - in capitals it read as a different password from the one typed
+const AS_TYPED = 'tw:normal-case';
 const LOGIN_BOX = 'tw:h-auto tw:rounded-xl tw:border-border tw:bg-background tw:py-4 tw:text-base tw:focus-visible:border-ring';
 const FIELD_LABEL = 'tw:ml-1 tw:text-xs tw:font-bold tw:text-muted-foreground tw:uppercase';
 
@@ -105,6 +109,8 @@ export default function Login() {
     startSession(answer.data ? answer.data.accessToken : answer.token, user);
     if (rememberMe) localStorage.setItem(REMEMBERED_USER_KEY, userId);
     else localStorage.removeItem(REMEMBERED_USER_KEY);
+    // the first screen after login shows the customs exchange rates in force (ExchangeRateNotice)
+    markExchangeNoticeDue();
     // a Director (PO approver) lands on the POs waiting for his approval
     window.location.href = String(user?.role || '').toLowerCase() === 'director' ? '/purchase-management' : '/dashboard';
   };
@@ -172,11 +178,11 @@ export default function Login() {
                 <Input
                   id="login-user"
                   value={userId}
-                  onChange={(event) => setUserId(event.target.value.toUpperCase())}
+                  onChange={(event) => setUserId(event.target.value)}
                   placeholder="e.g. ADMIN"
                   autoComplete="username"
                   data-allow-text=""
-                  className={cn(LOGIN_BOX, 'tw:pl-12 tw:font-semibold tw:tracking-wider')}
+                  className={cn(LOGIN_BOX, AS_TYPED, 'tw:pl-12 tw:font-semibold tw:tracking-wider')}
                 />
               </IconBox>
             </div>
@@ -195,7 +201,7 @@ export default function Login() {
                   placeholder="********"
                   autoComplete="current-password"
                   data-allow-text=""
-                  className={cn(LOGIN_BOX, 'tw:px-12')}
+                  className={cn(LOGIN_BOX, AS_TYPED, 'tw:px-12')}
                 />
                 <Button
                   variant="ghost"
