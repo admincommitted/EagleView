@@ -4,12 +4,22 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { Browser } from 'puppeteer';
 import qrcode from 'qrcode';
 import whatsappWeb from 'whatsapp-web.js';
 import { BACKEND_ROOT } from '../../config/env.js';
 import * as settingsStore from '../common/settingsStore.js';
 
 const { Client, LocalAuth, MessageMedia } = whatsappWeb;
+
+// whatsapp-web.js 1.34 was written for puppeteer 24 and asks the browser "isConnected()" before it closes it. It now
+// runs on the puppeteer the rest of EagleView uses (package.json, "overrides"), where a browser only has the value
+// "connected": without the question, Disconnect would leave Chrome running and say nothing. This gives it back.
+if (typeof Browser.prototype.isConnected !== 'function') {
+  Browser.prototype.isConnected = function isConnected() {
+    return this.connected;
+  };
+}
 
 const SESSION_PATH = path.join(BACKEND_ROOT, '.whatsapp-session');
 // Chrome leaves these lock files in the profile when the backend was closed while it ran; the next start then fails
