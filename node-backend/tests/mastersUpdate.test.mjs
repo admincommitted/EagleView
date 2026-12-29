@@ -418,7 +418,7 @@ test('a heading loaded wrongly for a serial is put right on its line, and the ri
         type: 'CUSTOM',
         notifNo: '011/2026',
         date: '2026-04-01',
-        lines: [['I391', '2026-04-01', 9, '85392190 85392200']],
+        lines: [['I391', '2026-04-01', 9, '85392190 85392200', 'Lamps']],
       },
     ],
     wrongHeads: [['CUSTOM', '011/2026', 'I391', '853930', '85392190']],
@@ -434,6 +434,15 @@ test('a heading loaded wrongly for a serial is put right on its line, and the ri
       .flatMap((one) => one.groups.flatMap((group) => group.changes))
       .filter((change) => change.table === 'DutyNotifDetails')
       .map((change) => [change.id || 'new', change.values.tariffHead]);
+  // the description of the entry goes on the lines that are added
+  const [added] = planAll(
+    { ...EMPTY, allHeaders: [{ id: 9, type: 'CUSTOM', notifNo: '011/2026' }], allLines: [], rsp: [] },
+    data,
+    notifications,
+  )
+    .flatMap((one) => one.groups.flatMap((group) => group.changes))
+    .filter((change) => change.table === 'DutyNotifDetails');
+  assert.equal(added.values.itemDescription, 'Lamps');
   assert.deepEqual(lineChanges([{ id: 5, headerId: 9, serialNo: 'I391', tariffHead: '853930' }]), [
     [5, '85392190'],
     ['new', '85392200'],
@@ -466,7 +475,7 @@ test('the lines for 052/2003 and 011/2026: one entry a serial, real headings, no
     fs.readFileSync(new URL('../scripts/data/notificationLines.json', import.meta.url), 'utf8'),
   );
   const entryOf = (notifNo) => notifications.notificationLines.filter((one) => one.notifNo === notifNo);
-  for (const notifNo of ['052/2003', '011/2026']) {
+  for (const notifNo of ['052/2003', '011/2026', '073/2005', '075/2005', '011/2017']) {
     const [entry, ...again] = entryOf(notifNo);
     assert.equal(again.length, 0, `${notifNo} is in the list once`);
     const serials = entry.lines.map(([serialNo]) => serialNo);
@@ -505,6 +514,11 @@ test('the lines for 052/2003 and 011/2026: one entry a serial, real headings, no
   assert.equal(covers('I308', '84569010'), false);
   assert.equal(covers('I308', '84569020') && covers('I308', '84681000') && covers('I308', '84541000'), true);
   assert.equal(covers('I449', '90229090'), false);
+  // 075/2005 S.No. 116 is "29183020 to 29199090": 2918 30 10 before it and 2920 after it are not in it
+  const [singapore] = entryOf('075/2005');
+  const in116 = (code) => singapore.lines[0][3].split(' ').some((head) => code.startsWith(head));
+  assert.equal(in116('29183010') || in116('29181990') || in116('29201100'), false);
+  assert.equal(in116('29183020') && in116('29189100') && in116('29189990') && in116('29199090'), true);
   // serials where iCAFFE has more than the notification gives (5007 under S.No. 90, a range for "8423 10 00 and 8423 90 10") stay out
   assert.equal(
     sez.lines.some(([serialNo]) => serialNo === 'I90' || serialNo === 'I284'),

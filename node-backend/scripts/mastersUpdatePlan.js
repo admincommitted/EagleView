@@ -395,7 +395,8 @@ function notificationLineGroups(headers, lines, data) {
       newHeaders.push(
         added('DutyNotifHeaders', { type, notifNo, effectiveDate: date, isActive: 1 }, `${type} ${notifNo}`),
       );
-    for (const [serialNo, effectiveDate, dutyRate, heads] of serials) {
+    // a fifth entry is the description, where the notification gives the serial to some goods of the heading only
+    for (const [serialNo, effectiveDate, dutyRate, heads, description] of serials) {
       for (const tariffHead of heads ? words(heads) : [null]) {
         if (header && have.has(lineKey(header.id, serialNo, tariffHead))) continue;
         const values = {
@@ -405,7 +406,7 @@ function notificationLineGroups(headers, lines, data) {
           headerId: header ? header.id : null,
           dutyRate,
           conditionNo: '',
-          itemDescription: '',
+          itemDescription: description || '',
         };
         const shown = `${type} ${notifNo} S.No. ${serialNo} ${tariffHead ? `CTH ${tariffHead}` : 'any chapter'}`;
         const rateText = dutyRate === null ? 'rate not given' : `${dutyRate}%`;

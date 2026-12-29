@@ -1,5 +1,5 @@
 {
-  "source": "iCAFFE Notification Master, read on 23-Dec-2026; 052/2003, 057/2009 and 011/2026 held against the notifications themselves",
+  "source": "iCAFFE Notification Master, read on 23-Dec-2026; 052/2003, 057/2009, 073/2005, 075/2005, 011/2026 and Central Excise 011/2017 held against the notifications themselves",
   "notificationLines": [
     {"type": "CUSTOM", "notifNo": "057/2000", "date": "2000-08-01", "lines": [
       ["1", "2000-08-01", 10, ""]
@@ -475,6 +475,15 @@
     ]},
     {"type": "CUSTOM", "notifNo": "057/2009", "date": "2009-05-30", "lines": [
       ["244", "2009-06-01", 20, "70060000"]
+    ]},
+    {"type": "CUSTOM", "notifNo": "073/2005", "date": "2005-07-22", "lines": [
+      ["147", "2012-05-14", 0, "85319000", "Parts of signaling or traffic control equipment"]
+    ]},
+    {"type": "CUSTOM", "notifNo": "075/2005", "date": "2005-07-22", "lines": [
+      ["116", "2012-05-14", 50, "29183020 29183030 29183040 29183050 29183060 29183070 29183090 291891 291899 2919"]
+    ]},
+    {"type": "EXCISE", "notifNo": "011/2017", "date": "2017-06-30", "lines": [
+      ["9A", "2026-02-02", 14, "27112100", "Compressed Natural Gas (CNG) when blended with Biogas or Compressed Biogas (CBG)"]
     ]},
     {"type": "CUSTOM", "notifNo": "011/2026", "date": "2026-04-01", "lines": [
       ["I32", "2026-04-01", 9, "3215"],
