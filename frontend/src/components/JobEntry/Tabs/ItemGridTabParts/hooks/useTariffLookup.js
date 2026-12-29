@@ -307,6 +307,8 @@ export default function useTariffLookup(grid) {
         toast(`RITC ${ritc} is not in the Tariff master - rates were not filled. Check the rate in the tariff.`, { icon: '⚠️', duration: 7000 });
         return;
       }
+      // the code is in the master but has left the customs tariff (marked old there): its rates are those of its last year
+      if (tariff.oldCode) toast(`RITC ${ritc} is marked as an old code in the Tariff master - it has left the customs tariff. Check the code before filing.`, { icon: '⚠️', duration: 9000 });
       const filled = [];
       if (!itemFieldText('desc', form) && tariff.description) { setItemField('desc', tariff.description); filled.push('description'); }
       if (!itemFieldText('bcdRate', form) && tariff.bcdRate != null) { setItemField('bcdRate', String(tariff.bcdRate)); filled.push('BCD ' + tariff.bcdRate + '%'); }
@@ -376,6 +378,7 @@ export default function useTariffLookup(grid) {
       // item's rates, so only the description / UQC are offered
       const exact = tariff.exact !== false;
       if (!exact) toast(`RITC ${ritc} is not in the Tariff master - nearest line ${tariff.matchedCode || tariff.ritc} shown; BCD / IGST were NOT filled from it. Check the rate in the tariff.`, { icon: '⚠️', duration: 9000 });
+      if (tariff.oldCode) toast(`RITC ${ritc} is marked as an old code in the Tariff master - it has left the customs tariff. Check the code before filing.`, { icon: '⚠️', duration: 9000 });
       if (!current('desc') && tariff.description) {
         update.desc = tariff.description;
         update.productDescription = tariff.description;

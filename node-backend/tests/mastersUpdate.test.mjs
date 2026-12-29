@@ -291,3 +291,49 @@ test('serials without a heading are added to the notification that is there, and
     [[1, { notificationNo: '049/2008', serialNo: '21' }]],
   );
 });
+
+test('a tariff code listed as gone from the tariff is marked old; an unlisted, RoDTEP or already marked code is not', () => {
+  const [first, second, third] = data.oldTariffLines.old.split(' ');
+  const line = (row) => ({ uqc: 'KGS', isActive: null, ...row });
+  const masters = {
+    tariffHeaders: [
+      line({ id: 1, hsnCode: first }), // listed, never marked
+      line({ id: 2, hsnCode: '84131110' }), // a line of the tariff: not in the list
+      line({ id: 3, hsnCode: second, isActive: true }), // listed, saved as a line of the tariff
+      line({ id: 4, hsnCode: third }), // listed, but RoDTEP is still paid on it
+      line({ id: 5, hsnCode: '87042190', isActive: 0 }), // marked old already
+      { id: 6, hsnCode: '90091200', uqc: 'NOS' }, // listed, read from a database that has no mark yet
+    ],
+    rodtep: [{ id: 1, tariffItem: third, isActive: 1, rate: 2.5, cap: 42, uqc: 'KGS' }],
+  };
+  const marks = (rows) =>
+    updatesOf({ ...masters, tariffHeaders: rows })
+      .filter((change) => change.table === 'TariffHeaders' && 'isActive' in change.values)
+      .map((change) => [change.id, change.values, change.before]);
+  assert.deepEqual(marks(masters.tariffHeaders), [
+    [1, { isActive: 0 }, { isActive: null }],
+    [3, { isActive: 0 }, { isActive: true }],
+    [6, { isActive: 0 }, { isActive: null }],
+  ]);
+  // the next run finds them marked and has nothing left to do
+  const after = masters.tariffHeaders.map((row) => ([1, 3, 6].includes(row.id) ? { ...row, isActive: 0 } : row));
+  assert.deepEqual(marks(after), []);
+});
+
+test('the list of old tariff codes: 8 digits each, none twice, none this file still treats as a line of the tariff', () => {
+  const codes = data.oldTariffLines.old.split(' ');
+  assert.equal(codes.length, 1875);
+  assert.equal(new Set(codes).size, codes.length);
+  assert.ok(codes.every((code) => /^\d{8}$/.test(code)));
+  // a code this same file gives a RoDTEP line, a unit or its leading zero to is a line of the tariff
+  const inUse = new Set([
+    ...data.rodtep.add.map(([code]) => code),
+    ...Object.values(data.rodtep.units || {}).flatMap((list) => list.split(' ')),
+    ...Object.values(data.units).flatMap((list) => list.split(' ')),
+    ...data.leadingZero.split(' '),
+  ]);
+  assert.deepEqual(
+    codes.filter((code) => inUse.has(code)),
+    [],
+  );
+});

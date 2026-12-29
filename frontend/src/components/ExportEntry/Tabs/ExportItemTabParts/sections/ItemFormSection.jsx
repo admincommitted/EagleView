@@ -115,6 +115,8 @@ function ItemDetailsFields({ ctx }) {
     try {
       const line = await tariffLineOf(ritc);
       if (!line) { toast(`RITC ${ritc} is not in the Tariff master - check the code`, { icon: 'ℹ️' }); return; }
+      // the description and unit still come, but the operator is told the code is no longer one of the tariff
+      if (line.isOld) toast(`RITC ${ritc} is marked as an old code in the Tariff master - it has left the customs tariff. Check the code before filing.`, { icon: '⚠️', duration: 9000 });
       Object.entries(fieldsFromTariffLine(formData, line)).forEach(([field, value]) => handleFormChange(field, value));
     } catch (error) {
       toast.error(`The Tariff master could not be read: ${error.message}`);

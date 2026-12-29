@@ -26,11 +26,19 @@ function tariffSearchWhere(text) {
   };
 }
 
-/** GET /tariffheaders/all?q=&limit= (HSN or description), so a full tariff (~12,000 lines) is not sent every time. */
-export function listTariffHeaders({ q, limit }) {
+// a code that has left the customs tariff is marked old (isActive false); an empty mark is an ordinary line
+const STILL_IN_TARIFF = { [Op.or]: [{ isActive: null }, { isActive: true }] };
+
+/**
+ * GET /tariffheaders/all?q=&limit=&all=1 (HSN or description), so a full tariff (~12,000 lines) is not sent every time.
+ * The job screens get the lines still in the tariff; the master screen asks with all=1 and gets the old codes too.
+ */
+export function listTariffHeaders({ q, limit, all }) {
   const text = String(q || '').trim();
+  const withOldCodes = ['1', 'true'].includes(String(all ?? '').toLowerCase());
+  const conditions = [tariffSearchWhere(text), withOldCodes ? null : STILL_IN_TARIFF].filter(Boolean);
   return TariffHeader.findAll({
-    where: tariffSearchWhere(text),
+    where: conditions.length ? { [Op.and]: conditions } : undefined,
     include: [{ model: TariffComponent, as: 'components' }],
     order: [['hsnCode', 'ASC']],
     limit: Math.min(parseInt(limit, 10) || DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT),

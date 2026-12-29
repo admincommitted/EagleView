@@ -9,7 +9,8 @@ import { askDelete } from './switchRow';
 import { masterRecordsApi, mastersFormApi } from './masterKit/masterRecordsApi';
 import { CheckField, NumberField, SelectField, TextField } from './masterKit/masterFields';
 
-const EMPTY_HEADER = { id: '', hsnCode: '', dutyType: 'STANDARD', description: '', isGstApplicable: true };
+// isActive false marks a code that has left the customs tariff: old jobs keep it, new jobs are not offered it
+const EMPTY_HEADER = { id: '', hsnCode: '', dutyType: 'STANDARD', description: '', isGstApplicable: true, isActive: true };
 const EMPTY_COMPONENT = { dutyCategory: 'BCD', calculationFlag: 'ADVALOREM', rate: '', amount: '', uqc: '' };
 const DUTY_TYPES = ['STANDARD', 'PREFERENTIAL', 'EXEMPT'];
 // iCAFFE's CTH / CETH Master has seven flags; "20% or Rs 115 per kg, whichever is higher" is HIGHER
@@ -40,6 +41,7 @@ const formOf = (form, setForm) => ({ form, setField: (name) => (value) => setFor
 const TARIFF_COLUMNS = [
   { key: 'hsnCode', header: 'HSN Code', className: 'tw:font-bold' },
   { key: 'dutyType', header: 'Duty Type', className: 'tw:text-muted-foreground' },
+  { key: 'isActive', header: 'In Tariff', className: 'tw:text-muted-foreground', cell: (tariff) => (tariff.isActive === false ? 'OLD CODE' : 'YES') },
 ];
 
 export default function HsnRitcMasterForm() {
@@ -54,7 +56,8 @@ export default function HsnRitcMasterForm() {
 
   const showTariff = (tariff) => {
     setSelected(tariff);
-    setHeaderForm(tariff);
+    // a line saved before the mark existed has it empty: that is a line of the tariff
+    setHeaderForm({ ...tariff, isActive: tariff.isActive !== false });
     setComponents(tariff.components || []);
   };
 
@@ -200,6 +203,7 @@ export default function HsnRitcMasterForm() {
               <SelectField master={header} name="dutyType" label="Duty Type" options={DUTY_TYPES} />
               <TextField master={header} name="description" label="Description" placeholder="Commodity Description" />
               <CheckField master={header} name="isGstApplicable" label="Is GST Applicable" />
+              <CheckField master={header} name="isActive" label="In the Tariff (untick for an old code)" />
             </div>
           </CardContent>
           <CardFooter className="tw:flex-wrap tw:justify-between tw:bg-page">

@@ -243,6 +243,33 @@ function tariffLineGroups(table, codeColumn, rows, data) {
   ];
 }
 
+/* ---------------------------------------------------------------- codes that have left the tariff */
+
+// an empty mark is an ordinary line: only a line marked old (0 / false) is no longer offered
+const stillOffered = (row) => row.isActive === null || row.isActive === undefined || isOn(row);
+
+/**
+ * A tariff code that is no longer in the customs tariff is marked old (isActive 0). The line stays, because old jobs
+ * carry it, but new jobs are not offered it. The codes are those of data.old and no others: each was looked up one by
+ * one and is in neither the import tariff nor the export RITC list (data.source says where and when). A code RoDTEP is
+ * still paid on is left alone even when it is in the list, and so is a line already marked.
+ */
+function oldTariffLineGroups(rows, rodtepRows, data) {
+  if (!data) return [];
+  const gone = new Set(words(data.old));
+  const paid = new Set((rodtepRows || []).filter(isOn).map((row) => text(row.tariffItem)));
+  const marked = rows
+    .filter((row) => gone.has(text(row.hsnCode)) && !paid.has(text(row.hsnCode)) && stillOffered(row))
+    .map((row) => ({
+      table: 'TariffHeaders',
+      id: row.id,
+      values: { isActive: 0 },
+      before: { isActive: row.isActive ?? null },
+      label: `${text(row.hsnCode)}: marked old`,
+    }));
+  return [['tariff codes no longer in the customs tariff, to mark as old', marked]];
+}
+
 /* ---------------------------------------------------------------- tariff values, IGST */
 
 function tariffValueGroups(rows, data) {
@@ -428,6 +455,9 @@ export function planAll(masters, data, notifications) {
     sectionOf(`RoDTEP - ${data.rodtep.source}`, [rodtep], () => rodtepGroups(rodtep, data.rodtep)),
     sectionOf('Tariff lines (import)', [tariffHeaders], () =>
       tariffLineGroups('TariffHeaders', 'hsnCode', tariffHeaders, data),
+    ),
+    sectionOf('Tariff codes that have left the tariff', [tariffHeaders], () =>
+      oldTariffLineGroups(tariffHeaders, rodtep, data.oldTariffLines),
     ),
     sectionOf('Tariff lines (export policy)', [exportPolicies], () =>
       tariffLineGroups('ExportPolicies', 'tariffItem', exportPolicies, data),
