@@ -369,6 +369,20 @@ function customSerialGroups(headers, lines, data) {
 function notificationLineGroups(headers, lines, data) {
   const headerOf = (type, notifNo) => headers.find((one) => text(one.type) === type && text(one.notifNo) === notifNo);
   const have = new Set(lines.map((line) => lineKey(line.headerId, line.serialNo, line.tariffHead)));
+  // A heading that was loaded wrongly for a serial (the notification prints another one) is put right on the line
+  // that is there. Where the right heading already has its own line the wrong one is left for a person to look at.
+  const corrected = (data.wrongHeads || []).flatMap(([type, notifNo, serialNo, wrong, right]) => {
+    const header = headerOf(type, notifNo);
+    if (!header || have.has(lineKey(header.id, serialNo, right))) return [];
+    const wrongKey = lineKey(header.id, serialNo, wrong);
+    const found = lines.filter(
+      (line) => line.id && lineKey(line.headerId, line.serialNo, line.tariffHead) === wrongKey,
+    );
+    if (found.length) have.add(lineKey(header.id, serialNo, right));
+    return found.map((line) =>
+      changeOf('DutyNotifDetails', line, { tariffHead: right }, `${type} ${notifNo} S.No. ${serialNo}`),
+    );
+  });
   const newHeaders = [];
   const missing = [];
   const wanted = [
@@ -405,8 +419,62 @@ function notificationLineGroups(headers, lines, data) {
   }
   return [
     ['notifications missing', newHeaders],
+    ['lines with a wrong tariff heading', corrected],
     ['serials missing', missing],
   ];
+}
+
+/* ---------------------------------------------------------------- notification lines that are there twice */
+
+// what a line says besides which serial and heading it is
+const LINE_TEXTS = ['itemDescription', 'conditionNo', 'dutyFlag', 'dutyUqc', 'cvdFlag', 'cvdUqc', 'subType'];
+// 0 is how the table keeps "none" in these; in dutyRate 0 is a rate of its own (nil duty), so it is not in this list
+const LINE_AMOUNTS = ['dutyAmount', 'cvdRate', 'cvdAmount'];
+const LINE_SWITCHES = ['isConditional', 'countryFlag'];
+const isBlank = (value) => value === null || value === undefined || text(value) === '';
+
+/** What a line says, column by column; null where it says nothing. */
+function lineContent(row) {
+  const says = { effectiveDate: isBlank(row.effectiveDate) ? null : text(row.effectiveDate).slice(0, 10) };
+  says.dutyRate = isBlank(row.dutyRate) ? null : number(row.dutyRate);
+  for (const name of LINE_TEXTS) says[name] = isBlank(row[name]) ? null : text(row[name]);
+  for (const name of LINE_AMOUNTS) says[name] = number(row[name]) || null;
+  for (const name of LINE_SWITCHES) says[name] = row[name] === true || Number(row[name]) === 1 ? true : null;
+  return says;
+}
+
+/**
+ * The same serial and heading of one notification, loaded two or three times. One copy stays: the one that says the
+ * most (a rate, a condition ...), the oldest of them. Another copy is taken out only when it says nothing the copy
+ * that stays does not say too. Copies that disagree - two different rates, say - are all left as they are, for a
+ * person to settle. These are the only rows the masters update ever removes; each is kept whole in the log.
+ */
+function repeatedLineGroups(rows) {
+  const copies = groupBy(rows, (row) =>
+    [row.headerId, text(row.serialNo), text(row.tariffHead), text(row.specificSeries)].join('~'),
+  );
+  const extra = [];
+  for (const group of copies.values()) {
+    if (group.length < 2) continue;
+    const said = new Map(group.map((row) => [row, lineContent(row)]));
+    const filled = (row) => Object.values(said.get(row)).filter((value) => value !== null).length;
+    const [stays, ...others] = [...group].sort((a, b) => filled(b) - filled(a) || Number(a.id) - Number(b.id));
+    const full = said.get(stays);
+    for (const row of others) {
+      const adds = Object.entries(said.get(row)).some(([name, value]) => value !== null && value !== full[name]);
+      if (adds) continue;
+      const { headerType, headerNotifNo, copies: _copies, ...before } = row;
+      const head = text(row.tariffHead) ? `CTH ${text(row.tariffHead)}` : 'any chapter';
+      extra.push({
+        table: 'DutyNotifDetails',
+        id: row.id,
+        remove: true,
+        before,
+        label: `${text(headerType)} ${text(headerNotifNo)} S.No. ${text(row.serialNo)} ${head}: extra copy (row ${row.id}; row ${stays.id} stays)`,
+      });
+    }
+  }
+  return [['extra copies of a line, to take out', extra]];
 }
 
 /** RSP lines with the right rate but without the notification and serial the BE asks for. */
@@ -448,7 +516,7 @@ function airlineGroups(rows, data) {
 export function planAll(masters, data, notifications) {
   const { antiDumping, drawback, rodtep, tariffHeaders, exportPolicies, tariffValues, igstHeaders, igstLines } =
     masters;
-  const { customHeaders, customLines, airlines, allHeaders, allLines, rsp } = masters;
+  const { customHeaders, customLines, airlines, allHeaders, allLines, rsp, repeatedLines } = masters;
   return [
     sectionOf('Anti-dumping duty', [antiDumping], () => antiDumpingGroups(antiDumping, data.antiDumping)),
     sectionOf(`Drawback - ${data.drawback.notification}`, [drawback], () => drawbackGroups(drawback, data.drawback)),
@@ -477,6 +545,14 @@ export function planAll(masters, data, notifications) {
           sectionOf('RSP', [rsp], () => rspGroups(rsp, notifications)),
         ]
       : []),
+    // read only by the script: a plan made without these rows (the tests' plain masters) has no such section
+    ...(repeatedLines === undefined
+      ? []
+      : [
+          sectionOf('Notification lines that are there more than once', [repeatedLines], () =>
+            repeatedLineGroups(repeatedLines),
+          ),
+        ]),
     sectionOf('Airlines', [airlines], () => airlineGroups(airlines, data.airlines)),
   ];
 }

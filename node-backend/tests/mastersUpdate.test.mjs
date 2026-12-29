@@ -337,3 +337,177 @@ test('the list of old tariff codes: 8 digits each, none twice, none this file st
     [],
   );
 });
+
+test('an extra copy of a notification line is taken out; the fullest copy stays; copies that disagree are left', () => {
+  const copy = (row) => ({
+    headerId: 7,
+    headerType: 'CUSTOM',
+    headerNotifNo: '029/2026',
+    serialNo: 'I1',
+    tariffHead: '01022110',
+    specificSeries: null,
+    effectiveDate: null,
+    dutyRate: null,
+    itemDescription: '',
+    conditionNo: '',
+    dutyFlag: null,
+    dutyAmount: 0,
+    dutyUqc: null,
+    cvdFlag: null,
+    cvdRate: 0,
+    cvdAmount: null,
+    cvdUqc: null,
+    subType: null,
+    isConditional: false,
+    countryFlag: null,
+    ...row,
+  });
+  const repeatedLines = [
+    // three copies, one with the rate: it stays though it is not the oldest
+    copy({ id: 11 }),
+    copy({ id: 12, dutyRate: 4.8 }),
+    copy({ id: 13 }),
+    // two copies the same in everything: the older one stays
+    copy({ id: 21, serialNo: '1', tariffHead: null, effectiveDate: '2017-07-01' }),
+    copy({ id: 22, serialNo: '1', tariffHead: null, effectiveDate: new Date('2017-07-01T00:00:00Z') }),
+    // two rates for one line: nobody but a person can say which is right
+    copy({ id: 31, serialNo: 'II10', tariffHead: '9401', dutyRate: 10 }),
+    copy({ id: 32, serialNo: 'II10', tariffHead: '9401', dutyRate: 5 }),
+    // a nil rate is a rate: the copy without one goes, and a copy with a condition of its own stays beside it
+    copy({ id: 41, serialNo: '5', tariffHead: '8517', dutyRate: 0 }),
+    copy({ id: 42, serialNo: '5', tariffHead: '8517' }),
+    copy({ id: 43, serialNo: '5', tariffHead: '8517', conditionNo: '9' }),
+    // the same serial and heading in another notification is another line
+    copy({ id: 51, headerId: 8, headerNotifNo: '041/2025' }),
+  ];
+  const plan = planAll({ ...EMPTY, repeatedLines }, data);
+  const section = plan.find((one) => one.title === 'Notification lines that are there more than once');
+  const removed = section.groups.flatMap((group) => group.changes);
+  assert.deepEqual(
+    removed.map((change) => [change.table, change.id, change.remove]),
+    [
+      ['DutyNotifDetails', 11, true],
+      ['DutyNotifDetails', 13, true],
+      ['DutyNotifDetails', 22, true],
+      ['DutyNotifDetails', 42, true],
+    ],
+  );
+  // the whole row goes to the log, without the two columns that only name its notification
+  assert.equal(removed[0].before.serialNo, 'I1');
+  assert.equal('headerType' in removed[0].before, false);
+  assert.match(removed[0].label, /CUSTOM 029\/2026 S\.No\. I1 CTH 01022110: extra copy \(row 11; row 12 stays\)/);
+  // with the copies gone there is nothing left to take out
+  const gone = new Set(removed.map((change) => change.id));
+  const after = planAll({ ...EMPTY, repeatedLines: repeatedLines.filter((row) => !gone.has(row.id)) }, data);
+  assert.deepEqual(
+    after.flatMap((one) => one.groups.flatMap((group) => group.changes)).filter((change) => change.remove),
+    [],
+  );
+  // a plan made without these rows has no such section
+  assert.equal(
+    planAll(EMPTY, data).some((one) => /more than once/.test(one.title)),
+    false,
+  );
+});
+
+test('a heading loaded wrongly for a serial is put right on its line, and the right one is not added again', () => {
+  const notifications = {
+    source: 'test',
+    notificationLines: [
+      {
+        type: 'CUSTOM',
+        notifNo: '011/2026',
+        date: '2026-04-01',
+        lines: [['I391', '2026-04-01', 9, '85392190 85392200']],
+      },
+    ],
+    wrongHeads: [['CUSTOM', '011/2026', 'I391', '853930', '85392190']],
+    antiDumpingHeaders: [],
+    rsp: [],
+  };
+  const lineChanges = (allLines) =>
+    planAll(
+      { ...EMPTY, allHeaders: [{ id: 9, type: 'CUSTOM', notifNo: '011/2026' }], allLines, rsp: [] },
+      data,
+      notifications,
+    )
+      .flatMap((one) => one.groups.flatMap((group) => group.changes))
+      .filter((change) => change.table === 'DutyNotifDetails')
+      .map((change) => [change.id || 'new', change.values.tariffHead]);
+  assert.deepEqual(lineChanges([{ id: 5, headerId: 9, serialNo: 'I391', tariffHead: '853930' }]), [
+    [5, '85392190'],
+    ['new', '85392200'],
+  ]);
+  // the next run: the line has the right heading, the other one is there
+  assert.deepEqual(
+    lineChanges([
+      { id: 5, headerId: 9, serialNo: 'I391', tariffHead: '85392190' },
+      { id: 6, headerId: 9, serialNo: 'I391', tariffHead: '85392200' },
+    ]),
+    [],
+  );
+  // a master that never had the wrong line simply gets both headings
+  assert.deepEqual(lineChanges([]), [
+    ['new', '85392190'],
+    ['new', '85392200'],
+  ]);
+  // the right heading has a line of its own already: the wrong one is left for a person
+  assert.deepEqual(
+    lineChanges([
+      { id: 5, headerId: 9, serialNo: 'I391', tariffHead: '853930' },
+      { id: 6, headerId: 9, serialNo: 'I391', tariffHead: '85392190' },
+    ]),
+    [['new', '85392200']],
+  );
+});
+
+test('the lines for 052/2003 and 011/2026: one entry a serial, real headings, none the notification leaves out', () => {
+  const notifications = JSON.parse(
+    fs.readFileSync(new URL('../scripts/data/notificationLines.json', import.meta.url), 'utf8'),
+  );
+  const entryOf = (notifNo) => notifications.notificationLines.filter((one) => one.notifNo === notifNo);
+  for (const notifNo of ['052/2003', '011/2026']) {
+    const [entry, ...again] = entryOf(notifNo);
+    assert.equal(again.length, 0, `${notifNo} is in the list once`);
+    const serials = entry.lines.map(([serialNo]) => serialNo);
+    assert.equal(new Set(serials).size, serials.length, `${notifNo}: a serial is listed once`);
+    for (const [serialNo, date, rate, heads] of entry.lines) {
+      assert.match(date, /^\d{4}-\d{2}-\d{2}$/, `${notifNo} ${serialNo}`);
+      assert.equal(typeof rate, 'number', `${notifNo} ${serialNo}`);
+      const list = heads ? heads.split(' ') : [];
+      assert.ok(
+        list.every((head) => /^\d{4}(\d{2}){0,2}$/.test(head)),
+        `${notifNo} ${serialNo}`,
+      );
+      // no heading inside another of the same serial: the line would be there twice in effect
+      assert.ok(
+        !list.some((head, at) => list.some((other, j) => j !== at && head.startsWith(other))),
+        `${notifNo} ${serialNo}`,
+      );
+    }
+  }
+  // 052/2003 as the notification has it: 15A and 15B of Annexure-I, and the 24 entries of Annexure-VII (79/2018-Customs)
+  const [eou] = entryOf('052/2003');
+  assert.deepEqual(
+    eou.lines.map(([serialNo]) => serialNo),
+    ['I-15A', 'I-15B', ...Array.from({ length: 24 }, (_, at) => `VII-${at + 1}`)],
+  );
+  const annexOf = (serialNo) => eou.lines.find(([one]) => one === serialNo)[3];
+  assert.equal(annexOf('VII-10'), '85286200');
+  assert.equal(annexOf('VII-2'), '847130 847141 84714900 84715000');
+  assert.equal(annexOf('VII-5'), '8517');
+  // 011/2026: "5802 to 5811 (except 5804 21 00, 5806 32 00)", "8453 to 8468 (except 8456 90 10)", "9022 90 (except 9022 90 90)"
+  const [sez] = entryOf('011/2026');
+  const headsOf = (serialNo) => sez.lines.find(([one]) => one === serialNo)[3].split(' ');
+  const covers = (serialNo, code) => headsOf(serialNo).some((head) => code.startsWith(head));
+  assert.equal(covers('I119', '58042100') || covers('I119', '58063200'), false);
+  assert.equal(covers('I119', '58042910') && covers('I119', '58063190') && covers('I119', '58101000'), true);
+  assert.equal(covers('I308', '84569010'), false);
+  assert.equal(covers('I308', '84569020') && covers('I308', '84681000') && covers('I308', '84541000'), true);
+  assert.equal(covers('I449', '90229090'), false);
+  // serials where iCAFFE has more than the notification gives (5007 under S.No. 90, a range for "8423 10 00 and 8423 90 10") stay out
+  assert.equal(
+    sez.lines.some(([serialNo]) => serialNo === 'I90' || serialNo === 'I284'),
+    false,
+  );
+});
