@@ -9,6 +9,9 @@ setlocal
 cd /d "%~dp0.."
 set WORK_BRANCH=awb-airline-messages
 
+REM npm rewrites package-lock.json here, and git then refuses to pull.
+REM Nobody edits it here.
+call git checkout -- node-backend/package-lock.json frontend/package-lock.json || goto :fail
 call git pull --no-edit || goto :fail
 call git pull --no-edit origin %WORK_BRANCH% || goto :fail
 

@@ -452,8 +452,12 @@ const withComponents = [{ model: TariffComponent, as: 'components' }];
 async function tariffLineFor(ritc) {
   const exactHeader = await TariffHeader.findOne({ where: { hsnCode: ritc }, include: withComponents });
   if (exactHeader) return exactHeader;
+  // a code marked old (it has left the tariff) is not handed out as another code's nearest line
   return TariffHeader.findOne({
-    where: { hsnCode: { [Op.like]: `${ritc.slice(0, HEADING_DIGITS)}%` } },
+    where: {
+      hsnCode: { [Op.like]: `${ritc.slice(0, HEADING_DIGITS)}%` },
+      [Op.or]: [{ isActive: null }, { isActive: true }],
+    },
     order: [['hsnCode', 'ASC']],
     include: withComponents,
   });
@@ -499,6 +503,8 @@ export async function tariffLookup(ritc) {
       requested: ritc,
       matchedCode,
       exact,
+      // the code is in the master but has left the customs tariff: the screens say so, a job that carries it keeps it
+      oldCode: Boolean(header && exact && header.isActive === false),
       description: header ? header.description : null,
       bcdRate: rateOf(components, DUTY_CATEGORIES.bcd),
       igstRate: usualIgst ? usualIgst.rate : rateOf(components, DUTY_CATEGORIES.igst),

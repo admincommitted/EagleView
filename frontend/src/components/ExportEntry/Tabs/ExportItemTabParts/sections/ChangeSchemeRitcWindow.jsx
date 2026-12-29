@@ -53,7 +53,10 @@ function ChangeWindow({ ctx }) {
     setIsBusy(true);
     try {
       // a RITC that the Tariff master does not have is not put on the items
-      if (ritc && !(await tariffLineOf(ritc))) { toast.error(`RITC ${ritc} is not in the Tariff master - check the code`); return; }
+      const line = ritc ? await tariffLineOf(ritc) : null;
+      if (ritc && !line) { toast.error(`RITC ${ritc} is not in the Tariff master - check the code`); return; }
+      // a code that has left the customs tariff is not put on items afresh
+      if (line?.isOld) { toast.error(`RITC ${ritc} is marked as an old code in the Tariff master - it has left the customs tariff`); return; }
     } catch (error) {
       toast.error(`The Tariff master could not be read: ${error.message}`);
       return;

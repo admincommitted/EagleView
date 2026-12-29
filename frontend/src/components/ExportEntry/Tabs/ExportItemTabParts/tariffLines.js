@@ -12,10 +12,11 @@ export const MIN_SEARCH_LENGTH = 2;
 
 const digitsOf = (value) => String(value || '').replace(/\D/g, '');
 const rowsOf = (answer) => (Array.isArray(answer) ? answer : Array.isArray(answer?.data) ? answer.data : []);
-// only what the Items tab reads; the duty lines that come along are not kept
-const lineOf = (row) => ({ id: row.id, hsnCode: String(row.hsnCode || ''), description: row.description || '', uqc: row.uqc || '' });
+// only what the Items tab reads; the duty lines that come along are not kept.
+// isOld: the code is marked old in the Tariff master - it has left the customs tariff, old jobs still carry it
+const lineOf = (row) => ({ id: row.id, hsnCode: String(row.hsnCode || ''), description: row.description || '', uqc: row.uqc || '', isOld: row.isActive === false });
 
-/** Tariff lines whose RITC begins with the digits typed, or whose description holds the words typed. */
+/** Tariff lines whose RITC begins with the digits typed, or whose description holds the words typed. Old codes are not offered. */
 export async function searchTariffLines(text) {
   const query = String(text || '').trim();
   if (query.length < MIN_SEARCH_LENGTH) return [];
@@ -25,12 +26,15 @@ export async function searchTariffLines(text) {
 // lines already asked for, by RITC (null = not in the tariff master); kept while the page is open
 const knownLines = new Map();
 
-/** The tariff line of a complete RITC (8 digits), or null when the Tariff master has none. */
+/**
+ * The tariff line of a complete RITC (8 digits), or null when the Tariff master has none. A code marked old is found
+ * too (isOld), so an item of an earlier job still gets its unit; the caller says so where a code is newly typed.
+ */
 export async function tariffLineOf(ritc) {
   const code = digitsOf(ritc);
   if (code.length !== 8) return null;
   if (!knownLines.has(code)) {
-    const lines = rowsOf(await exportEntryApi.itemTariffSearch(code, 5)).map(lineOf);
+    const lines = rowsOf(await exportEntryApi.itemTariffSearch(code, 5, true)).map(lineOf);
     knownLines.set(code, lines.find((line) => line.hsnCode === code) || null);
   }
   return knownLines.get(code);

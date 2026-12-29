@@ -8,8 +8,11 @@ const deleteData = async (url, config) => (await axiosInstance.delete(url, confi
 export const exportEntryApi = {
   // append new calls at the end; several screens add to this object
   itemIcegateProfiles: () => getData('/icegate-profiles'),
-  // tariff lines by RITC or description, searched on the server (the tariff is too long to load whole)
-  itemTariffSearch: (query, limit) => getData('/masters/tariffheaders/all', { params: { q: query, limit } }),
+  // tariff lines by RITC or description, searched on the server (the tariff is too long to load whole).
+  // withOldCodes: also the codes marked old in the Tariff master (they have left the customs tariff) - only for
+  // looking up the code an item already carries, never for the search window
+  itemTariffSearch: (query, limit, withOldCodes) =>
+    getData('/masters/tariffheaders/all', { params: { q: query, limit, all: withOldCodes ? 1 : undefined } }),
   itemDrawbacks: () => getData('/masters/drawbacks'),
   itemRodteps: () => getData('/masters/rodteps'),
   itemExportPolicies: () => getData('/masters/exportpolicies'),

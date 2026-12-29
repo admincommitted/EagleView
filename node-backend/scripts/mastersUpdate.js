@@ -5,9 +5,12 @@
 //
 // What it looks at: anti-dumping duty, drawback, RoDTEP, the unit of each tariff line, tariff values, two IGST lines,
 // the serials missing in three customs exemption notifications, drawback codes / airlines that are there twice,
-// and the notifications, serials and RSP details iCAFFE has and the masters do not (scripts/data/notificationLines.json).
-// Nothing is ever deleted: a line that has ended is marked "not active", so old jobs keep what they have. All changes go
-// in together - if one is refused, none is kept. Running it again is safe: it only does what is still left to do.
+// the notifications, serials and RSP details iCAFFE has and the masters do not (scripts/data/notificationLines.json),
+// and the tariff codes that have left the customs tariff (marked old: kept for old jobs, not offered on new ones).
+// A line that has ended is never deleted: it is marked "not active", so old jobs keep what they have. One kind of row
+// is taken out: the extra copy of a notification line that was loaded two or three times. The copy that says the most
+// stays, copies that disagree are all left, and every removed row is kept whole in the log. All changes go in
+// together - if one is refused, none is kept. Running it again is safe: it only does what is still left to do.
 // The database is the one of node-backend\.env (DB_NAME) - take a backup first (BACKUP_EDI_DB.bat).
 // The full list, with the old value of every changed row, is kept in node-backend\logs\masters-update-<time>.json.
 import fs from 'node:fs';
@@ -16,6 +19,8 @@ import readline from 'node:readline';
 import { QueryTypes } from 'sequelize';
 import { BACKEND_ROOT, env } from '../src/config/env.js';
 import { sequelize } from '../src/config/database.js';
+import TariffHeader from '../src/models/TariffHeader.js';
+import { ensureColumns } from '../src/utils/db/ensureColumns.js';
 import { planAll } from './mastersUpdatePlan.js';
 
 const DATA_FILE = path.join(BACKEND_ROOT, 'scripts', 'data', 'mastersUpdate.json');
@@ -26,6 +31,19 @@ const SAMPLES_SHOWN = 6;
 
 const say = (line = '') => console.log(line);
 const select = (sql, replacements) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
+
+/**
+ * The tariff lines with their "old code" mark. A database from before the mark has no such column yet: every line
+ * then counts as not marked, and nothing is added to the table while this only reads.
+ */
+async function readTariffLines(read) {
+  try {
+    return await read('SELECT id, hsnCode, uqc, isActive FROM TariffHeaders');
+  } catch (error) {
+    if (!/invalid column name|no such column/i.test(`${error.message} ${error.original?.message || ''}`)) throw error;
+    return read('SELECT id, hsnCode, uqc, NULL AS isActive FROM TariffHeaders');
+  }
+}
 
 /** The rows the plan needs, table by table. A table the database does not have yet comes back as null and is left out. */
 async function readMasters(notifications) {
@@ -41,14 +59,23 @@ async function readMasters(notifications) {
     antiDumping: await read('SELECT * FROM AddDutyRates'),
     allHeaders: await read('SELECT id, type, notifNo FROM DutyNotifHeaders'),
     // the master has 200,000+ serial lines: only those of the serials in question are read
-    allLines: await read('SELECT headerId, serialNo, tariffHead FROM DutyNotifDetails WHERE serialNo IN (?)', [
+    allLines: await read('SELECT id, headerId, serialNo, tariffHead FROM DutyNotifDetails WHERE serialNo IN (?)', [
       [...new Set(notifications.notificationLines.flatMap((one) => one.lines.map(([serialNo]) => serialNo)))],
     ]),
+    // every copy of a serial + heading that one notification has more than once (the lines there once are left out;
+    // two empty headings count as the same heading)
+    repeatedLines: await read(
+      `SELECT x.* FROM (
+         SELECT d.*, h.type AS headerType, h.notifNo AS headerNotifNo,
+                COUNT(*) OVER (PARTITION BY d.headerId, d.serialNo, d.tariffHead, d.specificSeries) AS copies
+           FROM DutyNotifDetails d JOIN DutyNotifHeaders h ON h.id = d.headerId
+       ) x WHERE x.copies > 1`,
+    ),
     rsp: await read('SELECT id, cethCode, notificationNo, serialNo, abatementRate FROM RspAbatements'),
     airlines: await read('SELECT * FROM Airlines'),
     drawback: await read('SELECT * FROM Drawbacks'),
     rodtep: await read('SELECT * FROM Rodteps'),
-    tariffHeaders: await read('SELECT id, hsnCode, uqc FROM TariffHeaders'),
+    tariffHeaders: await readTariffLines(read),
     exportPolicies: await read('SELECT id, tariffItem, uqc FROM ExportPolicies'),
     tariffValues: await read('SELECT * FROM TariffValueRates'),
     igstHeaders: await read("SELECT id, notifNo FROM DutyNotifHeaders WHERE type = 'IGST'"),
@@ -99,8 +126,12 @@ const nowText = () => `${new Date().toISOString().replace('T', ' ').replace('Z',
 export async function applyPlan(plan) {
   const stamp = nowText();
   const changes = plan.flatMap((section) => section.groups.flatMap((group) => group.changes));
+  // the "old code" mark is a new column of the tariff lines: a database that has not been started on this version yet
+  // gets it now (the column only, nothing else of the table changes)
+  if (changes.some((change) => change.table === 'TariffHeaders' && 'isActive' in change.values))
+    await ensureColumns(TariffHeader);
   const updates = new Map();
-  for (const change of changes.filter((one) => one.id)) {
+  for (const change of changes.filter((one) => one.id && !one.remove)) {
     const key = JSON.stringify([change.table, change.values]);
     if (!updates.has(key)) updates.set(key, { ...change, ids: [] });
     updates.get(key).ids.push(change.id);
@@ -132,6 +163,20 @@ export async function applyPlan(plan) {
           .join(', ')})`,
         { replacements: Object.values(row), transaction },
       );
+    }
+    // last: the extra copies of a notification line (the plan marks them "remove"; nothing else is ever deleted)
+    const removed = new Map();
+    for (const { table, id } of changes.filter((one) => one.id && one.remove)) {
+      if (!removed.has(table)) removed.set(table, []);
+      removed.get(table).push(id);
+    }
+    for (const [table, ids] of removed) {
+      for (let from = 0; from < ids.length; from += IDS_PER_STATEMENT) {
+        await sequelize.query(`DELETE FROM ${table} WHERE id IN (?)`, {
+          replacements: [ids.slice(from, from + IDS_PER_STATEMENT)],
+          transaction,
+        });
+      }
     }
   });
   return changes.length;
