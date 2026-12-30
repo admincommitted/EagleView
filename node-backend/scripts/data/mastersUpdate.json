@@ -364,6 +364,88 @@
           ["1", "5", "38276300", "CN", "", 1335, "MTS", "Producer: any other than CTH S.No. 1 to 4"],
           ["1", "6", "38276300", "", "CN", 1335, "MTS", "Origin other than China; any producer"]
         ]
+      },
+      {
+        "notifNo": "042/2026",
+        "notifDate": "2026-12-23",
+        "rows": [
+          ["1", "1", "392610", "CN", "", 0, "THD", "NIL - Producer: Dongguan Qiangshuo Technology Co. Ltd. Mobile covers only; the notification leaves out those of aramid fibre"],
+          ["1", "1", "392640", "CN", "", 0, "THD", "NIL - Producer: Dongguan Qiangshuo Technology Co. Ltd. Mobile covers only; the notification leaves out those of aramid fibre"],
+          ["1", "1", "392690", "CN", "", 0, "THD", "NIL - Producer: Dongguan Qiangshuo Technology Co. Ltd. Mobile covers only; the notification leaves out those of aramid fibre"],
+          ["1", "1", "851779", "CN", "", 0, "THD", "NIL - Producer: Dongguan Qiangshuo Technology Co. Ltd. Mobile covers only; the notification leaves out those of aramid fibre"],
+          ["1", "2", "392610", "CN", "", 0, "THD", "NIL - Producer: Dongguan Longcheng Leatherware Co. Ltd. Mobile covers only; the notification leaves out those of aramid fibre"],
+          ["1", "2", "392640", "CN", "", 0, "THD", "NIL - Producer: Dongguan Longcheng Leatherware Co. Ltd. Mobile covers only; the notification leaves out those of aramid fibre"],
+          ["1", "2", "392690", "CN", "", 0, "THD", "NIL - Producer: Dongguan Longcheng Leatherware Co. Ltd. Mobile covers only; the notification leaves out those of aramid fibre"],
+          ["1", "2", "851779", "CN", "", 0, "THD", "NIL - Producer: Dongguan Longcheng Leatherware Co. Ltd. Mobile covers only; the notification leaves out those of aramid fibre"],
+          ["1", "3", "392610", "CN", "", 72, "THD", "Producer: any other than CTH S.No. 1 and 2. Mobile covers only; the notification leaves out those of aramid fibre. USD 72 per 1000 pieces"],
+          ["1", "3", "392640", "CN", "", 72, "THD", "Producer: any other than CTH S.No. 1 and 2. Mobile covers only; the notification leaves out those of aramid fibre. USD 72 per 1000 pieces"],
+          ["1", "3", "392690", "CN", "", 72, "THD", "Producer: any other than CTH S.No. 1 and 2. Mobile covers only; the notification leaves out those of aramid fibre. USD 72 per 1000 pieces"],
+          ["1", "3", "851779", "CN", "", 72, "THD", "Producer: any other than CTH S.No. 1 and 2. Mobile covers only; the notification leaves out those of aramid fibre. USD 72 per 1000 pieces"],
+          ["1", "4", "392610", "", "CN", 72, "THD", "Origin other than China; any producer. Mobile covers only; the notification leaves out those of aramid fibre. USD 72 per 1000 pieces"],
+          ["1", "4", "392640", "", "CN", 72, "THD", "Origin other than China; any producer. Mobile covers only; the notification leaves out those of aramid fibre. USD 72 per 1000 pieces"],
+          ["1", "4", "392690", "", "CN", 72, "THD", "Origin other than China; any producer. Mobile covers only; the notification leaves out those of aramid fibre. USD 72 per 1000 pieces"],
+          ["1", "4", "851779", "", "CN", 72, "THD", "Origin other than China; any producer. Mobile covers only; the notification leaves out those of aramid fibre. USD 72 per 1000 pieces"]
+        ]
+      },
+      {
+        "notifNo": "043/2026",
+        "notifDate": "2026-12-23",
+        "rows": [
+          ["1", "1", "29173200", "MY", "", 111, "MTS", "Producer: UPC Chemicals (Malaysia) Sdn Bhd. Diisononyl phthalate (DINP) only"],
+          ["1", "1", "29173300", "MY", "", 111, "MTS", "Producer: UPC Chemicals (Malaysia) Sdn Bhd. Diisononyl phthalate (DINP) only"],
+          ["1", "1", "29173400", "MY", "", 111, "MTS", "Producer: UPC Chemicals (Malaysia) Sdn Bhd. Diisononyl phthalate (DINP) only"],
+          ["1", "1", "29173920", "MY", "", 111, "MTS", "Producer: UPC Chemicals (Malaysia) Sdn Bhd. Diisononyl phthalate (DINP) only"],
+          ["1", "1", "29173990", "MY", "", 111, "MTS", "Producer: UPC Chemicals (Malaysia) Sdn Bhd. Diisononyl phthalate (DINP) only"],
+          ["1", "1", "29339990", "MY", "", 111, "MTS", "Producer: UPC Chemicals (Malaysia) Sdn Bhd. Diisononyl phthalate (DINP) only"],
+          ["1", "2", "29173200", "MY", "", 277, "MTS", "Producer: any other than CTH S.No. 1. Diisononyl phthalate (DINP) only"],
+          ["1", "2", "29173300", "MY", "", 277, "MTS", "Producer: any other than CTH S.No. 1. Diisononyl phthalate (DINP) only"],
+          ["1", "2", "29173400", "MY", "", 277, "MTS", "Producer: any other than CTH S.No. 1. Diisononyl phthalate (DINP) only"],
+          ["1", "2", "29173920", "MY", "", 277, "MTS", "Producer: any other than CTH S.No. 1. Diisononyl phthalate (DINP) only"],
+          ["1", "2", "29173990", "MY", "", 277, "MTS", "Producer: any other than CTH S.No. 1. Diisononyl phthalate (DINP) only"],
+          ["1", "2", "29339990", "MY", "", 277, "MTS", "Producer: any other than CTH S.No. 1. Diisononyl phthalate (DINP) only"],
+          ["1", "3", "29173200", "", "MY", 277, "MTS", "Origin other than Malaysia; any producer. Diisononyl phthalate (DINP) only"],
+          ["1", "3", "29173300", "", "MY", 277, "MTS", "Origin other than Malaysia; any producer. Diisononyl phthalate (DINP) only"],
+          ["1", "3", "29173400", "", "MY", 277, "MTS", "Origin other than Malaysia; any producer. Diisononyl phthalate (DINP) only"],
+          ["1", "3", "29173920", "", "MY", 277, "MTS", "Origin other than Malaysia; any producer. Diisononyl phthalate (DINP) only"],
+          ["1", "3", "29173990", "", "MY", 277, "MTS", "Origin other than Malaysia; any producer. Diisononyl phthalate (DINP) only"],
+          ["1", "3", "29339990", "", "MY", 277, "MTS", "Origin other than Malaysia; any producer. Diisononyl phthalate (DINP) only"]
+        ]
+      },
+      {
+        "notifNo": "044/2026",
+        "notifDate": "2026-12-23",
+        "rows": [
+          ["1", "1", "29071940", "CN", "", 115, "MTS", "Producer: any"],
+          ["1", "2", "29071940", "", "CN", 115, "MTS", "Origin other than China and Taiwan; any producer"],
+          ["1", "3", "29071940", "TW", "", 28, "MTS", "Producer: any"],
+          ["1", "4", "29071940", "", "TW", 28, "MTS", "Origin other than China and Taiwan; any producer"]
+        ]
+      },
+      {
+        "notifNo": "045/2026",
+        "notifDate": "2026-12-23",
+        "rows": [
+          ["1", "1", "82075000", "CN", "", "0%", "", "NIL - Producer: Kemmer Prazision Tool (Shanghai) Co., Ltd. PCB drills and PCB routers of 3.175 mm shank only"],
+          ["1", "1", "82077090", "CN", "", "0%", "", "NIL - Producer: Kemmer Prazision Tool (Shanghai) Co., Ltd. PCB drills and PCB routers of 3.175 mm shank only"],
+          ["1", "1", "82079090", "CN", "", "0%", "", "NIL - Producer: Kemmer Prazision Tool (Shanghai) Co., Ltd. PCB drills and PCB routers of 3.175 mm shank only"],
+          ["1", "2", "82075000", "CN", "", "17%", "", "Producer: any other than CTH S.No. 1. PCB drills and PCB routers of 3.175 mm shank only. 17% of the CIF value"],
+          ["1", "2", "82077090", "CN", "", "17%", "", "Producer: any other than CTH S.No. 1. PCB drills and PCB routers of 3.175 mm shank only. 17% of the CIF value"],
+          ["1", "2", "82079090", "CN", "", "17%", "", "Producer: any other than CTH S.No. 1. PCB drills and PCB routers of 3.175 mm shank only. 17% of the CIF value"],
+          ["1", "3", "82075000", "", "CN", "17%", "", "Origin other than China; any producer. PCB drills and PCB routers of 3.175 mm shank only. 17% of the CIF value"],
+          ["1", "3", "82077090", "", "CN", "17%", "", "Origin other than China; any producer. PCB drills and PCB routers of 3.175 mm shank only. 17% of the CIF value"],
+          ["1", "3", "82079090", "", "CN", "17%", "", "Origin other than China; any producer. PCB drills and PCB routers of 3.175 mm shank only. 17% of the CIF value"]
+        ]
+      },
+      {
+        "notifNo": "046/2026",
+        "notifDate": "2026-12-24",
+        "rows": [
+          ["1", "1", "29051300", "TW", "", 71, "MTS", "Producer: Formosa Plastics Corporation"],
+          ["1", "2", "29051300", "TW", "", 240, "MTS", "Producer: any other than CTH S.No. 1"],
+          ["1", "3", "29051300", "", "TW", 240, "MTS", "Origin other than Taiwan and Saudi Arabia; any producer"],
+          ["1", "4", "29051300", "SA", "", 225, "MTS", "Producer: any"],
+          ["1", "5", "29051300", "", "SA", 225, "MTS", "Origin other than Saudi Arabia; any producer"]
+        ]
       }
     ],
     "amounts": [
@@ -397,7 +479,7 @@
         "endDate": "2027-06-16"
       },
       "077/2021": {
-        "endDate": "2027-03-26"
+        "endDate": "2027-06-26"
       }
     },
     "undatedOverUpTo": 2020,
@@ -425,6 +507,44 @@
       ["002/2025", "provisional, now 015/2025"],
       ["012/2025", "rescinded by 025/2026, now 026/2026"],
       ["041/2025", "provisional, now 018/2026"]
+    ]
+  },
+  "countervailing": {
+    "add": [
+      {
+        "notifNo": "006/2026",
+        "source": "06/2026-Customs (CVD) of 26-Dec-2026, for five years",
+        "calcMethod": "SPECIFIC ON QTY",
+        "description": "Jute products: yarn / twine, sacking bags and cloth, hessian bags and fabrics. US$ per MT; the export subsidy part is charged only as far as it is more than the anti-dumping duty on the consignment",
+        "rows": [
+          ["1", "5307 5310 5607 6305", "BD", "", 132.36, "Hasan Jute Mills Limited", "export subsidy part 92.10, tax concession part 40.26"],
+          ["2", "5307 5310 5607 6305", "BD", "", 132.36, "Hasan Jute & Spinning Mills Limited", "export subsidy part 92.10, tax concession part 40.26"],
+          ["3", "5307 5310 5607 6305", "BD", "", 104.2, "Janata Jute Mills Limited", "export subsidy part 99.78, tax concession part 4.42"],
+          ["4", "5307 5310 5607 6305", "BD", "", 104.2, "Sadat Jute Industries Limited", "export subsidy part 99.78, tax concession part 4.42"],
+          ["5", "5307 5310 5607 6305", "BD", "", 101.54, "Sagar Jute Spinning Mills Ltd.", "export subsidy part 99.51, tax concession part 2.03"],
+          ["6", "5307 5310 5607 6305", "BD", "", 101.54, "Oriental Jute Mills Ltd.", "export subsidy part 99.51, tax concession part 2.03"],
+          ["7", "5307 5310 5607 6305", "BD", "", 116.48, "Ahyan Jute Mills Limited; Alijan Jute Mills Limited; Asha Jute Industries Limited; Bogra Jute Mills Limited; Ecotrade International; Golden Jute Industries Limited; Jamuna Jute Industries; Mirza Jute Mills Ltd.; Mouna Jute Mills Ltd.; Natore Jute Mills; Nawhata Jute Mills Ltd.; Rahman Jute Mills Pvt. Ltd.; Rajbari Jute Mills Limited; Ranu Agro Industries Ltd.; Sidlaw Textiles (Bangladesh) Limited; Sonali Aansh Industries Limited; Wahab Jute Mills Ltd.; A. M. Jute Industries Limited", "export subsidy part 96.23, tax concession part 20.25"],
+          ["8", "5307 5310 5607 6305", "BD", "", 140.04, "Any producer other than those of S.No. 1 to 7", "export subsidy part 99.78, tax concession part 40.26"],
+          ["9", "5307 5310 5607 6305", "", "BD", 140.04, "Any (origin other than Bangladesh and Nepal)", "export subsidy part 99.78, tax concession part 40.26"],
+          ["10", "5307 5310 5607 6305", "NP", "", 58.96, "Arihant Multi-Fibres Ltd.", "export subsidy part 57.24, tax concession part 1.72"],
+          ["11", "5307 5310 5607 6305", "NP", "", 58.96, "Shree Raghupati Jute Mills Limited", "export subsidy part 57.24, tax concession part 1.72"],
+          ["12", "5307 5310 5607 6305", "NP", "", 54.77, "Swastik Jute Mills (P) Ltd.", "export subsidy part 54.55, tax concession part 0.22"],
+          ["13", "5307 5310 5607 6305", "NP", "", 58.5, "Baba Jute Mills Private Limited; Shree Pashupatinath Jute Mills Private Limited", "export subsidy part 56.91, tax concession part 1.59"],
+          ["14", "5307 5310 5607 6305", "NP", "", 60.54, "Any producer other than those of S.No. 10 to 13", "export subsidy part 57.24, tax concession part 3.30"],
+          ["15", "5307 5310 5607 6305", "", "NP", 60.54, "Any (origin other than Bangladesh and Nepal)", "export subsidy part 57.24, tax concession part 3.30"]
+        ]
+      },
+      {
+        "notifNo": "004/2021",
+        "source": "4/2021-Customs (CVD) of 24-Sep-2021, kept in force up to 23-Jun-2027 by 05/2026-Customs (CVD) of 22-Dec-2026. Rates, producers and tariff items as reported for it; the row numbers are not from the notification's own table",
+        "calcMethod": "%AGE OF CIF",
+        "description": "Aluminium wire / wire rod in coil form, diameter 9 mm to 13 mm; in force up to 23-Jun-2027 (05/2026-Customs (CVD))",
+        "rows": [
+          ["1", "76011040 76012040 76041010 76042920 76051100 76052100", "MY", "", 6.8669, "Press Metal Bintulu Sdn. Bhd."],
+          ["2", "76011040 76012040 76041010 76042920 76051100 76052100", "MY", "", 6.8669, "Press Metal Aluminium Rods Sdn. Bhd."],
+          ["3", "76011040 76012040 76041010 76042920 76051100 76052100", "MY", "", 16.4874, "Any other producer"]
+        ]
+      }
     ]
   },
   "drawback": {

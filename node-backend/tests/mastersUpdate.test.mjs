@@ -7,6 +7,7 @@ import { planAll } from '../scripts/mastersUpdatePlan.js';
 const data = JSON.parse(fs.readFileSync(new URL('../scripts/data/mastersUpdate.json', import.meta.url), 'utf8'));
 const EMPTY = {
   antiDumping: [],
+  countervailing: [],
   drawback: [],
   rodtep: [],
   tariffHeaders: [],
@@ -110,6 +111,7 @@ test('what it adds is found on the next run', () => {
     added.filter((change) => change.table === table).map((change, index) => ({ id: index + 1, ...change.values }));
   const again = changesOf({
     antiDumping: rowsOf('AddDutyRates'),
+    countervailing: rowsOf('CvdDutyRates'),
     drawback: rowsOf('Drawbacks'),
     rodtep: rowsOf('Rodteps'),
     tariffValues: rowsOf('TariffValueRates'),
@@ -522,6 +524,92 @@ test('the lines for 052/2003 and 011/2026: one entry a serial, real headings, no
   // serials where iCAFFE has more than the notification gives (5007 under S.No. 90, a range for "8423 10 00 and 8423 90 10") stay out
   assert.equal(
     sez.lines.some(([serialNo]) => serialNo === 'I90' || serialNo === 'I284'),
+    false,
+  );
+});
+
+test('a duty that is a share of the CIF value goes in as a rate; an amount per unit stays a specific duty', () => {
+  const added = changesOf({}).filter((change) => change.table === 'AddDutyRates' && !change.id);
+  const linesOf = (notifNo) =>
+    added.filter((change) => change.values.notifNo === notifNo).map((change) => change.values);
+  // printed circuit board tools: 17% of the CIF value, nil for the one producer the notification names
+  const tools = linesOf('045/2026');
+  assert.deepEqual(
+    [...new Set(tools.map((line) => [line.cthSlNo, line.flag, line.rate, line.amount].join(' ')))].sort(),
+    ['1 A 0 0', '2 A 17 0', '3 A 17 0'],
+  );
+  assert.ok(tools.every((line) => line.currency === null && line.uqc === null));
+  // mobile covers: US$ 72 a thousand pieces, on the four sub-headings the notification names
+  const covers = linesOf('042/2026');
+  assert.deepEqual([...new Set(covers.map((line) => line.cth))].sort(), ['392610', '392640', '392690', '851779']);
+  assert.ok(
+    covers.every((line) => line.flag === 'S' && line.rate === 0 && line.currency === 'USD' && line.uqc === 'THD'),
+  );
+  assert.deepEqual(
+    [...new Set(covers.map((line) => line.amount))].sort((a, b) => a - b),
+    [0, 72],
+  );
+});
+
+test('countervailing duty: every heading of a row gets its own line, and a line that is there is not added again', () => {
+  const added = changesOf({}).filter((change) => change.table === 'CvdDutyRates');
+  const jute = added.filter((change) => change.values.notifNo === '006/2026').map((change) => change.values);
+  // the 15 rows of the notification's table, on its four headings
+  assert.equal(jute.length, 60);
+  const first = jute.find((line) => line.itemSlNo === '1' && line.cth === '5307');
+  assert.deepEqual(
+    [first.originCountry, first.exportCountry, first.rate, first.calcMethod, first.producer],
+    ['BD', null, 132.36, 'SPECIFIC ON QTY', 'Hasan Jute Mills Limited'],
+  );
+  // goods of another origin sent from Nepal: no country of origin, Nepal as the country of export
+  const viaNepal = jute.find((line) => line.itemSlNo === '15' && line.cth === '6305');
+  assert.deepEqual([viaNepal.originCountry, viaNepal.exportCountry, viaNepal.rate], [null, 'NP', 60.54]);
+  const there = added.map((change, index) => ({ id: index + 1, ...change.values }));
+  assert.deepEqual(
+    changesOf({ countervailing: there }).filter((change) => change.table === 'CvdDutyRates'),
+    [],
+  );
+  // a database that has no such table yet: the section is left out and the rest goes on
+  const plan = planAll({ ...EMPTY, countervailing: null }, data);
+  assert.ok(plan.find((section) => section.title === 'Countervailing duty').skipped);
+});
+
+test('the notifications of December 2026: each row of their tables once, and the date decor paper now runs to', () => {
+  const rowsOf = (notifNo) => data.antiDumping.add.find((one) => one.notifNo === notifNo).rows;
+  const counts = Object.fromEntries(
+    ['042/2026', '043/2026', '044/2026', '045/2026', '046/2026'].map((notifNo) => [notifNo, rowsOf(notifNo).length]),
+  );
+  assert.deepEqual(counts, { '042/2026': 16, '043/2026': 18, '044/2026': 4, '045/2026': 9, '046/2026': 5 });
+  for (const notifNo of Object.keys(counts)) {
+    const keys = rowsOf(notifNo).map((row) => row.slice(0, 5).join('~'));
+    assert.equal(new Set(keys).size, keys.length, `${notifNo} has a row twice`);
+    // a row names the country of origin or the country of export, never both and never neither
+    assert.ok(
+      rowsOf(notifNo).every((row) => Boolean(row[3]) !== Boolean(row[4])),
+      `${notifNo}: country of origin / export`,
+    );
+  }
+  // 41/2026-Customs (ADD): the duty on decor paper from China runs to 26 June 2027
+  assert.equal(data.antiDumping.dates['077/2021'].endDate, '2027-06-26');
+  // what the jute rows print as their two parts adds up to the duty of the row
+  for (const [slNo, , , , total, , note] of data.countervailing.add.find((one) => one.notifNo === '006/2026').rows) {
+    const [subsidy, tax] = note.match(/[\d.]+/g).map(Number);
+    assert.ok(Math.abs(subsidy + tax - total) < 0.005, `jute S.No. ${slNo}`);
+  }
+});
+
+test('152/2009 serial 233A: the safeguard rate on its eight tariff items, and not yet the serial of a year later', () => {
+  const notifications = JSON.parse(
+    fs.readFileSync(new URL('../scripts/data/notificationLines.json', import.meta.url), 'utf8'),
+  );
+  const korea = notifications.notificationLines.find((one) => one.type === 'CUSTOM' && one.notifNo === '152/2009');
+  const [serialNo, from, rate, heads, description] = korea.lines.find(([serial]) => serial === '233A');
+  assert.deepEqual([serialNo, from, rate, heads.split(' ').length], ['233A', '2026-12-18', 7.5, 8]);
+  // the description goes into a column of 255 letters
+  assert.ok(description.length <= 255);
+  // 233B (5.625%) starts on 18-Dec-2027; the master offers every line it has, so it is added when its time comes
+  assert.equal(
+    korea.lines.some(([serial]) => serial === '233B'),
     false,
   );
 });

@@ -54,6 +54,8 @@ const addKey = (row) =>
   ADD_COLUMNS.slice(0, 5)
     .map((name) => text(row[name]))
     .join('~');
+// a duty that is a share of the CIF value is written "17%" in the data, where the other rows have their amount
+const percentOf = (amount) => (/^\d+(\.\d+)?%$/.test(text(amount)) ? parseFloat(text(amount)) : null);
 
 function antiDumpingGroups(rows, data) {
   const byNotification = groupBy(rows, (row) => text(row.notifNo));
@@ -65,19 +67,21 @@ function antiDumpingGroups(rows, data) {
     for (const line of notification.rows) {
       const row = Object.fromEntries(ADD_COLUMNS.map((name, index) => [name, line[index] === '' ? null : line[index]]));
       if (have.has(addKey(row))) continue;
+      // an amount per unit is a specific duty in US dollars; a share of the CIF value is a rate and has no amount
+      const percent = percentOf(row.amount);
       const values = {
         notifNo: notification.notifNo,
         notifDate: notification.notifDate,
         ...row,
-        flag: 'S',
-        rate: 0,
-        currency: 'USD',
+        ...(percent === null
+          ? { flag: 'S', rate: 0, currency: 'USD' }
+          : { flag: 'A', rate: percent, amount: 0, uqc: null, currency: null }),
         factor: 1,
         isActive: 1,
       };
-      missing.push(
-        added(ADD_TABLE, values, `${label(values)}: ${values.amount ? `${values.amount} USD/${values.uqc}` : 'nil'}`),
-      );
+      const amountText = values.amount ? `${values.amount} USD/${values.uqc}` : 'nil';
+      const duty = percent === null ? amountText : `${percent}% of the CIF value`;
+      missing.push(added(ADD_TABLE, values, `${label(values)}: ${duty}`));
     }
   }
 
@@ -118,6 +122,49 @@ function antiDumpingGroups(rows, data) {
     ['lines without the right date / extended date', dates],
     ['lines of ended or replaced notifications to switch off', switchedOff],
   ];
+}
+
+/* ---------------------------------------------------------------- countervailing duty */
+
+const CVD_TABLE = 'CvdDutyRates';
+const cvdKey = (row) => [row.notifNo, row.itemSlNo, row.cth].map(text).join('~');
+
+/**
+ * Countervailing duty notifications the Duty Lists do not have. A row of the data is [S.No. in the notification's
+ * table, its headings, country of origin, country of export, rate, producer, a note of its own]: every heading gets
+ * a line. What the rate is (a share of the CIF value, an amount per unit) and the goods are said once for the
+ * notification. A line that is there is never touched.
+ */
+function countervailingGroups(rows, data) {
+  const have = new Set(rows.map(cvdKey));
+  const missing = [];
+  for (const { notifNo, calcMethod, description, rows: lines } of data.add) {
+    for (const [itemSlNo, heads, originCountry, exportCountry, rate, producer, note] of lines) {
+      for (const cth of words(heads)) {
+        const values = {
+          notifNo,
+          serialNo: '1',
+          itemSlNo,
+          suppSlNo: '1',
+          cth,
+          originCountry: originCountry || null,
+          exportCountry: exportCountry || null,
+          rate,
+          calcMethod,
+          description: note ? `${description} - ${note}` : description,
+          exporter: '',
+          producer,
+          source: 'CBIC',
+          isActive: 1,
+        };
+        if (have.has(cvdKey(values))) continue;
+        missing.push(
+          added(CVD_TABLE, values, `${notifNo} S.No. ${itemSlNo} CTH ${cth} ${producer}: ${rate} (${calcMethod})`),
+        );
+      }
+    }
+  }
+  return [['lines of notifications to add', missing]];
 }
 
 /* ---------------------------------------------------------------- drawback */
@@ -517,9 +564,12 @@ function airlineGroups(rows, data) {
 export function planAll(masters, data, notifications) {
   const { antiDumping, drawback, rodtep, tariffHeaders, exportPolicies, tariffValues, igstHeaders, igstLines } =
     masters;
-  const { customHeaders, customLines, airlines, allHeaders, allLines, rsp, repeatedLines } = masters;
+  const { customHeaders, customLines, airlines, allHeaders, allLines, rsp, repeatedLines, countervailing } = masters;
   return [
     sectionOf('Anti-dumping duty', [antiDumping], () => antiDumpingGroups(antiDumping, data.antiDumping)),
+    sectionOf('Countervailing duty', [countervailing], () =>
+      countervailingGroups(countervailing, data.countervailing || { add: [] }),
+    ),
     sectionOf(`Drawback - ${data.drawback.notification}`, [drawback], () => drawbackGroups(drawback, data.drawback)),
     sectionOf(`RoDTEP - ${data.rodtep.source}`, [rodtep], () => rodtepGroups(rodtep, data.rodtep)),
     sectionOf('Tariff lines (import)', [tariffHeaders], () =>
