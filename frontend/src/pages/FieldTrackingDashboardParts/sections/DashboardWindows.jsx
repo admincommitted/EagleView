@@ -1,4 +1,4 @@
-import { BellRing, Briefcase, CheckCircle, History, ShieldAlert } from 'lucide-react';
+import { BellRing, Briefcase, CheckCircle, ShieldAlert } from 'lucide-react';
 import { Button, Field, Input, Modal, SelectBox } from '@/components/ui';
 import DailyReportWindow from './DailyReportWindow';
 
@@ -24,34 +24,6 @@ function WindowTitle({ icon: Icon, title, subtitle }) {
 }
 
 const actions = (onCancel, okButton) => <><Button size="lg" onClick={onCancel}>Cancel</Button>{okButton}</>;
-
-function HistoryWindow({ agent, history, onClose }) {
-  return (
-    <Modal
-      open
-      width={520}
-      onClose={onClose}
-      closeOnOutside={false}
-      title={<span className="tw:flex tw:items-center tw:gap-2 tw:text-[18px] tw:font-extrabold"><History className="tw:size-[18px]" /> Location History</span>}
-      description={`${agent?.name || ''} · Last 8 hours`}
-      footer={<Button size="lg" variant="default" onClick={onClose}>Close</Button>}
-    >
-      {history.length === 0 ? (
-        <div className="tw:py-10 tw:text-center tw:text-muted-foreground">No location history found for today.</div>
-      ) : (
-        <div className="tw:max-h-[320px] tw:overflow-y-auto">
-          {history.slice().reverse().map((point, index) => (
-            <div key={index} className="tw:flex tw:gap-3 tw:border-b tw:border-border/50 tw:py-2.5">
-              <div className="tw:min-w-[80px] tw:text-[11px] tw:text-muted-foreground">{new Date(point.recordedAt).toLocaleTimeString()}</div>
-              <div className="tw:text-[13px] tw:text-foreground">{point.locationName || `${point.lat?.toFixed(4)}, ${point.lng?.toFixed(4)}`}</div>
-              {point.speed !== null && <div className="tw:ml-auto tw:text-[11px] tw:text-muted-foreground">{Math.round(point.speed)} km/h</div>}
-            </div>
-          ))}
-        </div>
-      )}
-    </Modal>
-  );
-}
 
 function AddAgentWindow({ agent, onChange, onAdd, onClose }) {
   return (
@@ -152,7 +124,6 @@ export default function DashboardWindows({ dashboard }) {
   const { openWindow, setOpenWindow, selectedAgent } = dashboard;
   const close = () => setOpenWindow(null);
 
-  if (openWindow === 'history') return <HistoryWindow agent={selectedAgent} history={dashboard.locationHistory} onClose={dashboard.closeHistory} />;
   if (openWindow === 'addAgent') return <AddAgentWindow agent={dashboard.newAgentData} onChange={dashboard.setNewAgentData} onAdd={dashboard.handleAddAgent} onClose={close} />;
   if (openWindow === 'dispatch') {
     return <DispatchWindow agents={dashboard.agents} dispatch={dashboard.dispatchData} onChange={dashboard.setDispatchData} onDispatch={dashboard.handleGlobalDispatch} onClose={close} />;

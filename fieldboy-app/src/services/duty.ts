@@ -1,4 +1,5 @@
 import { useAuthStore } from '@/store/authStore';
+import { noteEvent, useDayStore } from '@/store/dayStore';
 import { useDutyStore } from '@/store/dutyStore';
 import { useWorkStore } from '@/store/workStore';
 import { fieldApi } from './fieldApi';
@@ -22,13 +23,16 @@ export async function startDuty() {
     useDutyStore.getState().end();
     throw error;
   }
+  await noteEvent('dutyStarted');
 }
 
 /** Stops the location, sends the rest and tells the office. Without internet the rest goes later. */
 export async function endDuty() {
   const { agent } = useAuthStore.getState();
+  const wasOnDuty = useDutyStore.getState().isOnDuty;
   await stopUpdates();
   useDutyStore.getState().end();
+  if (wasOnDuty) await noteEvent('dutyEnded');
   const sent = await sendWaiting();
   if (!agent || sent > 0) return;
   try {
@@ -60,6 +64,7 @@ export async function resumeWork() {
 export async function stopWork() {
   closeOffice();
   useWorkStore.getState().clear();
+  useDayStore.setState({ events: null });
   useDutyStore.getState().end();
   await stopUpdates();
 }

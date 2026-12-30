@@ -2,6 +2,7 @@ import { AppState, Vibration } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
 import { PRIORITIES } from '@/constants/field';
 import { useAuthStore } from '@/store/authStore';
+import { noteEvent } from '@/store/dayStore';
 import { showToast } from '@/store/toastStore';
 import { useWorkStore } from '@/store/workStore';
 import type { Priority } from '@/types/field';
@@ -39,6 +40,7 @@ function onTask({ agentId, task, location, priority, isSelfAssigned }: TaskMessa
     receivedAt: new Date().toISOString(),
     isOwn: false,
   });
+  void noteEvent('taskStarted', task, location);
   if (isAppOpen()) {
     Vibration.vibrate(SHORT_BUZZ);
     showToast('success', `New task: ${task}`);

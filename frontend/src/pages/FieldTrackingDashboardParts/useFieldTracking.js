@@ -8,20 +8,18 @@ import { formatLastSeen, fromServerAgent } from './agentStatus';
 const EMPTY_TASK = { title: '', location: '', priority: 'Normal' };
 const EMPTY_DISPATCH = { agentId: '', title: '', location: '', priority: 'Normal' };
 const EMPTY_AGENT = { name: '', role: 'Fleet Driver', phone: '', vehicleNumber: '' };
-const REPLAY_STEP_MS = 400;
 const OFFLINE_ALERT_PAUSE_MS = 5 * 60 * 1000;
 const PRIORITY_EMOJI = { Urgent: '🔴', High: '🟠', Normal: '🔵', Low: '🟢' };
 
-const wait = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
+const LAST_SEEN_REFRESH_MS = 30 * 1000;
+const URGENT_PRIORITIES = ['Urgent', 'High'];
 
 // live agent list (socket.io pings), the selected agent, the windows and their forms
 export default function useFieldTracking() {
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedAgent, setSelectedAgent] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [locationHistory, setLocationHistory] = useState([]);
-  const [isReplaying, setIsReplaying] = useState(false);
+  const [selectedAgentId, setSelectedAgentId] = useState(null);
+  const [, setClock] = useState(0);
   const [openWindow, setOpenWindow] = useState(null);
 
   const [sirenMessage, setSirenMessage] = useState('URGENT: Call Operations immediately!');
@@ -31,6 +29,10 @@ export default function useFieldTracking() {
   const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
   const [reportData, setReportData] = useState(null);
   const [reportLoading, setReportLoading] = useState(false);
+
+  const updateAgent = useCallback((agentId, changesOf) => {
+    setAgents((current) => current.map((agent) => (agent.id === agentId ? { ...agent, ...changesOf(agent) } : agent)));
+  }, []);
 
   const fetchAgents = useCallback(async () => {
     try {
@@ -48,41 +50,33 @@ export default function useFieldTracking() {
     const socket = socketIO(window.location.origin, { transports: ['websocket', 'polling'], auth: { token: getToken() || '' } });
 
     socket.on('agent_location_update', ({ agentId, lat, lng, speed, battery, locationName, lastSeen }) => {
-      setAgents((current) => current.map((agent) => {
-        if (agent.id !== agentId) return agent;
-        const updated = {
-          ...agent,
-          lat,
-          lng,
-          location: locationName || agent.location,
-          speed: speed || agent.speed,
-          battery: battery !== undefined ? battery : agent.battery,
-          lastSeen: formatLastSeen(lastSeen),
-          status: 'In Transit',
-        };
-        setSelectedAgent((selected) => (selected?.id === agentId ? { ...selected, ...updated } : selected));
-        return updated;
+      updateAgent(agentId, (agent) => ({
+        lat,
+        lng,
+        speed: speed || agent.speed,
+        battery: battery ?? agent.battery,
+        lastSeenAt: lastSeen,
+        status: 'In Transit',
+        isStale: false,
+        livePings: [...agent.livePings, { lat, lng, locationName, speed: parseFloat(speed) || 0, recordedAt: lastSeen }],
       }));
     });
 
-    socket.on('agent_task_updated', ({ agentId, task }) => {
-      setAgents((current) => current.map((agent) => (agent.id === agentId ? { ...agent, task, taskStatus: 'Pending', status: 'In Transit' } : agent)));
+    socket.on('agent_task_updated', ({ agentId, task, location, priority, isSelfAssigned }) => {
+      const startsTransit = isSelfAssigned || URGENT_PRIORITIES.includes(priority);
+      updateAgent(agentId, (agent) => ({ task, taskPlace: location || agent.taskPlace, taskStatus: 'Pending', ...(startsTransit && { status: 'In Transit' }) }));
     });
 
-    socket.on('agent_status_updated', ({ agentId, status }) => {
-      setAgents((current) => current.map((agent) => (agent.id === agentId ? { ...agent, status } : agent)));
-    });
+    socket.on('agent_status_updated', ({ agentId, status }) => updateAgent(agentId, () => ({ status })));
 
     socket.on('agent_added', (newAgent) => {
-      setAgents((current) => [...current, {
-        ...newAgent, lat: newAgent.currentLat, lng: newAgent.currentLng, location: newAgent.currentLocation, task: newAgent.currentTask, lastSeen: 'Just now',
-      }]);
+      setAgents((current) => [...current.filter((agent) => agent.id !== newAgent.id), fromServerAgent(newAgent)]);
       toast.success(`New agent ${newAgent.name} added!`);
     });
 
     socket.on('agent_removed', ({ agentId }) => {
       setAgents((current) => current.filter((agent) => agent.id !== agentId));
-      setSelectedAgent((selected) => (selected?.id === agentId ? null : selected));
+      setSelectedAgentId((selectedId) => (selectedId === agentId ? null : selectedId));
     });
 
     socket.on('siren_triggered', ({ agentName, message }) => {
@@ -106,7 +100,7 @@ export default function useFieldTracking() {
 
     socket.on('task_completed', ({ agentId, agentName, completedTask }) => {
       toast.success(`✅ ${agentName} completed a task: "${completedTask}"`, { duration: 6000 });
-      setAgents((current) => current.map((agent) => (agent.id === agentId ? { ...agent, taskStatus: 'Done', status: 'Idle' } : agent)));
+      updateAgent(agentId, () => ({ taskStatus: 'Done', status: 'Idle' }));
     });
 
     // no ping for 5+ minutes; one alert per agent every 5 minutes
@@ -119,11 +113,20 @@ export default function useFieldTracking() {
         style: { background: '#78350f', color: 'white', fontWeight: '700', border: '1px solid #f59e0b' },
         icon: '⚠️',
       });
-      setAgents((current) => current.map((agent) => (agent.id === agentId ? { ...agent, isStale: true } : agent)));
+      updateAgent(agentId, () => ({ isStale: true }));
     });
 
     return () => socket.disconnect();
-  }, [fetchAgents]);
+  }, [fetchAgents, updateAgent]);
+
+  // "5 mins ago" is worked out again while the page stays open
+  useEffect(() => {
+    const timer = setInterval(() => setClock((count) => count + 1), LAST_SEEN_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  const shownAgents = agents.map((agent) => ({ ...agent, lastSeen: formatLastSeen(agent.lastSeenAt) }));
+  const selectedAgent = shownAgents.find((agent) => agent.id === selectedAgentId) ?? null;
 
   const fetchReport = async () => {
     setReportLoading(true);
@@ -136,33 +139,6 @@ export default function useFieldTracking() {
     } finally {
       setReportLoading(false);
     }
-  };
-
-  const handleRouteReplay = async () => {
-    if (!selectedAgent) return;
-    if (isReplaying) { toast('Replay is already running...'); return; }
-    let history = locationHistory;
-    if (!history.length) {
-      try {
-        const answer = await fieldTrackingApi.history(selectedAgent.id);
-        history = answer.data || [];
-        setLocationHistory(history);
-      } catch {
-        toast.error('Could not load the location history');
-        return;
-      }
-    }
-    if (!history.length) { toast.error('No location history found'); return; }
-
-    setIsReplaying(true);
-    toast('▶️ Route replay shuru...', { duration: 2000 });
-    for (const point of history) {
-      setAgents((current) => current.map((agent) => (agent.id === selectedAgent.id ? { ...agent, lat: point.lat, lng: point.lng } : agent)));
-      await wait(REPLAY_STEP_MS);
-    }
-    setIsReplaying(false);
-    toast.success('✅ Replay complete');
-    fetchAgents();
   };
 
   // toast.promise shows the progress, the success and the server's refusal
@@ -213,32 +189,15 @@ export default function useFieldTracking() {
     if (sent) setOpenWindow(null);
   };
 
-  const handleViewHistory = async () => {
-    if (!selectedAgent) return;
-    try {
-      const answer = await fieldTrackingApi.history(selectedAgent.id, 8);
-      setLocationHistory(answer.data || []);
-      setOpenWindow('history');
-    } catch (error) {
-      toast.error('Could not load history: ' + error.message);
-    }
-  };
-
   const markTaskDone = async () => {
-    await toast.promise(fieldTrackingApi.completeTask(selectedAgent.id), { loading: 'Marking done…', success: '✅ Task complete!', error: (error) => error.message });
-    setAgents((current) => current.map((agent) => (agent.id === selectedAgent.id ? { ...agent, taskStatus: 'Done', status: 'Idle' } : agent)));
+    const done = await sendWithToast(() => fieldTrackingApi.completeTask(selectedAgent.id), { loading: 'Marking done...', success: 'Task complete!' });
+    if (done) updateAgent(selectedAgent.id, () => ({ taskStatus: 'Done', status: 'Idle' }));
   };
-
-  const closeHistory = () => { setOpenWindow(null); setLocationHistory([]); };
-
-  const query = searchQuery.toLowerCase();
-  const filteredAgents = agents.filter((agent) => agent.name?.toLowerCase().includes(query) || agent.role?.toLowerCase().includes(query));
 
   return {
-    agents, loading, selectedAgent, setSelectedAgent, searchQuery, setSearchQuery, filteredAgents, locationHistory, isReplaying, fetchAgents,
-    openWindow, setOpenWindow, closeHistory,
+    agents: shownAgents, loading, selectedAgent, setSelectedAgentId, fetchAgents, openWindow, setOpenWindow,
     sirenMessage, setSirenMessage, newTask, setNewTask, dispatchData, setDispatchData, newAgentData, setNewAgentData,
     reportDate, setReportDate, reportData, reportLoading,
-    fetchReport, handleRouteReplay, handleAssignTask, handleGlobalDispatch, handleAddAgent, handlePingSiren, handleViewHistory, markTaskDone,
+    fetchReport, handleAssignTask, handleGlobalDispatch, handleAddAgent, handlePingSiren, markTaskDone,
   };
 }

@@ -13,6 +13,7 @@ import { PRIORITIES } from '@/constants/field';
 import { useAction } from '@/hooks/useAction';
 import { fieldApi } from '@/services/fieldApi';
 import { useAuthStore } from '@/store/authStore';
+import { noteEvent } from '@/store/dayStore';
 import { showToast } from '@/store/toastStore';
 import { useWorkStore } from '@/store/workStore';
 import type { Priority } from '@/types/field';
@@ -43,6 +44,7 @@ export default function NewTaskScreen() {
     const isSent = await run(() => fieldApi.reportTask(agent, typedTitle, typedPlace || UNKNOWN_PLACE, priority));
     if (!isSent) return;
     setTask({ title: typedTitle, location: typedPlace, priority, receivedAt: new Date().toISOString(), isOwn: true });
+    void noteEvent('taskStarted', typedTitle, typedPlace);
     showToast('success', 'The office has been told.');
     router.back();
   };

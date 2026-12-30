@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import L from 'leaflet';
-import { Battery } from 'lucide-react';
-import { AttributionControl, LayersControl, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
+import { AttributionControl, LayersControl, MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
 import { statusMarkerColor } from '../agentStatus';
+import RouteLayer from './RouteLayer';
 
+const MOVING_CLASS = 'map-moving';
 const MAP_CENTER = [28.60, 77.20];
 
 // OpenStreetMap refuses map pictures ("403 Access blocked") when it cannot see which site is asking. Our server hides
@@ -28,14 +29,14 @@ const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 // Leaflet draws the marker from an HTML string, so its look is written as inline CSS here
-function agentIcon(agent, isSelected) {
-  const color = statusMarkerColor(agent.status);
-  const vehicleEmoji = ROLE_EMOJI[agent.role?.toLowerCase()] || '👤';
+function agentIcon({ name, role, status }, isSelected) {
+  const color = statusMarkerColor(status);
+  const vehicleEmoji = ROLE_EMOJI[role?.toLowerCase()] || '👤';
   return new L.divIcon({
-    className: 'custom-leaflet-icon',
+    className: 'custom-leaflet-icon agent-marker',
     html: `<div style="display:flex; flex-direction:column; align-items:center; transform: translate(-50%, -100%); width: 150px;">
               <div style="background:${isSelected ? '#0f172a' : '#ffffff'}; color:${isSelected ? '#ffffff' : '#0f172a'}; padding:4px 8px; border-radius:12px; font-size:12px; font-weight:700; white-space:nowrap; border:${isSelected ? 'none' : '1px solid #cbd5e1'}; margin-bottom:4px; z-index:${isSelected ? '100' : '10'}; pointer-events: auto;">
-                  ${escapeHtml(agent.name)}
+                  ${escapeHtml(name)}
               </div>
               <div style="width:28px; height:28px; background:${color}; border-radius:50%; border:3px solid white; z-index:${isSelected ? '100' : '10'}; position:relative; display: flex; align-items: center; justify-content: center; font-size: 14px;">
                  ${vehicleEmoji}
@@ -47,17 +48,42 @@ function agentIcon(agent, isSelected) {
   });
 }
 
-function FlyToAgent({ agent }) {
+function AgentMarker({ agent, isSelected, onSelect }) {
+  const { name, role, status } = agent;
+  const icon = useMemo(() => agentIcon({ name, role, status }, isSelected), [name, role, status, isSelected]);
+  return <Marker position={[agent.lat, agent.lng]} icon={icon} zIndexOffset={isSelected ? 1000 : 0} eventHandlers={{ click: () => onSelect(agent.id) }} />;
+}
+
+/** Shows the picked agent, else all of them. It does not follow each ping, so the user can move the map in peace. */
+function MapFocus({ agents, selectedAgent }) {
   const map = useMap();
+  const agentId = selectedAgent?.id;
+  const placedAgents = agents.filter((agent) => agent.lat);
+  const hasPlacedAgents = placedAgents.length > 0;
   useEffect(() => {
-    if (agent?.lat) map.flyTo([agent.lat, agent.lng], 14, { duration: 1.5 });
-  }, [agent, map]);
+    if (selectedAgent?.lat) map.flyTo([selectedAgent.lat, selectedAgent.lng], 15, { duration: 1 });
+    else if (!agentId && hasPlacedAgents) map.fitBounds(placedAgents.map((agent) => [agent.lat, agent.lng]), { padding: [60, 60], maxZoom: 14 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agentId, hasPlacedAgents, map]);
   return null;
 }
 
-export default function AgentMap({ agents, selectedAgent, locationHistory, onSelect }) {
+/** Markers glide to a new position, but must stick to the map while it is being zoomed. */
+function MovingFlag() {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    const start = () => container.classList.add(MOVING_CLASS);
+    const stop = () => container.classList.remove(MOVING_CLASS);
+    map.on('movestart zoomstart', start).on('moveend', stop);
+    return () => map.off('movestart zoomstart', start).off('moveend', stop);
+  }, [map]);
+  return null;
+}
+
+export default function AgentMap({ agents, selectedAgent, route, onSelect }) {
   return (
-    <div className="tw:relative tw:z-[1] tw:min-h-[320px] tw:flex-1">
+    <div className="tw:relative tw:z-[1] tw:h-full">
       <MapContainer center={MAP_CENTER} zoom={11} zoomControl scrollWheelZoom attributionControl={false} className="tw:h-full tw:w-full">
         {/* The map owners ask for their name to stay on the map. Bottom left, because the chat robot sits over the right corner. */}
         <AttributionControl position="bottomleft" prefix={false} />
@@ -69,32 +95,15 @@ export default function AgentMap({ agents, selectedAgent, locationHistory, onSel
           ))}
         </LayersControl>
 
-        <FlyToAgent agent={selectedAgent} />
+        <MovingFlag />
+        <MapFocus agents={agents} selectedAgent={selectedAgent} />
 
-        {locationHistory.length > 1 && (
-          <Polyline positions={locationHistory.map((point) => [point.lat, point.lng])} color="#0ea5e9" weight={3} opacity={0.7} dashArray="6" />
-        )}
+        {selectedAgent && route.isShown && <RouteLayer route={route} />}
 
-        {agents.filter((agent) => agent.status !== 'Offline' && agent.lat).map((agent) => (
-          <Marker key={agent.id} position={[agent.lat, agent.lng]} icon={agentIcon(agent, selectedAgent?.id === agent.id)} eventHandlers={{ click: () => onSelect(agent) }}>
-            <Popup>
-              <div>
-                <div className="tw:mb-1 tw:text-[14px] tw:font-bold">{agent.name}</div>
-                <div className="tw:text-entry tw:text-muted-foreground">{agent.role}</div>
-                <div className="tw:mt-2 tw:flex tw:items-center tw:gap-1 tw:text-entry"><Battery className="tw:size-3" /> {agent.battery}% | {agent.speed}</div>
-                <div className="tw:mt-1 tw:text-[11px] tw:text-muted-foreground">📍 {agent.location}</div>
-              </div>
-            </Popup>
-          </Marker>
+        {agents.filter((agent) => agent.lat).map((agent) => (
+          <AgentMarker key={agent.id} agent={agent} isSelected={selectedAgent?.id === agent.id} onSelect={onSelect} />
         ))}
       </MapContainer>
-
-      <div className="tw:pointer-events-none tw:absolute tw:right-5 tw:bottom-[30px] tw:z-[1000]">
-        <div className="tw:flex tw:items-center tw:gap-2 tw:rounded-full tw:bg-background tw:px-4 tw:py-2 tw:text-[13px] tw:font-bold">
-          <span className="tw:size-2 tw:animate-[ping_2s_infinite] tw:rounded-full tw:bg-success tw:ring-[3px] tw:ring-success/15" />
-          Live Fleet Tracking
-        </div>
-      </div>
     </div>
   );
 }

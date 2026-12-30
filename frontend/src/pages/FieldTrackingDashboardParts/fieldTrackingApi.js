@@ -18,6 +18,7 @@ export const fieldTrackingApi = {
   assignTask: (task) => request({ method: 'post', url: '/task', data: task }),
   siren: (alert) => request({ method: 'post', url: '/siren', data: alert }),
   history: (agentId, hours) => request({ method: 'get', url: `/history/${agentId}`, params: hours ? { hours } : undefined }),
+  dayReport: (agentId, date) => request({ method: 'get', url: `/report/${encodeURIComponent(agentId)}`, params: { date } }),
   dailyReport: (date) => request({ method: 'get', url: '/report/summary', params: { date } }),
   publicUrl: () => request({ method: 'get', url: '/public-url' }),
   deviceSettings: () => request({ method: 'get', url: '/device/settings' }),

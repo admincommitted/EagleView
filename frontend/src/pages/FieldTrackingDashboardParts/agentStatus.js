@@ -12,19 +12,23 @@ const isMoving = (status) => status === 'In Transit' || status === 'Active';
 // colour of the map marker (drawn as Leaflet HTML, so a real colour value)
 export const statusMarkerColor = (status) => (isMoving(status) ? '#10b981' : status === 'Idle' ? '#f59e0b' : '#94a3b8');
 
-export const statusTextClass = (status) => (isMoving(status) ? 'tw:text-success' : status === 'Idle' ? 'tw:text-warning' : 'tw:text-muted-foreground');
-export const statusBadgeClass = (status) => (isMoving(status) ? 'tw:bg-success/15' : status === 'Idle' ? 'tw:bg-warning/15' : 'tw:bg-muted');
-export const statusDotClass = (status) => (isMoving(status) ? 'tw:bg-success' : status === 'Idle' ? 'tw:bg-warning' : 'tw:bg-muted-foreground');
+export const statusBadgeVariant = (status) => (isMoving(status) ? 'success' : status === 'Idle' ? 'warning' : 'neutral');
 
 export const batteryTextClass = (level) => (level > 50 ? 'tw:text-success' : level > 20 ? 'tw:text-warning' : 'tw:text-destructive');
+
+const NO_TASK = 'None';
+export const hasTask = (agent) => Boolean(agent.task) && agent.task !== NO_TASK;
+export const hasOpenTask = (agent) => hasTask(agent) && agent.taskStatus !== 'Done';
 
 export const fromServerAgent = (agent) => ({
   ...agent,
   lat: agent.currentLat,
   lng: agent.currentLng,
-  location: agent.currentLocation,
+  // the server keeps the place of the task here, not where the agent is
+  taskPlace: agent.currentLocation === 'Location Unknown' ? '' : agent.currentLocation,
   battery: agent.battery ?? 100,
   speed: agent.speed ?? '0 km/h',
-  task: agent.currentTask ?? 'None',
-  lastSeen: agent.lastSeenText ?? formatLastSeen(agent.lastSeen),
+  task: agent.currentTask ?? NO_TASK,
+  lastSeenAt: agent.lastSeen,
+  livePings: [],
 });

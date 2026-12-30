@@ -55,7 +55,7 @@ export default function DailyReportWindow({ reportDate, onDateChange, reportData
       {!reportData && !reportLoading && (
         <div className="tw:py-10 tw:text-center tw:text-muted-foreground">
           <div className="tw:mb-3 tw:text-[40px]">📊</div>
-          Date chunein aur Generate dabao
+          Pick a date and press Generate
         </div>
       )}
       {reportData && (

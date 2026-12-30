@@ -40,6 +40,18 @@ export interface Ping extends Position {
   isSent: boolean;
 }
 
+export type DayEventKind = 'dutyStarted' | 'dutyEnded' | 'taskStarted' | 'taskDone';
+
+/** One thing the field boy did, for his list of the day. */
+export interface DayEvent {
+  id: number;
+  kind: DayEventKind;
+  /** of the task; empty for a duty */
+  title: string;
+  place: string;
+  at: string;
+}
+
 export interface DayTotals {
   sent: number;
   waiting: number;
