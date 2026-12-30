@@ -1,17 +1,23 @@
 import { useEffect } from 'react';
 import L from 'leaflet';
 import { Battery } from 'lucide-react';
-import { LayersControl, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
+import { AttributionControl, LayersControl, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import { statusMarkerColor } from '../agentStatus';
 
 const MAP_CENTER = [28.60, 77.20];
 
+// OpenStreetMap refuses map pictures ("403 Access blocked") when it cannot see which site is asking. Our server hides
+// that from every other site (Referrer-Policy: same-origin), so the map pictures alone are allowed to say it.
+// Only the site address goes out, never the page or anything on it.
+const TILE_REFERRER_POLICY = 'strict-origin-when-cross-origin';
+
+const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
+
+// Only maps that work without a key are listed. CARTO's dark and light maps were taken out: they now ask for an API key.
 const BASE_LAYERS = [
-  { name: '🗺️ Street View', url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', maxZoom: 19, checked: true },
+  { name: '🗺️ Street View', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM_CREDIT, maxZoom: 19, checked: true },
   { name: '🛰️ Satellite View', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: '&copy; Esri &mdash; Source: Esri, USDA, USGS', maxZoom: 19 },
-  { name: '🌙 Dark Mode', url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 },
-  { name: '⬜ Light Clean', url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 },
-  { name: '🏔️ Terrain View', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', attribution: 'Map data: &copy; OpenStreetMap contributors', maxZoom: 17 },
+  { name: '🏔️ Terrain View', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', attribution: `Map data: ${OSM_CREDIT} | Map style: &copy; OpenTopoMap (CC-BY-SA)`, maxZoom: 17 },
 ];
 
 const ROLE_EMOJI = { 'fleet driver': '🚚', 'doc collection': '🛵', 'customs clerk': '📋', 'airport runner': '✈️' };
@@ -53,10 +59,12 @@ export default function AgentMap({ agents, selectedAgent, locationHistory, onSel
   return (
     <div className="tw:relative tw:z-[1] tw:min-h-[320px] tw:flex-1">
       <MapContainer center={MAP_CENTER} zoom={11} zoomControl scrollWheelZoom attributionControl={false} className="tw:h-full tw:w-full">
+        {/* The map owners ask for their name to stay on the map. Bottom left, because the chat robot sits over the right corner. */}
+        <AttributionControl position="bottomleft" prefix={false} />
         <LayersControl position="topright">
           {BASE_LAYERS.map((layer) => (
             <LayersControl.BaseLayer key={layer.name} checked={layer.checked} name={layer.name}>
-              <TileLayer url={layer.url} attribution={layer.attribution} maxZoom={layer.maxZoom} />
+              <TileLayer url={layer.url} attribution={layer.attribution} maxZoom={layer.maxZoom} referrerPolicy={TILE_REFERRER_POLICY} />
             </LayersControl.BaseLayer>
           ))}
         </LayersControl>
