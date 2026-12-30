@@ -3,10 +3,11 @@
 //   node scripts/mastersUpdate.js           what is old, missing or wrong in the masters - reads only
 //   node scripts/mastersUpdate.js --apply   shows the same list, asks for YES, and makes the changes
 //
-// What it looks at: anti-dumping duty, drawback, RoDTEP, the unit of each tariff line, tariff values, two IGST lines,
-// the serials missing in three customs exemption notifications, drawback codes / airlines that are there twice,
-// the notifications, serials and RSP details iCAFFE has and the masters do not (scripts/data/notificationLines.json),
-// and the tariff codes that have left the customs tariff (marked old: kept for old jobs, not offered on new ones).
+// What it looks at: anti-dumping and countervailing duty, drawback, RoDTEP, the unit of each tariff line, tariff
+// values, two IGST lines, the serials missing in three customs exemption notifications, drawback codes / airlines
+// that are there twice, the notifications, serials and RSP details iCAFFE has and the masters do not
+// (scripts/data/notificationLines.json), and the tariff codes that have left the customs tariff (marked old: kept
+// for old jobs, not offered on new ones).
 // A line that has ended is never deleted: it is marked "not active", so old jobs keep what they have. One kind of row
 // is taken out: the extra copy of a notification line that was loaded two or three times. The copy that says the most
 // stays, copies that disagree are all left, and every removed row is kept whole in the log. All changes go in
@@ -57,6 +58,7 @@ async function readMasters(notifications) {
   };
   return {
     antiDumping: await read('SELECT * FROM AddDutyRates'),
+    countervailing: await read('SELECT id, notifNo, itemSlNo, cth FROM CvdDutyRates'),
     allHeaders: await read('SELECT id, type, notifNo FROM DutyNotifHeaders'),
     // the master has 200,000+ serial lines: only those of the serials in question are read
     allLines: await read('SELECT id, headerId, serialNo, tariffHead FROM DutyNotifDetails WHERE serialNo IN (?)', [
