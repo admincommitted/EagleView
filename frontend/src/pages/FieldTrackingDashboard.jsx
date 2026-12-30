@@ -17,6 +17,8 @@ const MAP_CSS = `
   .leaflet-container { width: 100%; height: 100%; background: #e2e8f0; z-index: 1; }
   .leaflet-control-container .leaflet-top { z-index: 999; }
   .custom-leaflet-icon { background: transparent; border: none; }
+  /* the page is a layer below the header and footer; windows (3000) and messages still show above the big map */
+  .main-content:has(.map-full-screen) { position: relative; z-index: 2000; }
 `;
 
 export default function FieldTrackingDashboard() {

@@ -1,7 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import L from 'leaflet';
+import { Maximize, Minimize } from 'lucide-react';
 import { AttributionControl, LayersControl, MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
+import { Button } from '@/components/ui';
 import { statusMarkerColor } from '../agentStatus';
+import useFullScreen from '../useFullScreen';
 import RouteLayer from './RouteLayer';
 
 const MOVING_CLASS = 'map-moving';
@@ -81,9 +84,25 @@ function MovingFlag() {
   return null;
 }
 
+/** Leaflet draws only the size it knows, so it is told when the map gets bigger or smaller. */
+function MapSize() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 export default function AgentMap({ agents, selectedAgent, route, onSelect }) {
+  const { isFullScreen, toggleFullScreen } = useFullScreen();
+  const fullScreenLabel = isFullScreen ? 'Close full screen' : 'Show the map in full screen';
   return (
-    <div className="tw:relative tw:z-[1] tw:h-full">
+    <div className={isFullScreen ? 'map-full-screen tw:fixed tw:inset-0 tw:z-[1]' : 'tw:relative tw:z-[1] tw:h-full'}>
+      <Button className="tw:absolute tw:top-[84px] tw:left-[10px] tw:z-[2] tw:size-[34px] tw:p-0" title={fullScreenLabel} aria-label={fullScreenLabel} onClick={toggleFullScreen}>
+        {isFullScreen ? <Minimize className="tw:size-4" /> : <Maximize className="tw:size-4" />}
+      </Button>
       <MapContainer center={MAP_CENTER} zoom={11} zoomControl scrollWheelZoom attributionControl={false} className="tw:h-full tw:w-full">
         {/* The map owners ask for their name to stay on the map. Bottom left, because the chat robot sits over the right corner. */}
         <AttributionControl position="bottomleft" prefix={false} />
@@ -95,6 +114,7 @@ export default function AgentMap({ agents, selectedAgent, route, onSelect }) {
           ))}
         </LayersControl>
 
+        <MapSize />
         <MovingFlag />
         <MapFocus agents={agents} selectedAgent={selectedAgent} />
 
