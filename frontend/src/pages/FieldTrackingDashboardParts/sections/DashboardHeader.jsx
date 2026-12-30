@@ -15,7 +15,7 @@ const KPIS = [
   { label: 'OFFLINE', icon: AlertCircle, iconClass: 'tw:text-destructive', count: (agents) => agents.filter((agent) => agent.status === 'Offline').length },
 ];
 
-// the field app's internet link while start_field_internet.bat is running
+// the field app's internet link: there only while start_field_internet.bat is running on the server
 function usePublicUrl() {
   const [publicUrl, setPublicUrl] = useState(null);
   useEffect(() => {
@@ -35,9 +35,7 @@ function usePublicUrl() {
 }
 
 function PhoneLink({ publicUrl }) {
-  if (!publicUrl) {
-    return <span title="Run start_field_internet.bat to put the field app on the internet" className="tw:text-[10px] tw:text-muted-foreground tw:normal-case">Internet link off (office Wi-Fi only)</span>;
-  }
+  if (!publicUrl) return null;
   const copy = () => {
     navigator.clipboard?.writeText(publicUrl);
     toast.success('Link copied');
@@ -55,12 +53,13 @@ export default function DashboardHeader({ agents, loading, onRefresh, onOpenWind
   const [showPhoneAccess, setShowPhoneAccess] = useState(false);
 
   return (
-    <div className="tw:mb-3 tw:flex tw:shrink-0 tw:flex-col tw:gap-3 tw:lg:flex-row tw:lg:items-center tw:lg:justify-between">
-      <div className="tw:flex tw:items-center tw:gap-3">
+    // Wraps instead of scrolling: when the screen is narrow the buttons go to the next line, and no count is ever cut off
+    <div className="tw:mb-3 tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-x-5 tw:gap-y-3">
+      <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
         <div className="tw:rounded-lg tw:bg-primary tw:p-2 tw:text-primary-foreground">
           <Crosshair className="tw:size-5" />
         </div>
-        <div className="tw:mr-4 tw:min-w-0">
+        <div className="tw:min-w-0">
           <h2 className="tw:m-0 tw:text-[18px] tw:font-extrabold tw:tracking-tight tw:text-foreground">Field Operations</h2>
           <div className="tw:mt-0.5 tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:text-[11px] tw:font-medium tw:text-muted-foreground">
             Monitor fleet &amp; live tracking
@@ -73,7 +72,7 @@ export default function DashboardHeader({ agents, loading, onRefresh, onOpenWind
         </div>
       </div>
 
-      <div className="tw:flex tw:flex-1 tw:gap-2 tw:overflow-x-auto tw:lg:justify-center">
+      <div className="tw:flex tw:flex-wrap tw:gap-2">
         {KPIS.map(({ label, icon: Icon, iconClass, count }) => (
           <div key={label} className="tw:flex tw:shrink-0 tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:border-border tw:bg-background tw:px-2.5 tw:py-1">
             <Icon className={cn('tw:size-3', iconClass)} />
@@ -83,7 +82,7 @@ export default function DashboardHeader({ agents, loading, onRefresh, onOpenWind
         ))}
       </div>
 
-      <div className="tw:flex tw:flex-wrap tw:gap-2.5 tw:lg:ml-4">
+      <div className="tw:ml-auto tw:flex tw:flex-wrap tw:gap-2.5">
         <Button size="lg" variant="secondary" title="Refresh" aria-label="Refresh" onClick={onRefresh}><RefreshCw /></Button>
         <Button size="lg" title="Office code for the field app, and which phones are registered" onClick={() => setShowPhoneAccess(true)}>
           <ShieldCheck /> Phone access
