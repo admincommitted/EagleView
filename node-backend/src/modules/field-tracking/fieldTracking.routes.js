@@ -76,6 +76,7 @@ router.patch(
   handle(fieldTrackingController.setAgentStatus),
 );
 router.patch('/agents/:id/task-complete', phoneGuard(pathAgentId), handle(fieldTrackingController.completeTask));
+router.put('/agents/:id', requireLogin, handle(fieldTrackingController.updateAgent));
 router.delete('/agents/:id', requireLogin, handle(fieldTrackingController.deactivateAgent));
 router.post('/siren', requireLogin, handle(fieldTrackingController.triggerSiren));
 router.get('/stats', phoneGuard(null), handle(fieldTrackingController.agentStats));

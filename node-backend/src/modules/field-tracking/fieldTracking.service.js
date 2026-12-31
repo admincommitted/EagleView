@@ -7,7 +7,7 @@ import * as settingsStore from '../../utils/common/settingsStore.js';
 import { cfg as fieldAppConfig, clearCfg as clearFieldAppConfig, forgetSecureAgent } from '../../sockets/fieldAuth.js';
 import { toAgent, toField } from '../../sockets/liveBus.js';
 import { IDLE, IN_TRANSIT, NO_SIGNAL, OFFLINE, isReachable, silentStatus } from './agentStatus.js';
-import { BadRequestError, NotFoundError, UnauthorizedError } from '../../core/http/index.js';
+import { BadRequestError, ConflictError, NotFoundError, UnauthorizedError } from '../../core/http/index.js';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -138,9 +138,9 @@ const lastTenDigits = (phone) =>
     .replace(/\D/g, '')
     .slice(-10);
 
-async function findActiveAgentByPhone(digits) {
+async function findActiveAgentByPhone(digits, exceptId) {
   const agents = await FieldAgent.findAll({ where: { isActive: true } });
-  return agents.find((agent) => lastTenDigits(agent.phone) === digits);
+  return agents.find((agent) => agent.id !== exceptId && lastTenDigits(agent.phone) === digits);
 }
 
 /**
@@ -188,6 +188,34 @@ export async function addAgent(caller, body, app) {
   return { isNew: true, answer: { success: true, data: shown(agent.toJSON()) } };
 }
 
+/** The office corrects the name, mobile number, role or vehicle of an agent. */
+export async function updateAgent(id, body, app) {
+  const agent = await FieldAgent.findOne({ where: { id, isActive: true } });
+  if (!agent) throw agentNotFound();
+  const name = plainText(body.name);
+  if (!name) throw new BadRequestError('Name is required', failure('Name is required'));
+  const phone = String(body.phone || '').replace(/\D/g, '');
+  if (phone.length !== 10) {
+    throw new BadRequestError('Enter a 10-digit mobile number', failure('Enter a 10-digit mobile number'));
+  }
+  const phoneOwner = await findActiveAgentByPhone(phone, id);
+  if (phoneOwner) {
+    const message = `This mobile number is already used by ${phoneOwner.name} (${phoneOwner.id})`;
+    throw new ConflictError(message, failure(message));
+  }
+
+  await agent.update({
+    name,
+    phone,
+    role: plainText(body.role, 50) || agent.role,
+    vehicleNumber: plainText(body.vehicleNumber, 30),
+  });
+  const changed = { id, name: agent.name, phone, role: agent.role, vehicleNumber: agent.vehicleNumber };
+  toField(app, 'agent_updated', changed);
+  return { success: true, data: changed };
+}
+
+/** Deleting keeps the row and the route history (isActive = false); no screen shows the agent, the phone is logged out. */
 export async function deactivateAgent(id, app) {
   await FieldAgent.update({ isActive: false }, { where: { id } });
   toField(app, 'agent_removed', { agentId: id });

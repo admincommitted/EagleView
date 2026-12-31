@@ -18,6 +18,8 @@ export const fieldTrackingApi = {
     if (answer.existing) throw new Error(`This mobile number is already used by ${answer.data.name} (${answer.data.id})`);
     return answer;
   },
+  updateAgent: ({ id, ...changes }) => request({ method: 'put', url: `/agents/${encodeURIComponent(id)}`, data: changes }),
+  deleteAgent: (agentId) => request({ method: 'delete', url: `/agents/${encodeURIComponent(agentId)}` }),
   completeTask: (agentId) => request({ method: 'patch', url: `/agents/${agentId}/task-complete` }),
   disconnectPhone: (agentId) => request({ method: 'post', url: `/agents/${encodeURIComponent(agentId)}/disconnect` }),
   assignTask: (task) => request({ method: 'post', url: '/task', data: task }),

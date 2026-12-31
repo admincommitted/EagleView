@@ -70,6 +70,10 @@ export async function completeTask(req, res) {
   res.json(await fieldTrackingService.completeTask(req.params.id, req.app));
 }
 
+export async function updateAgent(req, res) {
+  res.json(await fieldTrackingService.updateAgent(req.params.id, req.body || {}, req.app));
+}
+
 export async function deactivateAgent(req, res) {
   res.json(await fieldTrackingService.deactivateAgent(req.params.id, req.app));
 }

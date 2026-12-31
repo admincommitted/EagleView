@@ -1,4 +1,4 @@
-import { ArrowLeft, Battery, Briefcase, CheckCircle, Clock, Gauge, MapPin, Phone, Plus, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Battery, Briefcase, CheckCircle, Clock, Gauge, MapPin, Pencil, Phone, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { batteryTextClass, hasOpenTask, hasTask } from '../agentStatus';
@@ -26,19 +26,23 @@ function TaskCard({ agent, onAssignTask, onMarkDone }) {
   );
 }
 
-export default function AgentDetails({ agent, route, onBack, onAssignTask, onMarkDone, onSiren }) {
+export default function AgentDetails({ agent, route, onBack, onEdit, onDelete, onAssignTask, onMarkDone, onSiren }) {
   return (
     <>
       <div className="tw:flex tw:flex-wrap tw:items-start tw:gap-2 tw:border-b tw:border-border tw:p-3">
         <Button size="lg" variant="ghost" className="tw:px-2" aria-label="Back to all agents" title="Back to all agents" onClick={onBack}><ArrowLeft className="tw:size-4" /></Button>
-        <div className="tw:min-w-0 tw:flex-1">
+        <div className="tw:min-w-[200px] tw:flex-1">
           <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
             <h3 className="tw:m-0 tw:text-[16px] tw:font-extrabold tw:text-foreground">{agent.name}</h3>
             <StatusBadge status={agent.status} />
           </div>
           <div className="tw:mt-0.5 tw:text-entry tw:text-muted-foreground">{[agent.id, agent.role, agent.vehicleNumber].filter(Boolean).join(' · ')}</div>
         </div>
-        <Button size="lg" variant="destructive" onClick={onSiren}><ShieldAlert /> Siren</Button>
+        <div className="tw:flex tw:gap-2 tw:max-sm:w-full">
+          <Button size="lg" variant="outline" aria-label="Edit agent" title="Edit agent" onClick={onEdit}><Pencil /> <span className="tw:sm:max-xl:hidden">Edit</span></Button>
+          <Button size="lg" variant="outline" aria-label="Delete agent" title="Delete agent" onClick={onDelete}><Trash2 className="tw:text-destructive" /> <span className="tw:sm:max-xl:hidden">Delete</span></Button>
+          <Button size="lg" variant="destructive" onClick={onSiren}><ShieldAlert /> Siren</Button>
+        </div>
         <div className="tw:flex tw:w-full tw:flex-wrap tw:gap-x-4 tw:gap-y-1.5 tw:pt-1 tw:sm:pl-10">
           <Fact label="Last seen" icon={Clock} value={agent.lastSeen} />
           <Fact label="Speed" icon={Gauge} value={agent.speed} />

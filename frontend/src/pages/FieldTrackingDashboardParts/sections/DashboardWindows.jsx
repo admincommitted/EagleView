@@ -1,4 +1,4 @@
-import { BellRing, Briefcase, CheckCircle, ShieldAlert } from 'lucide-react';
+import { BellRing, Briefcase, Check, CheckCircle, Plus, ShieldAlert } from 'lucide-react';
 import { Button, Field, Input, Modal, SelectBox } from '@/components/ui';
 import DailyReportWindow from './DailyReportWindow';
 
@@ -25,15 +25,15 @@ function WindowTitle({ icon: Icon, title, subtitle }) {
 
 const actions = (onCancel, okButton) => <><Button size="lg" onClick={onCancel}>Cancel</Button>{okButton}</>;
 
-function AddAgentWindow({ agent, saving, onChange, onAdd, onClose }) {
+function AgentWindow({ title, okButton, agent, saving, onChange, onSave, onClose }) {
   return (
     <Modal
       open
       width={400}
       onClose={onClose}
       closeOnOutside={false}
-      title={<span className="tw:text-[20px] tw:font-extrabold">Add New Agent</span>}
-      footer={actions(onClose, <Button size="lg" variant="default" disabled={saving} onClick={onAdd}>Add Agent</Button>)}
+      title={<span className="tw:text-[20px] tw:font-extrabold">{title}</span>}
+      footer={actions(onClose, <Button size="lg" variant="default" disabled={saving} onClick={onSave}>{okButton}</Button>)}
     >
       {AGENT_FIELDS.map((field) => (
         <Field key={field.key} layout="col" label={field.label}>
@@ -124,7 +124,12 @@ export default function DashboardWindows({ dashboard }) {
   const { openWindow, setOpenWindow, selectedAgent } = dashboard;
   const close = () => setOpenWindow(null);
 
-  if (openWindow === 'addAgent') return <AddAgentWindow agent={dashboard.newAgentData} saving={dashboard.addingAgent} onChange={dashboard.setNewAgentData} onAdd={dashboard.handleAddAgent} onClose={close} />;
+  if (openWindow === 'addAgent') {
+    return <AgentWindow title="Add New Agent" okButton={<><Plus /> Add Agent</>} agent={dashboard.newAgentData} saving={dashboard.savingAgent} onChange={dashboard.setNewAgentData} onSave={dashboard.handleAddAgent} onClose={close} />;
+  }
+  if (openWindow === 'editAgent') {
+    return <AgentWindow title="Edit Agent" okButton={<><Check /> Save</>} agent={dashboard.editedAgent} saving={dashboard.savingAgent} onChange={dashboard.setEditedAgent} onSave={dashboard.handleEditAgent} onClose={close} />;
+  }
   if (openWindow === 'dispatch') {
     return <DispatchWindow agents={dashboard.agents} dispatch={dashboard.dispatchData} onChange={dashboard.setDispatchData} onDispatch={dashboard.handleGlobalDispatch} onClose={close} />;
   }

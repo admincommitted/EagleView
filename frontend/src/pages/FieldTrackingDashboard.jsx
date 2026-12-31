@@ -49,6 +49,8 @@ export default function FieldTrackingDashboard() {
               agent={selectedAgent}
               route={route}
               onBack={() => setSelectedAgentId(null)}
+              onEdit={dashboard.startEditAgent}
+              onDelete={dashboard.handleDeleteAgent}
               onAssignTask={() => setOpenWindow('task')}
               onMarkDone={dashboard.markTaskDone}
               onSiren={() => setOpenWindow('siren')}

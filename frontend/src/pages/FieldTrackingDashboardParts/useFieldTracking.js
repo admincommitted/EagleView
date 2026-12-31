@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { io as socketIO } from 'socket.io-client';
 import toast from 'react-hot-toast';
+import askConfirm from '@/components/common/askConfirm';
 import { getToken } from '@/services/session';
 import { fieldTrackingApi } from './fieldTrackingApi';
 import { formatLastSeen, fromServerAgent, isReachable } from './agentStatus';
@@ -29,13 +30,19 @@ export default function useFieldTracking() {
   const [newTask, setNewTask] = useState(EMPTY_TASK);
   const [dispatchData, setDispatchData] = useState(EMPTY_DISPATCH);
   const [newAgentData, setNewAgentData] = useState(EMPTY_AGENT);
-  const [addingAgent, setAddingAgent] = useState(false);
+  const [editedAgent, setEditedAgent] = useState(EMPTY_AGENT);
+  const [savingAgent, setSavingAgent] = useState(false);
   const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
   const [reportData, setReportData] = useState(null);
   const [reportLoading, setReportLoading] = useState(false);
 
   const updateAgent = useCallback((agentId, changesOf) => {
     setAgents((current) => current.map((agent) => (agent.id === agentId ? { ...agent, ...changesOf(agent) } : agent)));
+  }, []);
+
+  const removeAgent = useCallback((agentId) => {
+    setAgents((current) => current.filter((agent) => agent.id !== agentId));
+    setSelectedAgentId((selectedId) => (selectedId === agentId ? null : selectedId));
   }, []);
 
   const fetchAgents = useCallback(async () => {
@@ -77,10 +84,9 @@ export default function useFieldTracking() {
       toast.success(`New agent ${newAgent.name} added!`);
     });
 
-    socket.on('agent_removed', ({ agentId }) => {
-      setAgents((current) => current.filter((agent) => agent.id !== agentId));
-      setSelectedAgentId((selectedId) => (selectedId === agentId ? null : selectedId));
-    });
+    socket.on('agent_removed', ({ agentId }) => removeAgent(agentId));
+
+    socket.on('agent_updated', ({ id, ...changes }) => updateAgent(id, () => changes));
 
     socket.on('siren_triggered', ({ agentName, message }) => {
       toast(`🚨 Siren sent to ${agentName}: "${message}"`, { duration: 5000 });
@@ -119,7 +125,7 @@ export default function useFieldTracking() {
     });
 
     return () => socket.disconnect();
-  }, [fetchAgents, updateAgent]);
+  }, [fetchAgents, removeAgent, updateAgent]);
 
   // "5 mins ago" is worked out again while the page stays open
   useEffect(() => {
@@ -175,16 +181,45 @@ export default function useFieldTracking() {
     setDispatchData(EMPTY_DISPATCH);
   };
 
+  const saveAgent = async (agent, save, messages) => {
+    if (!agent.name.trim() || !agent.phone) { toast.error('Name and phone required'); return false; }
+    const phone = mobileNumber(agent.phone);
+    if (!phone) { toast.error('Enter a 10-digit mobile number'); return false; }
+    setSavingAgent(true);
+    const isSaved = await sendWithToast(() => save({ ...agent, phone }), messages);
+    setSavingAgent(false);
+    if (isSaved) setOpenWindow(null);
+    return isSaved;
+  };
+
   const handleAddAgent = async () => {
-    if (!newAgentData.name.trim() || !newAgentData.phone) { toast.error('Name and phone required'); return; }
-    const phone = mobileNumber(newAgentData.phone);
-    if (!phone) { toast.error('Enter a 10-digit mobile number'); return; }
-    setAddingAgent(true);
-    const sent = await sendWithToast(() => fieldTrackingApi.addAgent({ ...newAgentData, phone }), { loading: 'Adding agent...', success: 'Agent added!' });
-    setAddingAgent(false);
-    if (!sent) return;
-    setOpenWindow(null);
-    setNewAgentData(EMPTY_AGENT);
+    const isSaved = await saveAgent(newAgentData, fieldTrackingApi.addAgent, { loading: 'Adding agent...', success: 'Agent added!' });
+    if (isSaved) setNewAgentData(EMPTY_AGENT);
+  };
+
+  const startEditAgent = () => {
+    const { id, name, role, phone, vehicleNumber } = selectedAgent;
+    setEditedAgent({ id, name, role, phone: phone || '', vehicleNumber: vehicleNumber || '' });
+    setOpenWindow('editAgent');
+  };
+
+  const handleEditAgent = () => saveAgent(editedAgent, async (agent) => {
+    const { data } = await fieldTrackingApi.updateAgent(agent);
+    updateAgent(agent.id, () => data);
+  }, { loading: 'Saving...', success: 'Agent updated!' });
+
+  const handleDeleteAgent = async () => {
+    const { id, name } = selectedAgent;
+    const isSure = await askConfirm({
+      title: `Delete ${name}?`,
+      message: 'The agent goes off this screen and the phone is logged out. The old route history stays in the database.',
+      okLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    });
+    if (!isSure) return;
+    const isDeleted = await sendWithToast(() => fieldTrackingApi.deleteAgent(id), { loading: 'Deleting...', success: `${name} deleted` });
+    if (isDeleted) removeAgent(id);
   };
 
   const handlePingSiren = async () => {
@@ -202,8 +237,8 @@ export default function useFieldTracking() {
 
   return {
     agents: shownAgents, loading, selectedAgent, setSelectedAgentId, fetchAgents, openWindow, setOpenWindow,
-    sirenMessage, setSirenMessage, newTask, setNewTask, dispatchData, setDispatchData, newAgentData, setNewAgentData, addingAgent,
+    sirenMessage, setSirenMessage, newTask, setNewTask, dispatchData, setDispatchData, newAgentData, setNewAgentData, editedAgent, setEditedAgent, savingAgent,
     reportDate, setReportDate, reportData, reportLoading,
-    fetchReport, handleAssignTask, handleGlobalDispatch, handleAddAgent, handlePingSiren, markTaskDone,
+    fetchReport, handleAssignTask, handleGlobalDispatch, handleAddAgent, startEditAgent, handleEditAgent, handleDeleteAgent, handlePingSiren, markTaskDone,
   };
 }
