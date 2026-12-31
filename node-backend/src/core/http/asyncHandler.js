@@ -1,3 +1,5 @@
+import { routeOf } from '../../utils/daily-log/routeName.js';
+
 /**
  * Wraps an async controller so a thrown error (or rejected promise) reaches errorHandler.middleware.js.
  *
@@ -13,6 +15,7 @@ export const asyncHandler =
     } catch (error) {
       const routeError = error instanceof Error ? error : new Error(String(error));
       routeError.thrownInRoute = true;
+      res.locals.route = routeOf(req);
       if (errorBody && !routeError.isOperational) routeError.responseBody = errorBody(routeError);
       next(routeError);
     }

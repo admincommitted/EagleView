@@ -1,13 +1,15 @@
-import { chromium } from 'playwright';
 import { Op, QueryTypes } from 'sequelize';
 import { sequelize } from '../../../../config/database.js';
 import { ApiError } from '../../../../core/http/index.js';
 import { Airline, Airwaybill, HouseAWB } from '../../../../models/index.js';
 import { houseKg, liveHousesOf } from '../../../../utils/awb/XmlPayloadGenerator.js';
+import { lazyPackage } from '../../../../utils/common/lazyPackage.js';
 import { badRequest, notFound } from '../shared/awbErrors.js';
 import { AWB_DIGITS, dashedAwbNo, liveStatus } from '../shared/awbNumbers.js';
 import { ourCompany } from '../shared/companyHeader.js';
 import { findLiveMaster } from '../shared/masterAwb.js';
+
+const playwright = lazyPackage('playwright');
 
 const WEIGHT_TOLERANCE_KG = 0.5;
 const MAX_PDF_HTML_BYTES = 3 * 1024 * 1024;
@@ -467,7 +469,7 @@ async function getBrowser() {
   let lastError = null;
   for (const options of BROWSER_LAUNCH_OPTIONS) {
     try {
-      sharedBrowser = await chromium.launch(options);
+      sharedBrowser = await playwright().chromium.launch(options);
       return sharedBrowser;
     } catch (error) {
       lastError = error;

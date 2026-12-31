@@ -50,7 +50,10 @@ function scrubBody(req, body) {
 export function scrubInternalErrors(req, res, next) {
   const sendJson = res.json.bind(res);
   res.json = (body) => {
-    if (res.statusCode >= 500 && body && typeof body === 'object') return sendJson(scrubBody(req, body));
+    if (res.statusCode >= 500 && body && typeof body === 'object') {
+      res.locals.errorText = body.error || body.message; // for the daily log
+      return sendJson(scrubBody(req, body));
+    }
     return sendJson(body);
   };
   next();

@@ -4,7 +4,9 @@ import { env } from './config/env.js';
 import { createApp, initializeDatabase } from './app.js';
 import { createSocketServer } from './sockets/socket.server.js';
 import { startBackgroundJobs } from './jobs/index.js';
+import { startDailyLog } from './utils/daily-log/dailyLog.js';
 import { startMemoryLog } from './utils/serverHealth.js';
+import { noteCodeLoaded, startTimeText } from './utils/startTimes.js';
 
 // the browsers started for PDFs and WhatsApp must not open console windows on the office PC
 const spawnProcess = childProcess.spawn;
@@ -43,6 +45,7 @@ function keepRunningOnStrayErrors() {
 }
 
 async function startServer() {
+  noteCodeLoaded();
   keepRunningOnStrayErrors();
   const app = createApp();
   const httpServer = http.createServer(app);
@@ -55,7 +58,9 @@ async function startServer() {
     process.exit(1);
   });
   httpServer.listen(env.port, () => {
-    console.log(`Server running on http://localhost:${env.port}`);
+    const startTime = startTimeText();
+    console.log(`Server running on http://localhost:${env.port} - ready in ${startTime}`);
+    startDailyLog(startTime);
     startMemoryLog();
     startBackgroundJobs({ app });
   });

@@ -5,11 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import qrcode from 'qrcode';
-import whatsappWeb from 'whatsapp-web.js';
 import { BACKEND_ROOT } from '../../config/env.js';
+import { lazyPackage } from '../common/lazyPackage.js';
 import * as settingsStore from '../common/settingsStore.js';
 
-const { Client, LocalAuth, MessageMedia } = whatsappWeb;
+const whatsappWeb = lazyPackage('whatsapp-web.js');
 
 const SESSION_PATH = path.join(BACKEND_ROOT, '.whatsapp-session');
 // Chrome leaves these lock files in the profile when the backend was closed while it ran; the next start then fails
@@ -180,6 +180,7 @@ function initClient(force) {
   notifySubscribers({ type: 'status', status: 'starting' });
   armStartWatchdog();
 
+  const { Client, LocalAuth } = whatsappWeb();
   client = new Client({
     authStrategy: new LocalAuth({ dataPath: SESSION_PATH }),
     webVersionCache: { type: 'none' },
@@ -231,6 +232,7 @@ async function sendDocument(toNumber, buffer, filename, caption, mimetype = 'app
   checkConnected();
   const chatId = chatIdOrFail(toNumber);
   await checkOnWhatsapp(chatId, toNumber);
+  const { MessageMedia } = whatsappWeb();
   const media = new MessageMedia(mimetype, Buffer.from(buffer).toString('base64'), filename);
   await client.sendMessage(chatId, media, { caption: caption || '', sendMediaAsDocument: true });
   console.log('[WhatsApp Web] Document sent to:', toNumber, filename);

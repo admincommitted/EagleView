@@ -12,8 +12,10 @@ import { migrateBeFields } from '../utils/db/beFieldsMigrate.js';
 import { ensureJobIndexes, optimizeDb } from '../utils/db/dbIndexes.js';
 import { ensureFieldColumns, registerDbColumns } from '../utils/db/dynamicColumns.js';
 import { ensureColumns } from '../utils/db/ensureColumns.js';
+import { readSchema } from '../utils/db/schemaSnapshot.js';
 import { allowManyNullsInUniques, makeTextColumnsUnlimited } from '../utils/db/sqlServer.js';
 import * as knownFormFieldColumns from '../utils/db/formFieldColumns.js';
+import { timedStep } from '../utils/startTimes.js';
 
 // the Import / Export form models whose extra (screen-added) columns are loaded into the model at startup
 const FORM_FIELD_MODELS = [
@@ -62,9 +64,19 @@ async function prepareSettingsTables() {
   }
 }
 
+/** Creates the tables and indexes the models have and the database has not. */
+export async function createMissingTables() {
+  const schema = await readSchema();
+  const incomplete = Object.values(sequelize.models).filter((model) => !schema.isSynced(model));
+  if (!incomplete.length) return;
+  console.log('[DB] new or incomplete table(s):', incomplete.map((model) => model.name).join(', '));
+  await sequelize.sync();
+}
+
 // add-only column sync (sync({ alter: true }) would rebuild tables on every start)
-async function addMissingColumns() {
+async function addMissingColumns(schema) {
   for (const model of Object.values(sequelize.models)) {
+    if (schema.hasEveryColumn(model)) continue;
     try {
       await ensureColumns(model);
     } catch (error) {
@@ -73,17 +85,20 @@ async function addMissingColumns() {
   }
 }
 
-// create the known Import / Export form field columns, then load every extra column into its model
+// create the known Import / Export form field columns of a model, then load every extra column into it
+async function addFormFieldColumnsOf(modelName) {
+  const model = sequelize.models[modelName];
+  if (!model) return;
+  const fields = KNOWN_FORM_FIELD_COLUMNS[modelName] || [];
+  if (fields.length) await ensureFieldColumns(model, Object.fromEntries(fields.map((field) => [field, ''])));
+  if (FORM_FIELD_MODELS.includes(modelName)) await registerDbColumns(model);
+}
+
+// each model is its own table, so they are done side by side
 async function addFormFieldColumns() {
   try {
-    for (const [modelName, fields] of Object.entries(KNOWN_FORM_FIELD_COLUMNS)) {
-      const model = sequelize.models[modelName];
-      if (model) await ensureFieldColumns(model, Object.fromEntries(fields.map((field) => [field, ''])));
-    }
-    for (const modelName of FORM_FIELD_MODELS) {
-      const model = sequelize.models[modelName];
-      if (model) await registerDbColumns(model);
-    }
+    const modelNames = new Set([...Object.keys(KNOWN_FORM_FIELD_COLUMNS), ...FORM_FIELD_MODELS]);
+    await Promise.all([...modelNames].map(addFormFieldColumnsOf));
   } catch (error) {
     console.warn('[DB] form field columns:', error.message);
   }
@@ -113,9 +128,9 @@ async function moveBeFieldsToColumns() {
 
 // job table indexes, and UNIQUE columns that may stay empty (see allowManyNullsInUniques): idempotent, runs after
 // the columns exist
-async function prepareIndexes() {
+async function prepareIndexes(schema) {
   try {
-    await ensureJobIndexes();
+    await ensureJobIndexes({ schema });
     await allowManyNullsInUniques();
     await optimizeDb();
   } catch (error) {
@@ -148,15 +163,12 @@ async function syncTableAndColumns(model, label) {
  */
 export async function prepareDatabase() {
   prepareSettingsTables();
-  try {
-    await addMissingColumns();
-    await addFormFieldColumns();
-  } catch (error) {
-    console.warn('[DB] ensureColumns warning:', error.message);
-  }
-  await removeListLengthLimits();
-  await moveBeFieldsToColumns();
-  await prepareIndexes();
-  await prepareJobNoRule();
+  const schema = await readSchema();
+  await timedStep('columns', () => addMissingColumns(schema));
+  await timedStep('form fields', addFormFieldColumns);
+  await timedStep('list columns', removeListLengthLimits);
+  await timedStep('BE fields', moveBeFieldsToColumns);
+  await timedStep('indexes', () => prepareIndexes(schema));
+  await timedStep('job no rule', prepareJobNoRule);
   for (const [model, label] of LATE_SYNC_TABLES) syncTableAndColumns(model, label);
 }

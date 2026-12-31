@@ -40,3 +40,5 @@ export const PUBLIC_DIR = path.join(BACKEND_ROOT, 'public');
 export const ASSETS_DIR = path.join(BACKEND_ROOT, 'assets');
 export const TARIFF_LOOKUP_DIR = path.join(BACKEND_ROOT, '_tariff_load');
 export const LOGS_DIR = path.join(BACKEND_ROOT, 'logs');
+// the project's own logs folder: PM2's logs and one overview file a day (utils/daily-log)
+export const DAILY_LOG_DIR = path.join(BACKEND_ROOT, '..', 'logs');

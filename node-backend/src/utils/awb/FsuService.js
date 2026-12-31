@@ -8,12 +8,12 @@
 // 6. deletes the file from the server after processing (myVan auto-deletes on download anyway)
 // Ref: myVan_SFTP_faq.pdf Q26, Q27 - download directory virtual structure; XFSU dir: /sender_id/xml.785
 import fs from 'node:fs';
-import ssh2 from 'ssh2';
+import { lazyPackage } from '../common/lazyPackage.js';
 import { getConfig as getSftpConfig } from '../integrations/SftpService.js';
 import { keepReceivedFile } from './awbEdiMessages.js';
 import { CODE_NAME, CODES, recordEvent } from './awbTrackingEvents.js';
 
-const { Client } = ssh2;
+const ssh2 = lazyPackage('ssh2');
 
 const DAY_MS = 86400000;
 // a "30JAN" date more than this far ahead belongs to last year (a January file read in December)
@@ -318,6 +318,7 @@ async function downloadAndProcessFsu() {
   if (!privateKey && config.privateKeyPath) privateKey = fs.readFileSync(config.privateKeyPath, 'utf8');
 
   return new Promise((resolve, reject) => {
+    const { Client } = ssh2();
     const conn = new Client();
 
     conn.on('ready', () => {

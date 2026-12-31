@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { GoogleGenAI } from '@google/genai';
+import { lazyPackage } from '../common/lazyPackage.js';
 import '../../config/env.js';
 
-// CommonJS builds of pdf-parse and i18n-iso-countries, loaded exactly as the rest of the backend loads them
+// the CommonJS build of i18n-iso-countries, loaded exactly as the rest of the backend loads them
 const requireCommonJs = createRequire(import.meta.url);
-const pdfParse = requireCommonJs('pdf-parse');
+const pdfParser = lazyPackage('pdf-parse');
 
 const GEMINI_MODEL = 'gemini-2.5-flash';
 const AWB_TEXT_LIMIT = 3000;
@@ -18,8 +18,11 @@ const FIXED_ORIGIN = 'DEL';
 const MISREAD_INVOICE_NUMBER = '280000604';
 const CORRECT_INVOICE_NUMBER = '2800006041';
 
+const googleGenAi = lazyPackage('@google/genai');
+
 let ai;
 function getAiInstance() {
+  const { GoogleGenAI } = googleGenAi();
   if (!ai) ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   return ai;
 }
@@ -184,7 +187,7 @@ async function extractAwbDataFromFile(filePath, mimeType) {
 
 async function readInvoiceText(filePath, mimeType) {
   if (mimeType !== 'application/pdf') return fs.readFileSync(filePath, 'utf8');
-  const pdfData = await pdfParse(fs.readFileSync(filePath));
+  const pdfData = await pdfParser()(fs.readFileSync(filePath));
   return pdfData.text;
 }
 

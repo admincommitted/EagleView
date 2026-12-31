@@ -99,8 +99,8 @@ async function ensureOneIndex(table, columns, columnCache, result) {
   result.created.push(indexName);
 }
 
-/** Creates the missing indexes; returns { created, skipped, existing }. */
-async function ensureJobIndexes({ log = console } = {}) {
+/** Creates the missing indexes; returns { created, skipped, existing }. schema: see schemaSnapshot.js. */
+async function ensureJobIndexes({ log = console, schema } = {}) {
   const result = { created: [], skipped: [], existing: [] };
   const columnCache = {};
   for (const [modelName, columns] of WANTED) {
@@ -110,6 +110,11 @@ async function ensureJobIndexes({ log = console } = {}) {
       continue;
     }
     const table = tableNameOf(model);
+    const indexName = indexNameFor(table, columns);
+    if (schema?.hasIndex(table, indexName)) {
+      result.existing.push(indexName);
+      continue;
+    }
     try {
       await ensureOneIndex(table, columns, columnCache, result);
     } catch (error) {

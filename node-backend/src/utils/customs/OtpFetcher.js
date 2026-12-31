@@ -1,6 +1,8 @@
 // Reads the ICEGATE login OTP from a Gmail inbox over IMAP.
-import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
+import { lazyPackage } from '../common/lazyPackage.js';
+
+const imapflow = lazyPackage('imapflow');
 
 const GMAIL_IMAP = { host: 'imap.gmail.com', port: 993, secure: true };
 const POLL_INTERVAL_MS = 5000;
@@ -37,6 +39,7 @@ async function findOtpInUnseenMails(client) {
 }
 
 async function waitForIcegateOtp(userEmail, appPassword, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  const { ImapFlow } = imapflow();
   const client = new ImapFlow({ ...GMAIL_IMAP, auth: { user: userEmail, pass: appPassword }, logger: false });
 
   console.log(`[OTP Fetcher] Connecting to Gmail IMAP for ${userEmail}...`);

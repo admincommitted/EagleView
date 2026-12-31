@@ -1,8 +1,10 @@
 // e-Sanchit portal upload through a browser. The portal steps (login, menu, file input, document type, submit, IRN)
 // are not mapped yet, so this opens ICEGATE, waits for the OTP and then reports failure; the route keeps the signed
 // PDF for a manual upload. No IRN is ever invented here.
-import puppeteer from 'puppeteer';
+import { lazyPackage } from '../common/lazyPackage.js';
 import { waitForIcegateOtp } from './OtpFetcher.js';
+
+const puppeteer = lazyPackage('puppeteer');
 
 const ICEGATE_HOME_URL = 'https://www.icegate.gov.in/';
 const MANUAL_ENTRY_WAIT_MS = 30000;
@@ -34,7 +36,7 @@ async function uploadToESanchit(loginId, password, pdfFilePath, documentCode) {
     console.log(`[e-Sanchit] Starting upload for ${documentCode}...`);
     // a visible browser, so the operator can see the portal and solve its captcha; it is left open on purpose so
     // the page can be inspected when a step fails
-    const browser = await puppeteer.launch({
+    const browser = await puppeteer().launch({
       headless: false,
       defaultViewport: null,
       args: ['--start-maximized'],

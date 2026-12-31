@@ -13,10 +13,11 @@ import { fileURLToPath } from 'node:url';
 const BACKEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND = path.resolve(BACKEND, '..', 'frontend');
 
-// import ... from 'x' / export ... from 'x' / import 'x' at the start of a statement, and import('x') / require('x')
+// import ... from 'x' / export ... from 'x' / import 'x' at the start of a statement, and import('x') / require('x') /
+// lazyPackage('x')
 const STATIC_IMPORT = /^\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/gm;
 const BARE_IMPORT = /^\s*import\s*['"]([^'"]+)['"]/gm;
-const CALLED_IMPORT = /\b(?:import|require)\(\s*['"]([^'"]+)['"]\s*\)/g;
+const CALLED_IMPORT = /\b(?:import|require|lazyPackage)\(\s*['"]([^'"]+)['"]\s*\)/g;
 const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
 
 function sourceFiles(folder, extensions) {

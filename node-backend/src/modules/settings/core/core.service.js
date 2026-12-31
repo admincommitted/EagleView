@@ -1,12 +1,14 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Client as SshClient } from 'ssh2';
 import { ASSETS_DIR } from '../../../config/env.js';
+import { lazyPackage } from '../../../utils/common/lazyPackage.js';
 import * as settingsStore from '../../../utils/common/settingsStore.js';
 import { clearCache as clearWebSecurityCache } from '../../../utils/security/webSecurity.js';
 import { getSftpStatus } from '../../../utils/awb/FsuService.js';
 import { ApiError, BadRequestError } from '../../../core/http/index.js';
+
+const ssh2 = lazyPackage('ssh2');
 
 const MINUTE_MS = 60 * 1000;
 const SFTP_TEST_TIMEOUT_MS = 60 * 1000;
@@ -82,6 +84,7 @@ function sshConnectOptions({ host, port, username, privateKey, passphrase, passw
 function tryConnect(connection) {
   const { host, port, environment } = connection;
   return new Promise((resolve) => {
+    const { Client: SshClient } = ssh2();
     const client = new SshClient();
     client.on('ready', () => {
       client.end();

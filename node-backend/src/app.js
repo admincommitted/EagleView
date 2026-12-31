@@ -3,9 +3,9 @@ import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import { BACKEND_ROOT, PUBLIC_DIR, UPLOADS_DIR } from './config/env.js';
-import { applyDatabaseSettings, sequelize } from './config/database.js';
+import { applyDatabaseSettings } from './config/database.js';
 import './models/index.js';
-import { prepareDatabase } from './jobs/prepareDatabase.js';
+import { createMissingTables, prepareDatabase } from './jobs/prepareDatabase.js';
 import { initPurchaseOrderTables } from './modules/purchase/po/po.service.js';
 import { initShipmentTables } from './modules/freight/shipments/shipments.tables.js';
 import { initGstInvoiceTables } from './modules/account/gst-invoice/gstInvoice.service.js';
@@ -21,6 +21,7 @@ import {
   trustProxySetting,
 } from './middlewares/security.middleware.js';
 import { apiNotFound, errorHandler } from './middlewares/errorHandler.middleware.js';
+import { countRequests } from './middlewares/requestStats.middleware.js';
 import { compressAnswers } from './middlewares/compression.middleware.js';
 import { findMoved as findMovedEsanchitFile } from './utils/customs/esanchitArchive.js';
 import authRoutes from './modules/auth/auth.routes.js';
@@ -31,6 +32,7 @@ import {
 } from './modules/purchase/po/po.controller.js';
 import { publicKycAction } from './modules/master/party/party.controller.js';
 import { createProtectedApiRouter } from './routes.js';
+import { timedStep } from './utils/startTimes.js';
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 const ONE_MINUTE_MS = 60 * 1000;
@@ -152,12 +154,12 @@ function useFrontend(app) {
 /** Opens the database: speed settings, creates missing tables (every model is registered by models/index.js), then
  *  adds missing columns and indexes. */
 export async function initializeDatabase() {
-  await applyDatabaseSettings();
+  await timedStep('database login', applyDatabaseSettings);
   initPurchaseOrderTables();
   initShipmentTables();
   initGstInvoiceTables();
   initAccountsHubTables();
-  await sequelize.sync();
+  await timedStep('tables', createMissingTables);
   console.log('Database synced successfully');
   await prepareDatabase();
 }
@@ -165,6 +167,7 @@ export async function initializeDatabase() {
 /** The Express app: security, compression, uploads, public and protected API, then the frontend build. */
 export function createApp() {
   const app = express();
+  app.use('/api', countRequests);
   useSecurity(app);
   app.use(compressAnswers);
   useUploads(app);

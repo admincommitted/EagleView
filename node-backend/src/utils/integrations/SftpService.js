@@ -18,10 +18,10 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import ssh2 from 'ssh2';
+import { lazyPackage } from '../common/lazyPackage.js';
 import * as settingsStore from '../common/settingsStore.js';
 
-const { Client } = ssh2;
+const ssh2 = lazyPackage('ssh2');
 
 // SFTP error codes (FAQ Q9, Q24, Q25)
 const SFTP_ERRORS = {
@@ -234,6 +234,7 @@ async function uploadToMyVan(xmlContent, fileName, _docType = 'xfwb') {
   const privateKey = loadPrivateKey(config);
 
   return new Promise((resolve, reject) => {
+    const { Client } = ssh2();
     const connection = new Client();
     const xmlBuffer = Buffer.from(xmlContent, 'utf8');
 
