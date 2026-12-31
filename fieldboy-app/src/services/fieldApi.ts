@@ -1,4 +1,4 @@
-import type { Agent, Ping, Priority } from '@/types/field';
+import type { Agent, NamedPing, Priority } from '@/types/field';
 import axiosInstance from './axiosInstance';
 
 export interface Registration {
@@ -14,8 +14,8 @@ export const fieldApi = {
   register: async (values: Registration) =>
     (await axiosInstance.post<{ token: string; agent: Agent }>('/device/register', values)).data,
   /** answers how many the server has saved */
-  sendPings: async (agentId: string, waiting: Ping[]) => {
-    const pings = waiting.map(({ lat, lng, accuracy, speed, heading, battery, recordedAt }) => ({
+  sendPings: async (agentId: string, waiting: NamedPing[]) => {
+    const pings = waiting.map(({ lat, lng, accuracy, speed, heading, battery, recordedAt, locationName }) => ({
       agentId,
       lat,
       lng,
@@ -24,6 +24,7 @@ export const fieldApi = {
       heading,
       battery: battery ?? undefined,
       timestamp: recordedAt,
+      locationName,
     }));
     return (await axiosInstance.post<{ accepted: number }>('/location/bulk', { pings })).data.accepted;
   },

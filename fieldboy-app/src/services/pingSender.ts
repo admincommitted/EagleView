@@ -3,10 +3,11 @@ import type { LocationObject } from 'expo-location';
 import { startOfToday } from '@/lib/times';
 import { useAuthStore } from '@/store/authStore';
 import { useDutyStore } from '@/store/dutyStore';
-import type { Position } from '@/types/field';
+import type { NamedPing, Ping, Position } from '@/types/field';
 import { errorMessage } from './axiosInstance';
 import { fieldApi } from './fieldApi';
 import { pingStore } from './pingStore';
+import { placeName } from './placeNames';
 
 // the server takes at most 200 in one call
 const BATCH_SIZE = 100;
@@ -41,6 +42,13 @@ export async function refreshTotals() {
   if (agent) useDutyStore.setState({ totals: await pingStore.totals(agent.id, startOfToday()) });
 }
 
+/** One after the other, so that the next position at the same place finds its name already known. */
+async function withNames(pings: Ping[]) {
+  const named: NamedPing[] = [];
+  for (const ping of pings) named.push({ ...ping, locationName: await placeName(ping) });
+  return named;
+}
+
 /** Sends all that waits on the phone, the oldest first, and answers how many went. What fails waits for the next try. */
 export async function sendWaiting(): Promise<number> {
   const { agent } = useAuthStore.getState();
@@ -50,7 +58,7 @@ export async function sendWaiting(): Promise<number> {
   try {
     let batch = await pingStore.waiting(agent.id, BATCH_SIZE);
     while (batch.length > 0) {
-      const accepted = await fieldApi.sendPings(agent.id, batch);
+      const accepted = await fieldApi.sendPings(agent.id, await withNames(batch));
       // the server answers "success" even when its database took none of them
       if (accepted === 0) throw new Error('The office server could not save the location. It is tried again.');
       await pingStore.markSent(agent.id, batch[batch.length - 1].id);

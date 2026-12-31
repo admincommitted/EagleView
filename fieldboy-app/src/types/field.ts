@@ -40,6 +40,11 @@ export interface Ping extends Position {
   isSent: boolean;
 }
 
+/** A position on its way to the office; the server keeps the name beside it. */
+export interface NamedPing extends Ping {
+  locationName?: string;
+}
+
 export type DayEventKind = 'dutyStarted' | 'dutyEnded' | 'taskStarted' | 'taskDone';
 
 /** One thing the field boy did, for his list of the day. */
