@@ -1,10 +1,9 @@
-import { useEffect, useMemo } from 'react';
-import L from 'leaflet';
+import { useEffect } from 'react';
 import { Maximize, Minimize } from 'lucide-react';
-import { AttributionControl, LayersControl, MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
+import { AttributionControl, LayersControl, MapContainer, TileLayer, useMap } from 'react-leaflet';
 import { Button } from '@/components/ui';
-import { statusMarkerColor } from '../agentStatus';
 import useFullScreen from '../useFullScreen';
+import AgentMarker from './AgentMarker';
 import RouteLayer from './RouteLayer';
 
 const MOVING_CLASS = 'map-moving';
@@ -23,39 +22,6 @@ const BASE_LAYERS = [
   { name: '🛰️ Satellite View', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: '&copy; Esri &mdash; Source: Esri, USDA, USGS', maxZoom: 19 },
   { name: '🏔️ Terrain View', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', attribution: `Map data: ${OSM_CREDIT} | Map style: &copy; OpenTopoMap (CC-BY-SA)`, maxZoom: 17 },
 ];
-
-const ROLE_EMOJI = { 'fleet driver': '🚚', 'doc collection': '🛵', 'customs clerk': '📋', 'airport runner': '✈️' };
-
-// The marker is an HTML string, so the agent's name (typed on a phone, not by the office) is written as plain text:
-// a name carrying HTML / script must show as letters, never run in the office screen.
-const escapeHtml = (value) =>
-  String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-
-// Leaflet draws the marker from an HTML string, so its look is written as inline CSS here
-function agentIcon({ name, role, status }, isSelected) {
-  const color = statusMarkerColor(status);
-  const vehicleEmoji = ROLE_EMOJI[role?.toLowerCase()] || '👤';
-  return new L.divIcon({
-    className: 'custom-leaflet-icon agent-marker',
-    html: `<div style="display:flex; flex-direction:column; align-items:center; transform: translate(-50%, -100%); width: 150px;">
-              <div style="background:${isSelected ? '#0f172a' : '#ffffff'}; color:${isSelected ? '#ffffff' : '#0f172a'}; padding:4px 8px; border-radius:12px; font-size:12px; font-weight:700; white-space:nowrap; border:${isSelected ? 'none' : '1px solid #cbd5e1'}; margin-bottom:4px; z-index:${isSelected ? '100' : '10'}; pointer-events: auto;">
-                  ${escapeHtml(name)}
-              </div>
-              <div style="width:28px; height:28px; background:${color}; border-radius:50%; border:3px solid white; z-index:${isSelected ? '100' : '10'}; position:relative; display: flex; align-items: center; justify-content: center; font-size: 14px;">
-                 ${vehicleEmoji}
-                 ${isSelected ? '<div style="position:absolute; inset:-8px; background:rgba(14,165,233,0.4); border-radius:50%; animation:ping 1.5s infinite"></div>' : ''}
-              </div>
-           </div>`,
-    iconSize: [0, 0],
-    iconAnchor: [0, 0],
-  });
-}
-
-function AgentMarker({ agent, isSelected, onSelect }) {
-  const { name, role, status } = agent;
-  const icon = useMemo(() => agentIcon({ name, role, status }, isSelected), [name, role, status, isSelected]);
-  return <Marker position={[agent.lat, agent.lng]} icon={icon} zIndexOffset={isSelected ? 1000 : 0} eventHandlers={{ click: () => onSelect(agent.id) }} />;
-}
 
 /** Shows the picked agent, else all of them. It does not follow each ping, so the user can move the map in peace. */
 function MapFocus({ agents, selectedAgent }) {
@@ -121,7 +87,7 @@ export default function AgentMap({ agents, selectedAgent, route, onSelect }) {
         {selectedAgent && route.isShown && <RouteLayer route={route} />}
 
         {agents.filter((agent) => agent.lat).map((agent) => (
-          <AgentMarker key={agent.id} agent={agent} isSelected={selectedAgent?.id === agent.id} onSelect={onSelect} />
+          <AgentMarker key={agent.id} agent={agent} route={route} isSelected={selectedAgent?.id === agent.id} onSelect={onSelect} />
         ))}
       </MapContainer>
     </div>

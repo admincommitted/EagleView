@@ -13,24 +13,28 @@ import { useAuthStore } from '@/store/authStore';
 import { useDutyStore } from '@/store/dutyStore';
 
 const ADD_BUTTON_SPACE = 60;
+const DUTY_GOES_ON = 'No internet, but your duty goes on. ';
 
 export default function HomeScreen() {
   const agent = useAuthStore((state) => state.agent);
-  const { sendProblem, totals } = useDutyStore();
+  const { sendProblem, hasNoInternet, isOnDuty, totals } = useDutyStore();
   const { steps, fix, check } = usePhoneSetup();
   const bottomSpace = useTabBarSpace();
 
   if (!agent) return null;
-  const waitingText = totals.waiting > 0 ? ` Saved on this phone to send later: ${totals.waiting}.` : '';
+  const waitingText = totals.waiting > 0 ? ` Waiting: ${totals.waiting}.` : '';
 
   return (
     <View className="flex-1 bg-background">
       <ScreenHeader title={`Hello, ${agent.name}`} right={<ConnectionBadge />} />
       <ScrollView contentContainerStyle={{ padding: 12, gap: 12, paddingBottom: bottomSpace + ADD_BUTTON_SPACE }}>
+        {hasNoInternet && (isOnDuty || totals.waiting > 0) && (
+          <Notice tone="info">{`${isOnDuty ? DUTY_GOES_ON : ''}Your location is saved on this phone and goes to the office by itself when the internet is back.${waitingText}`}</Notice>
+        )}
         {sendProblem !== '' && <Notice tone="error">{`${sendProblem}${waitingText}`}</Notice>}
         <DutyCard onAsked={check} />
         <SetupCard steps={steps} onFix={fix} />
-        <TaskCard agentId={agent.id} />
+        <TaskCard />
       </ScrollView>
       <FloatingAddButton label="Tell the office a task" bottom={bottomSpace} onPress={() => router.push('/new-task')} />
     </View>

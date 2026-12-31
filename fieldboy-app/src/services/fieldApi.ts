@@ -1,4 +1,4 @@
-import type { Agent, NamedPing, Priority } from '@/types/field';
+import type { Agent, NamedPing, OfficeTask, Priority } from '@/types/field';
 import axiosInstance from './axiosInstance';
 
 export interface Registration {
@@ -8,6 +8,8 @@ export interface Registration {
   name?: string;
   role?: string;
 }
+
+const UNKNOWN_PLACE = 'Field';
 
 /** The calls of /api/field-tracking that a registered phone may make. */
 export const fieldApi = {
@@ -36,11 +38,14 @@ export const fieldApi = {
     await axiosInstance.post('/task', {
       agentId: agent.id,
       task,
-      location,
+      location: location || UNKNOWN_PLACE,
       priority,
       assignedBy: `${agent.name} (Self-Assigned)`,
     });
   },
+  /** null = no open task; undefined = a server that does not tell it yet */
+  myTask: async () =>
+    (await axiosInstance.get<{ data: { openTask?: OfficeTask | null }[] }>('/agents')).data.data[0]?.openTask,
   completeTask: async (agentId: string) => {
     await axiosInstance.patch(`/agents/${agentId}/task-complete`);
   },

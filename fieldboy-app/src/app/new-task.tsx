@@ -11,22 +11,19 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { PRIORITIES } from '@/constants/field';
 import { useAction } from '@/hooks/useAction';
-import { fieldApi } from '@/services/fieldApi';
+import { startOwnTask } from '@/services/officeTask';
 import { useAuthStore } from '@/store/authStore';
-import { noteEvent } from '@/store/dayStore';
-import { showToast } from '@/store/toastStore';
 import { useWorkStore } from '@/store/workStore';
 import type { Priority } from '@/types/field';
 
 // the columns of the server hold 255 letters
 const MAX_LENGTH = 250;
-const UNKNOWN_PLACE = 'Field';
 const PRIORITY_OPTIONS = PRIORITIES.map((priority) => ({ value: priority, label: priority }));
 
 /** The field boy tells the office himself what he is doing. */
 export default function NewTaskScreen() {
   const agent = useAuthStore((state) => state.agent);
-  const { task, setTask } = useWorkStore();
+  const task = useWorkStore((state) => state.task);
   const { isBusy, run } = useAction();
   const [title, setTitle] = useState('');
   const [place, setPlace] = useState('');
@@ -40,12 +37,8 @@ export default function NewTaskScreen() {
       setError('Write what the task is.');
       return;
     }
-    const typedPlace = place.trim();
-    const isSent = await run(() => fieldApi.reportTask(agent, typedTitle, typedPlace || UNKNOWN_PLACE, priority));
-    if (!isSent) return;
-    setTask({ title: typedTitle, location: typedPlace, priority, receivedAt: new Date().toISOString(), isOwn: true });
-    void noteEvent('taskStarted', typedTitle, typedPlace);
-    showToast('success', 'The office has been told.');
+    const receivedAt = new Date().toISOString();
+    await run(() => startOwnTask({ title: typedTitle, location: place.trim(), priority, receivedAt, isOwn: true }));
     router.back();
   };
 

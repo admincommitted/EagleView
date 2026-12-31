@@ -21,6 +21,9 @@ const MAP_CSS = `
   .main-content:has(.map-full-screen) { position: relative; z-index: 2000; }
 `;
 
+// the cards and buttons of this screen have light grey outlines instead of the dark ones of the entry screens
+const LIGHT_OUTLINES = { '--border': '#e2e8f0', '--input': '#d5dce6' };
+
 export default function FieldTrackingDashboard() {
   const dashboard = useFieldTracking();
   const { selectedAgent, setSelectedAgentId, setOpenWindow } = dashboard;
@@ -32,7 +35,7 @@ export default function FieldTrackingDashboard() {
   };
 
   return (
-    <div className="tw:mx-auto tw:flex tw:flex-col tw:p-3 tw:lg:h-[calc(100vh-140px)] tw:lg:overflow-hidden">
+    <div style={LIGHT_OUTLINES} className="tw:mx-auto tw:flex tw:flex-col tw:p-3 tw:lg:h-[calc(100vh-140px)] tw:lg:overflow-hidden">
       <style>{MAP_CSS}</style>
       <DashboardHeader onRefresh={refresh} onOpenWindow={setOpenWindow} />
 

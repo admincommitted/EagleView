@@ -38,7 +38,8 @@ export default function TodayScreen() {
   const sendNow = () =>
     run(async () => {
       await sendWaiting();
-      const { sendProblem } = useDutyStore.getState();
+      const { sendProblem, hasNoInternet } = useDutyStore.getState();
+      if (hasNoInternet) throw new Error('No internet now. They go by themselves when it is back.');
       if (sendProblem) throw new Error(sendProblem);
     });
 

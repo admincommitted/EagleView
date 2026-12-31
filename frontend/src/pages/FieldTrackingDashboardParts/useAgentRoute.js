@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { fieldTrackingApi } from './fieldTrackingApi';
-import { buildRoute } from './route';
+import { buildRoute, DUTY_GAP_MS } from './route';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const REPLAY_FRAMES = 150;
 const REPLAY_FRAME_MS = 100;
 const NO_PINGS = [];
+// a phone that was without internet sends what it kept in several parts
+const LATE_PINGS_WAIT_MS = 10000;
 
 const twoDigits = (number) => String(number).padStart(2, '0');
 
@@ -74,6 +76,18 @@ export default function useAgentRoute(agent) {
     const lastLoaded = pings.length ? timeOf(pings[pings.length - 1]) : 0;
     return buildRoute(isLoaded ? [...pings, ...livePings.filter((ping) => timeOf(ping) > lastLoaded)] : NO_PINGS);
   }, [isLoaded, pings, livePings]);
+
+  // the live line brings only the newest position; those kept on the phone meanwhile are read from the server
+  const newest = livePings[livePings.length - 1];
+  const previous = livePings[livePings.length - 2] ?? pings[pings.length - 1];
+  const lateSince = isLoaded && newest && previous && timeOf(newest) - timeOf(previous) > DUTY_GAP_MS ? newest.recordedAt : null;
+  const [reloadFor, setReloadFor] = useState(null);
+  if (lateSince && lateSince !== reloadFor) setReloadFor(lateSince);
+  useEffect(() => {
+    if (!reloadFor) return undefined;
+    const timer = setTimeout(() => setReloadCount((count) => count + 1), LATE_PINGS_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [reloadFor]);
 
   const isReplaying = isLoaded && replayFrame !== null;
   useEffect(() => {

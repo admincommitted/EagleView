@@ -4,8 +4,10 @@ const MAX_ACCURACY_METRES = 150;
 const MAX_REAL_SPEED_KMH = 200;
 const STOP_RADIUS_METRES = 100;
 const STOP_MIN_MS = 5 * 60 * 1000;
-const DUTY_GAP_MS = 5 * 60 * 1000;
+export const DUTY_GAP_MS = 5 * 60 * 1000;
 const MAX_WAY_DOTS = 40;
+// the same colour for a place on the map and in the list
+const SPOT_COLORS = { first: '#16a34a', last: '#dc2626', other: '#ea580c' };
 
 const toRadians = (degrees) => (degrees * Math.PI) / 180;
 
@@ -128,7 +130,8 @@ function visitsOf(spot, { places, events }) {
 /** Every place where something happened, numbered in order; coming back to one keeps its number. */
 function toSpots(duties) {
   const spots = [];
-  duties.flatMap((duty) => duty.events).forEach((event) => {
+  const events = duties.flatMap((duty) => duty.events);
+  events.forEach((event) => {
     let spot = spots.find((known) => isAt(known, event.place));
     if (!spot) {
       spot = { number: spots.length + 1, lat: event.place.lat, lng: event.place.lng };
@@ -136,7 +139,10 @@ function toSpots(duties) {
     }
     event.spotNumber = spot.number;
   });
-  return spots.map((spot) => ({ ...spot, visits: duties.flatMap((duty) => visitsOf(spot, duty)) }));
+  const lastNumber = events[events.length - 1]?.spotNumber;
+  const colorOf = (number) => (number === 1 ? SPOT_COLORS.first : number === lastNumber ? SPOT_COLORS.last : SPOT_COLORS.other);
+  events.forEach((event) => { event.spotColor = colorOf(event.spotNumber); });
+  return spots.map((spot) => ({ ...spot, color: colorOf(spot.number), visits: duties.flatMap((duty) => visitsOf(spot, duty)) }));
 }
 
 /** { duties, spots, places, lines, gaps, dots, km, dutyMs, halts, topSpeed } of one day. */
@@ -161,6 +167,13 @@ export function buildRoute(pings) {
 }
 
 export const formatTime = (time) => new Date(time).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+/** The time, with the date when it was not today. */
+export function formatDayTime(value) {
+  const date = new Date(value);
+  if (date.toDateString() === new Date().toDateString()) return formatTime(date);
+  return `${date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${formatTime(date)}`;
+}
 
 export const formatPeriod = ({ from, to }) => (formatTime(from) === formatTime(to) ? formatTime(from) : `${formatTime(from)} - ${formatTime(to)}`);
 

@@ -4,7 +4,7 @@ import { startOfToday } from '@/lib/times';
 import { useAuthStore } from '@/store/authStore';
 import { useDutyStore } from '@/store/dutyStore';
 import type { NamedPing, Ping, Position } from '@/types/field';
-import { errorMessage } from './axiosInstance';
+import { errorMessage, isUnreachable } from './axiosInstance';
 import { fieldApi } from './fieldApi';
 import { pingStore } from './pingStore';
 import { placeName } from './placeNames';
@@ -13,7 +13,10 @@ import { placeName } from './placeNames';
 const BATCH_SIZE = 100;
 const MS_TO_KMH = 3.6;
 
-let isSending = false;
+// timers can sleep with the screen off, so a sending that never came back must not block the next ones for good
+const GIVE_UP_AFTER_MS = 3 * 60 * 1000;
+
+let sendingSince = 0;
 
 /** the phone gives -1 for a value it does not know */
 const known = (value: number | null) => (value !== null && value >= 0 ? value : null);
@@ -52,8 +55,9 @@ async function withNames(pings: Ping[]) {
 /** Sends all that waits on the phone, the oldest first, and answers how many went. What fails waits for the next try. */
 export async function sendWaiting(): Promise<number> {
   const { agent } = useAuthStore.getState();
-  if (!agent || isSending) return 0;
-  isSending = true;
+  if (!agent || Date.now() - sendingSince < GIVE_UP_AFTER_MS) return 0;
+  const startedAt = Date.now();
+  sendingSince = startedAt;
   let sent = 0;
   try {
     let batch = await pingStore.waiting(agent.id, BATCH_SIZE);
@@ -66,13 +70,19 @@ export async function sendWaiting(): Promise<number> {
       batch = await pingStore.waiting(agent.id, BATCH_SIZE);
     }
     if (sent > 0) useDutyStore.setState({ lastSentAt: new Date().toISOString() });
-    useDutyStore.setState({ sendProblem: '' });
+    const { isOnDuty, mustTellEnd } = useDutyStore.getState();
     // every position makes the server show the field boy on the way, also one that comes in after his duty
-    if (sent > 0 && !useDutyStore.getState().isOnDuty) await fieldApi.setOffline(agent.id);
+    if (!isOnDuty && (sent > 0 || mustTellEnd)) {
+      useDutyStore.setState({ mustTellEnd: true });
+      await fieldApi.setOffline(agent.id);
+      useDutyStore.setState({ mustTellEnd: false });
+    }
+    useDutyStore.setState({ sendProblem: '', hasNoInternet: false });
   } catch (error) {
-    useDutyStore.setState({ sendProblem: errorMessage(error) });
+    const hasNoInternet = isUnreachable(error);
+    useDutyStore.setState({ hasNoInternet, sendProblem: hasNoInternet ? '' : errorMessage(error) });
   } finally {
-    isSending = false;
+    if (sendingSince === startedAt) sendingSince = 0;
   }
   await refreshTotals();
   return sent;

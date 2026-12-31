@@ -11,9 +11,25 @@ export interface FieldTask {
   title: string;
   location: string;
   priority: Priority;
-  /** the time it came to this phone */
+  /** the time the office gave it */
   receivedAt: string;
   isOwn: boolean;
+}
+
+/** The open task of this field boy as the office has it. */
+export interface OfficeTask {
+  title: string;
+  location?: string | null;
+  priority?: string | null;
+  assignedAt?: string | null;
+}
+
+/** What the field boy did with a task, until the office knows it. */
+export interface TaskReport {
+  kind: 'started' | 'done';
+  task: FieldTask;
+  /** the task he had before an own one */
+  replaced: FieldTask | null;
 }
 
 export interface Siren {

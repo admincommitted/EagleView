@@ -12,7 +12,12 @@ async function request(config) {
 
 export const fieldTrackingApi = {
   agents: () => request({ method: 'get', url: '/agents' }),
-  addAgent: (agent) => request({ method: 'post', url: '/agents', data: agent }),
+  // for a mobile number already in use the server adds nobody and answers that agent
+  addAgent: async (agent) => {
+    const answer = await request({ method: 'post', url: '/agents', data: agent });
+    if (answer.existing) throw new Error(`This mobile number is already used by ${answer.data.name} (${answer.data.id})`);
+    return answer;
+  },
   completeTask: (agentId) => request({ method: 'patch', url: `/agents/${agentId}/task-complete` }),
   disconnectPhone: (agentId) => request({ method: 'post', url: `/agents/${encodeURIComponent(agentId)}/disconnect` }),
   assignTask: (task) => request({ method: 'post', url: '/task', data: task }),

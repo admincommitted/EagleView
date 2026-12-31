@@ -1,15 +1,15 @@
-import { useAuthStore } from '@/store/authStore';
 import { noteEvent, useDayStore } from '@/store/dayStore';
 import { useDutyStore } from '@/store/dutyStore';
 import { useWorkStore } from '@/store/workStore';
-import { fieldApi } from './fieldApi';
 import { hasUpdates, startUpdates, stopUpdates } from './locationUpdates';
 import { closeOffice, connectOffice } from './officeSocket';
+import { syncTask } from './officeTask';
 import { fixStep, missingSteps, type SetupStep } from './phoneSetup';
 import { sendWaiting } from './pingSender';
 
 const NEEDED_STEPS: SetupStep[] = ['location', 'precise', 'gps'];
 const NEEDED_TEXT = 'Turn on the location and allow it for this app, then start the duty again.';
+const STOPPED_TEXT = 'Your location is not recorded now. Turn on the location of this phone and open the app again.';
 
 /** Asks for what is missing, then starts sending the location. Throws what the field boy has to do. */
 export async function startDuty() {
@@ -26,38 +26,34 @@ export async function startDuty() {
   await noteEvent('dutyStarted');
 }
 
-/** Stops the location, sends the rest and tells the office. Without internet the rest goes later. */
+/** Stops the location, sends the rest and tells the office. Without internet both go later. */
 export async function endDuty() {
-  const { agent } = useAuthStore.getState();
   const wasOnDuty = useDutyStore.getState().isOnDuty;
   await stopUpdates();
   useDutyStore.getState().end();
   if (wasOnDuty) await noteEvent('dutyEnded');
-  const sent = await sendWaiting();
-  if (!agent || sent > 0) return;
-  try {
-    await fieldApi.setOffline(agent.id);
-  } catch {
-    // the office sees Offline by itself some minutes after the last position
-  }
+  await sendWaiting();
 }
 
 /** Whenever the app is opened: the live line, what still waits, and a duty that Android has stopped meanwhile. */
 export async function resumeWork() {
+  // a new connection asks for the task by itself
+  if (useWorkStore.getState().isConnected) void syncTask();
   void connectOffice();
   const { isOnDuty } = useDutyStore.getState();
   const isRunning = await hasUpdates();
+  let problem = '';
   if (isOnDuty && !isRunning) {
     try {
       await startUpdates();
     } catch (error) {
       console.warn('The duty could not go on:', error);
-      useDutyStore.setState({ sendProblem: NEEDED_TEXT });
-      return;
+      problem = STOPPED_TEXT;
     }
   }
   if (!isOnDuty && isRunning) await stopUpdates();
   await sendWaiting();
+  if (problem) useDutyStore.setState({ sendProblem: problem });
 }
 
 /** After the login has ended, by the field boy or by the office. */

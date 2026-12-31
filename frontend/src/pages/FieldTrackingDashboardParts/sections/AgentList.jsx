@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Battery, Briefcase, ChevronRight, Clock, Plus, Search, Users } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import { batteryTextClass, hasOpenTask } from '../agentStatus';
+import { batteryTextClass, hasOpenTask, NO_SIGNAL, OFFLINE } from '../agentStatus';
 import StatusBadge from './StatusBadge';
 
 const ALL = 'All';
-const STATUS_FILTERS = [ALL, 'In Transit', 'Idle', 'Offline'];
+const STATUS_FILTERS = [ALL, 'In Transit', 'Idle', NO_SIGNAL, OFFLINE];
 
 function AgentRow({ agent, onSelect }) {
   return (

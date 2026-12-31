@@ -3,7 +3,7 @@ import { io as socketIO } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import { getToken } from '@/services/session';
 import { fieldTrackingApi } from './fieldTrackingApi';
-import { formatLastSeen, fromServerAgent } from './agentStatus';
+import { formatLastSeen, fromServerAgent, isReachable } from './agentStatus';
 
 const EMPTY_TASK = { title: '', location: '', priority: 'Normal' };
 const EMPTY_DISPATCH = { agentId: '', title: '', location: '', priority: 'Normal' };
@@ -13,6 +13,9 @@ const PRIORITY_EMOJI = { Urgent: '🔴', High: '🟠', Normal: '🔵', Low: '�
 
 const LAST_SEEN_REFRESH_MS = 30 * 1000;
 const URGENT_PRIORITIES = ['Urgent', 'High'];
+
+// +91 98765 43210, 098765 43210 and 9876543210 are the same number; empty when it is not a mobile number
+const mobileNumber = (typed) => typed.replace(/\D/g, '').match(/^(?:91|0)?(\d{10})$/)?.[1] ?? '';
 
 // live agent list (socket.io pings), the selected agent, the windows and their forms
 export default function useFieldTracking() {
@@ -26,6 +29,7 @@ export default function useFieldTracking() {
   const [newTask, setNewTask] = useState(EMPTY_TASK);
   const [dispatchData, setDispatchData] = useState(EMPTY_DISPATCH);
   const [newAgentData, setNewAgentData] = useState(EMPTY_AGENT);
+  const [addingAgent, setAddingAgent] = useState(false);
   const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
   const [reportData, setReportData] = useState(null);
   const [reportLoading, setReportLoading] = useState(false);
@@ -57,14 +61,13 @@ export default function useFieldTracking() {
         battery: battery ?? agent.battery,
         lastSeenAt: lastSeen,
         status: 'In Transit',
-        isStale: false,
         livePings: [...agent.livePings, { lat, lng, locationName, speed: parseFloat(speed) || 0, recordedAt: lastSeen }],
       }));
     });
 
     socket.on('agent_task_updated', ({ agentId, task, location, priority, isSelfAssigned }) => {
       const startsTransit = isSelfAssigned || URGENT_PRIORITIES.includes(priority);
-      updateAgent(agentId, (agent) => ({ task, taskPlace: location || agent.taskPlace, taskStatus: 'Pending', ...(startsTransit && { status: 'In Transit' }) }));
+      updateAgent(agentId, (agent) => ({ task, taskPlace: location || agent.taskPlace, taskStatus: 'Pending', ...(startsTransit && isReachable(agent.status) && { status: 'In Transit' }) }));
     });
 
     socket.on('agent_status_updated', ({ agentId, status }) => updateAgent(agentId, () => ({ status })));
@@ -100,7 +103,7 @@ export default function useFieldTracking() {
 
     socket.on('task_completed', ({ agentId, agentName, completedTask }) => {
       toast.success(`✅ ${agentName} completed a task: "${completedTask}"`, { duration: 6000 });
-      updateAgent(agentId, () => ({ taskStatus: 'Done', status: 'Idle' }));
+      updateAgent(agentId, () => ({ taskStatus: 'Done' }));
     });
 
     // no ping for 5+ minutes; one alert per agent every 5 minutes
@@ -113,7 +116,6 @@ export default function useFieldTracking() {
         style: { background: '#78350f', color: 'white', fontWeight: '700', border: '1px solid #f59e0b' },
         icon: '⚠️',
       });
-      updateAgent(agentId, () => ({ isStale: true }));
     });
 
     return () => socket.disconnect();
@@ -174,8 +176,12 @@ export default function useFieldTracking() {
   };
 
   const handleAddAgent = async () => {
-    if (!newAgentData.name || !newAgentData.phone) { toast.error('Name and phone required'); return; }
-    const sent = await sendWithToast(() => fieldTrackingApi.addAgent(newAgentData), { loading: 'Adding agent...', success: 'Agent added!' });
+    if (!newAgentData.name.trim() || !newAgentData.phone) { toast.error('Name and phone required'); return; }
+    const phone = mobileNumber(newAgentData.phone);
+    if (!phone) { toast.error('Enter a 10-digit mobile number'); return; }
+    setAddingAgent(true);
+    const sent = await sendWithToast(() => fieldTrackingApi.addAgent({ ...newAgentData, phone }), { loading: 'Adding agent...', success: 'Agent added!' });
+    setAddingAgent(false);
     if (!sent) return;
     setOpenWindow(null);
     setNewAgentData(EMPTY_AGENT);
@@ -191,12 +197,12 @@ export default function useFieldTracking() {
 
   const markTaskDone = async () => {
     const done = await sendWithToast(() => fieldTrackingApi.completeTask(selectedAgent.id), { loading: 'Marking done...', success: 'Task complete!' });
-    if (done) updateAgent(selectedAgent.id, () => ({ taskStatus: 'Done', status: 'Idle' }));
+    if (done) updateAgent(selectedAgent.id, () => ({ taskStatus: 'Done' }));
   };
 
   return {
     agents: shownAgents, loading, selectedAgent, setSelectedAgentId, fetchAgents, openWindow, setOpenWindow,
-    sirenMessage, setSirenMessage, newTask, setNewTask, dispatchData, setDispatchData, newAgentData, setNewAgentData,
+    sirenMessage, setSirenMessage, newTask, setNewTask, dispatchData, setDispatchData, newAgentData, setNewAgentData, addingAgent,
     reportDate, setReportDate, reportData, reportLoading,
     fetchReport, handleAssignTask, handleGlobalDispatch, handleAddAgent, handlePingSiren, markTaskDone,
   };

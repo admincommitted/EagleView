@@ -25,7 +25,7 @@ function WindowTitle({ icon: Icon, title, subtitle }) {
 
 const actions = (onCancel, okButton) => <><Button size="lg" onClick={onCancel}>Cancel</Button>{okButton}</>;
 
-function AddAgentWindow({ agent, onChange, onAdd, onClose }) {
+function AddAgentWindow({ agent, saving, onChange, onAdd, onClose }) {
   return (
     <Modal
       open
@@ -33,7 +33,7 @@ function AddAgentWindow({ agent, onChange, onAdd, onClose }) {
       onClose={onClose}
       closeOnOutside={false}
       title={<span className="tw:text-[20px] tw:font-extrabold">Add New Agent</span>}
-      footer={actions(onClose, <Button size="lg" variant="default" onClick={onAdd}>Add Agent</Button>)}
+      footer={actions(onClose, <Button size="lg" variant="default" disabled={saving} onClick={onAdd}>Add Agent</Button>)}
     >
       {AGENT_FIELDS.map((field) => (
         <Field key={field.key} layout="col" label={field.label}>
@@ -124,7 +124,7 @@ export default function DashboardWindows({ dashboard }) {
   const { openWindow, setOpenWindow, selectedAgent } = dashboard;
   const close = () => setOpenWindow(null);
 
-  if (openWindow === 'addAgent') return <AddAgentWindow agent={dashboard.newAgentData} onChange={dashboard.setNewAgentData} onAdd={dashboard.handleAddAgent} onClose={close} />;
+  if (openWindow === 'addAgent') return <AddAgentWindow agent={dashboard.newAgentData} saving={dashboard.addingAgent} onChange={dashboard.setNewAgentData} onAdd={dashboard.handleAddAgent} onClose={close} />;
   if (openWindow === 'dispatch') {
     return <DispatchWindow agents={dashboard.agents} dispatch={dashboard.dispatchData} onChange={dashboard.setDispatchData} onDispatch={dashboard.handleGlobalDispatch} onClose={close} />;
   }

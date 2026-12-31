@@ -58,6 +58,9 @@ const FieldAgent = sequelize.define(
       type: DataTypes.STRING(20),
       defaultValue: 'N/A',
     },
+    // empty for a task given before these two columns came
+    taskPriority: { type: DataTypes.STRING(20), allowNull: true },
+    taskAssignedAt: { type: DataTypes.DATE, allowNull: true },
     lastSeen: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,

@@ -6,7 +6,8 @@ import { formatPeriod, formatTime } from '../route';
 const ROUTE_COLOR = '#2563eb';
 const SPOT_ZOOM = 17;
 const MAX_VISITS_SHOWN = 3;
-const SPOT_COLORS = { first: '#16a34a', last: '#dc2626', other: '#ea580c' };
+// the card of the agent stands above his place
+const ROUTE_PADDING = { paddingTopLeft: [120, 170], paddingBottomRight: [120, 50] };
 
 // Leaflet draws a marker from an HTML string, so its look is written as inline CSS here
 const spotIcon = (number, color, isFocused) =>
@@ -24,7 +25,7 @@ function RouteView({ route }) {
 
   useEffect(() => {
     if (!viewKey || !places.length) return;
-    map.fitBounds(places.map((place) => [place.lat, place.lng]), { padding: [60, 60], maxZoom: 17 });
+    map.fitBounds(places.map((place) => [place.lat, place.lng]), { ...ROUTE_PADDING, maxZoom: 17 });
     // only for another route or a replay: a live ping must not take the map away from where the user moved it
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, viewKey, isReplaying]);
@@ -35,8 +36,8 @@ function RouteView({ route }) {
   return null;
 }
 
-function SpotMarker({ spot, color, isFocused }) {
-  const icon = useMemo(() => spotIcon(spot.number, color, isFocused), [spot.number, color, isFocused]);
+function SpotMarker({ spot, isFocused }) {
+  const icon = useMemo(() => spotIcon(spot.number, spot.color, isFocused), [spot.number, spot.color, isFocused]);
   const hiddenVisits = spot.visits.length - MAX_VISITS_SHOWN;
   return (
     <Marker position={[spot.lat, spot.lng]} icon={icon}>
@@ -50,8 +51,6 @@ function SpotMarker({ spot, color, isFocused }) {
 
 export default function RouteLayer({ route }) {
   const { spots, places } = route;
-  const lastEvent = route.duties[route.duties.length - 1]?.events.slice(-1)[0];
-  const colorOf = ({ number }) => (number === 1 ? SPOT_COLORS.first : number === lastEvent?.spotNumber ? SPOT_COLORS.last : SPOT_COLORS.other);
   if (!places.length) return null;
   return (
     <>
@@ -64,7 +63,7 @@ export default function RouteLayer({ route }) {
           <Tooltip>{formatTime(dot.from)}</Tooltip>
         </CircleMarker>
       ))}
-      {spots.map((spot) => <SpotMarker key={spot.number} spot={spot} color={colorOf(spot)} isFocused={route.focus?.spotNumber === spot.number} />)}
+      {spots.map((spot) => <SpotMarker key={spot.number} spot={spot} isFocused={route.focus?.spotNumber === spot.number} />)}
       {route.replayPlace && (
         <CircleMarker center={[route.replayPlace.lat, route.replayPlace.lng]} radius={11} color="#ffffff" weight={3} fillColor="#7c3aed" fillOpacity={1}>
           <Tooltip permanent direction="top" offset={[0, -10]}>{formatTime(route.replayPlace.from)}</Tooltip>

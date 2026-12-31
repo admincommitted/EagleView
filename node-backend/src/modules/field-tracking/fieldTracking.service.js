@@ -6,11 +6,12 @@ import { BACKEND_ROOT } from '../../config/env.js';
 import * as settingsStore from '../../utils/common/settingsStore.js';
 import { cfg as fieldAppConfig, clearCfg as clearFieldAppConfig, forgetSecureAgent } from '../../sockets/fieldAuth.js';
 import { toAgent, toField } from '../../sockets/liveBus.js';
+import { IDLE, IN_TRANSIT, NO_SIGNAL, OFFLINE, isReachable, silentStatus } from './agentStatus.js';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../core/http/index.js';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
-// a phone that has not sent its location for this long is shown Offline
+// a phone that has not sent its location for this long is silent
 const OFFLINE_AFTER_MS = 10 * MINUTE_MS;
 const MAX_BULK_PINGS = 200;
 const DEFAULT_HISTORY_HOURS = 8;
@@ -24,6 +25,7 @@ const OFFICE_CODE_SETTING = 'field_app_secret_code';
 const LEGACY_APP_SETTING = 'field_app_legacy';
 
 const failure = (message, extra = {}) => ({ body: { success: false, ...extra, error: message } });
+const NO_LOCATION = 'Location Unknown'; // the model's default of currentLocation
 const agentNotFound = () => new NotFoundError('Agent not found', failure('Agent not found'));
 const nowIso = () => new Date().toISOString();
 
@@ -55,22 +57,35 @@ const briefAgent = (agent) => ({
   status: agent.status,
 });
 
+const TASK_PENDING = 'Pending';
+
+/** The open task for the agent's own phone: the live message is lost when the app is closed or without internet. */
+const openTaskOf = (agent) =>
+  agent.taskStatus === TASK_PENDING
+    ? {
+        title: agent.currentTask,
+        location: agent.currentLocation === NO_LOCATION ? '' : agent.currentLocation || '',
+        priority: agent.taskPriority || 'Normal',
+        assignedAt: agent.taskAssignedAt,
+      }
+    : null;
+
 const maskPhone = (phone) => {
   const digits = String(phone || '').replace(/\D/g, '');
   return digits.length >= 4 ? '******' + digits.slice(-4) : '';
 };
 
-/** An app that is closed or without signal shows Offline. */
+/** A phone that is silent shows No Signal while its duty goes on, else Offline. */
 function withLiveStatus(agentRow) {
   const agent = agentRow.toJSON();
   agent.lastSeenText = lastSeenText(agent.lastSeen);
-  if (agent.status !== 'Offline' && isStale(agent)) agent.status = 'Offline';
+  if (isStale(agent)) agent.status = silentStatus(agent);
   return agent;
 }
 
 /**
  * caller (fieldAuth.caller): { staff } | { agent } | { legacy } | { bad } | null.
- * A registered phone sees only its own name; without an EagleView login only the "choose your name" list with the
+ * A registered phone sees only its own name and its open task; without an EagleView login only the "choose your name" list with the
  * phone masked; the office sees everything.
  */
 export async function listAgents(caller) {
@@ -80,7 +95,8 @@ export async function listAgents(caller) {
       failure('Register this phone with the office code first.', { needRegister: true }),
     );
   }
-  if (caller.agent) return { success: true, data: [briefAgent(caller.agent)] };
+  if (caller.agent)
+    return { success: true, data: [{ ...briefAgent(caller.agent), openTask: openTaskOf(caller.agent) }] };
 
   const agents = (await FieldAgent.findAll({ where: { isActive: true }, order: [['lastSeen', 'DESC']] })).map(
     withLiveStatus,
@@ -342,17 +358,24 @@ const URGENT_PRIORITIES = ['Urgent', 'High'];
 
 export async function assignTask({ agentId, task, location, priority, assignedBy }, app) {
   const isSelfAssigned = assignedBy && assignedBy.includes('Self-Assigned');
-  // only an urgent / high or self-assigned task puts the agent In Transit at once
+  // only an urgent / high or self-assigned task puts an agent who can be reached In Transit at once
+  const assignedAt = nowIso();
   const startsTransit = URGENT_PRIORITIES.includes(priority) || isSelfAssigned;
   await FieldAgent.update(
     {
       currentTask: task,
-      taskStatus: 'Pending',
-      ...(startsTransit && { status: 'In Transit' }),
+      taskStatus: TASK_PENDING,
+      taskPriority: priority || 'Normal',
+      taskAssignedAt: assignedAt,
       ...(location && { currentLocation: location }),
     },
     { where: { id: agentId } },
   );
+
+  if (startsTransit) {
+    const where = { id: agentId, status: { [Op.notIn]: [OFFLINE, NO_SIGNAL] } };
+    await FieldAgent.update({ status: IN_TRANSIT }, { where });
+  }
 
   const agent = await FieldAgent.findByPk(agentId);
   toAgent(app, agentId, 'agent_task_updated', {
@@ -362,7 +385,7 @@ export async function assignTask({ agentId, task, location, priority, assignedBy
     location,
     assignedBy: assignedBy || 'Admin',
     isSelfAssigned,
-    assignedAt: nowIso(),
+    assignedAt,
   });
   if (isSelfAssigned) {
     toField(app, 'self_task_reported', {
@@ -388,9 +411,11 @@ export async function completeTask(id, app) {
   const agent = await FieldAgent.findByPk(id);
   if (!agent) throw agentNotFound();
   const completedTask = agent.currentTask;
-  await FieldAgent.update({ taskStatus: 'Done', status: 'Idle', lastSeen: new Date() }, { where: { id } });
+  // the office can mark a task done too: that neither ends a duty without signal nor begins one
+  const status = isReachable(agent) ? IDLE : agent.status;
+  await FieldAgent.update({ taskStatus: 'Done', status }, { where: { id } });
   toField(app, 'task_completed', { agentId: id, agentName: agent.name, completedTask, completedAt: nowIso() });
-  toField(app, 'agent_status_updated', { agentId: id, status: 'Idle' });
+  toField(app, 'agent_status_updated', { agentId: id, status });
   return { success: true, message: `Task completed by ${agent.name}` };
 }
 
@@ -415,7 +440,7 @@ export async function triggerSiren({ agentId, message }, app) {
 export async function agentStats() {
   const agents = (await FieldAgent.findAll({ where: { isActive: true }, raw: true })).map((agent) => ({
     ...agent,
-    status: isStale(agent) ? 'Offline' : agent.status,
+    status: isStale(agent) ? OFFLINE : agent.status,
   }));
   const countWith = (status) => agents.filter((agent) => agent.status === status).length;
   return {
@@ -424,7 +449,7 @@ export async function agentStats() {
       total: agents.length,
       inTransit: countWith('In Transit'),
       idle: countWith('Idle'),
-      offline: countWith('Offline'),
+      offline: countWith(OFFLINE) + countWith(NO_SIGNAL),
     },
   };
 }

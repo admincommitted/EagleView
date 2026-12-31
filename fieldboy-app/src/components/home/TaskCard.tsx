@@ -9,23 +9,12 @@ import { Text } from '@/components/ui/text';
 import { PRIORITY_TONE } from '@/constants/field';
 import { useAction } from '@/hooks/useAction';
 import { clockTime } from '@/lib/times';
-import { fieldApi } from '@/services/fieldApi';
-import { noteEvent } from '@/store/dayStore';
-import { showToast } from '@/store/toastStore';
+import { finishTask } from '@/services/officeTask';
 import { useWorkStore } from '@/store/workStore';
-import type { FieldTask } from '@/types/field';
 
-export function TaskCard({ agentId }: { agentId: string }) {
-  const { task, setTask } = useWorkStore();
+export function TaskCard() {
+  const task = useWorkStore((state) => state.task);
   const { isBusy, run } = useAction();
-
-  const complete = (done: FieldTask) =>
-    run(async () => {
-      await fieldApi.completeTask(agentId);
-      setTask(null);
-      void noteEvent('taskDone', done.title, done.location);
-      showToast('success', 'Task done. The office has been told.');
-    });
 
   if (!task) {
     return (
@@ -48,7 +37,7 @@ export function TaskCard({ agentId }: { agentId: string }) {
           {task.isOwn ? 'Your own task' : 'From the office'}, {clockTime(task.receivedAt)}
         </Text>
       </View>
-      <Button icon={CircleCheck} isLoading={isBusy} onPress={() => complete(task)}>
+      <Button icon={CircleCheck} isLoading={isBusy} onPress={() => run(() => finishTask(task))}>
         <Text>Task done</Text>
       </Button>
     </TitledCard>

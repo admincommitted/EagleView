@@ -1,13 +1,11 @@
-import { AppState, Vibration } from 'react-native';
+import { AppState } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
-import { PRIORITIES } from '@/constants/field';
 import { useAuthStore } from '@/store/authStore';
-import { noteEvent } from '@/store/dayStore';
-import { showToast } from '@/store/toastStore';
 import { useWorkStore } from '@/store/workStore';
-import type { Priority } from '@/types/field';
-import { notifySiren, notifyTask } from './alerts';
-import { findServer } from './serverAddress';
+import { notifySiren } from './alerts';
+import { receiveTask, syncTask } from './officeTask';
+import { sendWaiting } from './pingSender';
+import { findServer, forgetServer } from './serverAddress';
 
 interface TaskMessage {
   agentId: string;
@@ -22,35 +20,38 @@ interface SirenMessage {
   message: string;
 }
 
-const SHORT_BUZZ = [0, 200, 100, 200];
+const RETRY_MS = 10000;
 
 let socket: Socket | null = null;
 let socketAddress = '';
 
 const isMine = (agentId: string) => agentId === useAuthStore.getState().agent?.id;
 const isAppOpen = () => AppState.currentState === 'active';
-const priorityOf = (text?: string): Priority => PRIORITIES.find((priority) => priority === text) ?? 'Normal';
 
 function onTask({ agentId, task, location, priority, isSelfAssigned }: TaskMessage) {
   if (!isMine(agentId) || isSelfAssigned) return;
-  useWorkStore.getState().setTask({
-    title: task,
-    location: location ?? '',
-    priority: priorityOf(priority),
-    receivedAt: new Date().toISOString(),
-    isOwn: false,
-  });
-  void noteEvent('taskStarted', task, location);
-  if (isAppOpen()) {
-    Vibration.vibrate(SHORT_BUZZ);
-    showToast('success', `New task: ${task}`);
-  } else void notifyTask(task, location);
+  receiveTask({ title: task, location, priority });
 }
 
 function onSiren({ agentId, message }: SirenMessage) {
   if (!isMine(agentId)) return;
   useWorkStore.getState().setSiren({ message, receivedAt: new Date().toISOString() });
   if (!isAppOpen()) void notifySiren(message);
+}
+
+/** The phone may have changed between mobile data and the office Wi-Fi, where another address answers. */
+async function tryOtherAddress(failed: Socket) {
+  forgetServer();
+  const address = await findServer();
+  if (socket === failed && address !== socketAddress) await connectOffice();
+}
+
+/** The library itself tries again after a lost network, but not after the server has closed or refused the line. */
+function retryIfClosed(line: Socket) {
+  if (line.active) return;
+  setTimeout(() => {
+    if (socket === line) void connectOffice();
+  }, RETRY_MS);
 }
 
 export function closeOffice() {
@@ -72,9 +73,22 @@ export async function connectOffice() {
   socket?.disconnect();
   socketAddress = address;
   const { setConnected } = useWorkStore.getState();
-  socket = io(address, { transports: ['websocket'], auth: { fieldToken: token } });
-  socket.on('connect', () => setConnected(true));
-  socket.on('disconnect', () => setConnected(false));
-  socket.on('agent_task_updated', onTask);
-  socket.on('siren_triggered', onSiren);
+  const line = io(address, { transports: ['websocket'], auth: { fieldToken: token } });
+  socket = line;
+  line.on('connect', () => {
+    setConnected(true);
+    // what was missed or kept while there was no line
+    void syncTask();
+    void sendWaiting();
+  });
+  line.on('connect_error', () => {
+    void tryOtherAddress(line);
+    retryIfClosed(line);
+  });
+  line.on('disconnect', () => {
+    setConnected(false);
+    retryIfClosed(line);
+  });
+  line.on('agent_task_updated', onTask);
+  line.on('siren_triggered', onSiren);
 }
