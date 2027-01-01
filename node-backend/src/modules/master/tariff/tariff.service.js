@@ -231,16 +231,21 @@ async function addFiledExemptions(ritc, exemptions) {
   return itemsFiled;
 }
 
-/** The CUSTOM notification rows of the Notification master whose tariff head covers the RITC. */
+// A trade agreement gives AIDC and health cess with the same serial: the master keeps them as lines of their own, named
+// in the description. They are not a rate of the basic duty.
+const isOtherDutyRow = (row) => /^(AIDC|Health Cess)\b/i.test(String(row.itemDescription || '').trim());
+
+/** The CUSTOM notification rows (basic duty) of the Notification master whose tariff head covers the RITC. */
 async function masterExemptionRows(ritc) {
   try {
     // d.* so the amount-per-unit side of a serial (dutyFlag, dutyAmount, dutyUqc) comes along where the table has it
-    return await sequelize.query(
+    const rows = await sequelize.query(
       `SELECT d.*, h.notifNo
                FROM DutyNotifDetails d JOIN DutyNotifHeaders h ON h.id = d.headerId
               WHERE upper(h.type) = 'CUSTOM' AND h.isActive = 1 AND LEN(replace(d.tariffHead, ' ', '')) >= 4 AND ? LIKE replace(d.tariffHead, ' ', '') + '%'`,
       { replacements: [ritc], type: QueryTypes.SELECT },
     );
+    return rows.filter((row) => !isOtherDutyRow(row));
   } catch {
     return [];
   }

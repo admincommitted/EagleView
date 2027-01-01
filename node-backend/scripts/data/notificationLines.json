@@ -1,5 +1,5 @@
 {
-  "source": "iCAFFE Notification Master, read on 23-Dec-2026; 052/2003, 057/2009, 073/2005, 075/2005, 011/2026 and Central Excise 011/2017 held against the notifications themselves; 152/2009 S.No. 233A from 40/2026-Customs",
+  "source": "iCAFFE Notification Master, read on 23-Dec-2026; 052/2003, 057/2009, 073/2005, 075/2005, 011/2026 and Central Excise 011/2017 held against the notifications themselves; 152/2009 S.No. 233A from 40/2026-Customs; 047/2026 from the notification",
   "notificationLines": [
     {"type": "CUSTOM", "notifNo": "057/2000", "date": "2000-08-01", "lines": [
       ["1", "2000-08-01", 10, ""]
@@ -485,6 +485,9 @@
     ]},
     {"type": "EXCISE", "notifNo": "011/2017", "date": "2017-06-30", "lines": [
       ["9A", "2026-02-02", 14, "27112100", "Compressed Natural Gas (CNG) when blended with Biogas or Compressed Biogas (CBG)"]
+    ]},
+    {"type": "CUSTOM", "notifNo": "047/2026", "date": "2026-12-30", "lines": [
+      ["1", "2026-12-30", 0, "170114", "Raw sugar with a DGFT Registration Certificate (DGFT notification 54/2026-27), till 31-07-2027"]
     ]},
     {"type": "CUSTOM", "notifNo": "011/2026", "date": "2026-04-01", "lines": [
       ["I32", "2026-04-01", 9, "3215"],

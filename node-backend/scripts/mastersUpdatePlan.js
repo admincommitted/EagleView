@@ -2,7 +2,9 @@
 // scripts/data/mastersUpdate.json on the other. No database here, so tests can run it on plain rows.
 //
 // A plan is a list of sections; a section has groups; a group has changes. A change with an id updates that row, one
-// without an id adds a row. `before` keeps the old values for the log.
+// without an id adds a row. `before` keeps the old values for the log. The tables of the trade agreements are one change
+// each: all old lines out, all new lines in (tradeAgreementPlan.js).
+import { tradeAgreementGroups } from './tradeAgreementPlan.js';
 
 // a date column can come back as a Date (MS SQL) or as text
 const text = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '').trim());
@@ -561,7 +563,7 @@ function airlineGroups(rows, data) {
 }
 
 /** Everything there is to change, section by section. */
-export function planAll(masters, data, notifications) {
+export function planAll(masters, data, notifications, agreements) {
   const { antiDumping, drawback, rodtep, tariffHeaders, exportPolicies, tariffValues, igstHeaders, igstLines } =
     masters;
   const { customHeaders, customLines, airlines, allHeaders, allLines, rsp, repeatedLines, countervailing } = masters;
@@ -594,6 +596,15 @@ export function planAll(masters, data, notifications) {
             notificationLineGroups(allHeaders, allLines, notifications),
           ),
           sectionOf('RSP', [rsp], () => rspGroups(rsp, notifications)),
+        ]
+      : []),
+    ...(agreements
+      ? [
+          sectionOf(
+            `Trade agreements - ${agreements.source}`,
+            [allHeaders, masters.notifCountries, masters.agreementLines],
+            () => tradeAgreementGroups(masters, agreements),
+          ),
         ]
       : []),
     // read only by the script: a plan made without these rows (the tests' plain masters) has no such section

@@ -45,13 +45,25 @@ const warnPgaAgencies = (ritc, tariff) => {
   toast(`${ritc} is cleared by other agencies too: ${tariff.pgaAgencies.join(', ')}. Fill the SWIFT / PGA details and their documents (e-Sanchit).`, { icon: '🏛️', duration: 10000 });
 };
 
+// One serial of an FTA notification. The master names the duty in the description ("BCD", "AIDC", "BCD: 16% or Rs 66.4/PCS
+// whichever is higher", "BCD: USB cable"), so an AIDC rate is not read as the basic duty.
+const NAMED_DUTY = /^(BCD|AIDC|Health Cess)(?::\s*(.*))?$/i;
+const ftaRowText = (row) => {
+  const [, duty = '', note = ''] = NAMED_DUTY.exec(String(row.itemDescription || '').trim()) || [];
+  const scheme = row.scheme && row.scheme !== 'CUSTOM' ? ` [${row.scheme}]` : '';
+  const rate = row.dutyRate == null ? 'see notn' : Number(row.dutyRate) + '%';
+  return `${row.notifNo}${scheme} Sl ${row.serialNo}${duty ? ' ' + duty : ''} = ${rate}${note ? ' (' + note.slice(0, 90) + ')' : ''}${row.conditionNo ? ' (cond ' + row.conditionNo + ')' : ''}`;
+};
+// a nil AIDC / health cess beside the basic duty says nothing new
+const saysSomething = (row) => !(/^(AIDC|Health Cess)/i.test(String(row.itemDescription || '').trim()) && !Number(row.dutyRate));
+
 // concession / FTA notifications for this CTH and the job's country of origin (iCAFFE masters)
 const showFtaRows = async (ritc, origin) => {
   try {
     const response = await responseBody(jobEntryApi.tariffFtaRows(ritc, origin));
-    const rows = (response && Array.isArray(response.data)) ? response.data : [];
+    const rows = ((response && Array.isArray(response.data)) ? response.data : []).filter(saysSomething);
     if (!rows.length) return;
-    const text = rows.slice(0, 5).map((row) => `${row.notifNo}${row.scheme && row.scheme !== 'CUSTOM' ? ' [' + row.scheme + ']' : ''} Sl ${row.serialNo} = ${row.dutyRate == null ? 'see notn' : row.dutyRate + '%'}${row.conditionNo ? ' (cond ' + row.conditionNo + ')' : ''}`).join(', ');
+    const text = rows.slice(0, 5).map(ftaRowText).join(', ');
     toast(`Origin ${origin}: ${rows.length} concession / FTA / safeguard row(s) for ${ritc} - ${text}${rows.length > 5 ? ', ...' : ''}. Needs a valid certificate of origin.`, { icon: '🌐', duration: 12000 });
   } catch {
     // extra information only

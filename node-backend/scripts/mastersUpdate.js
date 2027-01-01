@@ -6,12 +6,14 @@
 // What it looks at: anti-dumping and countervailing duty, drawback, RoDTEP, the unit of each tariff line, tariff
 // values, two IGST lines, the serials missing in three customs exemption notifications, drawback codes / airlines
 // that are there twice, the notifications, serials and RSP details iCAFFE has and the masters do not
-// (scripts/data/notificationLines.json), and the tariff codes that have left the customs tariff (marked old: kept
-// for old jobs, not offered on new ones).
-// A line that has ended is never deleted: it is marked "not active", so old jobs keep what they have. One kind of row
-// is taken out: the extra copy of a notification line that was loaded two or three times. The copy that says the most
-// stays, copies that disagree are all left, and every removed row is kept whole in the log. All changes go in
-// together - if one is refused, none is kept. Running it again is safe: it only does what is still left to do.
+// (scripts/data/notificationLines.json), the rates of the trade agreements (scripts/data/tradeAgreementRates.json), and
+// the tariff codes that have left the customs tariff (marked old: kept for old jobs, not offered on new ones).
+// A line that has ended is never deleted: it is marked "not active", so old jobs keep what they have. Two kinds of rows
+// are taken out. One is the extra copy of a notification line that was loaded two or three times: the copy that says the
+// most stays, copies that disagree are all left, and every removed row is kept whole in the log. The other is the old
+// table of a trade agreement when a new one takes its place: its lines are first written to
+// node-backend\logs\trade-agreement-lines-before-<time>.json, and nothing is changed if that file cannot be made.
+// All changes go in together - if one is refused, none is kept. Running it again is safe: it only does what is still left to do.
 // The database is the one of node-backend\.env (DB_NAME) - take a backup first (BACKUP_EDI_DB.bat).
 // The full list, with the old value of every changed row, is kept in node-backend\logs\masters-update-<time>.json.
 import fs from 'node:fs';
@@ -26,8 +28,10 @@ import { planAll } from './mastersUpdatePlan.js';
 
 const DATA_FILE = path.join(BACKEND_ROOT, 'scripts', 'data', 'mastersUpdate.json');
 const NOTIFICATIONS_FILE = path.join(BACKEND_ROOT, 'scripts', 'data', 'notificationLines.json');
+const AGREEMENTS_FILE = path.join(BACKEND_ROOT, 'scripts', 'data', 'tradeAgreementRates.json');
 const database = `${(env.database && env.database.name) || 'the database'} on ${(env.database && env.database.host) || 'this server'}`;
 const IDS_PER_STATEMENT = 500;
+const ROWS_PER_INSERT = 400; // SQL Server takes at most 1,000 rows in one INSERT
 const SAMPLES_SHOWN = 6;
 
 const say = (line = '') => console.log(line);
@@ -47,7 +51,7 @@ async function readTariffLines(read) {
 }
 
 /** The rows the plan needs, table by table. A table the database does not have yet comes back as null and is left out. */
-async function readMasters(notifications) {
+async function readMasters(notifications, agreements) {
   const read = async (sql, replacements) => {
     try {
       return await select(sql, replacements);
@@ -59,7 +63,13 @@ async function readMasters(notifications) {
   return {
     antiDumping: await read('SELECT * FROM AddDutyRates'),
     countervailing: await read('SELECT id, notifNo, itemSlNo, cth FROM CvdDutyRates'),
-    allHeaders: await read('SELECT id, type, notifNo FROM DutyNotifHeaders'),
+    allHeaders: await read('SELECT id, type, notifNo, isActive FROM DutyNotifHeaders'),
+    notifCountries: await read('SELECT notifNo, countryCode, isActive FROM NotifCountryRows'),
+    agreementLines: await read(
+      `SELECT d.* FROM DutyNotifDetails d JOIN DutyNotifHeaders h ON h.id = d.headerId
+        WHERE h.type = 'CUSTOM' AND h.notifNo IN (?) ORDER BY d.id`,
+      [agreements.notifications.map((one) => one.notifNo)],
+    ),
     // the master has 200,000+ serial lines: only those of the serials in question are read
     allLines: await read('SELECT id, headerId, serialNo, tariffHead FROM DutyNotifDetails WHERE serialNo IN (?)', [
       [...new Set(notifications.notificationLines.flatMap((one) => one.lines.map(([serialNo]) => serialNo)))],
@@ -127,7 +137,10 @@ const nowText = () => `${new Date().toISOString().replace('T', ' ').replace('Z',
 /** Writes the plan. Rows that get the same new values go in one UPDATE. */
 export async function applyPlan(plan) {
   const stamp = nowText();
-  const changes = plan.flatMap((section) => section.groups.flatMap((group) => group.changes));
+  const everyChange = plan.flatMap((section) => section.groups.flatMap((group) => group.changes));
+  const tables = everyChange.filter((one) => one.newLines);
+  const changes = everyChange.filter((one) => !one.newLines);
+  if (tables.length) keepOldLines(tables);
   // the "old code" mark is a new column of the tariff lines: a database that has not been started on this version yet
   // gets it now (the column only, nothing else of the table changes)
   if (changes.some((change) => change.table === 'TariffHeaders' && 'isActive' in change.values))
@@ -166,7 +179,25 @@ export async function applyPlan(plan) {
         { replacements: Object.values(row), transaction },
       );
     }
-    // last: the extra copies of a notification line (the plan marks them "remove"; nothing else is ever deleted)
+    for (const { headerId, oldLines, newLines } of tables) {
+      const oldIds = oldLines.map((line) => line.id);
+      for (let from = 0; from < oldIds.length; from += IDS_PER_STATEMENT) {
+        await sequelize.query('DELETE FROM DutyNotifDetails WHERE id IN (?)', {
+          replacements: [oldIds.slice(from, from + IDS_PER_STATEMENT)],
+          transaction,
+        });
+      }
+      for (let from = 0; from < newLines.length; from += ROWS_PER_INSERT) {
+        const rows = newLines
+          .slice(from, from + ROWS_PER_INSERT)
+          .map((line) => ({ ...line, headerId, createdAt: stamp, updatedAt: stamp }));
+        await sequelize.query(
+          `INSERT INTO DutyNotifDetails (${Object.keys(rows[0]).join(', ')}) VALUES ${rows.map(() => '(?)').join(', ')}`,
+          { replacements: rows.map((row) => Object.values(row)), transaction },
+        );
+      }
+    }
+    // last: the extra copies of a notification line (the plan marks them "remove"; apart from the old tables above nothing else is ever deleted)
     const removed = new Map();
     for (const { table, id } of changes.filter((one) => one.id && one.remove)) {
       if (!removed.has(table)) removed.set(table, []);
@@ -181,14 +212,29 @@ export async function applyPlan(plan) {
       }
     }
   });
-  return changes.length;
+  return everyChange.length;
 }
+
+/** The lines a new table takes the place of, kept whole in a file of their own. No file, no change. */
+function keepOldLines(tables) {
+  const file = path.join(
+    BACKEND_ROOT,
+    'logs',
+    `trade-agreement-lines-before-${new Date().toISOString().replace(/[:.]/g, '-')}.json`,
+  );
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(tables.map(({ label, oldLines }) => ({ label, oldLines }))));
+  say(`Old lines kept in: ${file}`);
+}
+
+// the lines of a whole table are in their own file and in the data: the log only says how many there were
+const shortLines = (name, value) => (name === 'oldLines' || name === 'newLines' ? `${value.length} line(s)` : value);
 
 function writeLog(result) {
   const file = path.join(BACKEND_ROOT, 'logs', `masters-update-${result.startedAt.replace(/[:.]/g, '-')}.json`);
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(result, null, 1));
+    fs.writeFileSync(file, JSON.stringify(result, shortLines, 1));
     say(`Full list: ${file}`);
   } catch (error) {
     say(`(the list could not be written to ${file}: ${error.message})`);
@@ -210,10 +256,11 @@ async function main() {
   try {
     const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     const notifications = JSON.parse(fs.readFileSync(NOTIFICATIONS_FILE, 'utf8'));
+    const agreements = JSON.parse(fs.readFileSync(AGREEMENTS_FILE, 'utf8'));
     await sequelize.authenticate();
     say(`Customs masters of ${database}, held against the lists of ${data.asOn}`);
     say();
-    const plan = planAll(await readMasters(notifications), data, notifications);
+    const plan = planAll(await readMasters(notifications, agreements), data, notifications, agreements);
     result.plan = plan;
     sayPlan(plan);
     const total = countOf(plan);
@@ -227,7 +274,7 @@ async function main() {
       result.note = 'not confirmed';
     } else {
       result.applied = await applyPlan(plan);
-      const left = planAll(await readMasters(notifications), data, notifications);
+      const left = planAll(await readMasters(notifications, agreements), data, notifications, agreements);
       say(`DONE: ${result.applied} change(s) made. Still to do: ${countOf(left)}.`);
       say('Restart the backend, then open the masters again to see them.');
     }
