@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { CheckCircle, Download, Loader, Shield } from 'lucide-react';
 import { Button, Checkbox, Field, Input, Label, Modal, SelectBox } from '@/components/ui';
+import { signerLabel } from '@/utils/dscSigner';
 import { defaultIcegateId, rememberIcegateId } from './IcegateIdPickModal';
 import { sharedWidgetsApi } from './sharedWidgetsApi';
 
@@ -34,7 +35,9 @@ function AmendmentFields({ amendmentType, onTypeChange, amendReason, onReasonCha
 // allowAmendment={false}: a BE amendment cannot go as JSON (ICEGATE takes it only as the CACHI01_A flat file from
 // ACTIONS > BE Amendment File); the Shipping Bill still files amendments here.
 // onSignOnly(profileId, pin): optional - signs the file with the token and downloads it, nothing goes to ICEGATE.
-export default function IcegateSubmitModal({ chaCode, onSubmit, onClose, loading, allowAmendment = true, onSignOnly }) {
+// pcSigner: the status of EagleView Signer on this PC, when the caller signs there (Shipping Bill). The tool asks the
+// token PIN in its own window, so no PIN is needed here. Without it the server's signer is used and the PIN is a must.
+export default function IcegateSubmitModal({ chaCode, onSubmit, onClose, loading, allowAmendment = true, onSignOnly, pcSigner = null }) {
   const [profiles, setProfiles] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [tokenPin, setTokenPin] = useState('');
@@ -86,6 +89,8 @@ export default function IcegateSubmitModal({ chaCode, onSubmit, onClose, loading
   };
 
   const showForm = !fetching && !error;
+  const pinMissing = !tokenPin && !pcSigner;
+  const pcSignerNote = pcSigner ? signerLabel(pcSigner, true) : null;
   const footer = showForm && (
     <>
       {onSignOnly && (
@@ -93,7 +98,7 @@ export default function IcegateSubmitModal({ chaCode, onSubmit, onClose, loading
           variant="success"
           className="tw:mr-auto"
           title="Signs the file with the token and downloads it - nothing is sent to ICEGATE. Check it on filesign.icegate.gov.in (Verify)."
-          disabled={!selectedId || !tokenPin || loading || signing}
+          disabled={!selectedId || pinMissing || loading || signing}
           onClick={signOnly}
         >
           {signing ? <Loader className="tw:animate-spin" /> : <Download />}
@@ -101,7 +106,7 @@ export default function IcegateSubmitModal({ chaCode, onSubmit, onClose, loading
         </Button>
       )}
       <Button variant="secondary" onClick={onClose} disabled={loading}>Cancel</Button>
-      <Button type="submit" form={FORM_ID} variant="default" className="tw:border-success tw:bg-success tw:hover:bg-success/85" disabled={!selectedId || !tokenPin || loading}>
+      <Button type="submit" form={FORM_ID} variant="default" className="tw:border-success tw:bg-success tw:hover:bg-success/85" disabled={!selectedId || pinMissing || loading}>
         {loading ? <Loader className="tw:animate-spin" /> : <CheckCircle />}
         Confirm Submit
       </Button>
@@ -152,10 +157,21 @@ export default function IcegateSubmitModal({ chaCode, onSubmit, onClose, loading
             />
           )}
 
-          <Field label="🔑 DSC Token PIN" layout="col" note="Required to digitally sign the JSON (same mechanism as ICEGATE Common Signer Utility)">
+          {pcSignerNote && (
+            <p className="tw:m-0 tw:rounded-md tw:border tw:border-dashed tw:border-input tw:bg-page tw:p-2.5 tw:text-entry tw:text-muted-foreground">
+              <span className="tw:font-semibold" style={{ color: pcSignerNote.color }}>{pcSignerNote.text}</span>
+              <br />The file is signed on this PC: EagleView Signer asks the token PIN in its own window. The PIN box below may stay empty.
+            </p>
+          )}
+
+          <Field
+            label={pcSigner ? '🔑 DSC Token PIN (not needed)' : '🔑 DSC Token PIN'}
+            layout="col"
+            note={pcSigner ? 'Only to skip the PIN window of EagleView Signer - it goes to the tool on this PC, not to the server' : 'Required to digitally sign the JSON (same mechanism as ICEGATE Common Signer Utility)'}
+          >
             <Input
               type="password"
-              placeholder="Enter your USB token PIN"
+              placeholder={pcSigner ? 'Leave empty - EagleView Signer asks' : 'Enter your USB token PIN'}
               value={tokenPin}
               onChange={(event) => setTokenPin(event.target.value)}
               disabled={loading}

@@ -2,6 +2,7 @@ import axios from 'axios';
 import FormData from 'form-data';
 import { AppSetting } from '../../../models/index.js';
 import { ApiError, BadRequestError } from '../../../core/http/index.js';
+import { signatureFromSigner } from '../../../utils/customs/signedOnPc.js';
 
 // The Local Signer (local_signer/app.py, PKCS#11 hardware token) signs every ICEGATE file and e-Sanchit PDF. Its URL is
 // one setting (icegate_dsc_signer_url, or DSC_SIGNER_URL), so a signer on another machine or port can be used.
@@ -82,13 +83,7 @@ export async function signJsonWithDsc(jsonText, pin) {
     const reason = signerAnswer.error || 'Unknown error';
     throw new DscSigningError(reason, 'DSC signing failed: ' + reason, 400);
   }
-  return {
-    signatureB64: signerAnswer.signature_b64 || '',
-    signerCn: signerAnswer.signer_cn || '',
-    certificateB64: signerAnswer.certificate_b64 || '',
-    signerVersion: String(signerAnswer.signer_version || '1'),
-    signerUrl,
-  };
+  return { ...signatureFromSigner(signerAnswer), signerUrl };
 }
 
 /**

@@ -45,6 +45,7 @@ export const exportEntryApi = {
   previewSb: (sbRequest) => postData('/icegate/preview-sb', sbRequest),
   flatSbFile: (sbRequest) => postData('/icegate/flat-sb', sbRequest),
   signSbFile: (sbRequest) => postData('/icegate/sign-sb-file', sbRequest),
+  sbToSign: (sbRequest) => postData('/icegate/sb-to-sign', sbRequest),
   submitSb: (sbRequest) => postData('/icegate/submit-sb', sbRequest),
   extractInvoicePdf: (formData) => postData('/ai-extractor/extract-invoice', formData),
   dashboardLiveTracking: (params) => getData('/export-dashboard/live-tracking', { params }),

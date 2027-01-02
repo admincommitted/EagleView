@@ -1,3 +1,5 @@
+import { colorForStyle } from './oldBrowserColors.js';
+
 /**
  * A box whose text goes into a customs file with fixed field lengths.
  *
@@ -14,6 +16,7 @@ export function lengthProps(limit, text, fileName) {
     'aria-invalid': true,
     title: `${length} characters - the ${fileName} takes ${limit}. Shorten it by ${length - limit}.`,
     // the red border of an invalid box alone is easy to miss in a dense form
-    style: { backgroundColor: 'color-mix(in srgb, var(--destructive) 12%, transparent)' },
+    // (colorForStyle: an old browser cannot mix colours itself and would show no red at all)
+    style: { backgroundColor: colorForStyle('color-mix(in srgb, var(--destructive) 12%, transparent)') },
   };
 }

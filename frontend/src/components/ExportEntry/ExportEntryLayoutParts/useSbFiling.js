@@ -7,10 +7,12 @@ import { validateFullJob } from '../../../utils/calculations';
 import { validateIcegateRules } from '../../../utils/IcegateValidators';
 import { schemePartProblems } from '../../../utils/exportSchemeParts';
 import { loadUnitCodes } from '../../../utils/unitCodes';
+import { localSigner, signJsonOnThisPc } from '../../../utils/dscSigner';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
 import { exportEntryApi } from '../exportEntryApi';
 import { closeUnlock } from './exportFiledLock';
 import { amendmentFields, invoicesWithItems, sbRequestOf } from './sbRequest';
+import { withSignature } from './sbSignedOnPc';
 
 const IDLE = { loading: false, result: null, error: null };
 
@@ -33,7 +35,23 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation, saveJ
   const [icegateState, setIcegateState] = useState(IDLE);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [validating, setValidating] = useState(false);
+  // EagleView Signer on this PC (its status), or null when it does not run: the submit window then asks the PIN
+  const [pcSigner, setPcSigner] = useState(null);
   const { exportData, setExportData, items } = screen;
+
+  const openSubmitWindow = () => {
+    setPcSigner(null);
+    localSigner(true).then(setPcSigner, () => setPcSigner(null));
+    setShowSubmitModal(true);
+  };
+
+  // where the file is signed: EagleView Signer on this PC when it runs, else the server's signer (see sbSignedOnPc.js)
+  const signingTools = {
+    pcSigner: () => localSigner(true),
+    fileToSign: (request) => serverReply(exportEntryApi.sbToSign(request)),
+    sign: signJsonOnThisPc,
+  };
+  const nameForSigner = `Shipping Bill ${exportData.jobNo || ''}`.trim();
 
   const clearIcegateState = () => setIcegateState(IDLE);
 
@@ -94,17 +112,22 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation, saveJ
     }
     const findings = { errors: [...withoutRepeats(screenErrors, validation.errors), ...validation.errors], warnings: validation.warnings };
     if (findings.errors.length || findings.warnings.length) {
-      showValidation({ ...findings, title: 'Shipping Bill - Pre-Validation', onContinue: () => setShowSubmitModal(true) });
+      showValidation({ ...findings, title: 'Shipping Bill - Pre-Validation', onContinue: openSubmitWindow });
       return;
     }
-    setShowSubmitModal(true);
+    openSubmitWindow();
   };
 
   // "Download signed file (not sent)": the SB signed with the token exactly as Confirm Submit signs it, for a check on
   // ICEGATE's signer site - nothing goes to ICEGATE
   const downloadSignedFile = async (profileId, pin) => {
     try {
-      const reply = await serverReply(exportEntryApi.signSbFile(sbRequestOf(screen, { profileId, pin, ...amendmentFields(exportData) })));
+      const signed = await withSignature(sbRequestOf(screen, { profileId, ...amendmentFields(exportData) }), { pin, forCheck: true, name: nameForSigner }, signingTools);
+      if (signed.stopped) {
+        toast.error(signed.stopped, { duration: 8000 });
+        return;
+      }
+      const reply = signed.refused || await serverReply(exportEntryApi.signSbFile(signed.request));
       if (!reply.success) {
         toast.error(reply.error || 'The file could not be signed', { duration: 8000 });
         return;
@@ -122,13 +145,18 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation, saveJ
   const submitToIcegate = async (profileId, pin, resendOk = false) => {
     setIcegateState({ loading: true, result: null, error: null });
     try {
-      const reply = await serverReply(exportEntryApi.submitSb(sbRequestOf(screen, {
+      const signed = await withSignature(sbRequestOf(screen, {
         indicator: 'P',
         profileId,
-        pin,
         ...(resendOk ? { resendOk: true } : {}),
         ...amendmentFields(exportData),
-      })));
+      }), { pin, name: nameForSigner }, signingTools);
+      if (signed.stopped) {
+        setIcegateState({ loading: false, result: null, error: signed.stopped });
+        return;
+      }
+      // refused: the server did not make the file to sign - the same answers a refused submit gives
+      const reply = signed.refused || await serverReply(exportEntryApi.submitSb(signed.request));
       if (reply.success) {
         setIcegateState({ loading: false, result: reply, error: null });
         setShowSubmitModal(false);
@@ -158,7 +186,7 @@ export function useSbFiling({ screen, stopForUnsavedEdits, showValidation, saveJ
 
   return {
     icegateState, setIcegateState, clearIcegateState,
-    showSubmitModal, setShowSubmitModal,
+    showSubmitModal, setShowSubmitModal, pcSigner,
     validating,
     validateJob, startIcegateSend, downloadSignedFile, submitToIcegate,
   };

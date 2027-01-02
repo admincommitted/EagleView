@@ -268,6 +268,7 @@ function ExportEntryScreen() {
           chaCode={chaCode}
           onSubmit={filing.submitToIcegate}
           onSignOnly={filing.downloadSignedFile}
+          pcSigner={filing.pcSigner}
           onClose={() => filing.setShowSubmitModal(false)}
           loading={icegateState.loading}
         />

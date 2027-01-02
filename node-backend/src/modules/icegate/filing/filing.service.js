@@ -4,6 +4,7 @@ import { AppSetting, IcegateProfile } from '../../../models/index.js';
 import { ApiError, BadRequestError, InternalServerError } from '../../../core/http/index.js';
 import { httpsAgent as icegateAgent } from '../../../utils/integrations/tls.js';
 import { logIcegate } from '../../../utils/customs/icegateLog.js';
+import { noTokenMessage, tokenOrStop } from '../../../utils/customs/icegateLogin.js';
 import { attachDigSign, isCmsSignature, signJsonWithDsc } from './dscSigner.service.js';
 
 const DEFAULT_ICEGATE_URL = 'https://cisapi.icegate.gov.in';
@@ -109,6 +110,40 @@ export function rethrowApiError(error) {
 export const icegateErrorMessage = (error) =>
   error.response?.data?.message || error.response?.data?.error || error.message;
 
+const loginStopError = (stop) => new ApiError(stop.statusCode || 502, stop.message);
+
+/**
+ * The ICEGATE login before a file goes out: the token, or a stop that tells the operator what ICEGATE said about the
+ * login. getAuthToken alone hands back an empty token when ICEGATE does not accept the API key; the file then went
+ * out anyway and came back with only "The required authorization token is missing from the request headers".
+ */
+export async function loginToIcegate(config) {
+  try {
+    return await tokenOrStop(config, getAuthToken);
+  } catch (error) {
+    rethrowApiError(error);
+    throw loginStopError(error);
+  }
+}
+
+/** The same login for the BE / SB of a job: a login that did not work is noted on the job as well. */
+export async function loginForFiling(config, { module, jobId, documentLabel, author }) {
+  try {
+    return await tokenOrStop(config, getAuthToken);
+  } catch (error) {
+    rethrowApiError(error);
+    console.error('[ICEGATE] login before sending failed:', error.message);
+    await logIcegate(
+      module,
+      jobId,
+      'ICEGATE_NOT_SENT',
+      `${documentLabel} not sent to ICEGATE - ${error.reason || error.message}`,
+      author,
+    );
+    throw loginStopError(error);
+  }
+}
+
 /**
  * Did ICEGATE take the file? Production answers {"message": "Your file has been accepted and is being processed.",
  * uniqueId ...}. Taken = HTTP 2xx and SUCCESS / ACCEPTED, or a unique ID, or an "accepted / being processed" message,
@@ -176,13 +211,21 @@ export async function signFilingFile(filingJson, jsonText, pin, { module, jobId,
     );
     throw new ApiError(signError.httpStatus || 500, message);
   }
+  return signedFiling(filingJson, jsonText, signature);
+}
+
+/**
+ * The signed file and what the filing form needs of it, once the signature is there - made by the server's signer
+ * or, on the operator's PC, by EagleView Signer (onPc). The digSign block of filingJson is filled as well.
+ */
+export function signedFiling(filingJson, jsonText, signature, { onPc = false } = {}) {
   filingJson.digSign = {
     startSignature: signature.signatureB64,
     startCertificate: signature.certificateB64,
     signerVersion: signature.signerVersion,
   };
   console.log(
-    '[ICEGATE] JSON signed via DSC token. Signer CN:',
+    onPc ? "[ICEGATE] JSON signed on the operator's PC. Signer CN:" : '[ICEGATE] JSON signed via DSC token. Signer CN:',
     signature.signerCn,
     '| certificate:',
     signature.certificateB64 ? 'yes' : 'MISSING',
@@ -193,6 +236,7 @@ export async function signFilingFile(filingJson, jsonText, pin, { module, jobId,
     signerCn: signature.signerCn,
     attachP7s: isCmsSignature(signature),
     signWarning: signature.certificateB64 ? null : MISSING_CERTIFICATE_WARNING,
+    onPc,
   };
 }
 
@@ -237,6 +281,11 @@ export async function testIcegateLogin(request) {
     if (!config.loginId || !config.password || !config.apiKey)
       throw new BadRequestError('ICEGATE credentials not configured.');
     const tokenData = await getAuthToken(config);
+    if (!tokenData.token) {
+      // ICEGATE answers a key it does not accept without a token: that is not a working login
+      const message = noTokenMessage(config.loginId, tokenData, { sending: false });
+      throw new BadRequestError(message, { body: { success: false, error: message, status: tokenData.status } });
+    }
     return {
       success: true,
       status: tokenData.status,
@@ -260,8 +309,8 @@ const jsonContentText = (jsonContent) =>
 
 async function submitPreparedFile({ jsonContent, fileName, profileId }) {
   const config = await getIcegateConfig(profileId);
-  const tokenData = await getAuthToken(config);
   if (!jsonContent) throw new BadRequestError('jsonContent is required');
+  const tokenData = await loginToIcegate(config);
 
   const form = buildFilingForm(fileName || 'filing.json', jsonContentText(jsonContent), { signatureB64: null });
   const response = await sendFilingForm(config, tokenData, form);
