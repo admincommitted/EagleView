@@ -12,6 +12,11 @@ function JobNoCell({ job }) {
     <span className="tw:flex tw:items-center tw:gap-1" title={EXPORT_STATUS_TITLES[status]}>
       <JobStatusIcon status={status} title={EXPORT_STATUS_TITLES[status]} />
       {job.jobNo}
+      {job.openBy && (
+        <span className="tw:rounded tw:bg-warning/15 tw:px-1 tw:text-[9px] tw:leading-4 tw:font-bold tw:whitespace-nowrap tw:text-warning" title={`Open now: ${job.openByText}`}>
+          OPEN: {job.openBy}
+        </span>
+      )}
     </span>
   );
 }

@@ -289,12 +289,15 @@ export function rodtepItemProblem(item, job) {
 /**
  * The RoDTEP flag iCAFFE gives an item once its RITC or scheme code is changed: N for scheme 60, 61, 64, 65, 98 and
  * 99 and on an Ex-Bond job, else Y when the RITC is in the RoDTEP schedule and N when it is not. '' leaves the flag as
- * it is (no two-digit scheme yet, RITC not yet eight digits, or the schedule not read).
+ * it is (no two-digit scheme yet, RITC not yet eight digits, or the schedule not read). ended: the scheme's last
+ * day is over for this job's Shipping Bill - every item is then N.
  */
-export function rodtepFlagFor(item, job, rodtepRows) {
+export function rodtepFlagFor(item, job, rodtepRows, { ended = false } = {}) {
   const code = schemeCodeOf(item && item.scheme);
   if (!/^\d{2}$/.test(code)) return '';
   if (isExBondJob(job) || RODTEP_BARRED_SCHEMES.includes(code)) return 'N';
+  // after the last day of the scheme (utils/rodtepDue.js) no tariff line is eligible: N, as iCAFFE answers now
+  if (ended) return 'N';
   const ritc = typed(item.ritc).replace(/\D/g, '');
   const rows = Array.isArray(rodtepRows) ? rodtepRows : [];
   if (ritc.length !== 8 || !rows.length) return '';

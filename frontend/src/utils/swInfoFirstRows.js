@@ -1,8 +1,10 @@
 // The SW Info rows an item starts with when it is put on the job without passing through the item form (AI Read
 // Documents): the same six rows the form makes for every item - ORC/STO, ORC/DOO, ORC/EPT, DTY/GCESS, CHR/SQC and
 // DTY/RDT - with the same values, so the form finds nothing to change when the item is opened. Without them the
-// Shipping Bill of an item that claims RoDTEP is refused (the claim is the row DTY / RDT / RODTEPY).
+// Shipping Bill of an item that claims RoDTEP is refused (the claim is the row DTY / RDT / RODTEPY). DTY/RDT is left
+// out where the form leaves it out: "RoDTEP: no" is not said for a tariff line customs takes no RoDTEP row for.
 import { measureUnitOf } from './swInfoRules.js';
+import { showsRodtepRow } from './rodtepDue.js';
 
 const text = (value) => String(value ?? '').trim();
 const capitals = (value) => text(value).toUpperCase();
@@ -53,19 +55,24 @@ const row = (id, type, qual, code, msr, uqc) => ({
  * unit (pieces count as numbers: PCS for NOS), otherwise it stays empty for the operator - 11 NOS are not 11 KGS.
  * One case more: the unit is KGS and the papers gave the item's own net weight (item.netWeightKg, from the packing
  * list) - that weight is the quantity.
+ * rodtep: { ended, listed } as utils/rodtepDue.js gives them - the row DTY/RDT of an item that does not claim RoDTEP
+ * is then made only while customs wants it said; without it the six rows are made as before.
  */
-export function firstSwInfoRows({ item, stateCode, districtCode, tariffUnit, scheduleUnit, firstId = Date.now() }) {
+export function firstSwInfoRows({ item, stateCode, districtCode, tariffUnit, scheduleUnit, firstId = Date.now(), rodtep = {} }) {
   const measure = measureUnitOf({ tariffUnit, scheduleUnit, itemUnit: item?.unit });
   const weight = parseFloat(text(item?.netWeightKg)) || 0;
   const byWeight = measure.unit === 'KGS' && weight > 0 ? String(weight) : '';
   const quantity = measure.isItemUnit ? text(item?.qty) : byWeight;
   const claim = /^Y/i.test(text(item?.rodtep)) ? 'RODTEPY' : 'RODTEPN';
-  return [
+  const rows = [
     row(firstId, 'ORC', 'STO', text(stateCode), '', ''),
     row(firstId + 1, 'ORC', 'DOO', text(districtCode), '', ''),
     row(firstId + 2, 'ORC', 'EPT', 'NCPTI', '', ''),
     row(firstId + 3, 'DTY', 'GCESS', '', '0', 'INR'),
     row(firstId + 4, 'CHR', 'SQC', '', quantity, measure.unit),
-    row(firstId + 5, 'DTY', 'RDT', claim, quantity, measure.unit),
   ];
+  if (showsRodtepRow({ claims: claim === 'RODTEPY', ended: rodtep.ended, listed: rodtep.listed, ritc: item?.ritc })) {
+    rows.push(row(firstId + 5, 'DTY', 'RDT', claim, quantity, measure.unit));
+  }
+  return rows;
 }

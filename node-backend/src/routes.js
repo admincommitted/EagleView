@@ -42,6 +42,7 @@ import numberSeriesRoutes from './modules/account/number-series/numberSeries.rou
 import contractsRoutes from './modules/sales/contracts/contracts.routes.js';
 import userPreferencesRoutes from './modules/user/preferences/preferences.routes.js';
 import timelineRoutes from './modules/customs/timeline/timeline.routes.js';
+import jobPresenceRoutes from './modules/customs/job-presence/jobPresence.routes.js';
 import dsrTemplateRoutes from './modules/master/dsr-template/dsrTemplate.routes.js';
 import tariffRoutes from './modules/master/tariff/tariff.routes.js';
 import importJobRoutes from './modules/customs/import-job/importJob.routes.js';
@@ -113,6 +114,7 @@ const PROTECTED_ROUTES = [
   ['/contracts', contractsRoutes],
   ['/user-prefs', userPreferencesRoutes],
   ['/timeline', timelineRoutes],
+  ['/job-presence', jobPresenceRoutes],
   ['/dsr-templates', dsrTemplateRoutes],
   ['/tariff', tariffRoutes],
   ['/import-jobs', importJobRoutes],

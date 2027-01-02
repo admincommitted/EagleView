@@ -6,22 +6,13 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-  AppSetting,
-  IcegateProfile,
-  Port,
-  Country,
-  Currency,
-  Rodtep,
-  State,
-  TariffHeader,
-} from '../../models/index.js';
+import { IcegateProfile, Port, Country, Currency, Rodtep, State, TariffHeader } from '../../models/index.js';
 import { historyOf } from './cbicExchangeRates.js';
 import { runningNo } from './icegateJobNo.js';
 import { noteCut, withCutLog } from './textCuts.js';
 import { goesInTheFile, placeOfJobDocument } from './sbDocumentChecks.js';
 import { dayOf, dueInfoRows, indiaDay, keepRodtepFacts, rodtepFacts } from './rodtepRows.js';
-import { LIST_KEY, lastDayOf, linesOfSaved } from '../../modules/settings/validity-alerts/validityRules.js';
+import { schemeLastDay } from '../../modules/settings/validity-alerts/schemeLastDay.js';
 import { filedPortCode } from './sbPortCode.js';
 import { eouFlag } from './sbEouFlags.js';
 import { keepTariffUnits, ritcOf, standardQuantityOf, tariffUnitMap } from './tariffUnits.js';
@@ -2286,13 +2277,7 @@ async function rodtepFactsOfItems(items, exportData, opts) {
   // an amendment counts for the day of the filed Shipping Bill, a fresh one for today
   const amended = opts.isAmendment || opts.amendment;
   const day = (amended && dayOf(exportData && exportData.sbDate)) || indiaDay();
-  let validTill = '';
-  try {
-    const saved = await AppSetting.findOne({ where: { key: LIST_KEY }, attributes: ['value'], raw: true });
-    validTill = lastDayOf(linesOfSaved(saved && saved.value), 'RODTEP');
-  } catch {
-    /* list not available */
-  }
+  const validTill = await schemeLastDay('RODTEP');
   const ritcs = [...new Set(items.map(itemRitcOf).filter((ritc) => ritc.length === 8))];
   let listed = null;
   if (ritcs.length) {

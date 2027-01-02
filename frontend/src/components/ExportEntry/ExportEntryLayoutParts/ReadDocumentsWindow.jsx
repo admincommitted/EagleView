@@ -7,6 +7,7 @@ import { repeatedBranchMessage, stateOfExporter } from '@/utils/partyBranch';
 import { districtOfOrigin, firstSwInfoRows } from '@/utils/swInfoFirstRows';
 import { adCodeOf, buyerOfInvoice, headerFromShipment, invoiceChargeRows, invoiceExtract, invoiceExtras, itemsForJob, matchExporter, settledSchemeCode, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
 import { isNfeiJob } from '@/utils/exportSchemeParts';
+import { listedRitcs, rodtepEnded } from '@/utils/rodtepDue';
 import { loadForeignPorts } from '@/utils/foreignPorts';
 import { getMaster } from '@/utils/masterCache';
 import { getParties } from '@/utils/partiesCache';
@@ -15,6 +16,7 @@ import { FILES_OF_ONE_READING, MAX_FILES_OF_A_MAIL, forgetReading, invoicesOfPar
 import { tokenClaims } from '@/store/authStore';
 import askConfirm from '../../common/askConfirm';
 import { exportEntryApi } from '../exportEntryApi';
+import { askSchemeDays } from '../useSchemeDays';
 import { withFollowers } from '../Tabs/ExportHeaderTabParts/followFields';
 import { exporterPickNotes, partyOptions, pickedPartyFields } from '../Tabs/ExportHeaderTabParts/helpers';
 import { foreignAirportsFrom, foreignPortsFor, isIndianPort } from '../Tabs/ExportHeaderTabParts/hooks/useExportMasters';
@@ -467,12 +469,13 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
 
   // every item with its state and district of origin and the six SW Info rows the item form would make; the unit
   // of the quantity rows comes from the Tariff master (asked per RITC), the RoDTEP schedule's when it has no line
-  const withOriginAndSwInfo = (jobItems, origin) => Promise.all(jobItems.map(async (item, index) => {
+  // rodtep: { ended, listed } - the RoDTEP row is made only while the Shipping Bill carries it (utils/rodtepDue.js)
+  const withOriginAndSwInfo = (jobItems, origin, rodtep) => Promise.all(jobItems.map(async (item, index) => {
     const line = await tariffLineOf(item.ritc).catch(() => null);
     const schedule = rodteps.find((one) => String(one.tariffItem || '') === String(item.ritc || ''));
     const placed = { ...item, ...(origin || {}) };
     // SW Statement starts at Y as on a new item typed by hand; the operator sets it to N where it is not wanted
-    return { ...placed, swInfo: 'Y', swStatement: placed.swStatement || 'Y', swInfos: firstSwInfoRows({ item: placed, stateCode: origin?.stateCode, districtCode: origin?.districtCode, tariffUnit: line?.uqc, scheduleUnit: schedule?.uqc, firstId: Date.now() + index * 10 }) };
+    return { ...placed, swInfo: 'Y', swStatement: placed.swStatement || 'Y', swInfos: firstSwInfoRows({ item: placed, stateCode: origin?.stateCode, districtCode: origin?.districtCode, tariffUnit: line?.uqc, scheduleUnit: schedule?.uqc, firstId: Date.now() + index * 10, rodtep }) };
   }));
 
   const putInJob = async () => {
@@ -506,7 +509,10 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
     }));
     // the Invoices tab opens this invoice in its form, so its freight, insurance and commission are seen at once
     onInvoicePut?.({ id: readInvoice.id, no: readInvoice.no });
-    setItems(repricedItems(await withOriginAndSwInfo(itemsForJob({ shipment: chosen, invoiceIndex, items: readItems, schemes, rodteps, job: exportData, schemeForAll: schemeOnItems }), origin), [readInvoice], currencies));
+    // after the last day of RoDTEP no item claims it and none says "RoDTEP: no", as on the item form
+    const ended = rodtepEnded(await askSchemeDays(), exportData);
+    const jobItems = itemsForJob({ shipment: chosen, invoiceIndex, items: readItems, schemes, rodteps, job: exportData, schemeForAll: schemeOnItems, rodtepEnded: ended });
+    setItems(repricedItems(await withOriginAndSwInfo(jobItems, origin, { ended, listed: listedRitcs(rodteps) }), [readInvoice], currencies));
     toast.success(`Invoice ${invoice.no || '(no number)'} with ${readItems.length} item(s) is on the job - check every tab, then save`, { duration: 7000 });
     // the reading stays for the next job; this invoice is noted as done
     if (chosenRow) setPut(markInvoicePut(chosenRow.key, { jobNo: exportData.jobNo }));

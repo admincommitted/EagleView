@@ -32,6 +32,7 @@ import { useSbFiling } from './ExportEntryLayoutParts/useSbFiling';
 import { useSbFiles } from './ExportEntryLayoutParts/useSbFiles';
 import { useAiPdfExtract } from './ExportEntryLayoutParts/useAiPdfExtract';
 import { useRunAfterOpen } from './ExportEntryLayoutParts/useRunAfterOpen';
+import { useJobPresence } from './ExportEntryLayoutParts/useJobPresence';
 import { usePredictedJobNo } from './ExportEntryLayoutParts/usePredictedJobNo';
 import { useEnterMovesFocus, useSaveShortcuts } from './ExportEntryLayoutParts/useScreenShortcuts';
 import ExportHeaderBar from './ExportEntryLayoutParts/ExportHeaderBar';
@@ -76,6 +77,8 @@ function ExportEntryScreen() {
   const allowedTabs = useAllowedTabs(activeTab, setActiveTab);
   useExportCalc();
   const predictedJobNo = usePredictedJobNo(exportData.jobNo, exportData.shipmentMode);
+  // who else has this job open right now (told on the job line)
+  const openElsewhere = useJobPresence(exportData.id);
 
   const refreshList = () => setListRefreshKey((key) => key + 1);
   const openTimeline = (jobId = null) => setTimeline({ open: true, jobId });
@@ -213,7 +216,7 @@ function ExportEntryScreen() {
         actionItems={actionItems}
         onNewJob={confirmNewJob}
         onShowHelp={() => changeTab('help')}
-        stripProps={{ exportData, predictedJobNo, icegateResult: icegateState.result, onShowReply: () => setShowReply(true), onUnlock: unlockJob }}
+        stripProps={{ exportData, predictedJobNo, openElsewhere, icegateResult: icegateState.result, onShowReply: () => setShowReply(true), onUnlock: unlockJob }}
       />
 
       {icegateState.result && (

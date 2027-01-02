@@ -538,7 +538,8 @@ export function manufacturerOfPapers(shipment, job = {}) {
   };
 }
 
-export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodteps, job, schemeForAll = '' }) {
+// rodtepEnded: the last day of RoDTEP is over for this job's Shipping Bill (utils/rodtepDue.js) - no item claims it
+export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodteps, job, schemeForAll = '', rodtepEnded = false }) {
   const invoice = (shipment?.invoices || [])[invoiceIndex] || {};
   const perItem = itemExtras(shipment, invoiceIndex, job);
   const dressed = (items || []).map((item, index) => {
@@ -547,7 +548,7 @@ export function itemsForJob({ shipment, invoiceIndex = 0, items, schemes, rodtep
     const code = plain(schemeForAll) || schemeCodeFromPapers(shipment, (invoice.items || [])[index]);
     const master = (schemes || []).find((scheme) => plain(scheme.code) === code);
     const scheme = code ? (master ? `${master.code} - ${master.desc}` : code) : item.scheme;
-    const flag = rodtepFlagFor({ scheme, ritc: item.ritc }, job, rodteps);
+    const flag = rodtepFlagFor({ scheme, ritc: item.ritc }, job, rodteps, { ended: rodtepEnded });
     // what the papers print for this item only: the drawback serial (the Drawback row is opened with it and takes its
     // rates from the schedule) and the net weight (the quantity in KGS of the SQC / RoDTEP rows of an item sold in NOS)
     const readItem = (invoice.items || [])[index] || {};

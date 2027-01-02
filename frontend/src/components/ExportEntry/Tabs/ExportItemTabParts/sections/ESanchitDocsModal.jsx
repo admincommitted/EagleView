@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { asList } from '@/utils/asList';
 import { consigneeParty, exporterParty, newDocumentDefaults, partyAs } from '@/utils/esanchitDefaults';
 import { documentListKey, unkeptDocumentsMessage } from '@/utils/esanchitChanges';
+import { copyToOtherInvoices, invoiceDocumentsOf, invoiceSerialsOf } from '@/utils/esanchitInvoiceCopy';
 import { downloadPdf, shortPdfName } from '@/utils/downloadPdf';
 import { documentAddressFields, documentMatches, documentRows, isF7, partyAddressRows, partyOf } from '@/utils/f7Lookups';
 import { getParties } from '@/utils/partiesCache';
@@ -146,7 +147,7 @@ function PartyBox({ prefix, title, form, onChange, shortcuts, onAddressHelp }) {
  * (uploads/esanchit_archive/<job no>/...); a job not saved yet files under "draft" and the server moves it on Save.
  */
 export default function ESanchitDocsModal({
-  open, onClose, onSave, itemRows, exportData, setExportData, items, setItems, itemLabel, invoiceDate, esanchitMasters, icegateProfiles, defaultIcegateId,
+  open, onClose, onSave, itemRows, exportData, setExportData, items, setItems, itemLabel, invoiceSr, invoiceDate, esanchitMasters, icegateProfiles, defaultIcegateId,
   selectedIcegateProfile, setSelectedIcegateProfile,
 }) {
   const [rows, setRows] = useState([]);
@@ -368,6 +369,33 @@ export default function ESanchitDocsModal({
       return added.length ? { ...item, eSanchitList: [...have, ...added], suppDocs: 'Y' } : item;
     }));
     toast.success('Documents copied to the items');
+  };
+
+  // One PDF often holds the papers of every invoice: its documents kept for this invoice go on the other invoices of
+  // the job too, as iCAFFE's Copy does ("IRN copied to all invoices"). ICEGATE asks for the invoice document on
+  // every invoice of the Shipping Bill.
+  const thisInvoice = parseInt(invoiceSr, 10) || 1;
+  const otherInvoices = invoiceSerialsOf(items).filter((serial) => serial !== thisInvoice);
+  const copyToAllInvoices = async () => {
+    const documents = invoiceDocumentsOf(rows);
+    if (!documents.length) {
+      toast.error('No document for the invoice with an IRN to copy - set Document for to "Its invoice" and enter the IRN first');
+      return;
+    }
+    const agreed = await askConfirm({
+      title: 'Copy to all invoices',
+      message: `Put ${documents.length} invoice document(s) of invoice ${thisInvoice} on the other ${otherInvoices.length} invoice(s) of the job (invoice ${otherInvoices.join(', ')})?`,
+      note: 'For one PDF that holds the papers of every invoice.\nAn invoice that has a PDF of its own gets the IRN of that PDF instead.',
+      okLabel: 'Copy', cancelLabel: 'Do not copy',
+    });
+    if (!agreed) return;
+    const result = copyToOtherInvoices({ items, fromInvoice: thisInvoice, documents, newId: newDocId });
+    if (!result.copied.length) {
+      toast('The other invoices have these documents already', { icon: 'ℹ️' });
+      return;
+    }
+    setItems(result.items);
+    toast.success(`Documents put on ${result.copied.map((entry) => `invoice ${entry.invoice} (${entry.count})`).join(', ')}`);
   };
 
   // signs (EagleView Signer on this PC, else the PIN typed here) and sends the PDFs that have no IRN yet. Without the
@@ -600,6 +628,11 @@ export default function ESanchitDocsModal({
           onKeyDown={(event) => { if (event.key === 'Enter') addByJobRef(); }} />
         <Button variant="default" onClick={addByJobRef}><Plus /> Add by job no</Button>
         <Button variant="secondary" title="Copy this item's documents (with IRN) to every item of the job" onClick={copyToAllItems}><Copy /> Copy to all items</Button>
+        {otherInvoices.length > 0 && (
+          <Button variant="secondary" title="Put the documents of this invoice (Document for = Its invoice, with IRN) on the other invoices of the job - for one PDF that holds the papers of every invoice" onClick={copyToAllInvoices}>
+            <Copy /> Copy to all invoices
+          </Button>
+        )}
       </div>
 
       <DataTable columns={columns} rows={rows} selectedKey={editId} emptyText="No document yet - fill the form above and click Add document"

@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
 import { errorMessage } from '@/services/axiosInstance';
+import { listedRitcs, rodtepEnded } from '@/utils/rodtepDue';
 import { useExportContext } from '../../ExportContext';
 import { useMasterList } from '../../useExportCalc';
 import { exportEntryApi } from '../../exportEntryApi';
+import useSchemeDays from '../../useSchemeDays';
 import { isRosctlItem } from '../Schemes/schemeUtils';
 import { printReport } from '../../../JobEntry/Tabs/ReportTabParts/printReport';
 import { reportMailHtml } from '../../../JobEntry/Tabs/ReportTabParts/reportCss';
@@ -118,7 +120,10 @@ export default function useExportReportTab() {
     return () => { live = false; clearTimeout(timer); };
   }, [exportData, items, dbkItems, licenseItems, refreshKey]); // Refresh reads the Shipping Bill again too
 
-  const singleWindow = useMemo(() => singleWindowRows(cache01, exportData, items), [cache01, exportData, items]);
+  // what is known about RoDTEP, for the rows shown until the server's Shipping Bill is there
+  const schemeDays = useSchemeDays();
+  const rodtepFacts = useMemo(() => ({ ended: rodtepEnded(schemeDays, exportData), listed: listedRitcs(rodteps) }), [schemeDays, exportData, rodteps]);
+  const singleWindow = useMemo(() => singleWindowRows(cache01, exportData, items, rodtepFacts), [cache01, exportData, items, rodtepFacts]);
   const extraSections = useMemo(() => extraSectionsOf(cache01), [cache01]);
   const checklist = useMemo(
     () => buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMaster, schemeMaster, chaMaster, cache01 }),

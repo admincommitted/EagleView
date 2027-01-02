@@ -22,6 +22,10 @@ export const exportEntryApi = {
   uploadEsanchitPdf: (formData) => postData('/icegate/upload-esanchit', formData),
   exportJobList: (limit) => getData('/export-jobs', { params: { limit } }),
   exportJobById: (id) => getData(`/export-jobs/${id}`),
+  // who has a job open right now: said by the screen that has it, asked for the warning and for the job list
+  jobOpenHere: (jobId, screen) => postData(`/job-presence/export/${jobId}`, { screen }),
+  jobClosedHere: (jobId, screen) => deleteData(`/job-presence/export/${jobId}`, { params: { screen } }),
+  jobsOpenElsewhere: (screen) => getData('/job-presence/export', { params: { screen } }),
   queryJobs: (params) => getData('/export-jobs', { params }),
   queryJobLogs: (id) => getData(`/export-jobs/${id}/logs`),
   queryEsanchitArchive: (jobNo) => getData('/icegate/esanchit-archive', { params: { jobNo } }),
@@ -54,6 +58,8 @@ export const exportEntryApi = {
   licenceHistory: (params) => getData('/export-jobs/licence-history', { params }),
   // the documents with an IRN that the Export jobs already hold (e-Sanchit window, F7 on IRN / Doc. Ref. No.)
   esanchitDocuments: () => getData('/export-jobs/esanchit-documents'),
+  // today in India and the last day of RoDTEP (Settings > Validity Alerts), for the RoDTEP row of SW Info
+  schemeDays: () => getData('/export-jobs/scheme-days'),
   // the exporter's other jobs of this financial year with the same invoice no (iCAFFE warns about them)
   invoiceNoCheck: (params) => getData('/export-jobs/invoice-no-check', { params }),
   // Masters > Item Template (jobType SB = Shipping Bill)

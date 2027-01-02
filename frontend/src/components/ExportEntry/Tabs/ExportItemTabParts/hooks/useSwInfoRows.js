@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { asList } from '@/utils/asList';
 import { asNfeiItem, isExBondJob, isNfeiJob, rodtepFlagFor, schemeCodeOf } from '@/utils/exportSchemeParts';
 import { STANDING_KINDS, measureUnitOf } from '@/utils/swInfoRules';
+import { listedRitcs, rodtepEnded, rodtepEndedText, showsRodtepRow } from '@/utils/rodtepDue';
 import { ritcInfoRowOf } from '@/utils/swInfoRitcRows';
 import { useTariffUnit } from '../tariffLines';
 
@@ -20,9 +21,15 @@ const signature = (rows) => JSON.stringify(rows.map((row) => [row.swInfoField1, 
  * and the file leaves out the RODTEPN of an item that claims RoSCTL (its claim is statement RS001); DIR/MOOWR
  * MOOWRY when the SB Header says MOOWR = Yes (ICES Exports message format 3.3 / 3.7). Codes the user changed and rows
  * of other types typed in the SW Info window are kept.
+ *
+ * DTY/RDT is made only while the Shipping Bill carries it (utils/rodtepDue.js): once RoDTEP has ended, or for a RITC
+ * the RoDTEP schedule does not have, an item that does not claim it has no such row. schemeDays: what the server
+ * told about the scheme's last day (useSchemeDays) - undefined while it has not answered.
  */
-export default function useSwInfoRows({ formData, setFormData, selectedRowId, exportData, rodtepsMaster }) {
+export default function useSwInfoRows({ formData, setFormData, selectedRowId, exportData, rodtepsMaster, schemeDays }) {
   const tariffUnit = useTariffUnit(formData.ritc);
+  const ended = rodtepEnded(schemeDays, exportData);
+  const listed = useMemo(() => listedRitcs(rodtepsMaster), [rodtepsMaster]);
   // an NFEI job has scheme 99 on every item: the form takes it by itself, as iCAFFE's does
   const nfei = isNfeiJob(exportData);
   useEffect(() => {
@@ -53,13 +60,14 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
       toast.error('Scheme 99 is only for an NFEI job - set NFEI to Yes on the SB Header first');
       return;
     }
-    let flag = rodtepFlagFor(formData, exportData, rodtepsMaster);
+    let flag = rodtepFlagFor(formData, exportData, rodtepsMaster, { ended });
     if (!flag && previous.scheme !== scheme && isScheme19(scheme) && !isScheme19(previous.scheme)) flag = 'Y';
     if (!flag || flag === formData.rodtep) return;
     setFormData((form) => ({ ...form, rodtep: flag }));
     if (flag === 'N' && formData.rodtep === 'Y') {
       if (isExBondJob(exportData)) toast('RoDTEP set to N: it does not apply to an Ex-Bond job', { icon: 'ℹ️' });
       else if (['60', '61', '64', '65', '98', '99'].includes(schemeCodeOf(scheme))) toast(`RoDTEP set to N: it does not apply to scheme ${schemeCodeOf(scheme)}`, { icon: 'ℹ️' });
+      else if (ended) toast(rodtepEndedText(schemeDays), { icon: 'ℹ️', duration: 6000 });
       else toast('RoDTEP set to N: this RITC is not in the RoDTEP schedule', { icon: 'ℹ️' });
     }
   }, [formData.scheme, formData.ritc, selectedRowId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -68,8 +76,9 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
   const lastRitcRow = useRef({ row: undefined, kind: '', code: '' });
   useEffect(() => {
     // the unit of SQC / RDT comes from the Tariff master: wait for its answer, so that a quantity keyed in that unit
-    // is not replaced by the item's own for a moment
-    if (tariffUnit === undefined) return;
+    // is not replaced by the item's own for a moment. The same for the scheme's last day: the RoDTEP row is not put
+    // in for a moment and taken out again
+    if (tariffUnit === undefined || schemeDays === undefined) return;
     const qty = formData.qty || '';
     const uqc = formData.unit || '';
     const stateCode = firstPart(formData.stateCode || exportData?.stateOriginCode);
@@ -122,8 +131,11 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
     const rdtMeasure = standard.isItemUnit ? qty : (keyedRdt || keyedSqc);
     const measureUnit = standard.unit;
     generated.push({ type: 'CHR', qual: 'SQC', code: '', msr: sqcMeasure, uqc: measureUnit });
-    // shown from the start and under every scheme, as on iCAFFE's screen
-    generated.push({ type: 'DTY', qual: 'RDT', code: formData.rodtep === 'Y' ? 'RODTEPY' : 'RODTEPN', msr: rdtMeasure, uqc: measureUnit });
+    // shown from the start and under every scheme, as on iCAFFE's screen - but only while the Shipping Bill carries
+    // it: "RoDTEP: no" is not said for a tariff line customs takes no RoDTEP row for
+    if (showsRodtepRow({ claims: formData.rodtep === 'Y', ended, listed, ritc: formData.ritc })) {
+      generated.push({ type: 'DTY', qual: 'RDT', code: formData.rodtep === 'Y' ? 'RODTEPY' : 'RODTEPN', msr: rdtMeasure, uqc: measureUnit });
+    }
 
     const moowr = /^Y/i.test(String(exportData?.autoField_31 || ''));
     if (moowr) {
@@ -161,5 +173,5 @@ export default function useSwInfoRows({ formData, setFormData, selectedRowId, ex
       ...typedRows,
     ];
     if (signature(oldRows) !== signature(swInfos)) setFormData((form) => ({ ...form, swInfos }));
-  }, [formData.qty, formData.unit, formData.rodtep, formData.scheme, formData.cessAmount, formData.stateCode, formData.districtCode, formData.swInfos, exportData?.stateOriginCode, exportData?.autoField_31, formData.ritc, rodtepsMaster, tariffUnit]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [formData.qty, formData.unit, formData.rodtep, formData.scheme, formData.cessAmount, formData.stateCode, formData.districtCode, formData.swInfos, exportData?.stateOriginCode, exportData?.autoField_31, formData.ritc, rodtepsMaster, tariffUnit, schemeDays, ended]); // eslint-disable-line react-hooks/exhaustive-deps
 }

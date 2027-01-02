@@ -5,6 +5,7 @@ import { statementLevelOf } from '../../../../utils/exportItemForm';
 import { rateText } from '../../../../utils/cbicExchange';
 import { invoiceRate, invoiceFobFc, invoicePayableFc, contractOf } from '../../../../utils/exportFob';
 import { filedPortCode } from '../../../../utils/exportPortCode';
+import { withoutUndueRodtepRows } from '../../../../utils/rodtepDue';
 import {
   num, schemeCodeOf, claimsRodtep, isRodtepItem, isRosctlItem, itemFobInr, rodtepAmount, rosctlRowsOf, rodtepRowOf, rodtepRateOf,
   rodtepQtyOf, filedUnitPmv, filedTotalPmv, claimSum,
@@ -52,8 +53,9 @@ const docFromScreen = (doc, invItemNo, statementFor, fileName) => ({
 
 // SW statements / SW info / supporting documents of the checklist are the rows of the Shipping Bill that will be filed
 // (CACHE01 built by the server); until the server answers, the rows of the screen (the items' own rows and the rows
-// kept with a job read from a file).
-export function singleWindowRows(cache01, exportData, items) {
+// kept with a job read from a file). rodtep: { ended, listed } (utils/rodtepDue.js) - the "RoDTEP: no" rows the
+// server leaves out of the file are left out of the screen's rows as well, so the two lists read the same.
+export function singleWindowRows(cache01, exportData, items, rodtep = {}) {
   const master = cache01 && cache01.master;
   if (master) {
     return {
@@ -65,7 +67,9 @@ export function singleWindowRows(cache01, exportData, items) {
   const job = exportData || {};
   const jobPair = (row) => pairOf(row.invoiceSerialNumber ?? row.invSr ?? 0, row.itemSerialNumber ?? row.itemSr ?? 0);
   const statements = asList(job._statements).map((row) => ({ ...statementFromIcegate(row), invItemNo: jobPair(row) }));
-  const infos = asList(job._infoTypes).map((row) => infoFromIcegate(row, jobPair(row)));
+  const ritcOfPair = new Map((items || []).map((item, index) => [pairOf(item.invSr || 1, item.itemSr || index + 1), item.ritc]));
+  const due = (rows, ritc) => withoutUndueRodtepRows(rows, { ended: rodtep.ended, listed: rodtep.listed, ritc });
+  const infos = asList(job._infoTypes).flatMap((row) => due([row], ritcOfPair.get(jobPair(row)))).map((row) => infoFromIcegate(row, jobPair(row)));
   const docs = [];
   (items || []).forEach((item, index) => {
     const invItemNo = pairOf(item.invSr || 1, item.itemSr || index + 1);
@@ -80,7 +84,7 @@ export function singleWindowRows(cache01, exportData, items) {
         statementText: statement.statementText || statement.text,
       });
     });
-    asList(item.swInfos).forEach((row) => infos.push({
+    due(asList(item.swInfos), item.ritc).forEach((row) => infos.push({
       invItemNo, type: row.swInfoField1 || row.type, qualifier: row.swInfoField2 || row.qual || row.qualifier, code: row.swInfoField3 || row.code,
       text: row.swInfoField4 || row.text, measurement: row.swInfoField5 || row.msr || row.measurement, unit: row.swInfoField6 || row.uqc || row.unit,
     }));
