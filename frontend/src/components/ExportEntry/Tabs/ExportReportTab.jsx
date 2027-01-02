@@ -16,7 +16,7 @@ import * as IcaffeReports from './ExportReportTabParts/sections/ExportIcaffeRepo
 function SbChecklist({ ctx }) {
   return (
     <div ref={ctx.reportRef}>
-      <ReportPage className="tw:mx-auto tw:box-border tw:max-w-[1000px] tw:text-[10px] tw:leading-[1.4] tw:[font-family:Arial,Helvetica,sans-serif] tw:print:max-w-none tw:print:text-[9.5px] tw:print:leading-[1.35]">
+      <ReportPage className="tw:mx-auto tw:box-border tw:max-w-[1000px] tw:text-[11.5px] tw:leading-[1.35] tw:[font-family:Arial,Helvetica,sans-serif] tw:print:max-w-none">
         {ctx.sbRead === 'failed' && <p className="tw:m-0 tw:mb-2 tw:border tw:border-solid tw:border-black tw:p-1 tw:font-bold">{SB_NOT_READ}</p>}
         <IndianCustomEdiSection ctx={ctx} />
         <ItemNoSection ctx={ctx} />

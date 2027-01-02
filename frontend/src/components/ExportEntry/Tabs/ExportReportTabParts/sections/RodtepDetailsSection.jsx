@@ -82,7 +82,7 @@ export default function RodtepDetailsSection({ ctx }) {
         <p className="tw:mt-[16px] tw:mb-[4px] tw:text-right">Signature of Exporter/CHA With Date</p>
       </div>
 
-      <div className="tw:mt-[20px] tw:text-[11px] tw:font-bold">
+      <div className="tw:mt-[20px] tw:text-[12px] tw:font-bold">
         Prepared By : {String(checklist.preparedBy || '').toUpperCase()}
       </div>
     </>

@@ -96,7 +96,7 @@ export default function IndianCustomEdiSection({ ctx }) {
   return (
     <>
       <div className="tw:mb-[10px] tw:text-center">
-        <div className="tw:mb-[15px] tw:text-center tw:text-[14px] tw:font-bold">
+        <div className="tw:mb-[15px] tw:text-center tw:text-[16px] tw:font-bold">
           {softwareName && <div>{softwareName}</div>}
           <div>INDIAN CUSTOM EDI SYSTEM/EXPORT (ICES/E)</div>
           <div>Shipping bill for Export</div>

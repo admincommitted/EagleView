@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { ReportBody, ReportRow, ReportTableHeader } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
 import { igstPayStatusOf } from '../checklistData';
 import { LICENCE_HEADINGS, licenceCells, licencesOf } from '../checklistExtras';
-import { CheckCell, CheckFactLine, CheckHeadCell, CheckListSection, CheckTable, DASHED_HEAD } from '../checklistParts';
+import { CheckCell, CheckFactLine, CheckHeadCell, CheckListSection, CheckTable, DASHED_HEAD, KEEP_TOGETHER } from '../checklistParts';
 
 const amountText = (value) => (value === null || value === undefined || value === '' ? '' : (parseFloat(value) || 0).toFixed(2));
 const fixed5 = (value) => parseFloat(value || 0).toFixed(5);
@@ -19,6 +19,7 @@ const ITEM_HEADINGS = [
   ['REWARD', 'RoDTEP', 'License No', 'STR'],
 ];
 
+// one table body per item, so an item is not split between two pages
 function ItemBlock({ row }) {
   const { item } = row;
   const taxable = parseFloat(item?.taxableValue || 0).toFixed(2) + (row.igstRate ? ` (${row.igstRate}%)` : '');
@@ -32,7 +33,7 @@ function ItemBlock({ row }) {
     [`REWARD(${row.reward})`, row.rosctl === 'Y' ? 'RoSCTL(Y)' : `RoDTEP(${row.rodtep})`],
   ];
   return (
-    <>
+    <ReportBody className={KEEP_TOGETHER}>
       <ReportRow>
         <CheckCell look="line" colSpan={7} className="tw:font-bold">
           INV SR. NO. {row.invSr} &nbsp;&nbsp;&nbsp;&nbsp; INV. NO. {row.invNo} &nbsp;&nbsp;&nbsp;&nbsp; INV. DT. {row.invDate}
@@ -44,13 +45,13 @@ function ItemBlock({ row }) {
       <ReportRow>
         <CheckCell colSpan={7}>
           {row.checklistDesc && <div className="tw:py-[2px]">{row.checklistDesc}</div>}
-          <CheckFactLine facts={[['PMV IS RS.:', row.unitPmv], ['TOTAL PMV IS RS.:', row.totalPmv], [/^Y/i.test(String(item?.str || '')) ? 'STR(Y)' : 'STR(N)']]} />
           <CheckFactLine
             facts={[
-              ['SCHEME DESC .:', row.scheme], ['END USE OF ITEM:', item?.endUse || ''], ['IGST PAY STATUS:', igstPayStatusOf(item)],
-              ['TAXABLE VALUE:', taxable], ['IGST AMT:', parseFloat(item?.igstAmt || 0).toFixed(2)],
+              ['PMV IS RS.:', row.unitPmv], ['TOTAL PMV IS RS.:', row.totalPmv], ['TAXABLE VALUE:', taxable],
+              ['IGST AMT:', parseFloat(item?.igstAmt || 0).toFixed(2)], [/^Y/i.test(String(item?.str || '')) ? 'STR(Y)' : 'STR(N)'],
             ]}
           />
+          <CheckFactLine facts={[['SCHEME DESC .:', row.scheme], ['END USE OF ITEM:', item?.endUse || ''], ['IGST PAY STATUS:', igstPayStatusOf(item)]]} />
           <CheckFactLine facts={[['MNF/PRO CODE TYPE:', row.mfgType], ['MNF/PRO/GRO CODE:', row.mfgCode], ['ACCESSORY STATUS:', row.accessory], ['TOTAL PKG:', row.totalPkg]]} />
           {row.mfgName && <div className="tw:py-[2px]"><strong>MNF/PRO NAME:</strong> {row.mfgName}</div>}
           {row.mfgAddr && <div className="tw:py-[2px]"><strong>MNF/PRO ADDRESS:</strong> {row.mfgAddr}</div>}
@@ -64,7 +65,7 @@ function ItemBlock({ row }) {
           <hr className="tw:my-[4px] tw:border-0 tw:border-t tw:border-dotted tw:border-black" />
         </CheckCell>
       </ReportRow>
-    </>
+    </ReportBody>
   );
 }
 
@@ -77,17 +78,17 @@ function ItemTable({ rows }) {
           <CheckHeadCell colSpan={7} className="tw:border-b tw:border-dashed tw:border-black">ITEM DETAILS</CheckHeadCell>
         </ReportRow>
         <ReportRow className="tw:border-b tw:border-solid tw:border-black">
-          {ITEM_HEADINGS.map((lines, index) => <CheckHeadCell key={index}><MultiLine lines={lines} /></CheckHeadCell>)}
+          {ITEM_HEADINGS.map((lines, index) => <CheckHeadCell key={index} className="tw:whitespace-nowrap"><MultiLine lines={lines} /></CheckHeadCell>)}
         </ReportRow>
       </ReportTableHeader>
-      <ReportBody>
-        {rows.map((row) => <ItemBlock key={row.item.id ?? row.index} row={row} />)}
-        {rows.length === 0 && (
+      {rows.map((row) => <ItemBlock key={row.item.id ?? row.index} row={row} />)}
+      {rows.length === 0 && (
+        <ReportBody>
           <ReportRow>
             <CheckCell colSpan={7} align="center">No items found</CheckCell>
           </ReportRow>
-        )}
-      </ReportBody>
+        </ReportBody>
+      )}
     </CheckTable>
   );
 }

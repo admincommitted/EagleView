@@ -200,9 +200,10 @@ export default function useExportReportTab() {
     toast.success('Excel downloaded');
   };
 
+  // the letters of the S/B checklist are already the size they should have on paper, so the PDF keeps them as they are
   const handleDownloadPDF = async () => {
     if (checklistNotReady()) return undefined;
-    const result = await downloadReportPdf(reportRef.current, { fileName: `Shipping_Bill_${jobTag}`, watermark: watermark ? 'DRAFT' : '' });
+    const result = await downloadReportPdf(reportRef.current, { fileName: `Shipping_Bill_${jobTag}`, watermark: watermark ? 'DRAFT' : '', letterShrink: 1 });
     if (result === 'long') {
       toast('This report is too long for a PDF file - Print opens now; choose "Save as PDF" there', { duration: 7000 });
       onPrint();
