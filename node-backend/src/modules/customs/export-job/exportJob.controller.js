@@ -10,6 +10,8 @@ import {
 import { exporterLicenceHistory, exporterLicences } from './licenceHistory.service.js';
 import { jobsWithInvoiceNo } from './invoiceNoCheck.service.js';
 import { exportEsanchitDocuments } from './esanchitDocuments.service.js';
+import { schemeLastDay } from '../../settings/validity-alerts/schemeLastDay.js';
+import { indiaDay } from '../../../utils/customs/rodtepRows.js';
 
 export async function nextSequence(req, res) {
   const { branchId, shipmentMode, financialYearId } = req.query;
@@ -56,6 +58,12 @@ export async function invoiceNoCheck(req, res) {
 // e-Sanchit window, F7 on IRN / Doc. Ref. No.: the documents with an IRN that the Export jobs already hold
 export async function esanchitDocuments(req, res) {
   res.json({ success: true, data: await exportEsanchitDocuments() });
+}
+
+// The item form and the AI Read window: today in India and the last day of RoDTEP (Settings > Validity Alerts), so
+// that the screen shows the RoDTEP row of SW Info exactly when the Shipping Bill will carry it
+export async function schemeDays(req, res) {
+  res.json({ success: true, today: indiaDay(), rodtepTill: await schemeLastDay('RODTEP') });
 }
 
 export async function deleteJob(req, res) {

@@ -58,6 +58,8 @@ export const exportEntryApi = {
   licenceHistory: (params) => getData('/export-jobs/licence-history', { params }),
   // the documents with an IRN that the Export jobs already hold (e-Sanchit window, F7 on IRN / Doc. Ref. No.)
   esanchitDocuments: () => getData('/export-jobs/esanchit-documents'),
+  // today in India and the last day of RoDTEP (Settings > Validity Alerts), for the RoDTEP row of SW Info
+  schemeDays: () => getData('/export-jobs/scheme-days'),
   // the exporter's other jobs of this financial year with the same invoice no (iCAFFE warns about them)
   invoiceNoCheck: (params) => getData('/export-jobs/invoice-no-check', { params }),
   // Masters > Item Template (jobType SB = Shipping Bill)

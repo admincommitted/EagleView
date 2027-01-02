@@ -4,6 +4,7 @@ import { asList } from '@/utils/asList';
 import { indianStates, infoCodeNeeded, stateByCode, withSourceState } from '@/utils/exportItemForm';
 import { infoKindOf, isLockedBox, isStandingRow, swInfoProblems, withRowsInserted, withoutBlankRows } from '@/utils/swInfoRules';
 import { ritcInfoRowOf } from '@/utils/swInfoRitcRows';
+import { listedRitcs, noRodtepRowNote, rodtepEnded, rodtepRowNotDue } from '@/utils/rodtepDue';
 import { Button, ComboInput, DataTable, Input, Label, Modal, NumberInput, SearchSelect } from '@/components/ui';
 import { SB_INFO_TYPES, infoCodesOf, infoQualsOf } from '../swCodes';
 import { districtsOf } from '../districtCodes';
@@ -16,7 +17,7 @@ const MAX_NEW_ROWS = 20;
 // the SW info rows of the item (mounted while the window is open); Cancel puts back the rows it opened with; code suggestions from the ICES Exports message format 3.7 (other codes can be typed)
 // Save keeps iCAFFE's rule: a row that is not complete stays on the screen with what it lacks, and never reaches the SB file
 export default function SwInfoModal({ ctx }) {
-  const { formData, setFormData, handleFormChange, setIsSwInfoModalOpen, states } = ctx;
+  const { formData, setFormData, handleFormChange, setIsSwInfoModalOpen, states, exportData, rodtepsMaster, schemeDays } = ctx;
   const [newRowCount, setNewRowCount] = useState(1);
   const [tickedRows, setTickedRows] = useState([]);
   const [problems, setProblems] = useState([]);
@@ -30,6 +31,9 @@ export default function SwInfoModal({ ctx }) {
   const ritcCodes = useRitcCodes(formData.ritc);
   const ritcCodeOptions = useMemo(() => ritcCodes.map(([value, label]) => ({ value, label })), [ritcCodes]);
   const codeOptionsOf = (row) => (ritcCodeOptions.length && infoKindOf(row) === ritcKind ? ritcCodeOptions : toOptions(infoCodesOf(row.swInfoField1, row.swInfoField2)));
+  // an item that does not claim RoDTEP has no DTY / RDT row once customs takes none for it: the window says why
+  const listed = useMemo(() => listedRitcs(rodtepsMaster), [rodtepsMaster]);
+  const noRodtepRow = formData.rodtep === 'Y' ? '' : noRodtepRowNote(rodtepRowNotDue({ ended: rodtepEnded(schemeDays, exportData), listed, ritc: formData.ritc }), schemeDays);
   const close = () => setIsSwInfoModalOpen(false);
   const cancel = () => {
     setFormData((previous) => ({ ...previous, ...originAtOpen, swInfos: rowsAtOpen }));
@@ -134,6 +138,7 @@ export default function SwInfoModal({ ctx }) {
       )}
     >
       <DataTable columns={columns} rows={rows} rowKey={(row, index) => index} selection={selection} emptyText="No SW info row" containerClassName="tw:max-h-[50vh] tw:rounded-sm tw:border tw:border-border" />
+      {noRodtepRow && <p className="tw:m-0 tw:text-[11px] tw:text-muted-foreground tw:normal-case">{noRodtepRow}</p>}
       {problems.length > 0 && (
         <ul role="alert" className="tw:m-0 tw:list-none tw:rounded-sm tw:border tw:border-destructive/40 tw:bg-destructive/5 tw:px-2 tw:py-1 tw:text-[12px] tw:text-destructive">
           {problems.map((problem) => <li key={problem}>{problem}</li>)}
