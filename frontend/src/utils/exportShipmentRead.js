@@ -600,6 +600,34 @@ export function buyerOfInvoice(shipment) {
   return { consigneeSame: 'N', buyer: name, buyerName: name, buyerAddress1: line1, buyerAddress2: line2, buyerAddress3: line3, buyerAddress4: line4 };
 }
 
+/**
+ * The charges of the chosen invoice as rows of the Read window: the contract, freight, insurance, commission, packing
+ * and other deductions, as "Put in the job" puts them on the Invoices tab. The window used to list none of them, so
+ * a reading that had missed the freight looked just like one that had it. `read` is the invoice as the AI gave it,
+ * `onJob` the same invoice in the boxes of the Invoices tab. Freight or insurance that the contract carries but the
+ * papers do not print is said out loud, and so is one that is printed on an invoice that takes none.
+ */
+export function invoiceChargeRows(read, onJob) {
+  const rows = [];
+  const contract = capitals(onJob?.contractType || onJob?.natureOfContract);
+  const terms = capitals(read?.incoterm || read?.incoterms);
+  const money = (amount, currency) => `${capitals(currency).slice(0, 3) || capitals(onJob?.currency).slice(0, 3)} ${numberOf(amount)}`.trim();
+  if (contract) rows.push({ label: 'Nature of contract', value: terms && terms !== contract ? `${contract} (the papers say ${terms})` : contract, state: 'put' });
+  [['Freight', 'freight', ['CIF', 'CF']], ['Insurance', 'insurance', ['CIF', 'CI']]].forEach(([label, name, carriedBy]) => {
+    const put = numberOf(onJob?.[`${name}Amount`]);
+    const printed = numberOf(read?.[name]);
+    if (put > 0) rows.push({ label, value: money(put, onJob[`${name}Curr`]), state: 'put' });
+    else if (printed > 0) rows.push({ label, value: `${money(printed, read[`${name}Currency`])} is printed, but a ${contract || 'FOB'} invoice takes no ${name} - not put`, state: 'show' });
+    else if (carriedBy.includes(contract)) rows.push({ label, value: 'Not printed on the papers - type it on the Invoices tab', state: 'show' });
+  });
+  const rate = numberOf(onJob?.commissionRate);
+  if (rate > 0) rows.push({ label: 'Commission', value: `${rate} % of the ${capitals(onJob.commType) === 'CIF' ? 'invoice value' : 'FOB'}`, state: 'put' });
+  else if (numberOf(onJob?.commissionAmount) > 0) rows.push({ label: 'Commission', value: money(onJob.commissionAmount, onJob.commissionCurr), state: 'put' });
+  if (numberOf(onJob?.packingAmount) > 0) rows.push({ label: 'Packing & misc', value: money(onJob.packingAmount, onJob.packingCurr), state: 'put' });
+  if (numberOf(onJob?.otherAmount) > 0) rows.push({ label: 'Other deductions', value: money(onJob.otherAmount, onJob.otherCurr), state: 'put' });
+  return rows;
+}
+
 /** The lines the operator must read before the job is trusted: the model's own notes and what the figures show. */
 /**
  * A note that only says "quantity x rate works out to 3,696.67, the invoice prints 3,696.66": the two amounts are a few

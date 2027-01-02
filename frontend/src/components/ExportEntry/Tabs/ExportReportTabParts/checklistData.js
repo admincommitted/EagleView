@@ -160,7 +160,12 @@ function ratePerText(item) {
   return joinFilled([per > 0 && per !== 1 ? String(per) : '', rateUnit], ' ');
 }
 
-const invoiceCharges = (invoice) => [
+// A charge with no figure prints a nought in RATE and AMOUNT, as the office's iCAFFE checklists do (2-Jan-2027):
+// an empty line read as if the figure had been left out. The currency stays empty when there is no amount.
+export const NO_CHARGE = '0.00';
+const figureOrNought = (value) => (num(value) ? value : NO_CHARGE);
+
+export const invoiceCharges = (invoice) => [
   ['Freight', invoice.freightRate, invoice.freightCurr, invoice.freightAmount],
   ['Insurance', invoice.insuranceRate, invoice.insuranceCurr, invoice.insuranceAmount],
   ['Commission', invoice.commissionRate, invoice.commissionCurr, invoice.commissionAmount],
@@ -169,9 +174,9 @@ const invoiceCharges = (invoice) => [
   ['Oth. Deduc', invoice.otherRate || invoice.otherDeductionsRate, invoice.otherCurr || invoice.otherDeductionsCurr, invoice.otherAmount || invoice.otherDeductionsAmount],
 ].map(([label, rate, currency, amount]) => ({
   label,
-  rate: rate || '',
+  rate: figureOrNought(rate),
   currency: String(amount ?? '').trim() !== '' ? (currency || invoice.currency || '') : (currency || ''),
-  amount: amount ?? '',
+  amount: figureOrNought(amount),
 }));
 
 export function buildChecklist({ exportData, items, dbkItems, rodteps, rosctlMaster, schemeMaster, chaMaster, cache01 }) {

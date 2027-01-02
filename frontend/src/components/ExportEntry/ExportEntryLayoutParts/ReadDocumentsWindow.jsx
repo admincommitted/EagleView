@@ -5,7 +5,7 @@ import { Button, Modal, SearchSelect, Table, TableBody, TableCell, TableHead, Ta
 import { errorMessage } from '@/services/axiosInstance';
 import { repeatedBranchMessage, stateOfExporter } from '@/utils/partyBranch';
 import { districtOfOrigin, firstSwInfoRows } from '@/utils/swInfoFirstRows';
-import { adCodeOf, buyerOfInvoice, headerFromShipment, invoiceExtract, invoiceExtras, itemsForJob, matchExporter, settledSchemeCode, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
+import { adCodeOf, buyerOfInvoice, headerFromShipment, invoiceChargeRows, invoiceExtract, invoiceExtras, itemsForJob, matchExporter, settledSchemeCode, sheetText, shipmentOfInvoice, shipmentWarnings } from '@/utils/exportShipmentRead';
 import { isNfeiJob } from '@/utils/exportSchemeParts';
 import { loadForeignPorts } from '@/utils/foreignPorts';
 import { getMaster } from '@/utils/masterCache';
@@ -163,7 +163,11 @@ function SchemeForAll({ schemes, value, onChange, isNfei, itemCount }) {
 function ReadResult({ shipment, invoiceIndex, job, exporterMatch, partiesState, extraWarnings, places, dgftBranch, onAskDgft, schemes, schemeForAll, setSchemeForAll, isNfei , originRow, invoiceRows, chosenKey, onChoose, put }) {
   const invoices = shipment.invoices || [];
   // the state and district of origin are shown as they go on the items, not as the papers print them
-  const rows = [exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch), ...headerFromShipment(shipment, job, places).rows.filter((row) => row.label !== 'Exporter')]
+  // the charges of the chosen invoice come first, worked out the way "Put in the job" puts them on the Invoices tab
+  const chargeRows = invoices[invoiceIndex]
+    ? invoiceChargeRows(invoices[invoiceIndex], { ...invoiceFromExtract(invoiceExtract(shipment, invoiceIndex)).invoice, ...invoiceExtras(shipment, invoiceIndex, job) })
+    : [];
+  const rows = [...chargeRows, exporterRow(shipment, job, exporterMatch, partiesState, dgftBranch), ...headerFromShipment(shipment, job, places).rows.filter((row) => row.label !== 'Exporter')]
     .map((row) => (originRow && row.label === originRow.label ? originRow : row));
   const warnings = [...shipmentWarnings(shipment, invoiceIndex, job, { schemeForAll }), ...extraWarnings];
   return (
@@ -230,7 +234,7 @@ function ReadResult({ shipment, invoiceIndex, job, exporterMatch, partiesState, 
 // "AI Read Documents": the papers of one shipment as they came by mail - invoice and packing list as PDF or Excel
 // and the text of the mail - are read together. The window shows what was read; nothing reaches the job until
 // "Put in the job", and nothing is saved until the operator saves the job.
-export default function ReadDocumentsWindow({ exportData, items, setExportData, setItems, onNewJob, onClose }) {
+export default function ReadDocumentsWindow({ exportData, items, setExportData, setItems, onNewJob, onInvoicePut, onClose }) {
   const [files, setFiles] = useState([]);
   const [mailText, setMailText] = useState('');
   const [isReading, setIsReading] = useState(false);
@@ -500,6 +504,8 @@ export default function ReadDocumentsWindow({ exportData, items, setExportData, 
       invoices: [readInvoice],
       ...headerTotals([readInvoice]),
     }));
+    // the Invoices tab opens this invoice in its form, so its freight, insurance and commission are seen at once
+    onInvoicePut?.({ id: readInvoice.id, no: readInvoice.no });
     setItems(repricedItems(await withOriginAndSwInfo(itemsForJob({ shipment: chosen, invoiceIndex, items: readItems, schemes, rodteps, job: exportData, schemeForAll: schemeOnItems }), origin), [readInvoice], currencies));
     toast.success(`Invoice ${invoice.no || '(no number)'} with ${readItems.length} item(s) is on the job - check every tab, then save`, { duration: 7000 });
     // the reading stays for the next job; this invoice is noted as done

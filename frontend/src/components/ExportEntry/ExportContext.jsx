@@ -40,6 +40,11 @@ export function ExportProvider({ children }) {
   const [dbkItems, setDbkItems] = useState([]);
   const [licenseItems, setLicenseItems] = useState([]);
   const [exportData, setExportData] = useState(blankExportData);
+  // AI Read Documents has just put an invoice on the job: { id, no }. The Invoices tab opens that invoice in its
+  // form and empties this again. Left to itself the form starts as a new invoice - FOB, with no Freight or
+  // Insurance row - so the freight the AI had read looked missing until the invoice was opened from the list
+  // (seen 2-Jan-2027).
+  const [invoiceToOpen, setInvoiceToOpen] = useState(null);
 
   // The Items / Invoices forms reach the job only on Save / Modify. Both tabs register a check here
   // (registerPendingEdits('items', () => 'message' | '')); Save Draft, Send to ICEGATE, Validate, Preview and a tab
@@ -127,6 +132,7 @@ export function ExportProvider({ children }) {
     setDocs([]);
     setDbkItems([]);
     setLicenseItems([]);
+    setInvoiceToOpen(null);
   };
 
   return (
@@ -137,6 +143,7 @@ export function ExportProvider({ children }) {
       dbkItems, setDbkItems,
       licenseItems, setLicenseItems,
       exportData, setExportData,
+      invoiceToOpen, setInvoiceToOpen,
       resetExportContext,
       registerPendingEdits, pendingEditsMessage, remapItemRows,
     }}>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import askConfirm from '@/components/common/askConfirm';
 import { commissionBasisFor, contractOf, igstBasisOf } from '@/utils/exportFob';
 import useUnsavedEdits from './useUnsavedEdits';
@@ -8,7 +8,7 @@ const NEW_INVOICE_CONTRACT = 'FOB';
 const sameName = (a, b) => String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
 
 // the invoice in the form, with its Y/N choices; they belong to the invoice and are opened / emptied with it
-export default function useInvoiceForm({ exportData, registerPendingEdits }) {
+export default function useInvoiceForm({ exportData, registerPendingEdits, invoiceToOpen, setInvoiceToOpen }) {
   const [formData, setFormData] = useState(EMPTY_INVOICE_FORM);
   const [selectedId, setSelectedId] = useState(null);
   const [thirdPartyDetails, setThirdPartyDetails] = useState('N');
@@ -90,6 +90,15 @@ export default function useInvoiceForm({ exportData, registerPendingEdits }) {
     setThirdPartyDetails('N');
     setBuyerDetails(EMPTY_BUYER);
   };
+
+  // The invoice the AI reading has just put on the job opens in the form by itself, as if its row had been clicked
+  // (ExportContext says why). A form the operator has typed in is left as it is.
+  useEffect(() => {
+    if (!invoiceToOpen) return;
+    setInvoiceToOpen?.(null);
+    const invoice = (exportData.invoices || []).find((row) => row.id === invoiceToOpen.id && sameName(invoiceNoOf(row), invoiceToOpen.no ?? ''));
+    if (invoice && !edits.isEdited()) selectInvoice(invoice);
+  }, [invoiceToOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- asked for once, when the invoice is put
 
   // an invoice clicked in the list: asks first when the form has changes; the same invoice keeps its changes.
   // Answers true when the invoice is the open one afterwards.

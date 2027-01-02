@@ -65,7 +65,7 @@ function HelpPanel() {
 
 function ExportEntryScreen() {
   const screen = useExportContext();
-  const { exportData, setExportData, items, setItems, setContainers, setDocs, setDbkItems, setLicenseItems, resetExportContext, pendingEditsMessage } = screen;
+  const { exportData, setExportData, items, setItems, setContainers, setDocs, setDbkItems, setLicenseItems, resetExportContext, pendingEditsMessage, setInvoiceToOpen } = screen;
   const [activeTab, setActiveTab] = useState('dashboard');
   const [listRefreshKey, setListRefreshKey] = useState(0);
   const [timeline, setTimeline] = useState({ open: false, jobId: null });
@@ -258,7 +258,7 @@ function ExportEntryScreen() {
       )}
 
       {isReadDocumentsOpen && (
-        <ReadDocumentsWindow exportData={exportData} items={items} setExportData={setExportData} setItems={setItems} onNewJob={startJobForNextInvoice} onClose={() => setIsReadDocumentsOpen(false)} />
+        <ReadDocumentsWindow exportData={exportData} items={items} setExportData={setExportData} setItems={setItems} onNewJob={startJobForNextInvoice} onInvoicePut={setInvoiceToOpen} onClose={() => setIsReadDocumentsOpen(false)} />
       )}
 
       <ValidationResultModal result={validationResult} onClose={() => setValidationResult(null)} />
