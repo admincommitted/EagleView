@@ -1,16 +1,20 @@
 // Bubble looks of the Status master (bubbleStyle). Its colours (colorCode = fill, textColor = ink) are data, so they
 // reach the classes as CSS variables: --bubble-fill, --bubble-ink, --bubble-line (borders / glow), --bubble-edge.
+import { colorForStyle } from '@/lib/oldBrowserColors';
+
 const PRIMARY = 'var(--primary)';
 const ON_PRIMARY = 'var(--primary-foreground)';
 const FOREGROUND = 'var(--foreground)';
 const CARD = 'var(--card)';
-const SOFT_PRIMARY = 'color-mix(in srgb, var(--primary) 12%, var(--card))';
-const faded = (colour, percent) => `color-mix(in srgb, ${colour} ${percent}%, transparent)`;
+// colorForStyle gives the mix back as written; only a browser too old to mix colours gets it worked out (and so at
+// the moment of use, as the theme may have changed)
+const softPrimary = () => colorForStyle('color-mix(in srgb, var(--primary) 12%, var(--card))');
+const faded = (colour, percent) => colorForStyle(`color-mix(in srgb, ${colour} ${percent}%, transparent)`);
 
 const BUBBLE_LOOKS = {
   LEFT_BORDER: ({ fill, ink, isMe, accent }) => ({
     className: 'tw:border tw:border-l-4 tw:border-[color:var(--bubble-edge)] tw:border-l-[color:var(--bubble-line)]',
-    fill: fill || (isMe ? SOFT_PRIMARY : CARD),
+    fill: fill || (isMe ? softPrimary() : CARD),
     ink: ink || FOREGROUND,
     line: ink || accent,
     edge: ink ? faded(ink, 19) : (isMe ? faded(PRIMARY, 30) : 'var(--border)'),
@@ -29,7 +33,7 @@ const BUBBLE_LOOKS = {
   SOFT_SHADOW: ({ fill, ink }) => ({ className: 'tw:border-l-4 tw:border-l-[color:var(--bubble-line)]', fill: CARD, ink: ink || FOREGROUND, line: fill || PRIMARY }),
   PILL: ({ fill, ink }) => ({
     className: 'tw:rounded-[30px] tw:border tw:border-[color:var(--bubble-edge)]',
-    fill: fill || SOFT_PRIMARY,
+    fill: fill || softPrimary(),
     ink: ink || FOREGROUND,
     edge: faded(ink || PRIMARY, 19),
   }),
