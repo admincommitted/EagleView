@@ -1,7 +1,7 @@
 // S/B checklist, first part: title, job / SB facts, exporter and consignee, shipment facts and one block per invoice.
 import { Fragment } from 'react';
 import { ReportBody, ReportRow, ReportTableHeader } from '../../../../JobEntry/Tabs/ReportTabParts/reportTable';
-import { hidesInsurance } from '../checklistData';
+import { NO_CHARGE, hidesInsurance } from '../checklistData';
 import { eouUnitRowsOf, exporterClassText, headerExtrasOf, invoiceExtrasOf, thirdPartyLinesOf } from '../checklistExtras';
 import { CheckCell, CheckFieldTable, CheckHeadCell, CheckRule, CheckSectionTitle, CheckTable, KEEP_TOGETHER } from '../checklistParts';
 
@@ -52,9 +52,9 @@ function InvoiceBlock({ invoiceRow, invoiceCount, job, dbkValue }) {
             return (
               <ReportRow key={charge.label}>
                 <CheckCell look="line" align="left" className="tw:font-bold">{charge.label}</CheckCell>
-                <CheckCell look="line" align="right">{hide ? '' : charge.rate}</CheckCell>
+                <CheckCell look="line" align="right">{hide ? NO_CHARGE : charge.rate}</CheckCell>
                 <CheckCell look="line" align="right">{hide ? '' : charge.currency}</CheckCell>
-                <CheckCell look="line" align="right">{hide ? '' : charge.amount}</CheckCell>
+                <CheckCell look="line" align="right">{hide ? NO_CHARGE : charge.amount}</CheckCell>
               </ReportRow>
             );
           })}

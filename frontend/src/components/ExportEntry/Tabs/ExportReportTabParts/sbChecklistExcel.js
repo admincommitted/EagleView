@@ -1,5 +1,5 @@
 // The S/B checklist as one Excel sheet - the same values as the checklist on the screen.
-import { hidesInsurance, igstPayStatusOf } from './checklistData';
+import { NO_CHARGE, hidesInsurance, igstPayStatusOf } from './checklistData';
 import {
   LICENCE_HEADINGS, eouUnitRowsOf, exporterClassText, headerExtrasOf, invoiceExtrasOf, licenceCells, licencesOf, sampleAccompanied, thirdPartyLinesOf,
 } from './checklistExtras';
@@ -23,7 +23,7 @@ function invoiceBlock({ invoice, index, no, date, valFc, valInr, fobInr, fobFc, 
     ['', 'RATE', 'CUR', 'AMOUNT'],
     ...charges.map((charge) => {
       const hide = charge.label === 'Insurance' && noInsurance;
-      return [charge.label.toUpperCase(), hide ? '' : charge.rate, hide ? '' : charge.currency, hide ? '' : charge.amount];
+      return [charge.label.toUpperCase(), hide ? NO_CHARGE : charge.rate, hide ? '' : charge.currency, hide ? NO_CHARGE : charge.amount];
     }),
     ['NATURE OF PAYMENT', String(invoice.pymtNature || '').split('||')[0].trim(), 'PAYMENT PRD.', invoice.pymtPeriod ? invoice.pymtPeriod + ' DAYS' : ''],
     ...invoiceExtrasOf(invoice).map(([label, value]) => [label.toUpperCase(), value]),
