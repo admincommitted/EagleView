@@ -8,6 +8,8 @@
 import fs from 'node:fs';
 import { cutsOf } from './textCuts.js';
 import { measureUnitNote, tariffUnitsOf } from './tariffUnits.js';
+import { claimNote, leftOutNote, rodtepFactsOf, rodtepNotDue } from './rodtepRows.js';
+import { invoicesWithoutDocument } from './sbDocumentChecks.js';
 import { ritcInfoRowOf } from './swInfoRitcRows.js';
 import { schemePartProblems } from './sbSchemeParts.js';
 import { fieldProblemsOf } from './sbFieldRules.js';
@@ -1400,6 +1402,10 @@ function validateSB(json, opts = {}) {
       c.err(w, `${type} / ${qualifier} has no Info Code (Items > SW Info)`);
   }
   const tariffUnits = tariffUnitsOf(json);
+  // RoDTEP for this file: is the scheme in force, does the master have the RITC (rodtepRows.js)
+  const rodtep = rodtepFactsOf(json);
+  const leftOut = leftOutNote(rodtep);
+  if (leftOut) c.warn('SW Info', leftOut);
   // the SW info rows of every item, sorted out once: they are asked for several times per item below, and going
   // through the whole list each time made a Shipping Bill of some thousand items take seconds to check
   const infoByItem = new Map();
@@ -1472,7 +1478,11 @@ function validateSB(json, opts = {}) {
       c.warn(w, 'RODTEPY: RoDTEP declaration statement RD001 is missing (Items > SW Statement)');
     if (rdt && !['RODTEPY', 'RODTEPN'].includes(str(rdt.infoCode)))
       c.err(w, 'SW Info DTY / RDT code must be RODTEPY or RODTEPN');
-    if (!rosctlScheme && !rdt) c.warn(w, 'SW Info DTY / RDT (RODTEPY or RODTEPN: is RoDTEP claimed or not) is missing');
+    // customs wants no RoDTEP row for a tariff line that is not eligible: there a missing row is as it should be
+    const rodtepNotWanted = rodtepNotDue(rodtep, it.ritcCode);
+    if (!rosctlScheme && !rdt && !rodtepNotWanted)
+      c.warn(w, 'SW Info DTY / RDT (RODTEPY or RODTEPN: is RoDTEP claimed or not) is missing');
+    if (rodtepY && claimNote(rodtep, it.ritcCode)) c.warn(w, claimNote(rodtep, it.ritcCode));
     const has = (t, q) => infoOf(it).some((r) => str(r.infoType) === t && str(r.infoQualifier) === q);
     if (!has('CHR', 'SQC')) c.warn(w, 'SW Info CHR / SQC (statistical quantity) is missing');
     // an item whose unit is not the unit of the tariff / RoDTEP schedule gets its SQC row in the schedule unit
@@ -1565,6 +1575,11 @@ function validateSB(json, opts = {}) {
   // supporting documents (e-Sanchit): fields ICEGATE needs
   if (!(m.supportingDocs || []).length)
     c.warn('Documents', 'No supporting document (e-Sanchit) - invoice and packing list are usually needed');
+  // every invoice needs its invoice document, on the invoice itself
+  invoicesWithoutDocument(
+    (m.invoiceModel || []).map((invoice, index) => num(invoice.invoiceSerialNumber) || index + 1),
+    m.supportingDocs,
+  ).forEach((line) => c.err('Documents', line));
   for (const [i, sd] of (m.supportingDocs || []).entries()) {
     const w = `Document ${i + 1}`;
     if (!/^\d{16}$/.test(str(sd.imageReferenceNumber))) c.err(w, 'IRN must be the 16-digit e-Sanchit number');

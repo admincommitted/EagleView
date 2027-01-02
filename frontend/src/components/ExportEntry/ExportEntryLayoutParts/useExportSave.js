@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/services/axiosInstance';
-import askConfirm from '../../common/askConfirm';
+import askConfirm, { showNotice } from '../../common/askConfirm';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import { apportionInvoiceCharges } from '../../../utils/calculations';
 import { sb2Problems } from '../../../utils/exportSb2Checks';
@@ -9,6 +9,7 @@ import { getMaster } from '../../../utils/masterCache';
 import { serverReply } from '../../JobEntry/JobEntryLayoutParts/serverReply';
 import { exportEntryApi } from '../exportEntryApi';
 import { invoicesWithItems } from './sbRequest';
+import { jobSavedNotice } from './jobSavedNotice';
 import { LOCKED_SB_MESSAGE, isLockedSb, unlockFields } from './exportFiledLock';
 import { savedContainersWithNo, toSavedContainers } from './exportContainers';
 
@@ -25,6 +26,12 @@ async function unitCodes() {
   } catch {
     return null;
   }
+}
+
+// a new job has just been given its number: it is said in a window of its own, so that it is not missed
+async function tellJobNumber(job, isUpdate) {
+  const notice = jobSavedNotice(job, !isUpdate);
+  if (notice) await showNotice(notice);
 }
 
 function missingFieldMessage(payload) {
@@ -133,6 +140,7 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
         setExportData((current) => ({ ...current, ...reply.data }));
         onSaved();
         toast.success(`Job ${reply.data.jobNo} saved. The server was slow to answer, so the screen was not refreshed.`, { id: toastId, duration: 8000 });
+        await tellJobNumber(reply.data, isUpdate);
         return true;
       }
 
@@ -145,6 +153,7 @@ export function useExportSave({ screen, stopForUnsavedEdits, onSaved }) {
         }
         setExportData(reply.data);
         onSaved();
+        await tellJobNumber(reply.data, isUpdate);
         return true;
       }
       if (reply.stale || reply.locked) {

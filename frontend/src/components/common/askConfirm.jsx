@@ -2,6 +2,7 @@
 //
 //   const goAhead = await askConfirm({ title, message, note, okLabel, cancelLabel, tone });   // true = the okLabel button
 //   const text = await askText({ title, message, label, value, placeholder, choices, check, required, upper });   // null = Cancel
+//   await showNotice({ title, message, big, note, okLabel });   // one button: something the operator must not miss
 //
 // The safe button has the focus, so a stray Enter does not go ahead. Esc, the X and a click outside the window give the
 // safe answer. Only one window at a time: a question asked while one is open gets the safe answer at once (a double
@@ -11,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { AlertTriangle, PenLine, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, PenLine, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Field, Input } from '@/components/ui';
 import { Dialog, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
@@ -128,6 +129,35 @@ function ConfirmWindow({ container, title, message, note, okLabel, cancelLabel, 
     >
       <Message>{message}</Message>
       {note && <NoteLines note={note} />}
+    </AskWindow>
+  );
+}
+
+/**
+ * A message with one button, for something that must not be missed - the number a new job was given. `big` is shown
+ * large and can be selected to copy. Enter, Esc, the X and a click outside all close it.
+ */
+function NoticeWindow({ container, title, message, big, note, okLabel, onDone }) {
+  const okButtonRef = useRef(null);
+  const close = () => onDone(true);
+  return (
+    <AskWindow
+      container={container}
+      icon={CheckCircle2}
+      iconClassName="tw:bg-success/15 tw:text-success"
+      title={title || 'Done'}
+      onCancel={close}
+      onSubmit={close}
+      initialFocusRef={okButtonRef}
+      footer={<Button ref={okButtonRef} variant="default" size="lg" className="tw:min-w-24 tw:font-bold" onClick={close}>{okLabel || 'OK'}</Button>}
+    >
+      <Message>{message}</Message>
+      {big && (
+        <div className="tw:rounded-md tw:border tw:border-[#e5e7eb] tw:bg-[#f9fafb] tw:px-3 tw:py-2.5 tw:text-center tw:text-[22px] tw:leading-tight tw:font-extrabold tw:tracking-wide tw:break-all tw:text-foreground tw:select-all">
+          {big}
+        </div>
+      )}
+      {note && <div className={cn('tw:whitespace-pre-line', NOTE_BOX)}>{note}</div>}
     </AskWindow>
   );
 }
@@ -268,6 +298,11 @@ export default function askConfirm(options = {}) {
   return openWindow(ConfirmWindow, options, false, (answer) => !!answer);
 }
 export { askConfirm };
+
+/** Shows the message and waits till it is closed. Not shown while another window is open. */
+export function showNotice(options = {}) {
+  return openWindow(NoticeWindow, options, undefined, () => undefined);
+}
 
 export function askText(options = {}) {
   return openWindow(TextWindow, options, null, (answer) => (answer === null || answer === undefined ? null : String(answer)));

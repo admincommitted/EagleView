@@ -24,6 +24,12 @@ Fixed on the way (16-Nov-2026):
   - /sign-json built the CMS with version=Integer(1) and an EncapsulatedContentInfo object, both refused by
     asn1crypto 1.5 ("v1" / a plain dict needed) - it could not produce a signature at all.
   - Browser calls are allowed only from the EagleView addresses (any web page could otherwise ask the token).
+
+2-Jan-2027 (2.1): the HYP2003 token (India driver, HYP2003csp11IND.dll) answered the SB JSON signing with only
+"GeneralError": it does not hash with SHA-1 itself, and says so with a general error instead of "mechanism invalid".
+Signing now goes on to the next way (the DigestInfo signed with RSA_PKCS, then the padded block with RSA_X_509) after
+any refusal but a PIN / token-gone one, and each signature is opened with the certificate's public key before it is
+handed on - see _rsa_pkcs1.
 """
 import base64
 import glob
@@ -41,7 +47,7 @@ from datetime import datetime, timezone
 
 from flask import Flask, jsonify, make_response, request, send_file
 
-VERSION = "2.0"
+VERSION = "2.1"
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 40 * 1024 * 1024
 
@@ -290,6 +296,9 @@ def friendly(e):
         "TokenNotRecognised": "The DSC token is not recognised - plug it out and in again.",
         "DeviceRemoved": "The DSC token was removed during signing.",
         "NoSuchToken": "No DSC token plugged in.",
+        "GeneralError": "The DSC token gave a general error - plug it out and in again, restart EagleView Signer and try once more.",
+        "FunctionFailed": "The DSC token could not do this - plug it out and in again, restart EagleView Signer and try once more.",
+        "DeviceError": "The DSC token has a device error - plug it out and in again, restart EagleView Signer and try once more.",
         "PdfReadError": "This PDF cannot be read (damaged or password-protected) - print it to a new PDF first.",
     }.get(n)
     if msg:
@@ -493,6 +502,8 @@ def _with_key(pin, fn):
             k, ci = _pick_key_and_cert(session)
             if k is None:
                 raise SignError("No private key found on the token.")
+            # the certificate's public key goes with the key: every signature is opened with it before it is used
+            k["rsa_public"] = _rsa_public(ci["cert"])
             return fn(k, ci, session)
         except SignError:
             raise
@@ -505,16 +516,90 @@ def _with_key(pin, fn):
                 pass
 
 
+# DigestInfo headers of PKCS#1 v1.5 (RFC 8017, section 9.2): the hash follows
+_DIGEST_INFO = {
+    "sha1": bytes.fromhex("3021300906052b0e03021a05000414"),
+    "sha256": bytes.fromhex("3031300d060960864801650304020105000420"),
+}
+# After these no other way of signing can help: the PIN is wrong, or the token is gone.
+_SIGN_GIVE_UP = ("PinIncorrect", "PinLocked", "PinExpired", "PinInvalid", "PinLenRange", "TokenNotPresent",
+                 "TokenNotRecognised", "DeviceRemoved", "NoSuchToken", "UserNotLoggedIn")
+
+
+def _rsa_public(cert):
+    """(modulus, exponent) of an RSA certificate, else None."""
+    try:
+        pk = cert.public_key.native["public_key"]
+        return int(pk["modulus"]), int(pk["public_exponent"])
+    except Exception:
+        return None
+
+
+def _pkcs1_block(digest_info, size):
+    """What an RSA key of `size` bytes really signs in PKCS#1 v1.5: 00 01 FF..FF 00 DigestInfo."""
+    fill = size - len(digest_info) - 3
+    if fill < 8:
+        raise SignError("The key of this token is too short for the signature.")
+    return b"\x00\x01" + b"\xff" * fill + b"\x00" + digest_info
+
+
+def _signature_is_right(signature, digest_info, public):
+    """Opens the signature with the certificate's public key: is it the PKCS#1 v1.5 signature of digest_info?"""
+    modulus, exponent = public
+    size = (modulus.bit_length() + 7) // 8
+    if len(signature) != size:
+        return False
+    opened = pow(int.from_bytes(signature, "big"), exponent, modulus).to_bytes(size, "big")
+    return opened == _pkcs1_block(digest_info, size)
+
+
+def _rsa_pkcs1(key, content, hash_name):
+    """PKCS#1 v1.5 RSA signature of content, hashed with hash_name ("sha1" / "sha256").
+
+    The token is first asked to hash and sign in one go (SHA1_RSA_PKCS / SHA256_RSA_PKCS). A token that does not do
+    that is handed the DigestInfo to sign (RSA_PKCS), and as the last way the whole padded block (RSA_X_509) - all
+    three give the same signature, byte for byte. Tokens say "I do not do this" in different ways: most with
+    MechanismInvalid, the HYP2003 (India driver) with GeneralError for SHA-1 - so any refusal but a PIN / token-gone
+    one leads to the next way. The signature is opened with the certificate's public key before it is handed on: a
+    wrong one would only show as "DSC verification failed" at ICEGATE, after the file was taken.
+    """
+    from pkcs11 import Mechanism
+    digest_info = _DIGEST_INFO[hash_name] + hashlib.new(hash_name, content).digest()
+    public = key.get("rsa_public")
+    token_key = key["key"]
+    ways = [
+        (hash_name.upper() + "_RSA_PKCS",
+         lambda: token_key.sign(content, mechanism=getattr(Mechanism, hash_name.upper() + "_RSA_PKCS"))),
+        ("RSA_PKCS", lambda: token_key.sign(digest_info, mechanism=Mechanism.RSA_PKCS)),
+    ]
+    if public:
+        size = (public[0].bit_length() + 7) // 8
+        ways.append(("RSA_X_509", lambda: token_key.sign(_pkcs1_block(digest_info, size), mechanism=Mechanism.RSA_X_509)))
+    refused = []
+    for name, sign in ways:
+        try:
+            signature = bytes(sign())
+        except SignError:
+            raise
+        except Exception as e:
+            if type(e).__name__ in _SIGN_GIVE_UP:
+                raise
+            said = type(e).__name__ if not str(e) or str(e) == type(e).__name__ else f"{type(e).__name__} {e}"
+            refused.append(f"{name}: {said}")
+            continue
+        if public and not _signature_is_right(signature, digest_info, public):
+            refused.append(f"{name}: the signature does not fit the certificate")
+            continue
+        if refused:
+            LOG(f"[sign] signed with {name} (the token refused {'; '.join(refused)})")
+        return signature
+    raise SignError("The DSC token did not sign (" + "; ".join(refused) + "). Plug the token out and in again, restart "
+                    "EagleView Signer and try once more - if it stays, send this message.")
+
+
 def _rsa_sha256(key, content):
     """PKCS#1 v1.5 sha256WithRSA signature of content."""
-    from pkcs11 import Mechanism
-    try:
-        return key["key"].sign(content, mechanism=Mechanism.SHA256_RSA_PKCS)
-    except Exception as e:
-        if type(e).__name__ not in ("MechanismInvalid", "MechanismParamInvalid", "FunctionNotSupported"):
-            raise
-        digest_info = bytes.fromhex("3031300d060960864801650304020105000420") + hashlib.sha256(content).digest()
-        return key["key"].sign(digest_info, mechanism=Mechanism.RSA_PKCS)
+    return _rsa_pkcs1(key, content, "sha256")
 
 
 def sign_pdf_bytes(data, pin, reason=None):
@@ -585,14 +670,7 @@ def sign_attached_bytes(content, pin):
 
 def _rsa_sha1(key, data):
     """PKCS#1 v1.5 sha1WithRSA signature of data."""
-    from pkcs11 import Mechanism
-    try:
-        return key["key"].sign(data, mechanism=Mechanism.SHA1_RSA_PKCS)
-    except Exception as e:
-        if type(e).__name__ not in ("MechanismInvalid", "MechanismParamInvalid", "FunctionNotSupported"):
-            raise
-        digest_info = bytes.fromhex("3021300906052b0e03021a05000414") + hashlib.sha1(data).digest()
-        return key["key"].sign(digest_info, mechanism=Mechanism.RSA_PKCS)
+    return _rsa_pkcs1(key, data, "sha1")
 
 
 def sign_json_icegate(text, pin):
