@@ -1,10 +1,10 @@
-// Parts of the S/B checklist (iCAFFE layout): black on white, borderless cells in small letters (8px on the screen and
-// in the PDF file, 9px printed, next to the 9.5px text), blocks kept together on a page.
+// Parts of the S/B checklist (iCAFFE layout): black on white, borderless cells in 10.5px letters (about 8pt on paper,
+// the size iCAFFE prints) next to the 11.5px text, blocks kept together on a page.
 import { cn } from '@/lib/utils';
 import { cellSpecOf } from '../../../JobEntry/Tabs/ReportTabParts/sections/reportFormat';
 import { ReportBody, ReportCell, ReportHeadCell, ReportRow, ReportTable, ReportTableHeader } from '../../../JobEntry/Tabs/ReportTabParts/reportTable';
 
-const CELL = 'tw:px-[2px] tw:py-px tw:text-[8px] tw:break-words tw:print:px-[3px] tw:print:text-[9px]';
+const CELL = 'tw:px-[2px] tw:py-px tw:text-[10.5px] tw:break-words tw:print:px-[3px] tw:print:text-[10.5px]';
 // field = the label / value cells; line = the upper-case cells of the lists and totals
 const CELL_LOOKS = { field: CELL, line: `${CELL} tw:uppercase` };
 export const KEEP_TOGETHER = 'section-avoid-break tw:print:break-inside-avoid';
@@ -31,7 +31,7 @@ export function CheckRule({ thick = false, className }) {
 // dashed bars around every section title (only the line under the title is wanted)
 export function CheckSectionTitle({ className, children }) {
   return (
-    <div className={cn('tw:mt-[15px] tw:mb-[5px] tw:border-0 tw:border-b tw:border-dashed tw:border-black tw:pb-[2px] tw:text-[11px] tw:font-bold tw:text-black tw:capitalize', className)}>
+    <div className={cn('tw:mt-[15px] tw:mb-[5px] tw:border-0 tw:border-b tw:border-dashed tw:border-black tw:pb-[2px] tw:text-[13px] tw:font-bold tw:text-black tw:capitalize', className)}>
       {children}
     </div>
   );
@@ -92,12 +92,12 @@ export function CheckListSection({ title, headings, headClassName = RULED_HEAD, 
   );
 }
 
-// "LABEL: value" pairs spread over one line
+// "LABEL: value" pairs spread over one line; when they do not fit, the last pairs go to the next line in one piece
 export function CheckFactLine({ facts, className }) {
   return (
-    <div className={cn('tw:flex tw:justify-between tw:py-[4px]', className)}>
+    <div className={cn('tw:flex tw:flex-wrap tw:justify-between tw:gap-x-[14px] tw:py-[1px]', className)}>
       {facts.map(([label, value]) => (
-        <span key={label}><strong>{label}</strong>{value !== undefined && <> {value}</>}</span>
+        <span key={label} className="tw:whitespace-nowrap"><strong>{label}</strong>{value !== undefined && <> {value}</>}</span>
       ))}
     </div>
   );

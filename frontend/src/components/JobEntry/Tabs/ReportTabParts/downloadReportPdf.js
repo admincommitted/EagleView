@@ -3,7 +3,8 @@
 //   cannot be cut into parts (one block taller than the limit) or is far too long returns 'long': the caller opens
 //   Print, where "Save as PDF" gives the file.
 // - html2pdf lays the report out at the A4 page width, so the screen letter sizes read big on paper: the PDF is made
-//   from a copy with every letter size and the up / down spacing brought down to SHRINK.
+//   from a copy with every letter size and the up / down spacing brought down to SHRINK. A report whose letters already
+//   have their paper size passes letterShrink: 1, and then only the spacing is brought down.
 import { COLOR_PROPERTIES, withRgbColors } from './reportCss';
 
 const MAX_PX = 30000;   // canvas height that browsers draw safely
@@ -20,7 +21,7 @@ const setImportant = (node, name, value) => node.style.setProperty(name, value, 
 
 // A copy of the report, off the screen, with the sizes brought down and every colour as rgb() (html2canvas cannot
 // read the oklch / color() colours of Tailwind). Returns { copy, sheet, remove }.
-export function shrunkCopy(el, landscape = false) {
+export function shrunkCopy(el, landscape = false, letterShrink = SHRINK) {
   const sheet = document.createElement('div');
   Object.assign(sheet.style, { position: 'fixed', left: '-20000px', top: '0', width: (landscape ? 1090 : 748) + 'px', background: '#ffffff', color: '#000000' });
   const copy = el.cloneNode(true);
@@ -45,13 +46,15 @@ export function shrunkCopy(el, landscape = false) {
     SHRUNK_PROPERTIES.forEach((name, position) => {
       const size = sizes[position];
       const isMargin = MARGINS.includes(name);
-      if (isMargin ? size > 0 : size) setImportant(node, name, (size * SHRINK).toFixed(2) + 'px');
+      if (isMargin ? size > 0 : size) setImportant(node, name, (size * (name === 'font-size' ? letterShrink : SHRINK)).toFixed(2) + 'px');
     });
     COLOR_PROPERTIES.forEach((name, position) => {
       const rgbValue = withRgbColors(colors[position]);
       if (rgbValue !== colors[position]) setImportant(node, name, rgbValue);
     });
   });
+  // a heading row can be pushed to the next page with its table only when it is laid out as ordinary rows
+  copy.querySelectorAll('thead').forEach((node) => setImportant(node, 'display', 'table-row-group'));
   copy.querySelectorAll('.no-print').forEach((node) => node.remove());
   return { copy, sheet, remove: () => sheet.remove() };
 }
@@ -172,9 +175,22 @@ function stampPages(pdf, watermark) {
 const isBesideTheReport = (node) =>
   node.parentElement === document.body && !String(node.className || '').includes('html2pdf__');
 
-export async function downloadReportPdf(el, { fileName = 'Report', landscape = false, watermark = '' } = {}) {
+// html2pdf plans the page breaks in whole pixels but cuts the picture by the paper size in mm. With a width or height
+// that is not a whole number of pixels the cut slipped about 1.5px further on every page, and by page 5 it went through
+// the letters of a row. So the margins (top 14, sides 6, bottom 10 mm) grow by that part of a pixel.
+// Returns [top, left, bottom, right] in mm.
+const PX_PER_MM = 96 / 25.4;
+function wholePixelMargins(landscape) {
+  const [pageWidth, pageHeight] = landscape ? [297, 210] : [210, 297];
+  const width = (Math.floor((pageWidth - 12) * PX_PER_MM) - 0.02) / PX_PER_MM;   // a hair under: html2canvas rounds up
+  const height = (Math.floor((pageHeight - 24) * PX_PER_MM) + 0.2) / PX_PER_MM;  // a hair over: html2pdf rounds down
+  const side = (pageWidth - width) / 2;
+  return [14, side, pageHeight - 14 - height, side];
+}
+
+export async function downloadReportPdf(el, { fileName = 'Report', landscape = false, watermark = '', letterShrink = SHRINK } = {}) {
   if (!el) return 'none';
-  const { copy, sheet, remove } = shrunkCopy(el, landscape);
+  const { copy, sheet, remove } = shrunkCopy(el, landscape, letterShrink);
   try {
     const height = copy.scrollHeight || copy.offsetHeight || 0;
     let scale = 2;
@@ -189,12 +205,12 @@ export async function downloadReportPdf(el, { fileName = 'Report', landscape = f
     }
     const html2pdf = (await import('html2pdf.js')).default;
     const options = {
-      margin: [14, 6, 10, 6], // top, left, bottom, right (mm)
+      margin: wholePixelMargins(landscape),
       filename: `${fileName}.pdf`,
       image: { type: 'jpeg', quality: parts.length > 1 ? 0.9 : 0.98 },
       html2canvas: { scale, scrollY: 0, logging: false, backgroundColor: '#ffffff', ignoreElements: isBesideTheReport },
       jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' },
-      pagebreak: { avoid: ['tr', '.section-avoid-break'] },
+      pagebreak: { avoid: ['thead', 'tr', '.section-avoid-break'] },
     };
     let worker = html2pdf().set(options).from(parts[0]).toPdf();
     for (const part of parts.slice(1)) {
