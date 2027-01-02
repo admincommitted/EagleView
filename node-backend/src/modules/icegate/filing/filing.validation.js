@@ -15,7 +15,10 @@ export const signBillOfEntrySchema = z.looseObject({ jobData: jobDataRequired, p
 
 export const shippingBillSchema = z.looseObject({ exportData: exportDataRequired });
 
-export const signShippingBillSchema = z.looseObject({ exportData: exportDataRequired, pin: pinRequired });
+// the PIN is for the server's signer; a file already signed on the operator's PC (signed) needs none
+export const signShippingBillSchema = z
+  .looseObject({ exportData: exportDataRequired })
+  .refine((body) => !!body.pin || !!body.signed, { message: 'Enter the DSC token PIN', path: ['pin'] });
 
 export const sbAmendmentSchema = z.looseObject({
   jobId: required('jobId is required'),

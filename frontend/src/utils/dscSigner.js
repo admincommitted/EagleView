@@ -79,6 +79,30 @@ async function signWithServer(file, pin) {
   return { blob: response.data, signer: '', via: 'server' };
 }
 
+// Signs the text of an ICEGATE file (the BE / SB JSON) with the tool on this PC. The tool asks the PIN in its own
+// window when none is given, so the wait has no time limit. Returns the tool's answer as it is ({ signature_b64,
+// certificate_b64, signer_cn, signer_version, signed_content_b64 }): the server reads it. A cancelled PIN window
+// throws an Error with .cancelled = true.
+export async function signJsonOnThisPc(jsonText, { pin, name, purpose } = {}) {
+  let response;
+  try {
+    // sent as plain text (the tool reads JSON whatever the type says): a JSON type would make the browser ask the tool
+    // for permission first, which the PDF signing never needed
+    const body = JSON.stringify({ json_data: jsonText, ...(pin ? { pin } : {}), name, purpose });
+    response = await signerTool.post('/sign-json', body, { headers: { 'Content-Type': 'text/plain' }, validateStatus: () => true });
+  } catch {
+    cache = { at: 0, status: undefined };
+    throw new Error('EagleView Signer on this PC did not answer - is it still running?');
+  }
+  const answer = response.data && typeof response.data === 'object' ? response.data : {};
+  if (response.status < 200 || response.status >= 300 || !answer.success) {
+    const error = new Error(answer.error || `EagleView Signer: ${response.status}`);
+    if (answer.cancelled) error.cancelled = true;
+    throw error;
+  }
+  return answer;
+}
+
 // sign one PDF: through the tool on this PC (PIN asked by the tool when pin is empty), else through the server signer.
 // Returns { blob, signer, via }. A cancelled PIN window throws an Error with .cancelled = true.
 export async function signPdf(file, pin, purpose) {

@@ -176,13 +176,21 @@ export async function signFilingFile(filingJson, jsonText, pin, { module, jobId,
     );
     throw new ApiError(signError.httpStatus || 500, message);
   }
+  return signedFiling(filingJson, jsonText, signature);
+}
+
+/**
+ * The signed file and what the filing form needs of it, once the signature is there - made by the server's signer
+ * or, on the operator's PC, by EagleView Signer (onPc). The digSign block of filingJson is filled as well.
+ */
+export function signedFiling(filingJson, jsonText, signature, { onPc = false } = {}) {
   filingJson.digSign = {
     startSignature: signature.signatureB64,
     startCertificate: signature.certificateB64,
     signerVersion: signature.signerVersion,
   };
   console.log(
-    '[ICEGATE] JSON signed via DSC token. Signer CN:',
+    onPc ? "[ICEGATE] JSON signed on the operator's PC. Signer CN:" : '[ICEGATE] JSON signed via DSC token. Signer CN:',
     signature.signerCn,
     '| certificate:',
     signature.certificateB64 ? 'yes' : 'MISSING',
@@ -193,6 +201,7 @@ export async function signFilingFile(filingJson, jsonText, pin, { module, jobId,
     signerCn: signature.signerCn,
     attachP7s: isCmsSignature(signature),
     signWarning: signature.certificateB64 ? null : MISSING_CERTIFICATE_WARNING,
+    onPc,
   };
 }
 

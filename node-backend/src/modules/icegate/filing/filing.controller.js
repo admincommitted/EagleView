@@ -74,6 +74,10 @@ export const getStoredSbAcknowledgement = async (req, res) => {
   ApiResponse.send(res, await sbFilingService.getStoredSbAcknowledgement(req.params.jobId));
 };
 
+export const shippingBillToSign = async (req, res) => {
+  ApiResponse.send(res, await sbFilingService.shippingBillToSign(req.body));
+};
+
 export const signShippingBillFile = async (req, res) => {
   ApiResponse.send(res, await sbFilingService.signShippingBillFile(req.body, who(req)));
 };

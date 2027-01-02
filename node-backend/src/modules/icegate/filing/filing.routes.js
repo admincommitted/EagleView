@@ -40,6 +40,8 @@ router.get('/be-amend-codes', asyncHandler(filing.listBeAmendmentCodes));
 router.post('/submit-sb', asyncHandler(filing.submitShippingBill));
 router.post('/sb-ack', asyncHandler(filing.checkSbAcknowledgement));
 router.get('/sb-ack/:jobId', asyncHandler(filing.getStoredSbAcknowledgement, failure));
+// the text of the SB for EagleView Signer on the operator's PC to sign; nothing goes to ICEGATE
+router.post('/sb-to-sign', checkBody(shippingBillSchema), asyncHandler(filing.shippingBillToSign, failure));
 router.post('/sign-sb-file', checkBody(signShippingBillSchema), asyncHandler(filing.signShippingBillFile, failure));
 router.post(
   '/flat-sb',

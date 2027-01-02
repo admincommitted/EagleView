@@ -18,6 +18,7 @@ import { logIcegate } from '../../../utils/customs/icegateLog.js';
 import { closeSbUnlock } from '../../customs/export-job/exportFiledLock.js';
 import { loadExportJob } from '../../customs/export-job/exportJob.service.js';
 import { validityWarningsOf } from '../../settings/validity-alerts/validityAlerts.service.js';
+import { fileSignedOnPc } from '../../../utils/customs/signedOnPc.js';
 import { savedSbRequest } from './savedSbRequest.service.js';
 import { attachDigSign } from './dscSigner.service.js';
 import {
@@ -34,6 +35,7 @@ import {
   signFilingFile,
   signForChecking,
   signedCheckFileName,
+  signedFiling,
 } from './filing.service.js';
 
 const FRESH_SB_INDICATOR = 'P';
@@ -189,7 +191,8 @@ const icegateSaid = (answer) => String(answer.message || answer.validationStatus
 
 const sentLogText = (config, signing, answer, headerField) =>
   `SB sent to ICEGATE as ${config.loginId}` +
-  `${signing.signerCn ? ', signed by ' + signing.signerCn : ' (NOT signed)'} - Unique ID ${answer.uniqueId || '-'},` +
+  `${signing.signerCn ? ', signed by ' + signing.signerCn : ' (NOT signed)'}` +
+  `${signing.onPc ? " (EagleView Signer on the sender's PC)" : ''} - Unique ID ${answer.uniqueId || '-'},` +
   ` control no ${headerField.sequenceOrControlNumber || '-'}. ICEGATE: ${icegateSaid(answer)}.`;
 
 async function rejectNotTaken(exportData, config, response, cache01Json, author) {
@@ -279,6 +282,24 @@ async function sbPartsDifferentOnScreen(screenRequest, savedJson, buildOptions) 
   }
 }
 
+/**
+ * The file that was signed on the operator's PC (request.signed), when there is one: checked against the file built
+ * from the saved job just now, and refused when it is not that file. null when the server is to sign.
+ * sending = the file was on its way to ICEGATE: a refusal is then noted on the job, as every filing that did not go.
+ */
+async function signedOnPc(screenRequest, builtJson, { jobId, author, sending }) {
+  if (!screenRequest.signed) return null;
+  try {
+    return fileSignedOnPc(screenRequest.signed, builtJson);
+  } catch (error) {
+    if (sending) {
+      const note = 'SB not sent to ICEGATE - the file signed on the PC was not taken: ' + error.message;
+      await logIcegate('EXPORT', jobId, 'ICEGATE_NOT_SENT', note, author);
+    }
+    throw new ApiError(error.statusCode || 400, error.message);
+  }
+}
+
 async function fileShippingBill(screenRequest, author) {
   await checkJobCanBeSent(screenRequest);
   if (!screenRequest.exportData) throw new BadRequestError('exportData is required');
@@ -287,16 +308,25 @@ async function fileShippingBill(screenRequest, author) {
   const config = await getIcegateConfig(profileId);
   const tokenData = await getAuthToken(config);
 
-  const cache01Json = await buildCheckedShippingBill(request);
-  const differentParts = request === screenRequest ? [] : await sbPartsDifferentOnScreen(screenRequest, cache01Json);
-  const jsonText = JSON.stringify(cache01Json, null, 2);
-  const fileName = 'SB_' + Date.now() + '_CACHE01.json';
-  const signing = await signFilingFile(cache01Json, jsonText, pin, {
-    module: 'EXPORT',
+  const builtJson = await buildCheckedShippingBill(request);
+  // signed on the operator's PC: the file that was signed there goes out - the same file, under its own control number
+  const fromPc = await signedOnPc(screenRequest, builtJson, {
     jobId: exportData && exportData.id,
-    documentLabel: 'SB',
     author,
+    sending: true,
   });
+  const cache01Json = fromPc ? fromPc.json : builtJson;
+  const differentParts = request === screenRequest ? [] : await sbPartsDifferentOnScreen(screenRequest, cache01Json);
+  const jsonText = fromPc ? fromPc.jsonText : JSON.stringify(cache01Json, null, 2);
+  const fileName = 'SB_' + Date.now() + '_CACHE01.json';
+  const signing = fromPc
+    ? signedFiling(cache01Json, jsonText, fromPc.signature, { onPc: true })
+    : await signFilingFile(cache01Json, jsonText, pin, {
+        module: 'EXPORT',
+        jobId: exportData && exportData.id,
+        documentLabel: 'SB',
+        author,
+      });
 
   const form = buildFilingForm(fileName, signing.fileText, signing);
   console.log('[ICEGATE] submit-sb — submitting:', fileName, signing.signatureB64 ? '(SIGNED with DSC)' : '(UNSIGNED)');
@@ -419,6 +449,43 @@ export async function getStoredSbAcknowledgement(jobId) {
   };
 }
 
+/** How the SB is built for the signed file that is only downloaded: always as a fresh filing. */
+const checkFileOptions = ({ amendment, amendmentType, amendReason, profileId }) => ({
+  indicator: FRESH_SB_INDICATOR,
+  amendment: !!amendment,
+  amendmentType,
+  amendReason,
+  profileId,
+  signerCn: null,
+  signedAt: null,
+});
+
+/**
+ * POST /sb-to-sign: the text of the Shipping Bill for EagleView Signer on the operator's PC to sign - the DSC token
+ * is in that PC, not in the server. Made from the saved job and checked exactly as Confirm Submit does it; with
+ * forCheck it is the file of "Download signed file". NOTHING is sent to ICEGATE: the text comes back, signed, in
+ * `signed` of /submit-sb or /sign-sb-file, where it is checked against the job once more.
+ */
+export async function shippingBillToSign(screenRequest) {
+  const forCheck = screenRequest.forCheck === true;
+  if (!screenRequest.exportData || !screenRequest.exportData.id) {
+    throw new BadRequestError('Save the job first - the file is made from the saved job');
+  }
+  if (!forCheck) await checkJobCanBeSent(screenRequest);
+  const request = await savedShippingBillRequest(screenRequest);
+  const { exportData, items, invoices } = request;
+  const cache01Json = forCheck
+    ? await buildSB_CACHE01(exportData, items || [], invoices || [], checkFileOptions(request))
+    : await buildCheckedShippingBill(request);
+  const headerField = cache01Json.headerField || {};
+  return {
+    success: true,
+    jsonText: JSON.stringify(cache01Json, null, 2),
+    senderId: headerField.senderID || '',
+    jobNo: exportData.jobNo || '',
+  };
+}
+
 /**
  * POST /sign-sb-file: the Shipping Bill signed exactly as Confirm Submit signs it, to download and verify on
  * filesign.icegate.gov.in. NOTHING is sent to ICEGATE.
@@ -426,17 +493,12 @@ export async function getStoredSbAcknowledgement(jobId) {
 export async function signShippingBillFile(screenRequest, author) {
   // made from the saved job, as Confirm Submit makes it
   const request = await savedShippingBillRequest(screenRequest);
-  const { exportData, items, invoices, profileId, pin, amendment, amendmentType, amendReason } = request;
-  const signOptions = {
-    indicator: FRESH_SB_INDICATOR,
-    amendment: !!amendment,
-    amendmentType,
-    amendReason,
-    profileId,
-    signerCn: null,
-    signedAt: null,
-  };
-  const cache01Json = await buildSB_CACHE01(exportData, items || [], invoices || [], signOptions);
+  const { exportData, items, invoices, pin, amendment } = request;
+  const signOptions = checkFileOptions(request);
+  const builtJson = await buildSB_CACHE01(exportData, items || [], invoices || [], signOptions);
+  // signed on the operator's PC: the file that was signed there is the one that is handed out
+  const fromPc = await signedOnPc(screenRequest, builtJson, { jobId: exportData.id, author, sending: false });
+  const cache01Json = fromPc ? fromPc.json : builtJson;
   const differentParts =
     request === screenRequest ? [] : await sbPartsDifferentOnScreen(screenRequest, cache01Json, signOptions);
   const validation = validateIcegateJson('SB', cache01Json, {
@@ -445,8 +507,8 @@ export async function signShippingBillFile(screenRequest, author) {
   });
   if (!amendment) await checkJobNo('SB', validation, exportData, cache01Json);
   await addValidityWarnings(validation, cache01Json, amendment ? exportData : null);
-  const jsonText = JSON.stringify(cache01Json, null, 2);
-  const signature = await signForChecking(jsonText, pin);
+  const jsonText = fromPc ? fromPc.jsonText : JSON.stringify(cache01Json, null, 2);
+  const signature = fromPc ? fromPc.signature : await signForChecking(jsonText, pin);
   const signedFile = attachDigSign(jsonText, signature);
   const headerField = cache01Json.headerField || {};
   const fileName = signedCheckFileName(
