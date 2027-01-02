@@ -30,6 +30,7 @@ import {
   icegateUnreachable,
   isJobProblem,
   loggedAnswer,
+  loginForFiling,
   rethrowApiError,
   sendFilingForm,
   signFilingFile,
@@ -300,13 +301,21 @@ async function signedOnPc(screenRequest, builtJson, { jobId, author, sending }) 
   }
 }
 
+// where a login that did not work is noted: on the job's log, as "SB not sent to ICEGATE - ..."
+const sbLogNote = (exportData, author) => ({
+  module: 'EXPORT',
+  jobId: exportData && exportData.id,
+  documentLabel: 'SB',
+  author,
+});
+
 async function fileShippingBill(screenRequest, author) {
   await checkJobCanBeSent(screenRequest);
   if (!screenRequest.exportData) throw new BadRequestError('exportData is required');
   const request = await savedShippingBillRequest(screenRequest);
   const { profileId, pin, exportData, amendment } = request;
   const config = await getIcegateConfig(profileId);
-  const tokenData = await getAuthToken(config);
+  const tokenData = await loginForFiling(config, sbLogNote(exportData, author));
 
   const builtJson = await buildCheckedShippingBill(request);
   // signed on the operator's PC: the file that was signed there goes out - the same file, under its own control number
@@ -464,9 +473,11 @@ const checkFileOptions = ({ amendment, amendmentType, amendReason, profileId }) 
  * POST /sb-to-sign: the text of the Shipping Bill for EagleView Signer on the operator's PC to sign - the DSC token
  * is in that PC, not in the server. Made from the saved job and checked exactly as Confirm Submit does it; with
  * forCheck it is the file of "Download signed file". NOTHING is sent to ICEGATE: the text comes back, signed, in
- * `signed` of /submit-sb or /sign-sb-file, where it is checked against the job once more.
+ * `signed` of /submit-sb or /sign-sb-file, where it is checked against the job once more. For a file that is to be
+ * sent, the login of the chosen ICEGATE ID is tried here already, so an API key ICEGATE does not accept shows before
+ * the operator is asked for the token PIN.
  */
-export async function shippingBillToSign(screenRequest) {
+export async function shippingBillToSign(screenRequest, author) {
   const forCheck = screenRequest.forCheck === true;
   if (!screenRequest.exportData || !screenRequest.exportData.id) {
     throw new BadRequestError('Save the job first - the file is made from the saved job');
@@ -477,6 +488,7 @@ export async function shippingBillToSign(screenRequest) {
   const cache01Json = forCheck
     ? await buildSB_CACHE01(exportData, items || [], invoices || [], checkFileOptions(request))
     : await buildCheckedShippingBill(request);
+  if (!forCheck) await loginForFiling(await getIcegateConfig(request.profileId), sbLogNote(exportData, author));
   const headerField = cache01Json.headerField || {};
   return {
     success: true,

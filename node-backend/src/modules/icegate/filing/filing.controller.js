@@ -75,7 +75,7 @@ export const getStoredSbAcknowledgement = async (req, res) => {
 };
 
 export const shippingBillToSign = async (req, res) => {
-  ApiResponse.send(res, await sbFilingService.shippingBillToSign(req.body));
+  ApiResponse.send(res, await sbFilingService.shippingBillToSign(req.body, who(req)));
 };
 
 export const signShippingBillFile = async (req, res) => {

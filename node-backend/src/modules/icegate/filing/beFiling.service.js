@@ -24,6 +24,7 @@ import {
   icegateUnreachable,
   isJobProblem,
   loggedAnswer,
+  loginForFiling,
   rethrowApiError,
   sendFilingForm,
   signFilingFile,
@@ -325,7 +326,12 @@ async function sendBillOfEntry(screenRequest, author) {
 
   const config = await getIcegateConfig(profileId);
   checkProductionNeedsPin(config, pin);
-  const tokenData = await getAuthToken(config);
+  const tokenData = await loginForFiling(config, {
+    module: 'IMPORT',
+    jobId: jobData.id,
+    documentLabel: 'BE',
+    author,
+  });
 
   const jsonText = JSON.stringify(cachi01Json, null, 2);
   const fileName = `BE_${Date.now()}_CACHI01.json`;
