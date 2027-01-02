@@ -14,6 +14,7 @@ import {
   settledSchemeCode,
   officeMarksFor,
   headerFromShipment,
+  invoiceChargeRows,
   invoiceExtract,
   invoiceExtras,
   manufacturerOfPapers,
@@ -1337,4 +1338,69 @@ test('a new item starts with the district of the exporter branch, and a district
   assert.equal(withBranchDistrict({ stateCode: '06', districtCode: '' }, '670', [['62', 'GURUGRAM']]).districtCode, '');
   assert.equal(withBranchDistrict({ stateCode: '', districtCode: '' }, '670', delhi).districtCode, '');
   assert.equal(withBranchDistrict({ stateCode: '07', districtCode: '' }, '', delhi).districtCode, '');
+});
+
+test('the Read window lists the charges of the invoice as they go on the Invoices tab (invoice 2800008669, 2-Jan-2027)', () => {
+  const shown = (read, onJob) => invoiceChargeRows(read, onJob).map((row) => [row.label, row.value, row.state]);
+  // DDP with freight and insurance printed: a CIF invoice, both put, 5.3% commission of the invoice value
+  assert.deepEqual(
+    shown(
+      { incoterm: 'DDP', currency: 'USD', freight: 24.154, insurance: 0.0631 },
+      {
+        currency: 'USD',
+        contractType: 'CIF',
+        freightAmount: '24.154',
+        freightCurr: 'USD',
+        insuranceAmount: '0.0631',
+        insuranceCurr: 'USD',
+        commissionRate: '5.3',
+        commType: 'CIF',
+      },
+    ),
+    [
+      ['Nature of contract', 'CIF (the papers say DDP)', 'put'],
+      ['Freight', 'USD 24.154', 'put'],
+      ['Insurance', 'USD 0.0631', 'put'],
+      ['Commission', '5.3 % of the invoice value', 'put'],
+    ],
+  );
+  // a delivered price whose freight the reading did not bring: the list says so instead of showing nothing
+  assert.deepEqual(shown({ incoterm: 'DDP', currency: 'USD' }, { currency: 'USD', contractType: 'CF' }), [
+    ['Nature of contract', 'CF (the papers say DDP)', 'put'],
+    ['Freight', 'Not printed on the papers - type it on the Invoices tab', 'show'],
+  ]);
+  // a FOB invoice takes no freight, printed or not; a commission amount, packing and a deduction are listed
+  assert.deepEqual(
+    shown(
+      { incoterm: 'FOB', currency: 'EUR', freight: 130, freightCurrency: 'INR' },
+      {
+        currency: 'EUR',
+        contractType: 'FOB',
+        commissionAmount: '200',
+        commissionCurr: 'EUR',
+        packingAmount: '82',
+        packingCurr: 'EUR',
+        otherAmount: '205',
+        otherCurr: 'EUR',
+      },
+    ),
+    [
+      ['Nature of contract', 'FOB', 'put'],
+      ['Freight', 'INR 130 is printed, but a FOB invoice takes no freight - not put', 'show'],
+      ['Commission', 'EUR 200', 'put'],
+      ['Packing & misc', 'EUR 82', 'put'],
+      ['Other deductions', 'EUR 205', 'put'],
+    ],
+  );
+  assert.deepEqual(
+    shown(
+      { incoterm: 'FOB', currency: 'USD' },
+      { currency: 'USD', contractType: 'FOB', commissionRate: '2', commType: 'FOB' },
+    ),
+    [
+      ['Nature of contract', 'FOB', 'put'],
+      ['Commission', '2 % of the FOB', 'put'],
+    ],
+  );
+  assert.deepEqual(invoiceChargeRows(undefined, undefined), []);
 });
