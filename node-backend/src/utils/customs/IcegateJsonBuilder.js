@@ -6,11 +6,22 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { IcegateProfile, Port, Country, Currency, State, TariffHeader } from '../../models/index.js';
+import {
+  AppSetting,
+  IcegateProfile,
+  Port,
+  Country,
+  Currency,
+  Rodtep,
+  State,
+  TariffHeader,
+} from '../../models/index.js';
 import { historyOf } from './cbicExchangeRates.js';
 import { runningNo } from './icegateJobNo.js';
 import { noteCut, withCutLog } from './textCuts.js';
-import { goesInTheFile } from './sbDocumentChecks.js';
+import { goesInTheFile, placeOfJobDocument } from './sbDocumentChecks.js';
+import { dayOf, dueInfoRows, indiaDay, keepRodtepFacts, rodtepFacts } from './rodtepRows.js';
+import { LIST_KEY, lastDayOf, linesOfSaved } from '../../modules/settings/validity-alerts/validityRules.js';
 import { filedPortCode } from './sbPortCode.js';
 import { eouFlag } from './sbEouFlags.js';
 import { keepTariffUnits, ritcOf, standardQuantityOf, tariffUnitMap } from './tariffUnits.js';
@@ -2244,8 +2255,10 @@ function buildSB_CACHE01(exportData, items = [], invoices = [], opts = {}) {
   return withCutLog(async () => {
     const itemRows = rowsOf(items);
     const tariffUnits = await tariffUnitsOfItems(itemRows);
-    const file = await buildShippingBillJson(exportData, itemRows, rowsOf(invoices), { ...opts, tariffUnits });
-    return keepTariffUnits(file, tariffUnits);
+    // a fresh note of what is left out for every build (opts.rodtep: the facts handed in by a test)
+    const rodtep = { ...(opts.rodtep || (await rodtepFactsOfItems(itemRows, exportData, opts))), leftOut: [] };
+    const file = await buildShippingBillJson(exportData, itemRows, rowsOf(invoices), { ...opts, tariffUnits, rodtep });
+    return keepRodtepFacts(keepTariffUnits(file, tariffUnits), rodtep);
   });
 }
 
@@ -2264,6 +2277,40 @@ async function tariffUnitsOfItems(items) {
     /* master not available */
     return new Map();
   }
+}
+
+// What is known about RoDTEP for this Shipping Bill (rodtepRows.js): the scheme's last day from Settings > Validity
+// Alerts, and which of the Shipping Bill's RITCs the RoDTEP master has. What cannot be read stays unknown, and the
+// "RoDTEP: no" rows are then written as before.
+async function rodtepFactsOfItems(items, exportData, opts) {
+  // an amendment counts for the day of the filed Shipping Bill, a fresh one for today
+  const amended = opts.isAmendment || opts.amendment;
+  const day = (amended && dayOf(exportData && exportData.sbDate)) || indiaDay();
+  let validTill = '';
+  try {
+    const saved = await AppSetting.findOne({ where: { key: LIST_KEY }, attributes: ['value'], raw: true });
+    validTill = lastDayOf(linesOfSaved(saved && saved.value), 'RODTEP');
+  } catch {
+    /* list not available */
+  }
+  const ritcs = [...new Set(items.map(itemRitcOf).filter((ritc) => ritc.length === 8))];
+  let listed = null;
+  if (ritcs.length) {
+    try {
+      const lines = await Rodtep.findAll({
+        where: { tariffItem: ritcs, isActive: true },
+        attributes: ['tariffItem'],
+        raw: true,
+      });
+      // a master that was never filled says nothing about a tariff line
+      const filled =
+        lines.length > 0 || (await Rodtep.findOne({ where: { isActive: true }, attributes: ['id'], raw: true }));
+      if (filled) listed = new Set(lines.map((line) => ritcOf(line.tariffItem)));
+    } catch {
+      /* master not available */
+    }
+  }
+  return rodtepFacts({ day, validTill, listed });
 }
 
 async function buildShippingBillJson(exportData, items = [], invoices = [], opts = {}) {
@@ -2924,8 +2971,16 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
           `${n(r.invoiceSerialNumber) || 1}/${n(r.itemSerialNumber)}/${String(r.infoType || '').toUpperCase()}/${String(r.infoQualifier || '').toUpperCase()}`;
         const ownKeys = new Set(itemRows.map(key));
         const all = [...fileRows.filter((r) => !ownKeys.has(key(r))), ...itemRows];
+        // customs wants no "RoDTEP: no" row for a tariff line that is not eligible for RoDTEP, and rejects the
+        // Shipping Bill that has one (rodtepRows.js); the rows that stay are numbered after that
+        const ritcOfPair = new Map(
+          (items || []).map((item, i) => {
+            const { inv, itm } = itemNos(item, i);
+            return [`${inv}/${itm}`, itemRitcOf(item)];
+          }),
+        );
         const seq = {};
-        return all.map((r) => {
+        return dueInfoRows(all, opts.rodtep, ritcOfPair).map((r) => {
           const g = `${n(r.invoiceSerialNumber) || 1}/${n(r.itemSerialNumber)}`;
           seq[g] = (seq[g] || 0) + 1;
           return { ...r, infoSrNo: seq[g] };
@@ -3102,7 +3157,15 @@ async function buildShippingBillJson(exportData, items = [], invoices = [], opts
             : docList(item.additionalData?.eSanchitList);
           list.forEach((doc) => build(doc, n(item.invSr || 1) || 1, n(item.itemSr || 1) || 1));
         });
-        docList(d.eSanchitList).forEach((doc) => build(doc && !doc._icegate ? { ...doc, docFor: 'SB' } : doc, 0, 0));
+        // documents of the whole SB. The invoice itself (380000 / 331000) is wanted on its invoice: ICEGATE rejects
+        // the Shipping Bill with "Record missing for 380000/331000 For Supp documents for Inv serno 1" otherwise. In
+        // a job with one invoice it goes there by itself; with several invoices the checks ask for it.
+        const invoiceCount = (invoices || []).length;
+        docList(d.eSanchitList).forEach((doc) => {
+          if (!doc || doc._icegate) return build(doc, 0, 0);
+          const place = placeOfJobDocument(doc, invoiceCount);
+          return build({ ...doc, docFor: place.docFor }, place.invoiceSr, 0);
+        });
         return docs;
       })(),
       // Items tab > Third Party window (item exported for another exporter).

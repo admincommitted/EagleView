@@ -22,6 +22,50 @@ export const goesInTheFile = (doc) => Boolean(doc && typeof doc === 'object' && 
 const nameOf = (doc) =>
   [text(doc.docCode), text(doc.fileName) || text(doc.refNo) || text(doc.drn)].filter(Boolean).join(' ') || 'document';
 
+// The invoice itself. ICEGATE looks for it on every invoice of a Shipping Bill and rejects the file without it:
+// "Record missing for 380000/331000 For Supp documents for Inv serno 1" (EXP/DEL/26/1014, 02-01-2027 - its invoice
+// was attached for the whole SB).
+export const INVOICE_DOCUMENTS = new Map([
+  ['380000', 'Commercial invoice'],
+  ['331000', 'Commercial invoice with packing list'],
+]);
+export const isInvoiceDocument = (code) => INVOICE_DOCUMENTS.has(text(code).toUpperCase());
+
+/**
+ * Where a document of the whole SB goes in the file: { docFor, invoiceSr }. The invoice document of a job with ONE
+ * invoice belongs to that invoice, whatever the window says; everything else stays with the whole SB. With several
+ * invoices nobody can tell which invoice a document is of - the checks then ask for it invoice by invoice.
+ */
+export function placeOfJobDocument(doc, invoiceCount) {
+  return isInvoiceDocument(doc && doc.docCode) && Number(invoiceCount) === 1
+    ? { docFor: 'Invoice', invoiceSr: 1 }
+    : { docFor: 'SB', invoiceSr: 0 };
+}
+
+/**
+ * The invoices that have no invoice document among the rows of the file's supportingDocs: one line each, [] when
+ * every invoice has one (or the Shipping Bill has no document at all - that has its own warning).
+ */
+export function invoicesWithoutDocument(invoiceSerials, docs) {
+  const rows = Array.isArray(docs) ? docs : [];
+  if (!rows.length) return [];
+  const invoiceRows = rows.filter((row) => row && isInvoiceDocument(row.documentTypeCode));
+  const forWholeSb = invoiceRows.find((row) => !Number(row.invoiceSerialNumber));
+  const names = [...INVOICE_DOCUMENTS].map(([code, name]) => `${code} ${name}`).join(' or ');
+  return (invoiceSerials || [])
+    .filter((serial) => !invoiceRows.some((row) => Number(row.invoiceSerialNumber) === Number(serial)))
+    .map(
+      (serial) =>
+        `Invoice ${serial}: no invoice document on this invoice - ICEGATE rejects the Shipping Bill without it` +
+        ' ("Record missing for 380000/331000 For Supp documents"). Attach ' +
+        names +
+        ' with Document for = Invoice (Items > Supp Docs of an item of this invoice)' +
+        (forWholeSb
+          ? ` - ${text(forWholeSb.documentTypeCode)} is attached for the whole SB now: change its Document for to Invoice`
+          : ''),
+    );
+}
+
 /**
  * One line per document without an IRN, with its place: ["Invoice 1 item 2: 380000 invoice.pdf has no IRN ..."].
  * job: the Export job (eSanchitList = documents of the whole SB); items: its items (eSanchitList, as a list or as

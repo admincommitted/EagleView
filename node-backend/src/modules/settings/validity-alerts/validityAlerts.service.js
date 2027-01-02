@@ -6,10 +6,10 @@ import { activeUsers, audienceOf, claimAlert, releaseAlert, ringBell, todayIst }
 import * as settingsStore from '../../../utils/common/settingsStore.js';
 import { sendMail } from '../../../utils/integrations/mailer.js';
 import {
-  FIRST_LIST, addressesOf, bellOf, dashDay, daysLeft, leftText, readLine, reminderDue, reminderKey, shippingBillWarnings, wrongAddresses,
+  FIRST_LIST, LIST_KEY, addressesOf, bellOf, dashDay, daysLeft, leftText, readLine, reminderDue, reminderKey, shippingBillWarnings, wrongAddresses,
 } from './validityRules.js';
 
-const KEYS = { list: 'VALIDITY_LIST', mailOn: 'VALIDITY_MAIL_ON', mailTo: 'VALIDITY_MAIL_TO', last: 'VALIDITY_LAST_RUN' };
+const KEYS = { list: LIST_KEY, mailOn: 'VALIDITY_MAIL_ON', mailTo: 'VALIDITY_MAIL_TO', last: 'VALIDITY_LAST_RUN' };
 const MAX_LINES = 200;
 const SETTINGS_PAGE = '/settings?tab=validity';
 

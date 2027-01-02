@@ -27,6 +27,9 @@ export const FIRST_LIST = [
   firstLine('rosctl', 'RoSCTL scheme (garments, made-ups)', 'ROSCTL', 'Extended by the Ministry of Textiles notification of 30-09-2026.', 'https://www.texmin.gov.in/static/uploads/2026/10/365e8e7dceff2e5dc594810e14624bfb.pdf'),
 ];
 
+// the setting the list is saved under; the Shipping Bill builder reads the list too (the last day of RoDTEP)
+export const LIST_KEY = 'VALIDITY_LIST';
+
 const text = (value) => String(value ?? '').trim();
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const unique = (values) => [...new Set(values)];
@@ -38,6 +41,28 @@ export function isRealDay(value) {
   return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === day;
 }
 export const daysLeft = (validTill, today) => Math.round((Date.parse(validTill) - Date.parse(today)) / DAY_MS);
+
+/** The lines of the list as it is saved (JSON text); the first list while nobody has saved one. */
+export function linesOfSaved(value) {
+  try {
+    const list = value ? JSON.parse(value) : null;
+    return Array.isArray(list) ? list : FIRST_LIST;
+  } catch {
+    return FIRST_LIST;
+  }
+}
+
+/**
+ * The last day the list gives a scheme (yyyy-mm-dd): the latest date of its switched-on lines with this Shipping
+ * Bill check ('RODTEP', 'ROSCTL'); '' when the list has no such line.
+ */
+export function lastDayOf(lines, sbCheck) {
+  const days = listOf(lines)
+    .filter((line) => line && line.isActive && line.sbCheck === sbCheck && isRealDay(line.validTill))
+    .map((line) => line.validTill)
+    .sort();
+  return days.length ? days[days.length - 1] : '';
+}
 export const dashDay = (iso) => text(iso).split('-').reverse().join('-');
 export const addressesOf = (value) => unique(text(value).split(/[,;\s]+/).filter(Boolean));
 export const wrongAddresses = (value) => addressesOf(value).filter((address) => !EMAIL.test(address));
