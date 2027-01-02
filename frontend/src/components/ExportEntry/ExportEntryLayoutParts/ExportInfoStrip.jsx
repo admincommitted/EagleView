@@ -2,6 +2,7 @@ import { Badge, Button, badgeVariants } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import DocketFromJob from '../../DocketFromJob';
 import { isFiledSb, isLockedSb } from './exportFiledLock';
+import { openElsewhereNames, openElsewhereText } from './jobPresence';
 import { filingStatusClass, filingStatusText } from '../../JobEntry/JobEntryLayoutParts/jobStatus';
 
 const WRAPPING_BADGE = 'tw:h-auto tw:max-w-full tw:flex-wrap tw:whitespace-normal tw:md:whitespace-nowrap';
@@ -43,8 +44,22 @@ function FiledLockBadge({ exportData, onUnlock }) {
   );
 }
 
+// Somebody else has this job open right now: who, and what that means for the one who saves second.
+function OpenElsewhereBadge({ others }) {
+  if (!others || !others.length) return null;
+  return (
+    <Badge
+      variant="warning"
+      className={WRAPPING_BADGE}
+      title={`Open now: ${openElsewhereText(others)}. Whoever saves second is refused and has to make the changes again.`}
+    >
+      ⚠ ALSO OPEN: {openElsewhereNames(others)}
+    </Badge>
+  );
+}
+
 // The job line above the tabs: job no (or the one the next save gets), docket, mode, filing status and the ICEGATE reply.
-export default function ExportInfoStrip({ exportData, predictedJobNo, icegateResult, onShowReply, onUnlock }) {
+export default function ExportInfoStrip({ exportData, predictedJobNo, openElsewhere, icegateResult, onShowReply, onUnlock }) {
   const isSavedJobNo = exportData.jobNo && exportData.jobNo !== 'DRAFT';
   const replyButton = icegateReplyButton(exportData);
   return (
@@ -56,6 +71,7 @@ export default function ExportInfoStrip({ exportData, predictedJobNo, icegateRes
       <StripDivider />
       <StripValue label="STATUS" valueClassName={filingStatusClass(exportData, icegateResult)}>{filingStatusText(exportData, icegateResult)}</StripValue>
       <FiledLockBadge exportData={exportData} onUnlock={onUnlock} />
+      <OpenElsewhereBadge others={openElsewhere} />
       {replyButton && (
         <Button size="sm" className={cn(badgeVariants({ variant: replyButton.variant }), 'tw:ml-1.5 tw:h-auto tw:cursor-pointer')} title="Ask ICEGATE what ICES answered: SB No / Date or the error list" onClick={onShowReply}>
           {replyButton.label}

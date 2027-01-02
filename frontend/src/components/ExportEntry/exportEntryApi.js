@@ -22,6 +22,10 @@ export const exportEntryApi = {
   uploadEsanchitPdf: (formData) => postData('/icegate/upload-esanchit', formData),
   exportJobList: (limit) => getData('/export-jobs', { params: { limit } }),
   exportJobById: (id) => getData(`/export-jobs/${id}`),
+  // who has a job open right now: said by the screen that has it, asked for the warning and for the job list
+  jobOpenHere: (jobId, screen) => postData(`/job-presence/export/${jobId}`, { screen }),
+  jobClosedHere: (jobId, screen) => deleteData(`/job-presence/export/${jobId}`, { params: { screen } }),
+  jobsOpenElsewhere: (screen) => getData('/job-presence/export', { params: { screen } }),
   queryJobs: (params) => getData('/export-jobs', { params }),
   queryJobLogs: (id) => getData(`/export-jobs/${id}/logs`),
   queryEsanchitArchive: (jobNo) => getData('/icegate/esanchit-archive', { params: { jobNo } }),
