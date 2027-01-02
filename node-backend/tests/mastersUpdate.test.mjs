@@ -95,9 +95,12 @@ test('a code that lost its zero gets it back only when the full code has no row 
 });
 
 test('a tariff value typed in from a later notification is not put back', () => {
-  const row = { id: 1, serialNo: '1', cth: '15111000', tariffValue: 1120, isActive: 1, effectiveDate: '2026-12-31' };
+  // the first line of the list (crude palm oil), typed in by hand a day after the list came into force
+  const [serialNo, cth, , listValue] = data.tariffValues.rows[0];
+  const dayAfter = new Date(Date.parse(data.tariffValues.effectiveDate) + 86400000).toISOString().slice(0, 10);
+  const row = { id: 1, serialNo, cth, tariffValue: listValue + 11, isActive: 1, effectiveDate: dayAfter };
   assert.deepEqual(updatesOf({ tariffValues: [row] }), []);
-  assert.equal(updatesOf({ tariffValues: [{ ...row, effectiveDate: null }] })[0].values.tariffValue, 1109);
+  assert.equal(updatesOf({ tariffValues: [{ ...row, effectiveDate: null }] })[0].values.tariffValue, listValue);
 });
 
 test('what it adds is found on the next run', () => {
